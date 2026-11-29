@@ -1,6 +1,6 @@
 # Work plan: stages and milestones
 
-Revised 26 November 2026. Based on [design.md](design.md). Each milestone is described in detail in a separate file in the [milestones/](milestones/) directory.
+Revised 29 November 2026 (stage 8 laid out for version 0.2.0 and revised after two reviews). Based on [design.md](design.md). Each milestone is described in detail in a separate file in the [milestones/](milestones/) directory.
 
 - **Durations** are working days of a single developer; no milestone is longer than 2 days.
 - **Every milestone** ends with a verifiable result (the “Done when” column). If a milestone does not fit its duration, it is split rather than stretched.
@@ -20,7 +20,8 @@ Revised 26 November 2026. Based on [design.md](design.md). Each milestone is des
 | 6 | plasma-nm editors, kill switch banner, import and export | 9 | 16 |
 | 7 | MVP release | 3 | 5 |
 | **MVP** | | **44** | **≈ 78 days (≈ 15.5 weeks)** |
-| 8 | Phase 2 | — | estimated after the MVP |
+| 8 | Version 0.2.0: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, AmneziaVPN `vpn://` and client JSON import | 24 | 42 |
+| 9 | Later: rule-based routing, subscriptions, the AmneziaWG kernel module | — | estimated after 0.2.0 |
 
 ## Stage 0. Test bench and prototypes
 
@@ -116,16 +117,54 @@ The parsers from milestone 6.6 do not depend on the editors and can be written e
 | [7.2 Acceptance](milestones/7.2-acceptance.md) | 2 | Running all MVP acceptance criteria from `design.md` on a clean VM installed from the test repository; Wi-Fi ↔ Ethernet switching on the hardware test machine (over ssh), if it is available; fixes | All criteria are met, except installation from the public repository, which is checked in 7.3 |
 | [7.3 Publication](milestones/7.3-publication.md) | 1 | Release 0.1.0 under the package names settled in 7.1 | The release is published, installation from the public repository works |
 
-## Stage 8. Phase 2 (after the MVP)
+## Stage 8. Version 0.2.0
 
-The detailed breakdown into milestones comes after the MVP: some items depend on open questions in `design.md`. Tentatively:
+Laid out on 29 November 2026, after the 0.1.0 release, and revised after two reviews the same day. The scope is the phase 2 items that do not wait on open design questions: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, and import of AmneziaVPN `vpn://` links and client JSON configs. Rule-based routing, subscriptions and the AmneziaWG kernel module move to stage 9.
+
+Order and reasons:
+
+- **Upgrade safety first (8.1, 8.2).** A session of 0.1.0 running during the upgrade keeps using our data files, binaries and chains, so every later change must keep it working, and CI must prove it.
+- **Prototypes before code.** The two items with the most unknowns start with a prototype in the manner of stage 0: IPv6 (8.3, 8.4) and isolation (8.9). Each ends with a go/no-go recorded in design.md.
+- **IPv6 before the new protocols**, so they are built with it.
+- **Isolation before the new protocols**, so they are written against the new core units. If 8.9 is a no-go without a fallback, 8.10 and 8.11 are dropped and 8.12 follows 8.8 directly.
+
+The acceptance criteria are in design.md, “Acceptance criteria for 0.2.0”.
+
+| Milestone | Days | What gets done | Done when |
+|------|------|-------------|---------------|
+| [8.1 Upgrade compatibility](milestones/8.1-upgrade-compatibility.md) | 2 | The rule that a release keeps what a running session of the previous one uses readable and safe; data loaded once per session; chains of both releases exempt cores of both; the guard, helpers and templates compatible; the widget library's soname per release | Unit and golden tests of the compatibility rules pass |
+| [8.2 Upgrade job in CI](milestones/8.2-upgrade-ci.md) | 2 | A separate CI job on a fresh VM: the published 0.1.0 packages, a connection up, an upgrade to the build under test (versioned `~ci`), then the old session's failure paths | An upgrade from 0.1.0 with a connection up survives a core crash, a parent change, a give-up, a `kill -9` of the old daemon and an NM restart |
+| [8.3 IPv6 prototype: cores](milestones/8.3-ipv6-prototype-cores.md) | 2 | Bench IPv6 egress; sing-box with a ULA /64, xray in fd mode, amneziawg-go with IPv6 `AllowedIPs`, by hand; a server over IPv6 with the IPv6 default route through the tunnel | IPv6 TCP, UDP and ping pass through each core, or the reason is recorded |
+| [8.4 IPv6 prototype: NetworkManager](milestones/8.4-ipv6-prototype-nm.md) | 2 | `HAS_IP6` and `Ip6Config`; the reconnect cycle and stepping aside; `ipv6.method` of plasma-nm profiles; IPv6 DNS priority; address selection | The rules for 8.5–8.8 and the go/no-go are in design.md |
+| [8.5 IPv6 schema and pool](milestones/8.5-ipv6-schema-pool.md) | 2 | Schema 2, DNS by family with at least one IPv4 server, MTU of at least 1280 with IPv6; the ULA prefix and per-profile /64 | Unit tests of the schema, validator and pool pass |
+| [8.6 IPv6 in the daemons](milestones/8.6-ipv6-daemons.md) | 2 | The templates, `Ip6Config` and `HAS_IP6`, IPv6 DNS only in `Ip6Config`; the reconnect cycle and stepping aside; cleanup | `nmcli connection up` of each protocol with IPv6 on → IPv6 reaches the bench through the tunnel |
+| [8.7 IPv6 leak protection](milestones/8.7-ipv6-leak-protection.md) | 2 | The guard and kill switch checked with IPv6 through the tunnel; `allow-lan` for IPv6; captures that exclude only ND and MLD; a CI budget | CI green: nothing leaks with IPv6 on or off |
+| [8.8 IPv6 in the editors and import](milestones/8.8-ipv6-editors-import.md) | 1 | “IPv6 through the VPN” for the proxy editors; AmneziaWG IPv6 fields, import and export; the UI checklist | A `.conf` with IPv6 entries is imported, saved and connected with IPv6 through the tunnel |
+| [8.9 Isolation prototype](milestones/8.9-isolation-prototype.md) | 2 | `DynamicUser=` core units; the exemption by an `NFTSet=` set; a TUN with no owner; `/run/amneziawg`; cross-core access before and after; old and new sessions side by side | Go or no-go with the fallback, recorded in design.md |
+| [8.10 Isolation: core units](milestones/8.10-isolation-units.md) | 2 | The chosen scheme, exemption, TUN and xray's helper in the daemons and rules | The integration suite is green with isolated cores |
+| [8.11 Isolation: AmneziaWG, packaging, upgrade](milestones/8.11-isolation-packaging.md) | 2 | `/run/amneziawg`; sysusers and tmpfiles; the guard for both schemes; cross-core and upgrade cases | Cross-core access fails in CI; the upgrade job passes with isolation |
+| [8.12 sing-box package for several protocols](milestones/8.12-sb-multi-protocol.md) | 2 | The generator places `extra` by outbound tag; golden naming; a sing-box fingerprint list; packaging for several service types; the CI budget for new protocols | The Hysteria2 suites pass unchanged on the reworked package |
+| [8.13 TUIC daemon](milestones/8.13-tuic-daemon.md) | 2 | TUIC keys, template, allowlist, tests; a TUIC server on the bench | `nmcli connection up` → traffic and DNS through TUIC to the bench |
+| [8.14 AnyTLS daemon](milestones/8.14-anytls-daemon.md) | 1 | The same for AnyTLS | The same |
+| [8.15 ShadowTLS daemon](milestones/8.15-shadowtls-daemon.md) | 2 | ShadowTLS v3 over Shadowsocks: the two-outbound chain, UDP over TCP required, the method list | The same, UDP (DNS) and the liveness check included |
+| [8.16 Editors for the new protocols](milestones/8.16-new-editors.md) | 2 | Three editors from the shared blocks; metadata, translations, the UI checklist | A profile of each created in plasma-nm connects from the applet |
+| [8.17 Links for the new protocols](milestones/8.17-new-links.md) | 2 | Import and export of `tuic://` and `anytls://`; fuzz targets | Export → import keeps every field the format carries |
+| [8.18 `vpn://`: decoding and AmneziaWG](milestones/8.18-vpn-link-awg.md) | 2 | Decoding, the two-level JSON with limits, the container choice, the AmneziaWG mapping; fixtures built from the client's source | AmneziaWG `vpn://` links fill the editor |
+| [8.19 `vpn://`: Xray, refusals, fuzzing](milestones/8.19-vpn-link-xray.md) | 1 | The Xray mapping, the refusals, a fuzz target | Xray links fill the VLESS editor; full-access links and API keys are refused |
+| [8.20 Client JSON import](milestones/8.20-client-json-import.md) | 2 | xray client JSON and sing-box client JSON, with cycle and depth limits | A config of each kind fills the right editor |
+| [8.21 Documentation and release rehearsal](milestones/8.21-docs-rehearsal-0.2.md) | 1 | A second-release rehearsal in the test repository; README; the Russian catalog; design.md | A person upgrades and installs 0.2.0 from the test repository following the README |
+| [8.22 Acceptance: protocols, IPv6, import](milestones/8.22-acceptance-protocols.md) | 2 | The criteria for the six protocols, IPv6 and import on a clean VM from the test repository | These items of the record are met |
+| [8.23 Acceptance: upgrade, isolation, UI](milestones/8.23-acceptance-upgrade.md) | 1 | The upgrade from the published 0.1.0, isolation, the UI checklist | The acceptance record is complete |
+| [8.24 Publication of 0.2.0](milestones/8.24-publication-0.2.md) | 1 | Release 0.2.0; installation and upgrade checks | The release is published; installation and `apt upgrade` from 0.1.0 work on clean VMs |
+
+**Stage outcome:** release 0.2.0.
+
+## Stage 9. Later
+
+Estimated after 0.2.0. Each item first needs its open question in design.md decided.
 
 | Milestone candidate | Estimate | Depends on |
 |-----------------|----------------|------------|
-| TUIC (daemon, editor, import, tests) | 2 milestones | — |
-| AnyTLS | 2 milestones | — |
-| ShadowTLS (outbound chain) | 2 milestones | — |
-| IPv6 inside the tunnel (`Ip6Config`, ULA on the TUN, changes to the IPv6 guard) | 2–3 milestones | — |
 | Rule-based routing mode | 3–4 milestones | decisions on rule-sets |
 | Subscriptions with background updates | 3–4 milestones | decisions on how subscriptions work |
-| Import of client JSON configs and `vpn://` from AmneziaVPN | 2 milestones | — |
+| The AmneziaWG kernel module as an alternative to amneziawg-go | 2–3 milestones | decisions on DKMS and how the daemon picks the module |

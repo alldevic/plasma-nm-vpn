@@ -29,6 +29,8 @@ The project is installed by third-party users on their own machines, so the assu
 
 - **MVP:** AmneziaWG, Hysteria2, VLESS XHTTP Reality; IP-based routing via NM; import of links and `.conf`; DNS and IPv6 leak protection; kill switch.
 - **Phase 2:** TUIC, AnyTLS, ShadowTLS (each as a separate entry in the “Add VPN” list); rule-based routing; IPv6 inside the tunnel; subscriptions with background updates; the AmneziaWG kernel module as an alternative to amneziawg-go; import of client JSON configs and `vpn://` from AmneziaVPN.
+  - **Version 0.2.0** (stage 8 of [plan.md](plan.md)): IPv6 inside the tunnel, per-core isolation (see “Architecture”, item “Core launch”), TUIC, AnyTLS, ShadowTLS, import of `vpn://` and client JSON configs.
+  - **Later** (stage 9): rule-based routing, subscriptions, the AmneziaWG kernel module. Each waits on its question in “Open questions and risks”.
 
 ## Protocols and backends
 
@@ -40,11 +42,11 @@ The six protocols come down to three cores, and WireGuard needs no work: it is a
 | 02 | AmneziaWG (3.1)     | amneziawg-go + awg | MVP    | MVP: userspace only; the kernel module comes in phase 2                    |
 | 03 | WireGuard           | stock NM           | —      | no plugin needed                                                           |
 | 04 | Hysteria2           | sing-box           | MVP    | Salamander obfuscation, port hopping                                       |
-| 05 | TUIC                | sing-box           | 2      |                                                                            |
-| 06 | AnyTLS              | sing-box           | 2      |                                                                            |
-| 07 | ShadowTLS           | sing-box           | 2      | in sing-box it is a wrapper: a chain of two outbounds                      |
+| 05 | TUIC                | sing-box           | 0.2.0  | TUIC v5 only                                                               |
+| 06 | AnyTLS              | sing-box           | 0.2.0  | UDP always as UDP over TCP inside the session                              |
+| 07 | ShadowTLS           | sing-box           | 0.2.0  | v3 over Shadowsocks: a chain of two outbounds; no common link format       |
 
-According to the sing-box changelog (current stable version 1.14.5), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
+According to the sing-box changelog (pinned version 1.14.6), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
 
 NetworkManager-ssh was considered separately: a plain L3 tunnel via `ssh -w` without obfuscation; it is not suitable for circumventing blocking, but it works as a fallback and as an example of a finished NM plugin.
 
@@ -96,7 +98,15 @@ NM starts the daemon; the daemon validates the profile fields, generates the cor
 
 The new packages add almost no system dependencies. nftables has priority `important` and is present in any Debian installation, and json-glib (for JSON generation in the daemons) is pulled in by `xdg-desktop-portal`, which is mandatory for KDE (verified on forky). `pkexec` is a small separate package split out of polkit, and a stock forky KDE install (`task-kde-desktop`) does not have it (checked on 2026-11-27, milestone 0.2), so it is the one new system dependency.
 
-**Removal and upgrades.** On `remove` (not on `upgrade`), the `prerm` of a core package deactivates that package's active VPN connections and waits up to 20 s for their daemon scopes to go away (then warns and continues, so removal is never blocked), and the `prerm` of `plasma-nm-vpn-common` also removes all of our nftables chains and `guard-status`, so that removing the packages never leaves a block without a tool to clear it. An upgrade does not touch running connections: the run-directory markers and the `guard-status` format carry a version, and the new code reads the previous one. A core update is an ordinary new project version (for example `0.1.1` with sing-box 1.14.5, so the package becomes `0.1.1+sb1.14.5`): every package gets the new version, the release name says that something changed, and the release notes list the core versions. Releases are tagged `v<version>` on `master`, or on a release branch `release/<x.y>` for a fix to an older version; `scripts/check-tag` checks the tag against `debian/changelog` and the branch. (1.3 first rehearsed core-only releases that kept the project version; dropped, since such a release could not be told from the previous one by its name.)
+**Removal and upgrades.** On `remove` (not on `upgrade`), the `prerm` of a core package deactivates that package's active VPN connections and waits up to 20 s for their daemon scopes to go away (then warns and continues, so removal is never blocked), and the `prerm` of `plasma-nm-vpn-common` also removes all of our nftables chains and `guard-status`, so that removing the packages never leaves a block without a tool to clear it. An upgrade does not touch running connections: the run-directory markers and the `guard-status` format carry a version, and the new code reads the previous one. A running daemon of the previous version also reads our data files under `/usr/share/plasma-nm-vpn/` after the upgrade: in 0.1.0 it loads the core template on every reconnect and the nft templates when it steps aside or keeps a block. It also runs the new binaries: the cores with its own templates, `plasma-nm-vpn-tun-fd`, `awg`, and, through its guard unit's `ExecStop`, the new `plasma-nm-vpn-guard`. So every release keeps what a running session of the previous release uses readable and safe for it (8.1):
+- data files change only in ways the previous daemon handles (it substitutes only `@UUID@` and `@LAN@`), or get a new name while the old file ships for one more release;
+- the previous release's templates pass the new cores' checks;
+- the helpers keep their arguments and environment;
+- the guard handles the previous run directories, unit names and TUN owners;
+- the chains of both releases exempt the cores of both while sessions of the previous one run;
+- the private widget library gets a new soname each release, so an editor loaded in a running System Settings or kded6 never mixes with a library of another release.
+
+From 0.2.0, the daemon loads every data file it needs at the start of the session and does not read them again. That closes the channel through which 0.2.0 reaches a running 0.1.0 session, so the exemption of 0.2.0 is a permanent contract: the `cores` set (created by the templates themselves, with a frozen definition) and its rule stay, and later releases only fill the set. Before a core starts, the daemon adds the current exemption to every chain that lacks it, of running sessions and of blocks of an older release. An editor of the previous release still loaded in a running session does not check the schema and drops keys it does not know when it saves, so the README asks to restart the session before editing profiles. A core update is an ordinary new project version (for example `0.1.1` with sing-box 1.14.5, so the package becomes `0.1.1+sb1.14.5`): every package gets the new version, the release name says that something changed, and the release notes list the core versions. Releases are tagged `v<version>` on `master`, or on a release branch `release/<x.y>` for a fix to an older version; `scripts/check-tag` checks the tag against `debian/changelog` and the branch. (1.3 first rehearsed core-only releases that kept the project version; dropped, since such a release could not be told from the previous one by its name.)
 
 One package, one core: the user installs `plasma-nm-vpn-sb` and gets the core, the daemon and the editors for all protocols that the package supports in its current version. The list of protocols is given in the package description. A core package's version is the project version plus a core suffix: `0.1.0+sb1.14.5`, `0.1.0+xray26.11.9`, `0.1.0+awg3.1.20261116` (based on the amneziawg-go tag; the `awg` version is given in the changelog). `plasma-nm-vpn-common`, the metapackage and `plasma-nm-vpn-archive-keyring` have just the project version. On purge, the system user `plasma-nm-vpn` is not removed, as is customary in Debian. Installation: download `plasma-nm-vpn-archive-keyring` from the GitHub release page, install it, then run `apt install plasma-nm-vpn` to get everything at once, or install individual core packages.
 
@@ -340,7 +350,14 @@ NM's behavior here was verified against the 1.58.1 sources (`src/core/vpn/nm-vpn
 
 ### IPv6 inside the tunnel
 
-Phase 2: `Ip6Config`, a ULA address on the TUN.
+Version 0.2.0; prototype in 8.3 and 8.4, implementation in 8.5–8.8. The plan, to be confirmed by the prototype:
+
+- **DNS.** The liveness check queries the first IPv4 DNS server, so a proxy profile with DNS servers must have at least one IPv4 server; IPv6 servers go only into the `Ip6Config`.
+- **Address.** AmneziaWG takes the first IPv6 entry of `address`; a profile with `::/0` in `allowed-ips` but no IPv6 address carries no IPv6 (the common AmneziaVPN case). The proxy protocols get a ULA /64 per profile: a random 40-bit Global ID generated once per machine (RFC 4193) and kept outside the aged `/var/lib/plasma-nm-vpn` cache and a subnet ID from the pool, with a `subnet6` reservation next to the IPv4 one; not the well-known `fdfe:dcba:9876::/126` other clients use. The first host goes to both NM and the core: sing-box's system stack needs the next address in the same prefix for its NAT. With only a ULA source, applications prefer IPv4 for dual-stack names (RFC 6724); IPv6 is used mostly for IPv6-only destinations.
+- **Proxy profiles opt in.** The key `ipv6` (`yes`/`no`, default `no`) for every proxy protocol (Hysteria2, VLESS, TUIC, AnyTLS, ShadowTLS): whether the server has IPv6 egress cannot be known, and a proxy whose server cannot reach IPv6 completes the TCP handshake locally and then resets, so applications do not fall back to IPv4 quickly. With `no`, nothing changes from 0.1.0: no `Ip6Config`, and the guard rejects, so applications fall back at once. AmneziaWG needs no key: its `address` and `allowed-ips` decide.
+- **NM.** `HAS_IP6=TRUE` in Config and an `Ip6Config` (`address`, `prefix`, `dns`, `routes`, `never-default`). NM ignores the `Ip6Config` unless the connection's `ipv6.method` is `auto` (absent means `auto` for a VPN), so the daemon reads it in `Connect`. plasma-nm has no IPv6 tab for our VPNs, so the IPv4 `never-default` also applies to IPv6. The reconnect cycle and stepping aside resend the `Ip6Config`, stepping aside with `never-default`.
+- **Leak protection.** The guard already lets IPv6 into `pnv-*` and rejects only IPv6 that leaves another way (`guard.nft`), so IPv6 through the tunnel needs no guard change. The reject stays in every case: removing it would open the on-link global prefix and routes learned from router advertisements. The kill switch rules already let both families into `pnv-*`. Leak captures must exclude only the neighbour discovery and MLD types of ICMPv6, not all of it, or an IPv6 ping leak would not show. The MTU must be at least 1280 when IPv6 is on, or the kernel disables IPv6 on the TUN.
+- **Schema.** IPv6 entries in AmneziaWG fields are no longer dropped, so the schema version goes to 2; profiles imported before keep IPv4 only until imported again.
 
 ### Core supervision and cleanup
 
@@ -390,6 +407,16 @@ Phase 2: `Ip6Config`, a ULA address on the TUN.
 - Sleep is tested in the VM and in CI with a real `systemctl suspend` woken by `rtcwake`, so that logind itself emits `PrepareForSleep` (the daemon accepts the signal only from logind). The VM sleeps in S3 (`deep`: libvirt `suspend-to-mem` enabled, `MemorySleepMode=deep`), because QEMU wakes a guest on the RTC alarm only from S3; in s2idle the alarm does not count as a wakeup and only host input (`virsh send-key`) wakes the guest (checked in 0.2). For the daemon both modes are the same logind and NM sequence; s2idle and suspend on real hardware are checked on the hardware test machine if one is available.
 - All networking experiments and tests run only in a test VM, in CI or on a separate hardware test machine, never on a work machine. A hardware test machine with real Wi-Fi (ssh access) is used for MVP acceptance, if one is available.
 
+## Acceptance criteria for 0.2.0
+
+Every MVP criterion below holds for all six protocols, and in addition:
+
+- **IPv6.** For each protocol with IPv6 on, IPv6 reaches the bench through the tunnel; with IPv6 on or off, no IPv6 leaves past the tunnel except to the server and the exemptions of “Leak protection”, and the kill switch holds IPv6.
+- **New protocols.** TUIC, AnyTLS and ShadowTLS profiles are created in plasma-nm by hand and by import (`tuic://`, `anytls://`, sing-box JSON for ShadowTLS), connect and disconnect from the applet, and pass the leak, kill switch, liveness and core crash cases.
+- **Import.** `vpn://` links (AmneziaWG and Xray containers) and client JSON configs fill the right editor; full-access links, API keys and unsupported configs are refused with the reason.
+- **Isolation** (if it ships). With two profiles up, a core cannot read the other's credentials, `/proc` entries or memory, cannot signal or trace it, and xray cannot attach to the other's TUN.
+- **Upgrade.** From the published 0.1.0 with a connection up: after the upgrade the old daemon survives a core crash, a parent change and a give-up; a `kill -9` of the old daemon and an NM restart leave nothing behind; an old session and a new one with the kill switch on do not cut each other off; a block left by 0.1.0 does not stop a new connection; a new protocol connects right after the upgrade; after reconnecting, nothing of the old version is left.
+
 ## MVP acceptance criteria
 
 - The packages install on a clean Debian forky with KDE from the project's public repository following the README instructions; there are no new dependencies other than our packages and `pkexec`.
@@ -434,7 +461,31 @@ Decide before 5.2:
 
 - [x] Re-activation (0.7 no-go): decided 2026-11-28, the simplification. The old instance does not detect a re-activation; there are no takeover or “handed over” markers and no “handing over” state. See “Leak protection”, Re-activation.
 
-Decide before phase 2:
+Verify on a prototype (stage 8):
+
+- [ ] IPv6 through each core and NM (8.3, 8.4): sing-box 1.14.6 with `[v4/30, ula/64]` on the TUN and the same address set by NM carries IPv6 TCP and UDP, and a `SIGKILL` restart keeps the IPv6 address and `::/0`; xray in fd mode passes IPv6 TCP, UDP and ping (its stack parses IPv6, by the source at v26.11.9); `awg setconf` with IPv6 `AllowedIPs`. NM 1.58 reaches ACTIVATED with `HAS_IP6` and both configs; the odd-cycle /32 trick still returns the connection from `STARTING` with an unchanged `Ip6Config`; stepping aside with IPv6 never-default still gets a new parent device. `ipv6.method` of profiles made in plasma-nm; `disable_ipv6` on the TUN; no DAD delay; whether IPv6 VPN DNS servers get the VPN priority in `resolv.conf` mode (NM sets it only for IPv4, so the plan passes IPv4 DNS only to the proxies); a server reached over IPv6 while the IPv6 default route goes into the tunnel (the gateway is then IPv6: no loop, the core's traffic exempted).
+- [ ] Per-core isolation (8.9). Today all cores run as `plasma-nm-vpn`, so one core can read another's credentials (the configs with secrets), and trace, signal or read the memory of another core; xray can also attach to another profile's TUN. A per-unit user closes these. It does not close the rest of the accepted risk: sing-box and amneziawg-go hold `CAP_NET_ADMIN` in the host namespace, so under any user they can attach to any TUN and change routes and nft chains. The candidate design:
+  - `DynamicUser=yes` with an explicit short `User=pnv-<8 hex>` (names are limited to 31 characters), so the daemon never needs the UID;
+  - the kill switch and guard exemption by `socket cgroupv2 level 2 @cores`, a `cgroupsv2` set that systemd fills through `NFTSet=cgroup:inet:plasma_nm_vpn:cores`. It is one set shared by every profile's chains, since a reject in any chain is final; the daemon checks that the unit's cgroup is in the set after start;
+  - a persistent TUN with no owner, so only `CAP_NET_ADMIN` holders attach. xray's fd helper gets the capability and drops it before `exec`;
+  - `/run/amneziawg` as `1770 root:plasma-nm-vpn` with `SupplementaryGroups=` for the AmneziaWG units, or `WG_UAPI_FD` from a socket unit.
+
+  - compared with `NFTSet=user:`, a `skuid` set that systemd fills with the dynamic UIDs;
+  - every chain of 0.1.0, of running sessions and of blocks (they exempt only `skuid "plasma-nm-vpn"`, and a reject in any chain is final), gets the new exemption before a core starts (8.1);
+  - sing-box moving its official unit to root (see the risks) weighed in.
+
+  Go if every cross-core access fails afterwards and no leak case regresses. The fallback is a fixed pool of static users from sysusers.
+
+Decided for 0.2.0:
+
+- **ShadowTLS** is v3 (v2 accepted) over Shadowsocks only, with the 2022 and AEAD methods; the legacy ones are refused. UDP over TCP is required: without it UDP does not work through ShadowTLS, and the liveness check, a DNS query over UDP, would always fail. It needs a sing-box Shadowsocks server, which the editor and the README say. `extra` merges into the ShadowTLS outbound, so the generator places it by outbound tag rather than into the first outbound. There is no common link format, so ShadowTLS is imported only from a sing-box JSON config (8.20); a Clash YAML parser is not added.
+- **TUIC** is v5 only. One key `udp-relay-mode` (`native`, `quic`, `stream`) replaces sing-box's mutually exclusive `udp_relay_mode` and `udp_over_stream`. ALPN defaults to `h3` in the form, on import and in the daemon for a profile without `tls-alpn`. `zero_rtt_handshake` is off by default (replayable).
+- **Fingerprints.** AnyTLS and ShadowTLS take a uTLS fingerprint from a sing-box list in `plasma-nm-vpn-sb`; the VLESS list holds xray-only values. A link's `fp` outside the list is dropped with a warning.
+- **AnyTLS** takes the TCP TLS fields with a uTLS fingerprint; Reality for AnyTLS is not in 0.2.0. `tcp_fast_open` stays out of its `extra` allowlist (sing-box refuses it).
+- **`vpn://`** is decoded without a new dependency (GIO's zlib decompressor after the 4-byte Qt length header, with a cap on the output). Full-access links (with server SSH credentials or containers without a client config) and AmneziaVPN API keys are refused. Only AmneziaWG containers and Xray containers with XHTTP and Reality are imported.
+- **sing-box client JSON** with VLESS is refused: upstream sing-box has no XHTTP transport.
+
+Decide before stage 9:
 
 - [ ] Where to get rule-sets for the rule-based mode and how to update them. To be decided when implementing the mode. Options: ship them in the package and update them with releases; have the core download them through the tunnel (another exception to the network requests requirement); only the user's own rules.
 - [ ] The design of subscriptions, to be decided during implementation. Who updates them in the background (a user systemd timer or a kded module), and with what privileges it modifies NM profiles. Where secrets go: writing to KWallet from the background is awkward. Which route the request takes: through the tunnel if it is up, otherwise directly, and a direct request to the subscription address is visible to the censor.
@@ -465,4 +516,5 @@ Stages and milestones (each no longer than 2 days) are laid out in [plan.md](pla
 5. Kill switch, inherited block and takeover, block status, liveness check, reconnect, network changes and sleep.
 6. plasma-nm editors, kill switch banner, import and export.
 7. MVP release.
-8. Phase 2.
+8. Version 0.2.0: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, `vpn://` and client JSON import.
+9. Later: rule-based routing, subscriptions, the AmneziaWG kernel module.
