@@ -22,7 +22,8 @@ def make(protocol, name, ipv6=True, dns=None, **fields):
     """A bench profile with IPv6 through the tunnel, or one of 0.1.0 (ipv6=False: IPv4 DNS, no IPv6 fields)."""
     dns = dns or (DNS if ipv6 else "203.0.113.1")
     if protocol == "hysteria2":
-        return hy2(name, data={**({"ipv6": "yes"} if ipv6 else {}), **fields}, dns=dns)
+        return hy2(name, data={**({"ipv6": "yes"} if ipv6 else {}), **{k.replace("_", "-"): v for k, v in fields.items()}},
+                   dns=dns)
     if protocol == "vless":
         return vless(name, dns=dns, **({"ipv6": "yes"} if ipv6 else {}), **fields)
     six = {"address": "100.64.0.2/24, 2001:db8:64::2/128", "allowed_ips": "0.0.0.0/0, ::/0"} if ipv6 else \

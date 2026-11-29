@@ -184,6 +184,8 @@ net() {
   ns ip addr add 192.0.2.1/24 dev stand-srv
   ns ip addr add 192.168.77.1/24 dev stand-srv
   ns ip addr add 2001:db8:1::1/64 dev stand-srv nodad
+  # A LAN on unique local addresses, as home routers hand out (allow-lan, 8.7).
+  ns ip addr add fd77::1/64 dev stand-srv nodad
   ns ip link set stand-srv up
   # Reply from the server address, as a server with one public address does: amneziawg-go
   # answers from the route's source, and the client would roam to the gateway address.
@@ -223,6 +225,7 @@ EOF
   start http-inet4 python3 -m http.server -b 203.0.113.1 -d "$run/www-inet" 80
   start http-inet6 python3 -m http.server -b 2001:db8:113::1 -d "$run/www-inet" 80
   start http-lan python3 -m http.server -b 192.168.77.1 -d "$run/www-lan" 80
+  start http-lan6 python3 -m http.server -b fd77::1 -d "$run/www-lan" 80
 }
 
 # The client side: stand-cli under NM with the only default routes and DNS; the management
@@ -257,7 +260,7 @@ EOF
   nmcli connection delete stand >/dev/null 2>&1 || true
   nmcli connection add type ethernet con-name stand ifname stand-cli \
     ipv4.method manual ipv4.addresses 192.0.2.2/24,192.168.77.2/24 ipv4.gateway 192.0.2.1 ipv4.dns 192.0.2.1 \
-    ipv6.method manual ipv6.addresses 2001:db8:1::2/64 ipv6.gateway 2001:db8:1::1 >/dev/null
+    ipv6.method manual ipv6.addresses 2001:db8:1::2/64,fd77::2/64 ipv6.gateway 2001:db8:1::1 >/dev/null
   nmcli --wait 30 connection up stand >/dev/null
   # NM reports the connection up before IPv6 DAD ends; until then the kernel sends from ::1.
   for _ in $(seq 100); do

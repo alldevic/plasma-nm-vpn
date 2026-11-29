@@ -10,6 +10,9 @@ SERVICE = "org.freedesktop.NetworkManager.pnv.hysteria2"
 UNKNOWN = "org.freedesktop.NetworkManager.pnv.test-unknown"
 PASSWORD = "s3cret-never-logged"
 DAEMON = "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-"
+# The ICMPv6 a block and the guard let out: neighbour discovery (types 133-137) and MLD (to multicast, behind a
+# hop-by-hop header). Captures exclude only these, so that any other ICMPv6, an IPv6 ping among it, shows (8.7).
+ND_MLD = "((icmp6 and ip6[40] >= 133 and ip6[40] <= 137) or (ip6[6] == 0 and ip6 dst net ff00::/8))"
 
 
 def data_dir():

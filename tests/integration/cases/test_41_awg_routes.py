@@ -5,7 +5,7 @@ import time
 import pytest
 
 from conftest import DNS_MODE, sh
-from helpers import core_pid, cursor, journal, no_traces, ok, scope_pids, daemon_pid, tun, units, wait_for, ip4_dns, fetch
+from helpers import ND_MLD, core_pid, cursor, journal, no_traces, ok, scope_pids, daemon_pid, tun, units, wait_for, ip4_dns, fetch
 from test_40_awg import awg, connect
 
 pytestmark = pytest.mark.test_build
@@ -54,7 +54,8 @@ def test_nothing_leaks(names):
     # Outgoing only: a late packet from an earlier session's server is not a leak.
     cap = subprocess.Popen(["timeout", "30", "tcpdump", "-n", "-l", "-Q", "out", "-i", "stand-cli",
                             "(port 53 or port 853) or (ip6 and not dst net fe80::/10 and not dst net ff00::/8 "
-                            "and not icmp6)"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                            f"and not dst net fc00::/7 and not {ND_MLD})"], stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, text=True)
     time.sleep(1)
     assert "pnv stand: internet" in fetch("http://stand.test/")
     subprocess.run("dig +tries=1 +time=2 @192.0.2.1 srv.stand.test; ping -6 -c1 -W2 2001:db8:1::1", shell=True,

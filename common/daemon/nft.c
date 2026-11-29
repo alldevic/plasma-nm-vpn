@@ -57,13 +57,14 @@ void pnv_guard_remove(const char *uuid)
         g_warning("[%s] cannot remove the DNS and IPv6 guard: %s", uuid, error->message);
 }
 
-/* allow-lan=yes: RFC 1918 and link-local stay reachable (DNS to them is already rejected above). The line is the
- * daemon's own constant; "@LAN@<chain>" in the template becomes these rules for that chain, or nothing. */
+/* allow-lan=yes: RFC 1918, link-local and unique local addresses stay reachable (DNS to them is already rejected
+ * above). The line is the daemon's own constant; "@LAN@<chain>" in the template becomes these rules for that chain,
+ * or nothing. */
 static char *lan_rules(const char *chain)
 {
     return g_strdup_printf("add rule inet plasma_nm_vpn %s ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, "
                            "169.254.0.0/16 } return\n"
-                           "add rule inet plasma_nm_vpn %s ip6 daddr fe80::/10 return",
+                           "add rule inet plasma_nm_vpn %s ip6 daddr { fe80::/10, fc00::/7 } return",
                            chain, chain);
 }
 

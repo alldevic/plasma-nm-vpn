@@ -5,7 +5,7 @@ import time
 import pytest
 
 from conftest import DNS_MODE, sh
-from helpers import cursor, daemon_pid, gone, journal, ok, scope_pids, tun, wait_for, fetch
+from helpers import ND_MLD, cursor, daemon_pid, gone, journal, ok, scope_pids, tun, wait_for, fetch
 from test_32_network import connect, hy2
 
 pytestmark = pytest.mark.test_build
@@ -52,7 +52,8 @@ def default_tunnel(names):
 
 
 def test_nothing_leaks_past_the_tunnel(default_tunnel):
-    cap = capture("(port 53 or port 853) or (ip6 and not dst net fe80::/10 and not dst net ff00::/8 and not icmp6)")
+    cap = capture("(port 53 or port 853) or (ip6 and not dst net fe80::/10 and not dst net ff00::/8 and "
+                  f"not dst net fc00::/7 and not {ND_MLD})")
     time.sleep(1)
     assert "pnv stand: internet" in fetch("http://stand.test/")
     sh("getent hosts srv.stand.test")
@@ -106,7 +107,7 @@ def forwarding():
 
 def fwd_dns_rejects(uuid):
     out = sh(f"nft list chain inet plasma_nm_vpn guard-fwd-{uuid}")
-    line = [l for l in out.splitlines() if "udp dport { 53, 853 }" in l][0]
+    line = [l for l in out.splitlines() if "udp dport { 53, 853 }" in l and "oifname" in l][0]
     return int(line.split("counter packets ")[1].split()[0])
 
 

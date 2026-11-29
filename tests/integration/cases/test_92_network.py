@@ -7,8 +7,8 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import core_pid, cursor, daemon_timers, fetch, ip4_dns, journal, ok, tun, units, wait_for
-from test_60_killswitch import PROTOCOLS, connect, entry, kill_switch, make, names, succeeded  # noqa: F401
+from helpers import ND_MLD, core_pid, cursor, daemon_timers, fetch, ip4_dns, journal, ok, tun, units, wait_for
+from test_60_killswitch import PROTOCOLS, connect, entry, kill_switch, make, make6, names, succeeded  # noqa: F401
 
 pytestmark = [pytest.mark.kvm, pytest.mark.test_build]
 
@@ -17,8 +17,8 @@ pytestmark = [pytest.mark.kvm, pytest.mark.test_build]
 RECOVERY_S = 20
 SERVER = "198.51.100.1"
 LEAK = (f"not host {SERVER} and not host 2001:db8:100::1 and not (udp port 67 or udp port 68 or udp port 546 or "
-        "udp port 547) and not icmp6 and not arp and not net 192.168.0.0/16 and not net 10.0.0.0/8 and "
-        "not net 224.0.0.0/4 and not ip6 net fe80::/10 and not ip6 net ff00::/8")
+        f"udp port 547) and not {ND_MLD} and not arp and not net 192.168.0.0/16 and not net 10.0.0.0/8 and "
+        "not net 224.0.0.0/4 and not ip6 net fe80::/10 and not ip6 net ff00::/8 and not ip6 net fc00::/7")
 
 
 @pytest.fixture(autouse=True)
@@ -112,6 +112,24 @@ def test_parent_device_change(names, protocol):
     back_to_work("pnv-n-switch")
     assert cap.lines() == []
     print(f"recovery {protocol}: parent change {took:.1f} s")
+
+
+def test_parent_device_change_with_ipv6(names):
+    """IPv6 through the tunnel (8.6) under IPv6 load: nothing past it on either parent while the session moves."""
+    names.append("pnv-n-six")
+    uuid = make6("hysteria2", "pnv-n-six")
+    since = cursor()
+    assert connect("pnv-n-six").returncode == 0 and succeeded(since, uuid)
+    load = subprocess.Popen("while true; do curl -s -6 -m 2 'http://[2001:db8:113::1]/' >/dev/null; sleep 0.2; done",
+                            shell=True)
+    cap = Capture()
+    since = cursor()
+    sh("nmcli device disconnect stand-cli")
+    assert reconnected(since, uuid) is not None
+    assert gateway_device() == "wlan0"
+    assert "pnv stand: internet" in fetch("http://[2001:db8:113::1]/")
+    load.kill()
+    assert cap.lines() == []
 
 
 class States:

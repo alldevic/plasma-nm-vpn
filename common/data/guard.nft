@@ -10,16 +10,24 @@ add chain inet plasma_nm_vpn guard-fwd-@UUID@ { type filter hook forward priorit
 add rule inet plasma_nm_vpn guard-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname "lo" return
 
-# Neighbour discovery to any address (the kernel probes global addresses too), link-local and multicast.
+# Neighbour discovery to any address (the kernel probes global addresses too), link-local and multicast; unique
+# local addresses are local networks, as RFC 1918 is for IPv4 (8.7). DNS to link-local and unique local servers is
+# rejected first: a router announcing itself as the resolver would forward the queries to the ISP.
 add rule inet plasma_nm_vpn guard-out-@UUID@ icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } return
+add rule inet plasma_nm_vpn guard-out-@UUID@ ip6 daddr { fe80::/10, fc00::/7 } udp dport { 53, 853 } counter reject
+add rule inet plasma_nm_vpn guard-out-@UUID@ ip6 daddr { fe80::/10, fc00::/7 } tcp dport { 53, 853 } counter reject with tcp reset
 add rule inet plasma_nm_vpn guard-out-@UUID@ ip6 daddr { fe80::/10, ff00::/8 } return
+add rule inet plasma_nm_vpn guard-out-@UUID@ ip6 daddr fc00::/7 return
 add rule inet plasma_nm_vpn guard-out-@UUID@ meta nfproto ipv6 oifname != "pnv-*" meta l4proto tcp counter reject with tcp reset
 add rule inet plasma_nm_vpn guard-out-@UUID@ meta nfproto ipv6 oifname != "pnv-*" counter reject
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname != "pnv-*" udp dport { 53, 853 } counter reject
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname != "pnv-*" tcp dport { 53, 853 } counter reject with tcp reset
 
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } return
+add rule inet plasma_nm_vpn guard-fwd-@UUID@ ip6 daddr { fe80::/10, fc00::/7 } udp dport { 53, 853 } counter reject
+add rule inet plasma_nm_vpn guard-fwd-@UUID@ ip6 daddr { fe80::/10, fc00::/7 } tcp dport { 53, 853 } counter reject with tcp reset
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ ip6 daddr { fe80::/10, ff00::/8 } return
+add rule inet plasma_nm_vpn guard-fwd-@UUID@ ip6 daddr fc00::/7 return
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ meta nfproto ipv6 oifname != "pnv-*" meta l4proto tcp counter reject with tcp reset
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ meta nfproto ipv6 oifname != "pnv-*" counter reject
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ oifname != "pnv-*" udp dport { 53, 853 } counter reject

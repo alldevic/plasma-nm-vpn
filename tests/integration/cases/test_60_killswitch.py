@@ -6,7 +6,7 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import (core_pid, cursor, daemon_pid, fetch, journal, no_traces, ok, run_dir_exists, scope_pids,
+from helpers import (ND_MLD, core_pid, cursor, daemon_pid, fetch, journal, no_traces, ok, run_dir_exists, scope_pids,
                      tun, tun_exists, units, wait_for)
 from test_32_network import hy2
 from test_40_awg import awg
@@ -16,11 +16,13 @@ pytestmark = pytest.mark.test_build
 
 PROTOCOLS = ["hysteria2", "amneziawg", "vless"]
 SERVERS = ("198.51.100.1", "2001:db8:100::1")
-# Direct traffic that a block allows: DHCP, DHCPv6, ND, MLD and local networks; and the core's own to the server.
+# Direct traffic that a block allows: DHCP, DHCPv6, ND, MLD and local networks (unique local ones too, 8.7); and
+# the core's own to the server.
 ALLOWED = ("not host 198.51.100.1 and not host 2001:db8:100::1 and "
-           "not (udp port 67 or udp port 68 or udp port 546 or udp port 547) and not icmp6 and "
+           f"not (udp port 67 or udp port 68 or udp port 546 or udp port 547) and not {ND_MLD} and "
            "not net 10.0.0.0/8 and not net 172.16.0.0/12 and not net 192.168.0.0/16 and not net 169.254.0.0/16 "
-           "and not net 224.0.0.0/4 and not ip6 net fe80::/10 and not ip6 net ff00::/8 and not arp")
+           "and not net 224.0.0.0/4 and not ip6 net fe80::/10 and not ip6 net ff00::/8 and not ip6 net fc00::/7 "
+           "and not arp")
 
 
 def make(protocol, name, release=None, **fields):
@@ -32,6 +34,16 @@ def make(protocol, name, release=None, **fields):
         return hy2(name, data={k.replace("_", "-"): v for k, v in fields.items() if k != "dns"},
                    dns=fields["dns"], release=release)
     return (awg if protocol == "amneziawg" else vless)(name, release=release, **fields)
+
+
+DNS6 = "203.0.113.1, 2001:db8:113::1"
+
+
+def make6(protocol, name, **fields):
+    """A kill-switch profile with IPv6 through the tunnel (8.6): ipv6=yes, or AmneziaWG's IPv6 fields."""
+    six = {"address": "100.64.0.2/24, 2001:db8:64::2/128", "allowed_ips": "0.0.0.0/0, ::/0"} \
+        if protocol == "amneziawg" else {"ipv6": "yes"}
+    return make(protocol, name, dns=DNS6, **{**six, **fields})
 
 
 def connect(name, wait=40):
@@ -155,7 +167,8 @@ def test_ipv6_only_server_with_the_kill_switch(names):
     assert not failed
     assert captured(nd), "no unicast neighbour discovery to the gateway"
     # The core's own last datagrams to the server, until the guard has stopped it, are exempt by design.
-    cap = capture("ip6 and not icmp6 and not ip6 net fe80::/10 and not ip6 net ff00::/8 and not host 2001:db8:100::1")
+    cap = capture(f"ip6 and not {ND_MLD} and not ip6 net fe80::/10 and not ip6 net ff00::/8 and "
+                  "not host 2001:db8:100::1")
     time.sleep(1)
     sh(f"kill -9 {daemon_of(uuid)}")
     assert wait_for(lambda: not units(uuid), timeout=20) and kill_switch(uuid)
