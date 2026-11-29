@@ -31,6 +31,10 @@ typedef struct {
     void (*probe)(PnvSession *session, gboolean first, guint timeout_s, PnvProbeDone done);
     /* The tunnel's own routes (AmneziaWG allowed-ips); without this the tunnel carries everything. */
     const GArray *(*routes)(PnvSession *session);
+    /* IPv6 from the profile's own fields (AmneziaWG: the first IPv6 address, if allowed-ips has IPv6 entries), and
+     * its IPv6 routes; FALSE: no IPv6. Without this, IPv6 when the profile opts in (ipv6), with a ULA /64 from the
+     * pool and all IPv6 through the tunnel (8.6). */
+    gboolean (*tun_address6)(PnvSession *session, PnvCidr6 *address, const GArray **routes);
     /* Called once the run directory, the guard unit and the TUN exist: generates the config and calls
      * pnv_session_start_core(). An error fails the connection. */
     gboolean (*connect)(PnvSession *session, GError **error);
@@ -112,7 +116,8 @@ guint pnv_awg_detection_bound(guint rekey_after_time);
 void pnv_dns_probe(PnvSession *session, const char *target, guint timeout_s, PnvProbeDone done);
 
 /* Ip4Config (ip4plan.c): routes (PnvCidr4) never include 0.0.0.0/0; never_default asks NM not to route the
- * default through the tunnel; dns are IPv4 literals. */
+ * default through the tunnel; dns are IPv4 literals. dns6: the session's IPv6 DNS servers go into the Ip6Config,
+ * so the default servers are not needed (8.6). */
 typedef struct {
     gboolean default_route;
     gboolean never_default;
@@ -120,9 +125,24 @@ typedef struct {
     GPtrArray *dns;
 } PnvIp4Plan;
 
-PnvIp4Plan *pnv_ip4_plan(const GArray *routes, gboolean never_default_setting, const GPtrArray *dns);
+PnvIp4Plan *pnv_ip4_plan(const GArray *routes, gboolean never_default_setting, const GPtrArray *dns, gboolean dns6);
 void pnv_ip4_plan_free(PnvIp4Plan *plan);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvIp4Plan, pnv_ip4_plan_free)
+
+/* Ip6Config (8.6): routes (PnvCidr6) never include ::/0. The IPv6 never-default follows the IPv4 setting and is
+ * sent whenever the default does not go into the tunnel: plasma-nm has no IPv6 tab to set it. The DNS servers only
+ * with the default in the tunnel (design.md, "IPv6 inside the tunnel"); dns_dropped: some were left out. */
+typedef struct {
+    gboolean default_route;
+    gboolean never_default;
+    GArray *routes;
+    GPtrArray *dns;
+    gboolean dns_dropped;
+} PnvIp6Plan;
+
+PnvIp6Plan *pnv_ip6_plan(const GArray *routes, gboolean never_default_setting, const GPtrArray *dns);
+void pnv_ip6_plan_free(PnvIp6Plan *plan);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvIp6Plan, pnv_ip6_plan_free)
 
 /* systemd (units.c). Unit names: plasma-nm-vpn-{daemon,guard,core}-<uuid>.{scope,service}. */
 GDBusConnection *pnv_bus(void);
@@ -142,6 +162,9 @@ void pnv_tun_name(const char *uuid, char name[IFNAMSIZ]);
 gboolean pnv_tun_exists(const char *name);
 gboolean pnv_tun_create(const char *name, guint mtu, GError **error);
 void pnv_tun_delete(const char *name);
+/* sing-box's IPv6 rules for the TUN (`oif <name>`, 8.3) and their routes through it: a killed core leaves them,
+ * and the next start fails. */
+void pnv_tun_flush_rules(const char *name);
 int pnv_tun_carrier(const char *name);
 
 /* The run directory and --daemon-gone (rundir.c). */
@@ -171,6 +194,7 @@ gboolean pnv_session_start_core(PnvSession *session, const PnvCore *core, const 
 const char *pnv_session_tun(PnvSession *session);
 const char *pnv_session_server_ip(PnvSession *session);
 const char *pnv_session_tun_cidr(PnvSession *session);
+const char *pnv_session_tun6_cidr(PnvSession *session); /* NULL: no IPv6 in this session */
 const char *pnv_session_parent(PnvSession *session); /* the parent device's interface, NULL if none */
 guint pnv_session_mtu(PnvSession *session);
 

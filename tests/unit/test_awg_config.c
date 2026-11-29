@@ -31,7 +31,7 @@ static char *generate(const char *path)
     profile = pnv_profile_parse(PNV_SERVICE_AMNEZIAWG, data, secrets, allowed, &problem);
     if (!profile)
         g_error("%s: %s", path, pnv_problem_describe(&problem));
-    return pnv_awg_config(profile, ip ? ip : profile->server);
+    return pnv_awg_config(profile, ip ? ip : profile->server, TRUE);
 }
 
 static void test_golden(void)

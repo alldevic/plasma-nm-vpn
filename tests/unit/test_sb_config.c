@@ -46,6 +46,9 @@ static char *generate(const char *profile_path, GError **error)
     target.server_ip = ip ? ip : profile->server;
     if (profile->mtu)
         target.mtu = profile->mtu;
+    /* The daemon's ULA when the profile opts in and ipv6.method is auto (8.6). */
+    if (profile->ipv6)
+        target.tun_cidr6 = "fd12:3456:789a:1::1/64";
     return pnv_sb_hysteria2_config(template, profile, &target, error);
 }
 

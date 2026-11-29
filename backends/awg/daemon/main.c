@@ -30,8 +30,27 @@ static gboolean awg_tun_address(PnvSession *session, guint32 *address, guint *pr
     if (list->len > 1)
         pnv_warning(session, "address: using the first IPv4 address, skipping %u more", list->len - 1);
     if (pnv_session_profile(session)->amneziawg.skipped_ipv6)
-        pnv_warning(session, "skipping %u IPv6 entries in address and allowed-ips (IPv6 in the tunnel is phase 2)",
+        pnv_warning(session, "skipping %u IPv6 entries in address and allowed-ips: a schema 1 profile carries IPv4 "
+                             "only, importing it again keeps them",
                     pnv_session_profile(session)->amneziawg.skipped_ipv6);
+    return TRUE;
+}
+
+/* An IPv6 address alone or IPv6 allowed-ips alone carry nothing (design.md, "IPv6 inside the tunnel"). */
+static gboolean awg_tun_address6(PnvSession *session, PnvCidr6 *address, const GArray **routes)
+{
+    const PnvAmneziawg *a = &pnv_session_profile(session)->amneziawg;
+
+    if (!a->address6 || !a->allowed_ips6) {
+        if (a->address6 || a->allowed_ips6)
+            pnv_message(session, "no IPv6 through the tunnel: %s has no IPv6 entry",
+                        a->address6 ? "allowed-ips" : "address");
+        return FALSE;
+    }
+    *address = g_array_index(a->address6, PnvCidr6, 0);
+    *routes = a->allowed_ips6;
+    if (a->address6->len > 1)
+        pnv_warning(session, "address: using the first IPv6 address, skipping %u more", a->address6->len - 1);
     return TRUE;
 }
 
@@ -158,7 +177,8 @@ static void awg_probe(PnvSession *session, gboolean first, guint timeout_s, PnvP
 static gboolean setconf(PnvSession *session, GError **error)
 {
     const PnvProfile *profile = pnv_session_profile(session);
-    g_autofree char *config = pnv_awg_config(profile, pnv_session_server_ip(session));
+    g_autofree char *config = pnv_awg_config(profile, pnv_session_server_ip(session),
+                                             pnv_session_tun6_cidr(session) != NULL);
     g_autoptr(GSubprocess) awg = NULL;
     g_autofree char *err = NULL;
     gboolean ok;
@@ -212,6 +232,7 @@ static const PnvProtocol amneziawg = {
     .default_mtu = 1420,
     .tun_address = awg_tun_address,
     .routes = awg_routes,
+    .tun_address6 = awg_tun_address6,
     .probe = awg_probe,
     .connect = awg_connect,
 };

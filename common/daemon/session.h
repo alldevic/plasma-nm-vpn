@@ -3,6 +3,8 @@
 #ifndef PNV_SESSION_H
 #define PNV_SESSION_H
 
+#include <arpa/inet.h>
+
 #include "pnv-daemon.h"
 
 struct PnvSession {
@@ -21,6 +23,10 @@ struct PnvSession {
     guint32 tun_address;
     guint tun_prefix;
     char tun_cidr[24];
+    gboolean has_ip6;      /* HAS_IP6 and an Ip6Config (8.6) */
+    PnvCidr6 tun6;         /* the TUN's IPv6 address and the prefix NM gets */
+    const GArray *routes6; /* the tunnel's IPv6 routes (PnvCidr6); NULL: all IPv6 */
+    char tun6_cidr[INET6_ADDRSTRLEN + 4];
     char *parent;
     NMClient *client;
     NMActiveConnection *ac;

@@ -148,6 +148,8 @@ def no_traces(uuid, server_ips=("198.51.100.1", "2001:db8:100::1"), timeout=20):
         routes = sh("ip route; ip -6 route")
         if " dev pnv-" in routes:
             problems.append("route via pnv-*")
+        if "oif pnv-" in sh("ip -6 rule"):
+            problems.append("IPv6 rule for pnv-*")
         for ip in server_ips:
             if any(l.startswith(f"{ip} ") for l in routes.splitlines()):
                 problems.append(f"host route to {ip}")

@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: MIT */
+#include <arpa/inet.h>
+
 #include "config.h"
 
 static void cidrs(GString *out, const GArray *list)
@@ -10,7 +12,18 @@ static void cidrs(GString *out, const GArray *list)
     }
 }
 
-char *pnv_awg_config(const PnvProfile *profile, const char *server_ip)
+/* after: entries are already on the line. */
+static void cidrs6(GString *out, const GArray *list, gboolean after)
+{
+    for (guint i = 0; list && i < list->len; i++) {
+        const PnvCidr6 *c = &g_array_index(list, PnvCidr6, i);
+        char text[INET6_ADDRSTRLEN];
+        g_string_append_printf(out, "%s%s/%u", i || after ? ", " : "", inet_ntop(AF_INET6, c->address, text, sizeof text),
+                               c->prefix);
+    }
+}
+
+char *pnv_awg_config(const PnvProfile *profile, const char *server_ip, gboolean ipv6)
 {
     const PnvAmneziawg *a = &profile->amneziawg;
     GString *out = g_string_new("[Interface]\n");
@@ -29,6 +42,8 @@ char *pnv_awg_config(const PnvProfile *profile, const char *server_ip)
                            a->port);
     g_string_append(out, "AllowedIPs = ");
     cidrs(out, a->allowed_ips);
+    if (ipv6)
+        cidrs6(out, a->allowed_ips6, a->allowed_ips->len > 0);
     g_string_append_c(out, '\n');
     if (a->keepalive)
         g_string_append_printf(out, "PersistentKeepalive = %u\n", a->keepalive);

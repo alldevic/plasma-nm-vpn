@@ -186,6 +186,11 @@ static gboolean exempt_chain(const char *name)
     return FALSE;
 }
 
+static JsonObject *member(JsonObject *o, const char *name)
+{
+    return json_object_has_member(o, name) ? json_object_get_object_member(o, name) : NULL;
+}
+
 /* The chains of our table that reject but lack this release's exemption: those of another release's blocks and of
  * its sessions still running through an upgrade (their guard chains are never reloaded). */
 static GStrv unexempted_chains(GError **error)
@@ -209,12 +214,13 @@ static GStrv unexempted_chains(GError **error)
         JsonObject *item = json_array_get_object_element(items, i), *o;
         const char *name;
 
-        if ((o = json_object_get_object_member(item, "chain")) && (name = json_object_get_string_member(o, "name")) &&
+        /* Each item holds one of table, chain, rule…: the getters warn about a missing member. */
+        if ((o = member(item, "chain")) && (name = json_object_get_string_member_with_default(o, "name", NULL)) &&
             exempt_chain(name) && !g_hash_table_contains(chains, name))
             g_hash_table_insert(chains, (gpointer)name, GINT_TO_POINTER(FALSE));
-        if ((o = json_object_get_object_member(item, "rule")) && json_object_has_member(o, "comment") &&
-            g_strcmp0(json_object_get_string_member(o, "comment"), CORES_MARK) == 0 &&
-            (name = json_object_get_string_member(o, "chain")) && exempt_chain(name))
+        if ((o = member(item, "rule")) &&
+            g_strcmp0(json_object_get_string_member_with_default(o, "comment", NULL), CORES_MARK) == 0 &&
+            (name = json_object_get_string_member_with_default(o, "chain", NULL)) && exempt_chain(name))
             g_hash_table_insert(chains, (gpointer)name, GINT_TO_POINTER(TRUE));
     }
     GHashTableIter it;

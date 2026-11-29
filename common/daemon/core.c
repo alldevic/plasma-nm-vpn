@@ -38,6 +38,11 @@ const char *pnv_session_tun_cidr(PnvSession *s)
     return s->tun_cidr;
 }
 
+const char *pnv_session_tun6_cidr(PnvSession *s)
+{
+    return s->has_ip6 ? s->tun6_cidr : NULL;
+}
+
 const char *pnv_session_parent(PnvSession *s)
 {
     return s->parent;
@@ -63,6 +68,7 @@ static void remove_run_dir(PnvSession *s)
 static void delete_tun(PnvSession *s)
 {
     pnv_tun_delete(s->tun);
+    pnv_tun_flush_rules(s->tun);
 }
 
 static void remove_guard(PnvSession *s)
@@ -96,12 +102,24 @@ static void decide_kill_switch(PnvSession *s)
     pnv_message(s, "kill switch removed (%s)", succeeded ? "explicit disconnect" : "the session never succeeded");
 }
 
-static PnvIp4Plan *ip4_plan(PnvSession *s)
+/* plasma-nm has no IPv6 tab for our VPNs: the IPv4 never-default stands for both families. */
+static gboolean never_default_setting(PnvSession *s)
 {
     NMSettingIPConfig *s_ip4 = nm_connection_get_setting_ip4_config(s->connection);
+    return s_ip4 && nm_setting_ip_config_get_never_default(s_ip4);
+}
 
-    return pnv_ip4_plan(s->protocol->routes ? s->protocol->routes(s) : NULL,
-                        s_ip4 && nm_setting_ip_config_get_never_default(s_ip4), s->profile->dns);
+static PnvIp6Plan *ip6_plan(PnvSession *s)
+{
+    return pnv_ip6_plan(s->routes6, never_default_setting(s), s->profile->dns6);
+}
+
+static PnvIp4Plan *ip4_plan(PnvSession *s)
+{
+    g_autoptr(PnvIp6Plan) plan6 = s->has_ip6 ? ip6_plan(s) : NULL;
+
+    return pnv_ip4_plan(s->protocol->routes ? s->protocol->routes(s) : NULL, never_default_setting(s),
+                        s->profile->dns, plan6 && plan6->dns->len);
 }
 
 /* A default-route tunnel: the guard (2.6) and the kill switch depend on it. NM routes the default via the VPN
@@ -795,6 +813,44 @@ static gboolean reserve_subnet(PnvSession *s, GError **error)
     return TRUE;
 }
 
+/* IPv6 through the tunnel when the profile carries it and NM would take the Ip6Config (design.md, "IPv6 inside
+ * the tunnel"). */
+static gboolean reserve_subnet6(PnvSession *s, GError **error)
+{
+    NMSettingIPConfig *s_ip6 = nm_connection_get_setting_ip6_config(s->connection);
+    const char *method = s_ip6 ? nm_setting_ip_config_get_method(s_ip6) : NULL;
+    gboolean carries = s->protocol->tun_address6 ? s->protocol->tun_address6(s, &s->tun6, &s->routes6)
+                                                 : s->profile->ipv6;
+    g_autoptr(PnvIp6Plan) plan = NULL;
+    char text[INET6_ADDRSTRLEN];
+
+    if (!carries) {
+        if (s->profile->dns6)
+            pnv_message(s, "no IPv6 through the tunnel: the IPv6 DNS servers are not used");
+        return TRUE;
+    }
+    if (method && !g_str_equal(method, NM_SETTING_IP6_CONFIG_METHOD_AUTO)) {
+        pnv_message(s, "ipv6.method is %s, so NM would ignore an Ip6Config: no IPv6 through the tunnel", method);
+        return TRUE;
+    }
+    if (!s->protocol->tun_address6) {
+        if (!pnv_pool6_reserve(s->uuid, s->run_dir, &s->tun6, error))
+            return FALSE;
+        /* The first host goes to NM and the core; sing-box takes the next one for its NAT (8.3). */
+        s->tun6.address[15] = 1;
+        s->routes6 = NULL;
+    }
+    s->has_ip6 = TRUE;
+    g_snprintf(s->tun6_cidr, sizeof s->tun6_cidr, "%s/%u", inet_ntop(AF_INET6, s->tun6.address, text, sizeof text),
+               s->tun6.prefix);
+    pnv_message(s, "TUN IPv6 address %s", s->tun6_cidr);
+    plan = ip6_plan(s);
+    if (plan->dns_dropped)
+        pnv_message(s, "never-default: the IPv6 DNS servers are not passed, NM would make them the system's DNS "
+                       "outside the tunnel");
+    return TRUE;
+}
+
 gboolean pnv_session_prepare(PnvSession *s, GError **error)
 {
     s->run_dir = pnv_run_dir(s->uuid);
@@ -814,7 +870,7 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
 #ifdef PNV_TEST_HOOKS
     test_chain_add(s);
 #endif
-    if (!resolve(s, error) || !reserve_subnet(s, error))
+    if (!resolve(s, error) || !reserve_subnet(s, error) || !reserve_subnet6(s, error))
         return FALSE;
     find_parent(s);
     /* Removed after the TUN on disconnect, so they are registered first; installed after it, before the core. */
@@ -902,6 +958,7 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
     /* A block or a session of another release would otherwise reject this core (design.md, "Packages"). */
     if (!pnv_nft_exempt_cores(error))
         return FALSE;
+    pnv_tun_flush_rules(s->tun);
     if (config && !g_file_set_contents_full(config_path, config, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, error))
         return FALSE;
     g_ptr_array_add(argv, binary);
@@ -962,6 +1019,39 @@ static GVariant *ip4(const char *text)
     return g_variant_new_uint32(a.s_addr);
 }
 
+static GVariant *ip6(const guint8 *address)
+{
+    return g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, address, 16, 1);
+}
+
+/* Stepping aside sends never-default here too, as in the Ip4Config (8.4). */
+static void send_ip6_config(PnvSession *s)
+{
+    static const guint8 any[16];
+    g_autoptr(PnvIp6Plan) plan = ip6_plan(s);
+    GVariantBuilder b, servers, routes;
+
+    g_variant_builder_init(&servers, G_VARIANT_TYPE("aay"));
+    for (guint i = 0; i < plan->dns->len; i++) {
+        struct in6_addr a;
+        inet_pton(AF_INET6, plan->dns->pdata[i], &a);
+        g_variant_builder_add_value(&servers, ip6(a.s6_addr));
+    }
+    g_variant_builder_init(&routes, G_VARIANT_TYPE("a(ayuayu)"));
+    for (guint i = 0; i < plan->routes->len; i++) {
+        const PnvCidr6 *c = &g_array_index(plan->routes, PnvCidr6, i);
+        g_variant_builder_add(&routes, "(@ayu@ayu)", ip6(c->address), (guint32)c->prefix, ip6(any), 0u);
+    }
+    g_variant_builder_init(&b, G_VARIANT_TYPE_VARDICT);
+    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_ADDRESS, ip6(s->tun6.address));
+    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_PREFIX, g_variant_new_uint32(s->tun6.prefix));
+    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_DNS, g_variant_builder_end(&servers));
+    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_ROUTES, g_variant_builder_end(&routes));
+    if (plan->never_default || s->reparenting)
+        g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_NEVER_DEFAULT, g_variant_new_boolean(TRUE));
+    nm_vpn_service_plugin_set_ip6_config(s->plugin, g_variant_builder_end(&b));
+}
+
 /* Sent once the core has attached (and, from 2.6, the chains are in place). NM sets the address, routes and DNS
  * itself; the route to the gateway goes via the parent device. */
 void pnv_session_send_config(PnvSession *s)
@@ -978,7 +1068,7 @@ void pnv_session_send_config(PnvSession *s)
     else
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_EXT_GATEWAY, ip4(s->server_ip));
     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_HAS_IP4, g_variant_new_boolean(TRUE));
-    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_HAS_IP6, g_variant_new_boolean(FALSE));
+    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_HAS_IP6, g_variant_new_boolean(s->has_ip6));
     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CAN_PERSIST, g_variant_new_boolean(TRUE));
     if (s->profile->mtu)
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));
@@ -1015,5 +1105,7 @@ void pnv_session_send_config(PnvSession *s)
     if (plan->never_default || s->reparenting)
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP4_CONFIG_NEVER_DEFAULT, g_variant_new_boolean(TRUE));
     nm_vpn_service_plugin_set_ip4_config(s->plugin, g_variant_builder_end(&b));
-    pnv_message(s, "Config and Ip4Config sent");
+    if (s->has_ip6)
+        send_ip6_config(s);
+    pnv_message(s, s->has_ip6 ? "Config, Ip4Config and Ip6Config sent" : "Config and Ip4Config sent");
 }

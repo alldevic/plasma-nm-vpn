@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 /* The persistent TUN pnv-<8 characters of the UUID>: owned by the daemon, attached to by the core (0.4). */
 #include <fcntl.h>
+#include <linux/fib_rules.h>
 #include <linux/if_tun.h>
 #include <linux/rtnetlink.h>
+#include <string.h>
 #include <pwd.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -92,4 +94,100 @@ int pnv_tun_carrier(const char *name)
     }
     close(fd);
     return carrier;
+}
+
+/* Every reply to a dump request, as GBytes of whole messages. */
+static GPtrArray *dump(int fd, int type, int family, gsize header)
+{
+    struct {
+        struct nlmsghdr nh;
+        struct rtmsg rt; /* struct fib_rule_hdr has the same size and the family first */
+    } req = {
+        .nh = {.nlmsg_len = NLMSG_LENGTH(header), .nlmsg_type = type, .nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP},
+        .rt = {.rtm_family = family},
+    };
+    GPtrArray *out = g_ptr_array_new_with_free_func((GDestroyNotify)g_bytes_unref);
+    char buf[32768];
+    gboolean done = FALSE;
+
+    if (send(fd, &req, req.nh.nlmsg_len, 0) < 0)
+        return out;
+    while (!done) {
+        ssize_t n = recv(fd, buf, sizeof buf, 0);
+        if (n <= 0)
+            break;
+        for (struct nlmsghdr *nh = (struct nlmsghdr *)buf; NLMSG_OK(nh, (size_t)n); nh = NLMSG_NEXT(nh, n)) {
+            if (nh->nlmsg_type == NLMSG_DONE || nh->nlmsg_type == NLMSG_ERROR) {
+                done = TRUE;
+                break;
+            }
+            g_ptr_array_add(out, g_bytes_new(nh, nh->nlmsg_len));
+        }
+    }
+    return out;
+}
+
+/* Sends a dumped message back as a delete and waits for the acknowledgement. */
+static void delete(int fd, GBytes *message, int type)
+{
+    g_autofree struct nlmsghdr *nh = g_memdup2(g_bytes_get_data(message, NULL), g_bytes_get_size(message));
+    char ack[1024];
+
+    nh->nlmsg_type = type;
+    nh->nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK;
+    if (send(fd, nh, nh->nlmsg_len, 0) > 0)
+        recv(fd, ack, sizeof ack, 0);
+}
+
+void pnv_tun_flush_rules(const char *name)
+{
+    int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
+    guint ifindex = if_nametoindex(name);
+    g_autoptr(GPtrArray) rules = NULL, routes = NULL;
+    g_autoptr(GArray) tables = g_array_new(FALSE, FALSE, sizeof(guint32));
+
+    if (fd < 0)
+        return;
+    rules = dump(fd, RTM_GETRULE, AF_INET6, sizeof(struct fib_rule_hdr));
+    for (guint i = 0; i < rules->len; i++) {
+        const struct nlmsghdr *nh = g_bytes_get_data(rules->pdata[i], NULL);
+        const struct fib_rule_hdr *frh = NLMSG_DATA(nh);
+        int len = nh->nlmsg_len - NLMSG_LENGTH(sizeof *frh);
+        guint32 table = frh->table;
+        gboolean ours = FALSE;
+
+        for (const struct rtattr *a = (const struct rtattr *)((const char *)frh + NLMSG_ALIGN(sizeof *frh));
+             RTA_OK(a, len); a = RTA_NEXT(a, len)) {
+            if (a->rta_type == FRA_OIFNAME)
+                ours = strncmp(RTA_DATA(a), name, RTA_PAYLOAD(a)) == 0;
+            else if (a->rta_type == FRA_TABLE)
+                table = *(const guint32 *)RTA_DATA(a);
+        }
+        if (!ours)
+            continue;
+        delete(fd, rules->pdata[i], RTM_DELRULE);
+        g_array_append_val(tables, table);
+    }
+    /* The routes in those tables go with the TUN; while it stays (a core restart), only those through it. */
+    if (ifindex && tables->len)
+        routes = dump(fd, RTM_GETROUTE, AF_INET6, sizeof(struct rtmsg));
+    for (guint i = 0; routes && i < routes->len; i++) {
+        const struct nlmsghdr *nh = g_bytes_get_data(routes->pdata[i], NULL);
+        const struct rtmsg *rt = NLMSG_DATA(nh);
+        int len = RTM_PAYLOAD(nh);
+        guint32 table = rt->rtm_table, oif = 0;
+        gboolean listed = FALSE;
+
+        for (const struct rtattr *a = RTM_RTA(rt); RTA_OK(a, len); a = RTA_NEXT(a, len)) {
+            if (a->rta_type == RTA_TABLE)
+                table = *(const guint32 *)RTA_DATA(a);
+            else if (a->rta_type == RTA_OIF)
+                oif = *(const guint32 *)RTA_DATA(a);
+        }
+        for (guint j = 0; j < tables->len && !listed; j++)
+            listed = g_array_index(tables, guint32, j) == table;
+        if (listed && oif == ifindex && table != RT_TABLE_MAIN && table != RT_TABLE_LOCAL)
+            delete(fd, routes->pdata[i], RTM_DELROUTE);
+    }
+    close(fd);
 }

@@ -25,6 +25,7 @@ static gboolean hysteria2_connect(PnvSession *session, GError **error)
         .mtu = pnv_session_mtu(session),
         .server_ip = pnv_session_server_ip(session),
         .parent = pnv_session_parent(session),
+        .tun_cidr6 = pnv_session_tun6_cidr(session),
     };
     g_autofree char *config = template ? pnv_sb_hysteria2_config(template, pnv_session_profile(session), &target, error)
                                        : NULL;

@@ -13,13 +13,15 @@ pytestmark = pytest.mark.test_build
 
 SERVICE = "org.freedesktop.NetworkManager.pnv.amneziawg"
 CLIENT = os.path.join(os.path.dirname(__file__), "..", "stand", "secrets", "client", "awg-4.conf")
+# The server's peer for the IPv6 endpoint: 100.64.0.3 and 2001:db8:64::3 in the tunnel.
+CLIENT6 = os.path.join(os.path.dirname(__file__), "..", "stand", "secrets", "client", "awg-6.conf")
 AWG = "/usr/lib/plasma-nm-vpn/bin/awg"
 PARAMS = ("Jc", "Jmin", "Jmax", "S1", "S2", "S3", "S4", "H1", "H2", "H3", "H4", "I1", "ContentPaddingAddition")
 
 
-def awg(name, release=None, **override):
+def awg(name, release=None, client=CLIENT, **override):
     """A test profile from the bench's client config; keyword arguments replace vpn.data fields."""
-    kv = dict(re.findall(r"^(\w+)\s*=\s*(.+?)\s*$", open(CLIENT).read(), re.M))
+    kv = dict(re.findall(r"^(\w+)\s*=\s*(.+?)\s*$", open(client).read(), re.M))
     host, port = kv["Endpoint"].rsplit(":", 1)
     data = {"server": host, "port": port, "address": "100.64.0.2/24", "peer-public-key": kv["PublicKey"],
             "allowed-ips": kv["AllowedIPs"], "keepalive": kv["PersistentKeepalive"], "dns": "203.0.113.1"}

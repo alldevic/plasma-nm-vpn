@@ -86,6 +86,8 @@ char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, con
     set_string(tun, "interface_name", target->tun);
     address = json_array_new();
     json_array_add_string_element(address, target->tun_cidr);
+    if (target->tun_cidr6)
+        json_array_add_string_element(address, target->tun_cidr6);
     json_object_set_array_member(tun, "address", address);
     json_object_set_int_member(tun, "mtu", target->mtu);
 
