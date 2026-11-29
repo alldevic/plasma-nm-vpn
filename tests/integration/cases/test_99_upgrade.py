@@ -8,7 +8,8 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import core_pid, cursor, fetch, journal, no_traces, ok, run_dir_exists, tun_exists, units, wait_for
+from helpers import (core_pid, cursor, fetch, isolated, journal, no_traces, ok, run_dir_exists, tun_exists, units,
+                     wait_for)
 from test_60_killswitch import (PROTOCOLS, SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
                                 succeeded)
 from test_70_blocks import dead_server, gave_up  # noqa: F401
@@ -135,11 +136,13 @@ def test_block_of_the_old_release_is_taken_over(names, release):
     assert connect("pnv-u-block").returncode == 0 and succeeded(since, uuid)
     assert wait_for(lambda: not entry(uuid), timeout=10) and working()
     assert MARK in sh(f"nft list chain inet plasma_nm_vpn ks-out-{uuid}")
+    assert isolated(uuid, core_pid(uuid))
 
 
 def test_old_and_new_sessions_side_by_side(names, release):
-    """Both with the kill switch; a core crash of the old one then. Cores of both run as plasma-nm-vpn until
-    isolation (8.11), which repeats this case with cores of different users."""
+    """Both with the kill switch; a core crash of the old one then. The old daemon restarts its core as the shared
+    user plasma-nm-vpn, the new session's core is isolated (8.10): each release's chains let the other's core
+    through, and the old xray starts through the new TUN helper."""
     names += ["pnv-u-old", "pnv-u-new"]
     old, daemon = connected_old("pnv-u-old", server="198.51.100.1")
     release()
@@ -152,6 +155,8 @@ def test_old_and_new_sessions_side_by_side(names, release):
     assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
     assert daemon_of(old) == daemon and working()
     assert sh("nmcli -g GENERAL.STATE connection show pnv-u-new").strip() == "activated"
+    assert sh(f"stat -c %U /proc/{core_pid(old)}").strip() == "plasma-nm-vpn"
+    assert isolated(new, core_pid(new))
 
 
 def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
@@ -182,5 +187,7 @@ def test_nothing_of_the_old_release_after_reconnecting(names, release):
     assert connect("pnv-u-again").returncode == 0 and succeeded(since, uuid)
     started = journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
     assert f"{version()} on " in started, started
+    assert isolated(uuid, core_pid(uuid))
+    assert sh(f"ip -d link show pnv-{uuid[:8]}").count(" user ") == 0, "the TUN of the old scheme has an owner"
     time.sleep(1)
     assert working()
