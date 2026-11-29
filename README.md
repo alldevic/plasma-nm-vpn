@@ -67,6 +67,11 @@ until the form is valid.
 - “This password is not required”, for optional secrets (the Hysteria2 obfuscation password, the AmneziaWG preshared
   and header protection keys).
 
+On Debian forky and sid (plasma-nm 6.7.4), the applet may ask for a password that is already stored, for example
+right after you save a new profile. This is a plasma-nm bug, fixed upstream in 6.7.5
+([#6](https://github.com/alldevic/plasma-nm-vpn/issues/6)). Log out and back in, or run
+`systemctl --user restart plasma-kded6`; the stored password is not lost.
+
 **DNS:** set the DNS servers of your VPN provider in **Protection**. If the field is empty and all traffic goes
 through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used.
 
