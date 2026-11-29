@@ -1,0 +1,157 @@
+diff --git a/backends/xray/daemon/main.c b/backends/xray/daemon/main.c
+index c360e9d..db898c8 100644
+--- a/backends/xray/daemon/main.c
++++ b/backends/xray/daemon/main.c
+@@ -13,7 +13,7 @@ static gboolean vless_connect(PnvSession *session, GError **error)
+ {
+     const char *args[] = {pnv_session_tun(session), "XRAY_TUN_FD", PNV_CORE_DIR "/xray", "run", "-c",
+                           "${CREDENTIALS_DIRECTORY}/config.json", NULL};
+-    const PnvCore xray = {.binary = TUN_FD, .args = args, .capabilities = 0};
++    const PnvCore xray = {.binary = TUN_FD, .args = args, .capabilities = 1ULL << 12 /* proto 8.9: CAP_NET_ADMIN */};
+     g_autoptr(JsonNode) template = pnv_data_json(DATA_DIR "/vless.json", error);
+     PnvXrayTarget target = {
+         .tun = pnv_session_tun(session),
+diff --git a/common/daemon/core.c b/common/daemon/core.c
+index 897f23c..e9b7e55 100644
+--- a/common/daemon/core.c
++++ b/common/daemon/core.c
+@@ -975,7 +975,18 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
+         pnv_prop(&p, "LoadCredential", g_variant_builder_end(&credentials));
+     else
+         g_variant_builder_clear(&credentials);
+-    pnv_prop(&p, "User", g_variant_new_string(PNV_CORE_USER));
++    /* Prototype 8.9: a dynamic user per profile; systemd puts the unit's cgroup into the exemption set. */
++    {
++        g_autofree char *user = g_strdup_printf("pnv-%.8s", s->uuid);
++        GVariantBuilder set;
++        g_variant_builder_init(&set, G_VARIANT_TYPE("a(iiss)"));
++        g_variant_builder_add(&set, "(iiss)", 3 /* cgroup */, 1 /* NFPROTO_INET */, "plasma_nm_vpn", "cores");
++        pnv_prop(&p, "DynamicUser", g_variant_new_boolean(TRUE));
++        pnv_prop(&p, "User", g_variant_new_string(user));
++        pnv_prop(&p, "NFTSet", g_variant_builder_end(&set));
++        if (core->read_write_paths)
++            pnv_prop(&p, "SupplementaryGroups", strv(PNV_CORE_USER, NULL));
++    }
+     pnv_prop(&p, "AmbientCapabilities", g_variant_new_uint64(core->capabilities));
+     pnv_prop(&p, "CapabilityBoundingSet", g_variant_new_uint64(core->capabilities));
+     pnv_prop(&p, "NoNewPrivileges", g_variant_new_boolean(TRUE));
+@@ -992,6 +1003,14 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
+     pnv_session_add_cleanup(s, "core unit", pnv_session_stop_core);
+     if (!pnv_unit_start(s->core, &p, error))
+         return FALSE;
++    /* Prototype 8.9: the set may have come after the unit (a flushed table); add is idempotent. */
++    {
++        g_autofree char *script = g_strdup_printf("add element inet plasma_nm_vpn cores { \"system.slice/%s\" }\n",
++                                                  s->core);
++        g_autoptr(GError) e = NULL;
++        if (!pnv_nft_run(script, &e))
++            pnv_warning(s, "proto: cannot add %s to the cores set: %s", s->core, e->message);
++    }
+     watch_core(s);
+ 
+     for (guint t = 0; t < READY_WAIT_MS; t += 100) {
+diff --git a/common/daemon/nft.c b/common/daemon/nft.c
+index 2e3f4dd..1dbd140 100644
+--- a/common/daemon/nft.c
++++ b/common/daemon/nft.c
+@@ -174,8 +174,8 @@ GStrv pnv_killswitch_list(void)
+  * The comment marks it, so a chain without it is known to come from another release. A later release with a
+  * different exemption gives it a new mark and adds it; it never removes or rewrites this one (design.md,
+  * "Packages", item "Removal and upgrades"). */
+-#define CORES_MARK "pnv-cores-1"
+-const char pnv_cores_rule[] = "meta skuid \"" PNV_CORE_USER "\" return comment \"" CORES_MARK "\"";
++#define CORES_MARK "pnv-cores-2"
++const char pnv_cores_rule[] = "socket cgroupv2 level 2 @cores return comment \"" CORES_MARK "\"";
+ 
+ static const char *const exempt_prefixes[] = {"guard-out-", "ks-out-", "tb-out-", NULL};
+ 
+@@ -237,6 +237,9 @@ gboolean pnv_nft_exempt_cores(GError **error)
+ {
+     g_autoptr(GError) last = NULL;
+ 
++    /* Prototype 8.9: the set the cores' units fill, before any of them starts. */
++    if (!pnv_nft_run("add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores { type cgroupsv2; }\n", error))
++        return FALSE;
+     /* One transaction; an old daemon replacing a chain in between makes it fail, so it is retried. */
+     for (int attempt = 0; attempt < 3; attempt++) {
+         g_auto(GStrv) chains = unexempted_chains(error);
+diff --git a/common/daemon/tun.c b/common/daemon/tun.c
+index e44eff4..845b3d1 100644
+--- a/common/daemon/tun.c
++++ b/common/daemon/tun.c
+@@ -35,8 +35,9 @@ gboolean pnv_tun_create(const char *name, guint mtu, GError **error)
+     }
+     fd = open("/dev/net/tun", O_RDWR | O_CLOEXEC);
+     g_strlcpy(ifr.ifr_name, name, IFNAMSIZ);
+-    ok = fd >= 0 && ioctl(fd, TUNSETIFF, &ifr) == 0 && ioctl(fd, TUNSETOWNER, pw->pw_uid) == 0 &&
+-         ioctl(fd, TUNSETPERSIST, 1) == 0;
++    /* Prototype 8.9: no owner, so only CAP_NET_ADMIN holders attach. */
++    (void)pw;
++    ok = fd >= 0 && ioctl(fd, TUNSETIFF, &ifr) == 0 && ioctl(fd, TUNSETPERSIST, 1) == 0;
+     if (ok && mtu) {
+         s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+         ifr.ifr_mtu = mtu;
+diff --git a/common/data/guard.nft b/common/data/guard.nft
+index 49b92e0..91c3a15 100644
+--- a/common/data/guard.nft
++++ b/common/data/guard.nft
+@@ -7,6 +7,8 @@ add chain inet plasma_nm_vpn guard-out-@UUID@ { type filter hook output priority
+ add chain inet plasma_nm_vpn guard-fwd-@UUID@ { type filter hook forward priority filter; policy accept; }
+ 
+ # The core itself talks to the server over the parent device, IPv6 and all.
++add set inet plasma_nm_vpn cores { type cgroupsv2; }
++add rule inet plasma_nm_vpn guard-out-@UUID@ socket cgroupv2 level 2 @cores return comment "pnv-cores-2"
+ add rule inet plasma_nm_vpn guard-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
+ add rule inet plasma_nm_vpn guard-out-@UUID@ oifname "lo" return
+ 
+diff --git a/common/data/killswitch.nft b/common/data/killswitch.nft
+index 17be492..94436ec 100644
+--- a/common/data/killswitch.nft
++++ b/common/data/killswitch.nft
+@@ -7,6 +7,8 @@ destroy chain inet plasma_nm_vpn ks-fwd-@UUID@
+ add chain inet plasma_nm_vpn ks-out-@UUID@ { type filter hook output priority filter; policy accept; }
+ add chain inet plasma_nm_vpn ks-fwd-@UUID@ { type filter hook forward priority filter; policy accept; }
+ 
++add set inet plasma_nm_vpn cores { type cgroupsv2; }
++add rule inet plasma_nm_vpn ks-out-@UUID@ socket cgroupv2 level 2 @cores return comment "pnv-cores-2"
+ add rule inet plasma_nm_vpn ks-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
+ add rule inet plasma_nm_vpn ks-out-@UUID@ oifname "lo" return
+ add rule inet plasma_nm_vpn ks-out-@UUID@ oifname "pnv-*" return
+diff --git a/common/tun-fd/main.c b/common/tun-fd/main.c
+index 655b916..a007176 100644
+--- a/common/tun-fd/main.c
++++ b/common/tun-fd/main.c
+@@ -9,7 +9,10 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <linux/capability.h>
+ #include <sys/ioctl.h>
++#include <sys/prctl.h>
++#include <sys/syscall.h>
+ #include <unistd.h>
+ 
+ int main(int argc, char **argv)
+@@ -33,6 +36,15 @@ int main(int argc, char **argv)
+     }
+     if (setenv(argv[2], "3", 1) != 0)
+         return 1;
++    /* Prototype 8.9: attached; nothing of CAP_NET_ADMIN goes on to the core. */
++    {
++        struct __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
++        struct __user_cap_data_struct d[2] = {{0}};
++        if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0) != 0 || syscall(SYS_capset, &h, d) != 0) {
++            fprintf(stderr, "cannot drop the capabilities: %s\n", strerror(errno));
++            return 1;
++        }
++    }
+     execv(argv[3], argv + 3);
+     fprintf(stderr, "cannot run %s: %s\n", argv[3], strerror(errno));
+     return 1;
+diff --git a/debian/plasma-nm-vpn-amneziawg.tmpfiles b/debian/plasma-nm-vpn-amneziawg.tmpfiles
+index 4b6842a..155e15f 100644
+--- a/debian/plasma-nm-vpn-amneziawg.tmpfiles
++++ b/debian/plasma-nm-vpn-amneziawg.tmpfiles
+@@ -1 +1 @@
+-d /run/amneziawg 0750 plasma-nm-vpn plasma-nm-vpn -
++d /run/amneziawg 1770 root plasma-nm-vpn -

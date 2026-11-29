@@ -1,0 +1,18 @@
+#!/bin/bash
+# probe <uuid A> <uuid B> [tun]: run probe.py as core A (its mount namespace, user, groups and capabilities) against
+# core B, and against tun (default B's TUN; while B's core runs a single-queue TUN is busy anyway, so a detached
+# persistent TUN shows what the owner check allows). Run as root in the VM.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+a=plasma-nm-vpn-core-$1.service b=plasma-nm-vpn-core-$2.service
+pa=$(systemctl show -p MainPID --value "$a") pb=$(systemctl show -p MainPID --value "$b")
+tun=${3:-pnv-${2:0:8}}
+uid=$(stat -c %u /proc/$pa) gid=$(stat -c %g /proc/$pa)
+groups=$(awk '/^Groups:/{$1=""; print}' /proc/$pa/status | xargs | tr ' ' ,)
+caps=$(awk '/^CapEff:/{print $2}' /proc/$pa/status)
+# The cores hold at most CAP_NET_ADMIN (bit 12).
+set=-all; (( (0x$caps >> 12) & 1 )) && set=-all,+net_admin
+cp "$here/probe.py" /run/pnv-probe.py
+if [ -n "$groups" ]; then g=(--groups "$groups"); else g=(--clear-groups); fi
+nsenter -t "$pa" -m -- setpriv --reuid "$uid" --regid "$gid" "${g[@]}" \
+  --inh-caps "$set" --ambient-caps "$set" --bounding-set "$set" python3 -I /run/pnv-probe.py "$pb" "$b" "$tun"

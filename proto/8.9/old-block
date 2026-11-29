@@ -1,0 +1,19 @@
+#!/bin/bash
+# old-block add|del: a kill switch block as 0.1.0 leaves it (tests/integration/data/0.1.0/killswitch.nft) for a
+# profile that is not connected, allow-lan=yes so that the VM keeps its SSH. Its chains exempt only skuid
+# plasma-nm-vpn. Run as root in the VM.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+U=0b1d0000-0000-4000-8000-000000000000
+if [ "$1" = del ]; then
+  nft destroy chain inet plasma_nm_vpn ks-out-$U 2>/dev/null; nft destroy chain inet plasma_nm_vpn ks-fwd-$U 2>/dev/null
+  exit 0
+fi
+lan() { printf 'add rule inet plasma_nm_vpn %s ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } return\nadd rule inet plasma_nm_vpn %s ip6 daddr fe80::/10 return\n' "$1" "$1"; }
+while IFS= read -r line; do
+  case $line in
+    @LAN@*) lan "${line#@LAN@}" | sed "s/@UUID@/$U/g" ;;
+    *) echo "${line//@UUID@/$U}" ;;
+  esac
+done < "$here/../../tests/integration/data/0.1.0/killswitch.nft" | nft -f -
+echo "0.1.0 block for $U: $(nft list chain inet plasma_nm_vpn ks-out-$U | grep -o 'comment "pnv-cores-[0-9]"' | paste -sd' ')"

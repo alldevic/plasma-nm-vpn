@@ -1,0 +1,33 @@
+#!/bin/bash
+# nftset-check cgroup|user: whether systemd fills an nft set through NFTSet= before the unit's first packet. A
+# throwaway table rejects UDP to 192.0.2.1:9 unless the socket is in the set; the unit sends one datagram at once.
+# Then: the set after the stop, after a recreated unit, and after a flush with daemon-reload. Run as root in the VM.
+set -uo pipefail
+kind=$1 T="inet p89" U=p89-set-check
+nft -f - <<NFT
+destroy table $T
+add table $T
+add set $T cgroups { type cgroupsv2; }
+add set $T users { type uid; }
+add chain $T out { type filter hook output priority filter; policy accept; }
+add rule $T out ip daddr 192.0.2.1 udp dport 9 socket cgroupv2 level 2 @cgroups counter accept
+add rule $T out ip daddr 192.0.2.1 udp dport 9 meta skuid @users counter accept
+add rule $T out ip daddr 192.0.2.1 udp dport 9 counter reject
+NFT
+case $kind in
+  cgroup) prop=NFTSet=cgroup:inet:p89:cgroups ;;
+  user) prop=NFTSet=user:inet:p89:users ;;
+esac
+run() {
+  systemd-run -q --unit $U -p DynamicUser=yes -p User=pnv-p89set -p "$prop" \
+    bash -c 'echo x > /dev/udp/192.0.2.1/9 && echo sent || echo refused; exec sleep 60' >/dev/null
+  sleep 1
+  echo "  unit: $(journalctl -u $U -n1 -o cat --no-pager | tail -1); counters: $(nft list chain $T out | grep -o 'packets [0-9]*' | paste -sd' ')"
+  echo "  set: $(nft list set $T ${kind}s | tr -d '\n' | grep -o 'elements = {[^}]*}' || echo empty)"
+}
+echo "== $kind: first start"; run
+systemctl stop $U; sleep 1; echo "  after stop: $(nft list set $T ${kind}s | tr -d '\n' | grep -o 'elements = {[^}]*}' || echo empty)"
+echo "== recreated"; run
+nft flush set $T ${kind}s; systemctl daemon-reload; sleep 1
+echo "  after flush + daemon-reload: $(nft list set $T ${kind}s | tr -d '\n' | grep -o 'elements = {[^}]*}' || echo empty)"
+systemctl stop $U; nft destroy table $T

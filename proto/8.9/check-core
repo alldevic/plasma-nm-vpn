@@ -1,0 +1,12 @@
+#!/bin/bash
+# check-core <name>: a kill switch profile (allow-lan=yes, which keeps the VM's SSH) up with the prototype: the core's
+# user, capabilities and cgroup in the set; traffic; the exemption rules that matched. Run as root in the VM.
+name=$1
+u=$(nmcli -g connection.uuid connection show "$name"); unit=plasma-nm-vpn-core-$u.service
+nmcli connection modify "$name" ipv4.never-default no
+nmcli --wait 40 connection up "$name" >/dev/null 2>&1 || echo "  up failed"
+pid=$(systemctl show -p MainPID --value "$unit")
+echo "  core: uid=$(stat -c %u /proc/$pid) groups=$(awk '/^Groups:/{$1="";print}' /proc/$pid/status | xargs) CapEff=$(awk '/^CapEff:/{print $2}' /proc/$pid/status) exe=$(readlink /proc/$pid/exe | xargs basename)"
+echo "  in the set: $(nft list set inet plasma_nm_vpn cores | grep -c "$unit")"
+echo "  internet: $(curl -s -m8 http://203.0.113.1/ | head -c 19), dns: $(dig +short +tries=1 +time=3 @203.0.113.1 stand.test A)"
+echo "  TUN owner: $(ip -d link show pnv-${u:0:8} | grep -o 'user [^ ]*' || echo none)"
