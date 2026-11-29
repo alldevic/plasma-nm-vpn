@@ -23,14 +23,19 @@ gboolean pnv_nft_run(const char *script, GError **error)
     return TRUE;
 }
 
+gboolean pnv_nft_load(GError **error)
+{
+    return pnv_data_file(PNV_DATA_DIR "/guard.nft", error) && pnv_data_file(PNV_DATA_DIR "/killswitch.nft", error);
+}
+
 gboolean pnv_guard_install(const char *uuid, GError **error)
 {
-    g_autofree char *template = NULL;
+    const char *template;
     g_auto(GStrv) parts = NULL;
     g_autofree char *script = NULL;
 
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
-    if (!g_file_get_contents(PNV_DATA_DIR "/guard.nft", &template, NULL, error))
+    if (!(template = pnv_data_file(PNV_DATA_DIR "/guard.nft", error)))
         return FALSE;
     parts = g_strsplit(template, "@UUID@", -1);
     script = g_strjoinv(uuid, parts);
@@ -87,13 +92,13 @@ void pnv_temp_block_remove(const char *uuid)
 
 static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, GError **error)
 {
-    g_autofree char *template = NULL;
+    const char *template;
     g_auto(GStrv) lines = NULL;
     GString *script = g_string_new(NULL);
     gboolean ok;
 
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
-    if (!g_file_get_contents(PNV_DATA_DIR "/killswitch.nft", &template, NULL, error)) {
+    if (!(template = pnv_data_file(PNV_DATA_DIR "/killswitch.nft", error))) {
         g_string_free(script, TRUE);
         return FALSE;
     }
@@ -162,4 +167,84 @@ GStrv pnv_killswitch_list(void)
         }
     }
     return g_strv_builder_end(uuids);
+}
+
+/* The exemption of this release's cores, as the templates carry it: a chain that rejects lets them through first.
+ * The comment marks it, so a chain without it is known to come from another release. A later release with a
+ * different exemption gives it a new mark and adds it; it never removes or rewrites this one (design.md,
+ * "Packages", item "Removal and upgrades"). */
+#define CORES_MARK "pnv-cores-1"
+const char pnv_cores_rule[] = "meta skuid \"" PNV_CORE_USER "\" return comment \"" CORES_MARK "\"";
+
+static const char *const exempt_prefixes[] = {"guard-out-", "ks-out-", "tb-out-", NULL};
+
+static gboolean exempt_chain(const char *name)
+{
+    for (const char *const *p = exempt_prefixes; *p; p++)
+        if (g_str_has_prefix(name, *p) && pnv_uuid_valid(name + strlen(*p)))
+            return TRUE;
+    return FALSE;
+}
+
+/* The chains of our table that reject but lack this release's exemption: those of another release's blocks and of
+ * its sessions still running through an upgrade (their guard chains are never reloaded). */
+static GStrv unexempted_chains(GError **error)
+{
+    g_autoptr(GSubprocess) nft = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                                  error, NFT, "-j", "list", "table", "inet", "plasma_nm_vpn", NULL);
+    g_autofree char *out = NULL;
+    g_autoptr(JsonParser) parser = json_parser_new();
+    g_autoptr(GHashTable) chains = g_hash_table_new(g_str_hash, g_str_equal);
+    g_autoptr(GStrvBuilder) missing = g_strv_builder_new();
+    JsonArray *items;
+
+    if (!nft || !g_subprocess_communicate_utf8(nft, NULL, NULL, &out, NULL, error))
+        return NULL;
+    if (!g_subprocess_get_successful(nft) || !out || !*out) /* no table: nothing to bring up to date */
+        return g_strv_builder_end(missing);
+    if (!json_parser_load_from_data(parser, out, -1, error))
+        return NULL;
+    items = json_object_get_array_member(json_node_get_object(json_parser_get_root(parser)), "nftables");
+    for (guint i = 0; items && i < json_array_get_length(items); i++) {
+        JsonObject *item = json_array_get_object_element(items, i), *o;
+        const char *name;
+
+        if ((o = json_object_get_object_member(item, "chain")) && (name = json_object_get_string_member(o, "name")) &&
+            exempt_chain(name) && !g_hash_table_contains(chains, name))
+            g_hash_table_insert(chains, (gpointer)name, GINT_TO_POINTER(FALSE));
+        if ((o = json_object_get_object_member(item, "rule")) && json_object_has_member(o, "comment") &&
+            g_strcmp0(json_object_get_string_member(o, "comment"), CORES_MARK) == 0 &&
+            (name = json_object_get_string_member(o, "chain")) && exempt_chain(name))
+            g_hash_table_insert(chains, (gpointer)name, GINT_TO_POINTER(TRUE));
+    }
+    GHashTableIter it;
+    gpointer name, marked;
+    g_hash_table_iter_init(&it, chains);
+    while (g_hash_table_iter_next(&it, &name, &marked))
+        if (!GPOINTER_TO_INT(marked))
+            g_strv_builder_add(missing, name);
+    return g_strv_builder_end(missing);
+}
+
+gboolean pnv_nft_exempt_cores(GError **error)
+{
+    g_autoptr(GError) last = NULL;
+
+    /* One transaction; an old daemon replacing a chain in between makes it fail, so it is retried. */
+    for (int attempt = 0; attempt < 3; attempt++) {
+        g_auto(GStrv) chains = unexempted_chains(error);
+        g_autoptr(GString) script = g_string_new(NULL);
+
+        if (!chains)
+            return FALSE;
+        if (!*chains)
+            return TRUE;
+        for (GStrv c = chains; *c; c++)
+            g_string_append_printf(script, "insert rule inet plasma_nm_vpn %s %s\n", *c, pnv_cores_rule);
+        g_clear_error(&last);
+        if (pnv_nft_run(script->str, &last))
+            return TRUE;
+    }
+    g_propagate_error(error, g_steal_pointer(&last));
+    return FALSE;
 }

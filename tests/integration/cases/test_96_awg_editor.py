@@ -5,14 +5,14 @@ import pytest
 
 from conftest import sh
 from editors import form, form_available, persistent, show, up, works  # noqa: F401
-from helpers import cursor, wait_for
+from helpers import cursor, data_dir, wait_for
 from test_40_awg import CLIENT, PARAMS, handshake
 from test_60_killswitch import daemon_of, kill_switch, names, succeeded, units  # noqa: F401
 
 pytestmark = [pytest.mark.test_build, pytest.mark.usefixtures("form_available")]
 
 SERVICE = "org.freedesktop.NetworkManager.pnv.amneziawg"
-ALLOWLIST = "/usr/share/plasma-nm-vpn/amneziawg/amneziawg-params.list"
+ALLOWLIST = data_dir() + "/amneziawg/amneziawg-params.list"
 
 
 def client():

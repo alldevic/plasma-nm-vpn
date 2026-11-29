@@ -238,6 +238,10 @@ static gboolean real_connect(NMVpnServicePlugin *plugin G_GNUC_UNUSED, NMConnect
     session.profile = parse_profile(&session, error);
     if (!session.profile)
         return FALSE;
+    if (!pnv_data_check_version(error) || !pnv_nft_load(error) || !pnv_data_load(protocol->data_files, error)) {
+        pnv_warning(&session, "Connect refused: %s", (*error)->message);
+        return FALSE;
+    }
 #ifdef PNV_TEST_HOOKS
     if (test_hooks(&session))
         return TRUE;

@@ -6,7 +6,7 @@
 #include "config.h"
 #include "pnv-daemon.h"
 
-#define DATA_DIR "/usr/share/plasma-nm-vpn/xray"
+#define DATA_DIR PNV_SHARE_DIR "/xray"
 #define TUN_FD "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-tun-fd"
 
 static gboolean vless_connect(PnvSession *session, GError **error)
@@ -14,7 +14,7 @@ static gboolean vless_connect(PnvSession *session, GError **error)
     const char *args[] = {pnv_session_tun(session), "XRAY_TUN_FD", PNV_CORE_DIR "/xray", "run", "-c",
                           "${CREDENTIALS_DIRECTORY}/config.json", NULL};
     const PnvCore xray = {.binary = TUN_FD, .args = args, .capabilities = 0};
-    g_autoptr(JsonNode) template = pnv_xray_load_template(DATA_DIR "/vless.json", error);
+    g_autoptr(JsonNode) template = pnv_data_json(DATA_DIR "/vless.json", error);
     PnvXrayTarget target = {
         .tun = pnv_session_tun(session),
         .server_ip = pnv_session_server_ip(session),
@@ -41,6 +41,7 @@ static const PnvProtocol vless = {
     .service = PNV_SERVICE_VLESS,
     .name = "vless",
     .lists = lists,
+    .data_files = (const char *const[]){DATA_DIR "/vless.json", NULL},
     .connect = vless_connect,
 };
 

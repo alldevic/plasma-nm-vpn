@@ -12,6 +12,13 @@ PASSWORD = "s3cret-never-logged"
 DAEMON = "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-"
 
 
+def data_dir():
+    """The data of the installed release series (/usr/share/plasma-nm-vpn/<major>.<minor>)."""
+    version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "plasma-nm-vpn-common"], capture_output=True,
+                             text=True, check=True).stdout
+    return "/usr/share/plasma-nm-vpn/" + ".".join(version.split(".")[:2])
+
+
 def ok(cmd):
     return subprocess.run(cmd, shell=True, capture_output=True, timeout=60).returncode == 0
 

@@ -89,7 +89,7 @@ class AwgWidget : public PnvEditorWidget
 public:
     // dataDir: the package's allowlist; tests pass the source tree's.
     explicit AwgWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *parent = nullptr,
-                       const QString &dataDir = QStringLiteral("/usr/share/plasma-nm-vpn/amneziawg"));
+                       const QString &dataDir = QStringLiteral(PNV_SHARE_DIR "/amneziawg"));
 
 protected:
     PasswordField::PasswordOption secretOption(const QString &key, const PasswordField *field) const override;

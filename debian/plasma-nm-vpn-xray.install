@@ -3,3 +3,4 @@ usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_vlessui.so
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-vless.name
 usr/share/dbus-1/system.d/plasma-nm-vpn-xray.conf
 usr/share/plasma-nm-vpn/xray/
+usr/share/plasma-nm-vpn/0.*/xray/

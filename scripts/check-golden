@@ -1,6 +1,8 @@
 #!/bin/bash
 # check-golden sb|xray <binary>: every golden config for the pinned core version passes the core's own check
-# (sing-box check, xray run -test). The AmneziaWG configs need an interface and are checked in the VM (3.1).
+# (sing-box check, xray run -test). So do the configs the previous release generates (tests/golden/release-*/):
+# its daemon keeps running through an upgrade and starts the new core with them (design.md, "Packages").
+# The AmneziaWG configs need an interface and are checked in the VM (3.1).
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/cores.sh"
 
@@ -11,12 +13,15 @@ case $core in
   *) die "usage: check-golden sb|xray <binary>" ;;
 esac
 [ "$version" = "$(pin "$core" VERSION)" ] || die "$bin is $core $version, cores/$core.env pins $(pin "$core" VERSION)"
-dir=$root/tests/golden/$dir-$version
-[ -d "$dir" ] || die "no golden files for $core $version"
-for f in "$dir"/*.json; do
+current=$root/tests/golden/$dir-$version
+[ -d "$current" ] || die "no golden files for $core $version"
+n=0
+for f in "$current"/*.json "$root"/tests/golden/release-*/"$dir"/*.json; do
+  [ -e "$f" ] || continue
   case $core in
     sb) "$bin" check -c "$f" ;;
     xray) "$bin" run -test -c "$f" >/dev/null ;;
   esac || die "the $core check failed for ${f#"$root"/}"
+  n=$((n + 1))
 done
-echo "$core $version: $(ls "$dir"/*.json | wc -l) golden configs pass the core's check"
+echo "$core $version: $n golden configs, the previous release's included, pass the core's check"

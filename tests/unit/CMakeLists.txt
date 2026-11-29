@@ -2,6 +2,12 @@ add_executable(test-version test_version.c)
 target_link_libraries(test-version PRIVATE pnv-daemon)
 add_test(NAME version COMMAND test-version)
 
+add_executable(test-compat test_compat.c)
+target_link_libraries(test-compat PRIVATE pnv-daemon)
+add_test(NAME compat-exemption COMMAND test-compat ${PROJECT_SOURCE_DIR}/common/data)
+# The data files of 0.1.0 ship as that release had them (compat/README.md).
+add_test(NAME compat-0.1.0 COMMAND sha256sum --quiet -c SHA256SUMS WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/compat/0.1.0)
+
 add_executable(test-profile test_profile.c)
 target_link_libraries(test-profile PRIVATE pnv-profile)
 add_test(NAME profile COMMAND test-profile)

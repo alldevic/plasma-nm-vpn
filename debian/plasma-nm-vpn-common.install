@@ -4,6 +4,7 @@ usr/bin/plasma-nm-vpn-guard
 usr/share/plasma-nm-vpn/guard.nft
 usr/lib/plasma-nm-vpn/plasma-nm-vpn-tun-fd
 usr/share/plasma-nm-vpn/killswitch.nft
+usr/share/plasma-nm-vpn/0.*/version
 usr/share/polkit-1/actions/io.github.alldevic.plasma-nm-vpn.policy
-usr/lib/*/plasma-nm-vpn/libpnv-widgets.so
+usr/lib/*/plasma-nm-vpn/libpnv-widgets.so.*
 usr/share/locale/*/LC_MESSAGES/plasma-nm-vpn.mo

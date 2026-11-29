@@ -7,7 +7,7 @@ destroy chain inet plasma_nm_vpn ks-fwd-@UUID@
 add chain inet plasma_nm_vpn ks-out-@UUID@ { type filter hook output priority filter; policy accept; }
 add chain inet plasma_nm_vpn ks-fwd-@UUID@ { type filter hook forward priority filter; policy accept; }
 
-add rule inet plasma_nm_vpn ks-out-@UUID@ meta skuid "plasma-nm-vpn" return
+add rule inet plasma_nm_vpn ks-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
 add rule inet plasma_nm_vpn ks-out-@UUID@ oifname "lo" return
 add rule inet plasma_nm_vpn ks-out-@UUID@ oifname "pnv-*" return
 # DNS goes nowhere but the tunnel, local networks included: a LAN router would forward it to the ISP.

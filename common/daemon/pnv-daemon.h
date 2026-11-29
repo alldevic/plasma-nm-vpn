@@ -3,6 +3,7 @@
 #define PNV_DAEMON_H
 
 #include <NetworkManager.h>
+#include <json-glib/json-glib.h>
 #include <net/if.h>
 
 #include "pnv-profile.h"
@@ -33,6 +34,9 @@ typedef struct {
     /* Called once the run directory, the guard unit and the TUN exist: generates the config and calls
      * pnv_session_start_core(). An error fails the connection. */
     gboolean (*connect)(PnvSession *session, GError **error);
+    /* The data files connect() reads through pnv_data_file()/pnv_data_json(), NULL-terminated or NULL: loaded at
+     * Connect, so the reconnect cycle uses the copies the session started with. */
+    const char *const *data_files;
 } PnvProtocol;
 
 /* Needed (its `when` key is set; an optional one has <key>-flags), not in vpn.secrets, and its <key>-flags do
@@ -47,8 +51,15 @@ gboolean pnv_secret_needed(NMSettingVpn *s_vpn, const PnvSecret *secret);
 #define PNV_CONF "/etc/plasma-nm-vpn/plasma-nm-vpn.conf"
 #define PNV_DATA_DIR "/usr/share/plasma-nm-vpn"
 
+/* Data files (data.c), read once per process and kept for the session. */
+const char *pnv_data_file(const char *path, GError **error);
+JsonNode *pnv_data_json(const char *path, GError **error); /* a new copy of the parsed file */
+gboolean pnv_data_load(const char *const *paths, GError **error);
+gboolean pnv_data_check_version(GError **error);
+
 /* nftables (nft.c): the DNS and IPv6 guard of a default-route tunnel. */
 gboolean pnv_nft_run(const char *script, GError **error);
+gboolean pnv_nft_load(GError **error); /* the templates, once per session */
 gboolean pnv_guard_install(const char *uuid, GError **error);
 void pnv_guard_remove(const char *uuid);
 gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, GError **error);
@@ -57,6 +68,9 @@ gboolean pnv_killswitch_present(const char *uuid);
 gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, GError **error);
 void pnv_temp_block_remove(const char *uuid);
 GStrv pnv_killswitch_list(void); /* the UUIDs that have kill switch chains */
+/* Gives every chain of ours that lacks this release's core exemption the exemption, as its first rule. */
+gboolean pnv_nft_exempt_cores(GError **error);
+extern const char pnv_cores_rule[]; /* the exemption rule, as the templates carry it */
 
 /* guard-status (status.c): reason is gave-up, daemon-gone or inherited. */
 void pnv_status_block(const char *uuid, const char *reason);

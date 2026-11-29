@@ -1,0 +1,110 @@
+# Upgrade compatibility (8.1): a daemon of 0.1.0 running through an upgrade loads the installed nft templates with
+# its own substitution, and chains it left (a block, or a session still running) must let this release's cores out.
+import json
+import os
+import subprocess
+
+import pytest
+
+from conftest import sh
+from helpers import core_pid, cursor, data_dir, journal, wait_for
+from test_32_network import hy2
+from test_60_killswitch import connect, make, names, succeeded  # noqa: F401
+
+OLD = "00000000-0000-4000-8000-000000000010"
+MARK = "pnv-cores-1"
+DATA_010 = os.path.join(os.path.dirname(__file__), "..", "data", "0.1.0")
+
+
+def lan_010(chain):
+    """0.1.0's rules for allow-lan (common/daemon/nft.c at v0.1.0)."""
+    return (f"add rule inet plasma_nm_vpn {chain} ip daddr {{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, "
+            f"169.254.0.0/16 }} return\nadd rule inet plasma_nm_vpn {chain} ip6 daddr fe80::/10 return")
+
+
+def substitute_010(template, uuid, prefix=None, allow_lan=True):
+    """What 0.1.0 feeds to nft -f: @UUID@; for kill switch chains, the ks-/tb- prefix and the @LAN@ lines."""
+    if prefix is None:
+        return template.replace("@UUID@", uuid)
+    lines = []
+    for line in template.split("\n"):
+        line = line.replace("@UUID@", uuid).replace("ks-out-", prefix + "out-").replace("ks-fwd-", prefix + "fwd-")
+        if line.startswith("@LAN@"):
+            if allow_lan:
+                lines.append(lan_010(line[len("@LAN@"):]))
+            continue
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+@pytest.mark.parametrize("kind", ["guard", "ks", "tb", "ks-no-lan"])
+def test_installed_templates_load_as_010_does(kind):
+    """In an empty network namespace: no table yet, as right after the upgrade."""
+    file, prefix, lan = {"guard": ("guard.nft", None, True), "ks": ("killswitch.nft", "ks-", True),
+                         "tb": ("killswitch.nft", "tb-", True), "ks-no-lan": ("killswitch.nft", "ks-", False)}[kind]
+    script = substitute_010(open(f"/usr/share/plasma-nm-vpn/{file}").read(), OLD, prefix, lan)
+    r = subprocess.run(["unshare", "-n", "nft", "-c", "-f", "-"], input=script, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def first_rule(chain):
+    out = json.loads(sh(f"nft -j list chain inet plasma_nm_vpn {chain}"))["nftables"]
+    return next(i["rule"] for i in out if "rule" in i)
+
+
+@pytest.fixture
+def old_chains():
+    """Chains of a 0.1.0 profile, as 0.1.0 installed them: its guard, its kill switch and a temporary block."""
+    for file, prefix in (("guard.nft", None), ("killswitch.nft", "ks-"), ("killswitch.nft", "tb-")):
+        script = substitute_010(open(f"{DATA_010}/{file}").read(), OLD, prefix)
+        subprocess.run(["nft", "-f", "-"], input=script, check=True, text=True)
+    yield [f"guard-out-{OLD}", f"ks-out-{OLD}", f"tb-out-{OLD}"]
+    for chain in ("guard-out", "guard-fwd", "ks-out", "ks-fwd", "tb-out", "tb-fwd"):
+        sh(f"nft delete chain inet plasma_nm_vpn {chain}-{OLD}", check=False)
+
+
+def test_old_chains_get_this_releases_exemption(names, old_chains):
+    for chain in old_chains:
+        assert first_rule(chain).get("comment") != MARK
+    names.append("pnv-compat")
+    hy2("pnv-compat", server="198.51.100.1")
+    since = cursor()
+    r = connect("pnv-compat")
+    assert r.returncode == 0, r.stderr
+    uuid = sh("nmcli -g connection.uuid connection show pnv-compat").strip()
+    assert succeeded(since, uuid)
+    for chain in old_chains:
+        assert first_rule(chain).get("comment") == MARK, chain
+
+
+@pytest.fixture
+def broken_data():
+    """The data files this session reads replaced under it, as an upgrade does; restored afterwards."""
+    paths = [f"{data_dir()}/sb/hysteria2.json", "/usr/share/plasma-nm-vpn/killswitch.nft"]
+    saved = {p: open(p).read() for p in paths}
+    yield lambda: [open(p, "w").write("not what the session started with\n") for p in paths]
+    for p, text in saved.items():
+        open(p, "w").write(text)
+
+
+def test_session_keeps_the_data_it_started_with(names, broken_data):
+    """The reconnect cycle after a core crash uses the template and the block template loaded at Connect."""
+    names.append("pnv-compat-data")
+    make("hysteria2", "pnv-compat-data")
+    since = cursor()
+    assert connect("pnv-compat-data").returncode == 0
+    uuid = sh("nmcli -g connection.uuid connection show pnv-compat-data").strip()
+    assert succeeded(since, uuid)
+    broken_data()
+    since = cursor()
+    sh(f"kill -9 {core_pid(uuid)}")
+    assert wait_for(lambda: f"[{uuid}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=30)
+
+
+def test_editors_need_this_releases_widget_library():
+    """A new soname each release (design.md, "Packages"): no editor can load another release's library."""
+    version = sh("dpkg-query -W -f='${Version}' plasma-nm-vpn-common").split("~")[0]
+    lib = sh("ls /usr/lib/*/plasma-nm-vpn/").split()
+    assert lib == [f"libpnv-widgets.so.{version}"], lib
+    for editor in sh("ls /usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_*.so").split():
+        assert f"libpnv-widgets.so.{version}".encode() in open(editor, "rb").read(), editor

@@ -899,6 +899,9 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
         binary = g_strdup("/bin/false");
     }
 #endif
+    /* A block or a session of another release would otherwise reject this core (design.md, "Packages"). */
+    if (!pnv_nft_exempt_cores(error))
+        return FALSE;
     if (config && !g_file_set_contents_full(config_path, config, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, error))
         return FALSE;
     g_ptr_array_add(argv, binary);

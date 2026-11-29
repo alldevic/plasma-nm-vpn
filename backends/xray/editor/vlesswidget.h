@@ -79,7 +79,7 @@ class VlessWidget : public PnvEditorWidget
 public:
     // dataDir: the package's value lists and allowlists; tests pass the source tree's.
     explicit VlessWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *parent = nullptr,
-                         const QString &dataDir = QStringLiteral("/usr/share/plasma-nm-vpn/xray"));
+                         const QString &dataDir = QStringLiteral(PNV_SHARE_DIR "/xray"));
 };
 
 QList<PnvPromptSecret> vlessPromptSecrets();

@@ -1,3 +1,9 @@
+plasma-nm-vpn (0.2.0~dev) UNRELEASED; urgency=medium
+
+  * Development of 0.2.0.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Sun, 29 Nov 2026 12:00:00 +0000
+
 plasma-nm-vpn (0.1.0) unstable; urgency=medium
 
   * Initial packaging. Cores: sing-box 1.14.6, xray 26.11.9,

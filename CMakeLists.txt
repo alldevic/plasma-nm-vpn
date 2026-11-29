@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.25)
-project(plasma-nm-vpn VERSION 0.1.0 LANGUAGES C CXX)
+project(plasma-nm-vpn VERSION 0.2.0 LANGUAGES C CXX)
+# The full version, as debian/changelog has it (0.2.0~dev, or a CI stamp): logged by the daemons and checked by
+# them against plasma-nm-vpn-common's (common/daemon/data.c), so the test build must carry the packages' version.
+file(STRINGS debian/changelog pnv_changelog LIMIT_COUNT 1)
+string(REGEX MATCH "\\(([^)]+)\\)" pnv_changelog "${pnv_changelog}")
+set(PNV_VERSION "${CMAKE_MATCH_1}" CACHE STRING "The full version string")
+if(NOT PNV_VERSION MATCHES "^${PROJECT_VERSION}([~+].*)?$")
+    message(FATAL_ERROR "PNV_VERSION ${PNV_VERSION} is not a version of ${PROJECT_VERSION}")
+endif()
+# The data of this release series: core templates and lists. A running daemon of the previous series keeps
+# reading its own files at their old paths (design.md, "Packages", item "Removal and upgrades").
+set(PNV_SERIES "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
+set(PNV_SHARE share/plasma-nm-vpn/${PNV_SERIES})
+add_compile_definitions(PNV_SHARE_DIR="/usr/${PNV_SHARE}")
 
 option(BUILD_EDITORS "Build the plasma-nm editor plugins" ON)
 # The test build: hooks for the integration tests (design.md, "Testing"). Never in a package.

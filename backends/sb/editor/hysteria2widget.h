@@ -35,7 +35,7 @@ class Hysteria2Widget : public PnvEditorWidget
 public:
     // extraAllowlist: the package's list; tests pass the one in the source tree.
     explicit Hysteria2Widget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *parent = nullptr,
-                             const QString &extraAllowlist = QStringLiteral("/usr/share/plasma-nm-vpn/sb/hysteria2-extra.list"));
+                             const QString &extraAllowlist = QStringLiteral(PNV_SHARE_DIR "/sb/hysteria2-extra.list"));
 
 protected:
     PasswordField::PasswordOption secretOption(const QString &key, const PasswordField *field) const override;

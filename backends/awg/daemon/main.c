@@ -11,7 +11,7 @@
 #include "config.h"
 #include "pnv-daemon.h"
 
-#define DATA_DIR "/usr/share/plasma-nm-vpn/amneziawg"
+#define DATA_DIR PNV_SHARE_DIR "/amneziawg"
 #define AWG PNV_CORE_DIR "/awg"
 #define SOCKET_WAIT_MS 15000
 

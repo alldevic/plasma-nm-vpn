@@ -11,4 +11,7 @@ target_compile_definitions(pnv-widgets PRIVATE TRANSLATION_DOMAIN="plasma-nm-vpn
 target_include_directories(pnv-widgets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(pnv-widgets PUBLIC Qt6::Widgets KF6::WidgetsAddons KF6::NetworkManagerQt pnv-profile
     PRIVATE KF6::I18n)
-install(TARGETS pnv-widgets LIBRARY DESTINATION ${KDE_INSTALL_LIBDIR}/plasma-nm-vpn)
+# A new soname each release: an editor loaded in a running System Settings or kded6 must never meet the library
+# of another release (design.md, "Packages", item "Removal and upgrades"). No namelink: nothing builds against it.
+set_target_properties(pnv-widgets PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION})
+install(TARGETS pnv-widgets LIBRARY DESTINATION ${KDE_INSTALL_LIBDIR}/plasma-nm-vpn NAMELINK_SKIP)

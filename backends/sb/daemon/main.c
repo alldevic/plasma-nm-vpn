@@ -14,11 +14,11 @@ static const PnvCore singbox = {
     .capabilities = 1ULL << CAP_NET_ADMIN,
 };
 
-#define TEMPLATE_DIR "/usr/share/plasma-nm-vpn/sb"
+#define TEMPLATE_DIR PNV_SHARE_DIR "/sb"
 
 static gboolean hysteria2_connect(PnvSession *session, GError **error)
 {
-    g_autoptr(JsonNode) template = pnv_sb_load_template(TEMPLATE_DIR "/hysteria2.json", error);
+    g_autoptr(JsonNode) template = pnv_data_json(TEMPLATE_DIR "/hysteria2.json", error);
     PnvSbTarget target = {
         .tun = pnv_session_tun(session),
         .tun_cidr = pnv_session_tun_cidr(session),
@@ -39,6 +39,7 @@ static const PnvProtocol hysteria2 = {
     .service = PNV_SERVICE_HYSTERIA2,
     .name = "hysteria2",
     .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/hysteria2-extra.list"}, {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/hysteria2.json", NULL},
     .connect = hysteria2_connect,
 };
 

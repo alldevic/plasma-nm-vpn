@@ -7,7 +7,7 @@ add chain inet plasma_nm_vpn guard-out-@UUID@ { type filter hook output priority
 add chain inet plasma_nm_vpn guard-fwd-@UUID@ { type filter hook forward priority filter; policy accept; }
 
 # The core itself talks to the server over the parent device, IPv6 and all.
-add rule inet plasma_nm_vpn guard-out-@UUID@ meta skuid "plasma-nm-vpn" return
+add rule inet plasma_nm_vpn guard-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname "lo" return
 
 # Neighbour discovery to any address (the kernel probes global addresses too), link-local and multicast.
