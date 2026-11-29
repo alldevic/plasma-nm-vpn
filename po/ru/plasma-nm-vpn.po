@@ -4,6 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
+"POT-Creation-Date: 2026-11-29 08:05+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -11,8 +12,8 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: backends/awg/editor/awgwidget.cpp:75
 #, kde-format
@@ -132,7 +133,8 @@ msgstr "Дополнительно"
 msgctxt "@info"
 msgid ""
 "Allowed IPs do not include 0.0.0.0/0, so not all traffic goes through the VPN"
-msgstr "Разрешённые IP не включают 0.0.0.0/0, поэтому не весь трафик идёт через VPN"
+msgstr ""
+"Разрешённые IP не включают 0.0.0.0/0, поэтому не весь трафик идёт через VPN"
 
 #: backends/sb/editor/hysteria2widget.cpp:33
 #, kde-format
@@ -332,25 +334,25 @@ msgctxt "@title:group"
 msgid "XHTTP transport"
 msgstr "Транспорт XHTTP"
 
-#: common/editor/pnv-editor.cpp:87
+#: common/editor/pnv-editor.cpp:95
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr "Импорт и экспорт"
 
-#: common/editor/pnv-editor.cpp:93
+#: common/editor/pnv-editor.cpp:101
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr "Экспорт…"
 
-#: common/editor/pnv-editor.cpp:141
+#: common/editor/pnv-editor.cpp:149
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr "Заменить поля?"
 
-#: common/editor/pnv-editor.cpp:142
+#: common/editor/pnv-editor.cpp:150
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
@@ -372,7 +374,9 @@ msgstr "Экспорт %1"
 #, kde-format
 msgctxt "@info"
 msgid "A link copied with its secrets may stay in the clipboard history."
-msgstr "Ссылка, скопированная вместе с секретами, может остаться в истории буфера обмена."
+msgstr ""
+"Ссылка, скопированная вместе с секретами, может остаться в истории буфера "
+"обмена."
 
 #: common/widgets/exportdialog.cpp:93
 #, kde-format
@@ -524,31 +528,31 @@ msgctxt "@info"
 msgid "Traffic outside the VPN is blocked for:"
 msgstr "Трафик в обход VPN заблокирован для:"
 
-#: common/widgets/killswitchbanner.cpp:110
+#: common/widgets/killswitchbanner.cpp:114
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear “%1”"
 msgstr "Снять «%1»"
 
-#: common/widgets/killswitchbanner.cpp:119
+#: common/widgets/killswitchbanner.cpp:123
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear All"
 msgstr "Снять все"
 
-#: common/widgets/killswitchbanner.cpp:121
+#: common/widgets/killswitchbanner.cpp:125
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Connections that are connected or connecting keep their block"
 msgstr "Подключённые и подключающиеся соединения сохраняют свою блокировку"
 
-#: common/widgets/killswitchbanner.cpp:144
+#: common/widgets/killswitchbanner.cpp:148
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: authentication was refused or failed."
 msgstr "Блокировка не снята: аутентификация отклонена или не удалась."
 
-#: common/widgets/killswitchbanner.cpp:153
+#: common/widgets/killswitchbanner.cpp:157
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: %1 could not be started."
@@ -679,14 +683,14 @@ msgstr "%1: должно быть длиной %2 байт"
 #: common/widgets/messages.cpp:38
 #, kde-format
 msgctxt "@info"
-msgid "%1: entry %2 is not an IPv4 address"
-msgstr "%1: элемент %2 не является IPv4-адресом"
+msgid "%1: entry %2 is not an IP address"
+msgstr "%1: элемент %2 не является IP-адресом"
 
 #: common/widgets/messages.cpp:39
 #, kde-format
 msgctxt "@info"
-msgid "%1: entry %2 is not an IPv4 address or subnet"
-msgstr "%1: элемент %2 не является IPv4-адресом или подсетью"
+msgid "%1: entry %2 is not an IP address or subnet"
+msgstr "%1: элемент %2 не является IP-адресом или подсетью"
 
 #: common/widgets/messages.cpp:40
 #, kde-format
@@ -771,14 +775,16 @@ msgstr "%1: должно быть none или ключом VLESS Encryption"
 msgctxt "@info"
 msgid ""
 "%1: a tag chain cannot hold the characters # = [ ] or control characters"
-msgstr "%1: цепочка тегов не может содержать символы # = [ ] и управляющие символы"
+msgstr ""
+"%1: цепочка тегов не может содержать символы # = [ ] и управляющие символы"
 
 #: common/widgets/messages.cpp:55
 msgctxt "@info"
 msgid ""
 "This is not a hysteria2://, hy2:// or vless:// link nor an AmneziaWG "
 "configuration"
-msgstr "Это не ссылка hysteria2://, hy2:// или vless:// и не конфигурация AmneziaWG"
+msgstr ""
+"Это не ссылка hysteria2://, hy2:// или vless:// и не конфигурация AmneziaWG"
 
 #: common/widgets/messages.cpp:56
 #, kde-format
@@ -802,7 +808,9 @@ msgstr "В ссылке неверно указан элемент: %1"
 #, kde-format
 msgctxt "@info"
 msgid "The link's %1 is not supported: only XHTTP transport with Reality is"
-msgstr "%1 в ссылке не поддерживается: поддерживается только транспорт XHTTP с Reality"
+msgstr ""
+"%1 в ссылке не поддерживается: поддерживается только транспорт XHTTP с "
+"Reality"
 
 #: common/widgets/messages.cpp:60
 msgctxt "@info"
@@ -869,6 +877,12 @@ msgctxt "@info"
 msgid "%1 is asked for every time, so it is not in the export"
 msgstr "%1 запрашивается каждый раз, поэтому не вошёл в экспорт"
 
+#: common/widgets/messages.cpp:72
+#, kde-format
+msgctxt "@info"
+msgid "%1: add at least one IPv4 server, the connection check needs one"
+msgstr "%1: добавьте хотя бы один IPv4-сервер, он нужен для проверки соединения"
+
 #: common/widgets/serverblock.cpp:16
 #, kde-format
 msgctxt "@label:textbox"
@@ -909,7 +923,8 @@ msgstr "Дополнительные параметры (JSON):"
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Settings of the core's outbound, for example {\"tcp_fast_open\": true}"
-msgstr "Настройки исходящего подключения ядра, например {\"tcp_fast_open\": true}"
+msgstr ""
+"Настройки исходящего подключения ядра, например {\"tcp_fast_open\": true}"
 
 #: common/widgets/*.ui:10
 #, kde-format

@@ -34,7 +34,8 @@ static PnvList *lists_for(const char *service)
 
 static gboolean in_groups(PnvCode code)
 {
-    return code >= PNV_CODES_VALIDATOR_FIRST && code <= PNV_CODES_PARSER_LAST;
+    return (code >= PNV_CODES_VALIDATOR_FIRST && code <= PNV_CODES_PARSER_LAST) ||
+           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_VALIDATOR2_LAST);
 }
 
 static PnvImport *import(const char *text, PnvProblem *p)

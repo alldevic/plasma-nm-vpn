@@ -16,13 +16,13 @@ SERVICE = "org.freedesktop.NetworkManager.pnv.vless"
 SERVER = ("198.51.100.1", "2001:db8:100::1")
 
 
-def vless(name, **override):
+def vless(name, release=None, **override):
     s = bench_secrets()
     data = {"server": "198.51.100.1", "port": "443", "reality-pbk": s["REALITY_PUBLIC"],
             "reality-sid": s["VLESS_SHORT_ID"], "tls-sni": "www.stand.test", "xhttp-path": s["VLESS_PATH"],
             "dns": "203.0.113.1"}
     data.update({k.replace("_", "-"): v for k, v in override.items()})
-    return keyfile(name, data, {"uuid": s["VLESS_UUID"]}, service=SERVICE)
+    return keyfile(name, data, {"uuid": s["VLESS_UUID"]}, service=SERVICE, release=release)
 
 
 def connect(name):

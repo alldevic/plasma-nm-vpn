@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /* Validators and schema (2.2): input → accepted, or rejected with the expected code and parameters. */
+#include <arpa/inet.h>
 #include <string.h>
 
 #include "pnv-profile.h"
@@ -230,6 +231,93 @@ static char *cidrs(const char *value)
     return g_string_free(out, FALSE);
 }
 
+static void test_ip_list(void)
+{
+    static const struct {
+        const char *in;
+        guint n4, n6;
+        PnvCode code;
+        gint64 position;
+    } cases[] = {
+        {"1.1.1.1, 2606:4700:4700::1111", 1, 1, PNV_OK, -1},
+        {"2001:db8::1,2001:db8::2", 0, 2, PNV_OK, -1},
+        {"9.9.9.9", 1, 0, PNV_OK, -1},
+        {"fe80::1%eth0", 0, 0, PNV_E_BAD_IP, 0},
+        {"1.1.1.1,2001:db8::/64", 0, 0, PNV_E_BAD_IP, 1},
+        {"1.1.1.1,,::1", 0, 0, PNV_E_BAD_IP, 1},
+        {"1.1.1.1,::1,1.1.1.2,::2,1.1.1.3,::3,1.1.1.4,::4,1.1.1.5", 0, 0, PNV_E_TOO_MANY, -1},
+    };
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(GPtrArray) out4 = NULL, out6 = NULL;
+        gboolean ok = pnv_parse_ip_list("dns", cases[i].in, 8, &out4, &out6, &p);
+        Case c = {cases[i].in, cases[i].code, cases[i].position};
+
+        expect("ip", cases[i].in, ok, &p, &c);
+        if (ok && ((out4 ? out4->len : 0) != cases[i].n4 || (out6 ? out6->len : 0) != cases[i].n6))
+            g_error("ip \"%s\": got %u + %u entries", cases[i].in, out4 ? out4->len : 0, out6 ? out6->len : 0);
+    }
+}
+
+/* Both families as "<IPv4 list>|<IPv6 list>". */
+static char *cidrs6(const char *value)
+{
+    g_autoptr(GArray) list = NULL, list6 = NULL;
+    GString *out;
+
+    if (!pnv_parse_cidr_list("allowed-ips", value, 64, &list, &list6, NULL))
+        return g_strdup("rejected");
+    out = g_string_new(NULL);
+    for (guint i = 0; i < list->len; i++) {
+        PnvCidr4 c = g_array_index(list, PnvCidr4, i);
+        g_string_append_printf(out, "%s%u.%u.%u.%u/%u", i ? "," : "", c.address >> 24, c.address >> 16 & 0xff,
+                               c.address >> 8 & 0xff, c.address & 0xff, c.prefix);
+    }
+    g_string_append_c(out, '|');
+    for (guint i = 0; list6 && i < list6->len; i++) {
+        const PnvCidr6 *c = &g_array_index(list6, PnvCidr6, i);
+        char text[INET6_ADDRSTRLEN];
+        g_string_append_printf(out, "%s%s/%u", i ? "," : "", inet_ntop(AF_INET6, c->address, text, sizeof text),
+                               c->prefix);
+    }
+    return g_string_free(out, FALSE);
+}
+
+static void test_cidr6(void)
+{
+    static const struct {
+        const char *in, *out;
+    } cases[] = {
+        {"::/1,8000::/1", "|::/0"},
+        {"8000::/1, ::/1, 10.0.0.0/8", "10.0.0.0/8|::/0"},
+        {"0.0.0.0/1,128.0.0.0/1,::/1,8000::/1", "0.0.0.0/0|::/0"},
+        {"::/1,::/1,8000::/1", "|::/0"},
+        {"::/1", "|::/1"},
+        {"::/0,::/1,8000::/1", "|::/0"},
+        {"2001:db8::/32,2001:db8::/32", "|2001:db8::/32"},
+        {"2001:db8:64::2", "|2001:db8:64::2/128"},
+        {"10.0.0.0/8", "10.0.0.0/8|"},
+        {"2001:db8::/129", "rejected"},
+        {"2001:db8::/032", "rejected"},
+        {"2001:db8::/32/1", "rejected"},
+        {"2001:db8:::1/64", "rejected"},
+        {"fe80::1%eth0/64", "rejected"},
+    };
+    g_autoptr(GString) many = g_string_new("10.0.0.0/8");
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autofree char *got = cidrs6(cases[i].in);
+        if (strcmp(got, cases[i].out) != 0)
+            g_error("cidr6 \"%s\": got %s, want %s", cases[i].in, got, cases[i].out);
+    }
+    /* The limit counts both families. */
+    for (guint i = 1; i < 64; i++)
+        g_string_append_printf(many, ",2001:db8:%x::/48", i);
+    g_assert_cmpstr(cidrs6(many->str), !=, "rejected");
+    g_string_append(many, ",2001:db8:ffff::/48");
+    g_assert_cmpstr(cidrs6(many->str), ==, "rejected");
+}
+
 static void test_cidr(void)
 {
     static const struct {
@@ -370,7 +458,7 @@ static void test_profile(void)
         {"unknown=1", NULL, PNV_E_UNKNOWN_KEY, "unknown"},
         {"port=443", NULL, PNV_E_UNKNOWN_KEY, "port"},
         {NULL, "token=x", PNV_E_UNKNOWN_SECRET, "token"},
-        {"schema=2", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
+        {"schema=3", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
         {"schema=0", NULL, PNV_E_OUT_OF_RANGE, "schema"},
         {"ports=", NULL, PNV_E_MISSING, "ports"},
         {"server=", NULL, PNV_E_MISSING, "server"},
@@ -463,6 +551,82 @@ static void test_profile_fields(void)
     g_assert_true(json_object_has_member(profile->extra, "up_mbps"));
 }
 
+/* Schema 2 (8.5): ipv6 and IPv6 DNS for the proxies; a schema 1 profile parses as in 0.1.0. */
+static void test_schema2(void)
+{
+    static const struct {
+        const char *schema, *key, *value;
+        PnvCode code;
+    } cases[] = {
+        {"schema=2", "ipv6=yes", NULL, PNV_OK},
+        {"schema=2", "ipv6=no", NULL, PNV_OK},
+        {"schema=1", "ipv6=yes", NULL, PNV_E_UNKNOWN_KEY},
+        {NULL, "ipv6=no", NULL, PNV_E_UNKNOWN_KEY},
+        {"schema=2", "ipv6=on", NULL, PNV_E_BAD_BOOL},
+        {"schema=2", "dns=1.1.1.1, 2606:4700:4700::1111", NULL, PNV_OK},
+        {"schema=2", "dns=2606:4700:4700::1111", NULL, PNV_E_DNS_NO_IP4},
+        {"schema=1", "dns=1.1.1.1, 2606:4700:4700::1111", NULL, PNV_E_BAD_IP},
+    };
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        const char *data[] = {"server=198.51.100.1", "ports=443", cases[i].key, cases[i].schema, NULL};
+        static const char *const secrets[] = {"password=pw", NULL};
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvProfile) profile = parse(data, secrets, &p);
+
+        if (cases[i].code == PNV_OK ? !profile : profile || p.code != cases[i].code)
+            g_error("schema2 case %zu (%s): got %s", i, cases[i].key, profile ? "ok" : pnv_code_name(p.code));
+    }
+    {
+        static const char *const data[] = {"schema=2", "server=198.51.100.1", "ports=443", "ipv6=yes",
+                                           "dns=2606:4700:4700::1111,1.1.1.1", NULL};
+        static const char *const secrets[] = {"password=pw", NULL};
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvProfile) profile = parse(data, secrets, &p);
+
+        g_assert_nonnull(profile);
+        g_assert_cmpuint(profile->schema, ==, 2);
+        g_assert_true(profile->ipv6);
+        g_assert_cmpuint(profile->dns->len, ==, 1);
+        g_assert_cmpstr(profile->dns->pdata[0], ==, "1.1.1.1");
+        g_assert_cmpstr(profile->dns6->pdata[0], ==, "2606:4700:4700::1111");
+    }
+    {
+        g_auto(PnvProblem) p = {0};
+        g_assert_false(pnv_check_field(PNV_SERVICE_VLESS, "dns", "2001:db8::1", NULL, &p));
+        g_assert_cmpint(p.code, ==, PNV_E_DNS_NO_IP4);
+        g_assert_true(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "dns", "2001:db8::1", NULL, NULL));
+        g_assert_true(pnv_check_field(PNV_SERVICE_VLESS, "ipv6", "yes", NULL, NULL));
+        g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "ipv6", "yes", NULL, NULL));
+        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "2", NULL, NULL));
+        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "3", NULL, NULL));
+    }
+}
+
+static void test_schema_needed(void)
+{
+    static const struct {
+        const char *service;
+        const char *pairs[4];
+        guint schema;
+    } cases[] = {
+        {PNV_SERVICE_HYSTERIA2, {"server=198.51.100.1", "ports=443", "dns=1.1.1.1"}, 1},
+        {PNV_SERVICE_HYSTERIA2, {"server=2001:db8::1", "ports=443"}, 1},
+        {PNV_SERVICE_HYSTERIA2, {"server=198.51.100.1", "ipv6=yes"}, 2},
+        {PNV_SERVICE_VLESS, {"server=198.51.100.1", "ipv6=no"}, 2},
+        {PNV_SERVICE_VLESS, {"server=198.51.100.1", "dns=1.1.1.1, 2606:4700:4700::1111"}, 2},
+        {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32", "allowed-ips=0.0.0.0/0", "awg-jc=4"}, 1},
+        {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32", "allowed-ips=0.0.0.0/0, ::/0"}, 2},
+        {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32, fd00::2/128", "allowed-ips=0.0.0.0/0"}, 2},
+        {"org.example.other", {"server=x"}, PNV_SCHEMA_VERSION},
+    };
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = table(cases[i].pairs);
+        guint got = pnv_profile_schema_needed(cases[i].service, data);
+        if (got != cases[i].schema)
+            g_error("schema-needed case %zu: got %u, want %u", i, got, cases[i].schema);
+    }
+}
+
 static void test_defaults_and_fields(void)
 {
     static const char *const data[] = {"server=198.51.100.1", "ports=443", NULL};
@@ -503,6 +667,8 @@ static void test_describe(void)
     g_assert_cmpstr(range, ==, "mtu is outside 1280-9000");
     for (int c = PNV_OK; c <= PNV_E_LIST_ENTRY; c++)
         g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
+    for (int c = PNV_CODES_VALIDATOR2_FIRST; c <= PNV_CODES_VALIDATOR2_LAST; c++)
+        g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
 }
 
 int main(int argc, char **argv)
@@ -515,12 +681,16 @@ int main(int argc, char **argv)
     g_test_add_func("/profile/numbers", test_numbers);
     g_test_add_func("/profile/encodings", test_encodings);
     g_test_add_func("/profile/lists", test_lists);
+    g_test_add_func("/profile/ip-list", test_ip_list);
     g_test_add_func("/profile/cidr", test_cidr);
+    g_test_add_func("/profile/cidr6", test_cidr6);
     g_test_add_func("/profile/extra", test_extra);
     g_test_add_func("/profile/list-file", test_list_file);
     g_test_add_func("/profile/profile", test_profile);
     g_test_add_func("/profile/fields", test_profile_fields);
     g_test_add_func("/profile/defaults", test_defaults_and_fields);
+    g_test_add_func("/profile/schema2", test_schema2);
+    g_test_add_func("/profile/schema-needed", test_schema_needed);
     g_test_add_func("/profile/describe", test_describe);
     return g_test_run();
 }

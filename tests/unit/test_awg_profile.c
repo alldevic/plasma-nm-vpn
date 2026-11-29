@@ -101,6 +101,71 @@ static void test_ipv6_skipped(void)
     g_assert_cmpuint(profile->amneziawg.allowed_ips->len, ==, 1);
 }
 
+/* Schema 2 keeps the IPv6 entries (8.5). */
+static PnvProfile *parse2(const char *address, const char *allowed_ips, const char *dns, PnvProblem *p)
+{
+    g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+    g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+
+    g_hash_table_insert(data, "schema", "2");
+    g_hash_table_insert(data, "server", "198.51.100.1");
+    g_hash_table_insert(data, "port", "51820");
+    g_hash_table_insert(data, "address", (gpointer)address);
+    g_hash_table_insert(data, "peer-public-key", KEY_A);
+    g_hash_table_insert(data, "allowed-ips", (gpointer)allowed_ips);
+    if (dns)
+        g_hash_table_insert(data, "dns", (gpointer)dns);
+    g_hash_table_insert(secrets, "private-key", KEY_B);
+    return pnv_profile_parse(PNV_SERVICE_AMNEZIAWG, data, secrets, NULL, p);
+}
+
+static void test_ipv6_kept(void)
+{
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvProfile) profile = parse2("100.64.0.2/32, 2001:db8:64::2/128", "0.0.0.0/1,128.0.0.0/1,::/1,8000::/1",
+                                           "203.0.113.1, 2001:db8:113::1", &p);
+    const PnvAmneziawg *a;
+
+    g_assert_nonnull(profile);
+    a = &profile->amneziawg;
+    g_assert_cmpuint(a->skipped_ipv6, ==, 0);
+    g_assert_cmpuint(a->address->len, ==, 1);
+    g_assert_cmpuint(a->address6->len, ==, 1);
+    g_assert_cmpuint(g_array_index(a->address6, PnvCidr6, 0).prefix, ==, 128);
+    g_assert_cmpuint(g_array_index(a->address6, PnvCidr6, 0).address[15], ==, 2);
+    g_assert_cmpuint(a->allowed_ips->len, ==, 1);
+    g_assert_cmpuint(g_array_index(a->allowed_ips, PnvCidr4, 0).prefix, ==, 0);
+    g_assert_cmpuint(a->allowed_ips6->len, ==, 1);
+    g_assert_cmpuint(g_array_index(a->allowed_ips6, PnvCidr6, 0).prefix, ==, 0);
+    g_assert_cmpuint(profile->dns->len, ==, 1);
+    g_assert_cmpuint(profile->dns6->len, ==, 1);
+}
+
+static void test_ipv6_rules(void)
+{
+    static const struct {
+        const char *address, *allowed_ips, *dns;
+        PnvCode code;
+        const char *key;
+    } cases[] = {
+        /* Only IPv6 through the tunnel; the Ip4Config still needs the IPv4 address. */
+        {"100.64.0.2/32", "::/0", NULL, PNV_OK},
+        {"2001:db8:64::2/128", "0.0.0.0/0", NULL, PNV_E_MISSING, "address"},
+        /* AmneziaWG checks its handshake, not DNS: an IPv6 server alone is fine. */
+        {"100.64.0.2/32", "0.0.0.0/0", "2001:db8:113::1", PNV_OK},
+        {"100.64.0.2/32,10.0.0.1/32,10.0.0.2/32,10.0.0.3/32,10.0.0.4/32,10.0.0.5/32,10.0.0.6/32,10.0.0.7/32,fd00::2",
+         "0.0.0.0/0", NULL, PNV_E_TOO_MANY, "address"},
+        {"100.64.0.2/32", "0.0.0.0/0, 2001:db8::/129", NULL, PNV_E_BAD_CIDR, "allowed-ips"},
+    };
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvProfile) profile = parse2(cases[i].address, cases[i].allowed_ips, cases[i].dns, &p);
+
+        if (cases[i].code == PNV_OK ? !profile : profile || p.code != cases[i].code || g_strcmp0(p.key, cases[i].key))
+            g_error("ipv6 case %zu: got %s %s", i, profile ? "ok" : pnv_code_name(p.code), p.key);
+    }
+}
+
 static void test_without_allowlist(void)
 {
     g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
@@ -128,6 +193,8 @@ int main(int argc, char **argv)
     g_test_add_func("/awg/accepted", test_accepted);
     g_test_add_func("/awg/rejected", test_rejected);
     g_test_add_func("/awg/ipv6-skipped", test_ipv6_skipped);
+    g_test_add_func("/awg/ipv6-kept", test_ipv6_kept);
+    g_test_add_func("/awg/ipv6-rules", test_ipv6_rules);
     g_test_add_func("/awg/without-allowlist", test_without_allowlist);
     g_test_add_func("/awg/secrets", test_secrets);
     return g_test_run();

@@ -20,12 +20,13 @@ def bench_secrets():
     return {k: v.strip().strip("'\"") for k, v in pairs}
 
 
-def hy2(name, server="srv.stand.test", data=None, never_default=False, dns="203.0.113.1", uuid=None, secrets=None):
+def hy2(name, server="srv.stand.test", data=None, never_default=False, dns="203.0.113.1", uuid=None, secrets=None,
+        release=None):
     """A Hysteria2 test profile for the bench as a .nmconnection; dns=None leaves dns empty."""
     s = bench_secrets()
     fields = {"server": server, **BASE, **({"dns": dns} if dns else {}), **(data or {})}
     return keyfile(name, fields, {"password": s["HY2_PASSWORD"], "obfs-password": s["HY2_OBFS"], **(secrets or {})},
-                   never_default=never_default, uuid=uuid)
+                   never_default=never_default, uuid=uuid, release=release)
 
 
 def connect(name, wait=30):

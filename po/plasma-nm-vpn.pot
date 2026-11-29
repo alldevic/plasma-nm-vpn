@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-28 14:48+0000\n"
+"POT-Creation-Date: 2026-11-29 08:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -335,25 +335,25 @@ msgctxt "@title:group"
 msgid "XHTTP transport"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:87
+#: common/editor/pnv-editor.cpp:95
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:93
+#: common/editor/pnv-editor.cpp:101
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:141
+#: common/editor/pnv-editor.cpp:149
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:142
+#: common/editor/pnv-editor.cpp:150
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
@@ -527,31 +527,31 @@ msgctxt "@info"
 msgid "Traffic outside the VPN is blocked for:"
 msgstr ""
 
-#: common/widgets/killswitchbanner.cpp:110
+#: common/widgets/killswitchbanner.cpp:114
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear “%1”"
 msgstr ""
 
-#: common/widgets/killswitchbanner.cpp:119
+#: common/widgets/killswitchbanner.cpp:123
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear All"
 msgstr ""
 
-#: common/widgets/killswitchbanner.cpp:121
+#: common/widgets/killswitchbanner.cpp:125
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Connections that are connected or connecting keep their block"
 msgstr ""
 
-#: common/widgets/killswitchbanner.cpp:144
+#: common/widgets/killswitchbanner.cpp:148
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: authentication was refused or failed."
 msgstr ""
 
-#: common/widgets/killswitchbanner.cpp:153
+#: common/widgets/killswitchbanner.cpp:157
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: %1 could not be started."
@@ -682,13 +682,13 @@ msgstr ""
 #: common/widgets/messages.cpp:38
 #, kde-format
 msgctxt "@info"
-msgid "%1: entry %2 is not an IPv4 address"
+msgid "%1: entry %2 is not an IP address"
 msgstr ""
 
 #: common/widgets/messages.cpp:39
 #, kde-format
 msgctxt "@info"
-msgid "%1: entry %2 is not an IPv4 address or subnet"
+msgid "%1: entry %2 is not an IP address or subnet"
 msgstr ""
 
 #: common/widgets/messages.cpp:40
@@ -870,6 +870,12 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid "%1 is asked for every time, so it is not in the export"
+msgstr ""
+
+#: common/widgets/messages.cpp:72
+#, kde-format
+msgctxt "@info"
+msgid "%1: add at least one IPv4 server, the connection check needs one"
 msgstr ""
 
 #: common/widgets/serverblock.cpp:16

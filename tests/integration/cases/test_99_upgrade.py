@@ -19,7 +19,6 @@ pytestmark = pytest.mark.upgrade
 OLD_DEBS = "/root/old-debs"
 NEW_DEBS = "/root/debs"
 MARK = "pnv-cores-1"
-# The profiles of these cases use only the keys of the published release, which its daemon checks.
 
 
 def install(debs):
@@ -46,7 +45,8 @@ def release():
 
 def connected_old(name, protocol="hysteria2", **fields):
     """A kill switch profile up with the published release's daemon; its UUID and the daemon's PID."""
-    uuid = make(protocol, name, **fields)
+    # The published release's daemon checks the profile: keyfile() refuses what its schema lacks.
+    uuid = make(protocol, name, release=version(), **fields)
     since = cursor()
     assert connect(name).returncode == 0 and succeeded(since, uuid)
     return uuid, daemon_of(uuid)

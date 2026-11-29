@@ -23,15 +23,15 @@ ALLOWED = ("not host 198.51.100.1 and not host 2001:db8:100::1 and "
            "and not net 224.0.0.0/4 and not ip6 net fe80::/10 and not ip6 net ff00::/8 and not arp")
 
 
-def make(protocol, name, **fields):
-    """A kill-switch profile for the bench; keyword fields use _ for -."""
+def make(protocol, name, release=None, **fields):
+    """A kill-switch profile for the bench; keyword fields use _ for -. release: see keyfile()."""
     # The bench's AmneziaWG client config has narrow allowed-ips; the kill switch is for default-route tunnels.
     defaults = {"allowed_ips": "0.0.0.0/0"} if protocol == "amneziawg" else {}
     fields = {"kill_switch": "yes", "dns": "203.0.113.1", **defaults, **fields}
     if protocol == "hysteria2":
         return hy2(name, data={k.replace("_", "-"): v for k, v in fields.items() if k != "dns"},
-                   dns=fields["dns"])
-    return (awg if protocol == "amneziawg" else vless)(name, **fields)
+                   dns=fields["dns"], release=release)
+    return (awg if protocol == "amneziawg" else vless)(name, release=release, **fields)
 
 
 def connect(name, wait=40):

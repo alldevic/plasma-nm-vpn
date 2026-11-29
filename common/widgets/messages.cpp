@@ -35,8 +35,8 @@ constexpr Message messages[] = {
     {PNV_E_BAD_BASE64, kli18nc("@info", "%1: not valid base64 (position %2)"), "kp"},
     {PNV_E_BAD_HEX, kli18nc("@info", "%1: not valid hex (position %2)"), "kp"},
     {PNV_E_BAD_LENGTH, kli18nc("@info", "%1: must be %2 bytes long"), "kx"},
-    {PNV_E_BAD_IP, kli18nc("@info", "%1: entry %2 is not an IPv4 address"), "kp"},
-    {PNV_E_BAD_CIDR, kli18nc("@info", "%1: entry %2 is not an IPv4 address or subnet"), "kp"},
+    {PNV_E_BAD_IP, kli18nc("@info", "%1: entry %2 is not an IP address"), "kp"},
+    {PNV_E_BAD_CIDR, kli18nc("@info", "%1: entry %2 is not an IP address or subnet"), "kp"},
     {PNV_E_TOO_MANY, kli18nc("@info", "%1: more than %2 entries"), "kx"},
     {PNV_E_BAD_ALPN, kli18nc("@info", "%1: entry %2 is not an ALPN protocol name"), "kp"},
     {PNV_E_BAD_FLAGS, kli18nc("@info", "%1: the secret flags must be from %2 to %3"), "knx"},
@@ -69,6 +69,7 @@ constexpr Message messages[] = {
     // The export (6.8).
     {PNV_W_EXPORT_LOST, kli18nc("@info", "%1 is not carried by this format and is left out"), "k"},
     {PNV_W_EXPORT_NO_SECRET, kli18nc("@info", "%1 is asked for every time, so it is not in the export"), "k"},
+    {PNV_E_DNS_NO_IP4, kli18nc("@info", "%1: add at least one IPv4 server, the connection check needs one"), "k"},
 };
 
 const Message *find(PnvCode code)

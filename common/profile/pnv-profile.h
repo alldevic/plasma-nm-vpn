@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-#define PNV_SCHEMA_VERSION 1
+#define PNV_SCHEMA_VERSION 2
 
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
@@ -72,16 +72,21 @@ typedef enum {
     /* The export (6.8). */
     PNV_W_EXPORT_LOST,        /* key: a field the format does not carry */
     PNV_W_EXPORT_NO_SECRET,   /* key: a secret asked every time, so not in the profile to export */
+    /* The validators, added in 0.2.0. */
+    PNV_E_DNS_NO_IP4,         /* key: a proxy profile's DNS servers include no IPv4 one, which the liveness check needs */
 } PnvCode;
 
-/* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6) and the
- * export (6.8). */
+/* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
+ * export (6.8) and the validators added later. */
 #define PNV_CODES_VALIDATOR_FIRST PNV_E_UNKNOWN_SERVICE
 #define PNV_CODES_VALIDATOR_LAST PNV_E_BAD_CHAIN
 #define PNV_CODES_PARSER_FIRST PNV_E_IMPORT_FORMAT
 #define PNV_CODES_PARSER_LAST PNV_W_TO_EXTRA
 #define PNV_CODES_EXPORT_FIRST PNV_W_EXPORT_LOST
 #define PNV_CODES_EXPORT_LAST PNV_W_EXPORT_NO_SECRET
+#define PNV_CODES_VALIDATOR2_FIRST PNV_E_DNS_NO_IP4
+#define PNV_CODES_VALIDATOR2_LAST PNV_E_DNS_NO_IP4
+#define PNV_CODES_LAST PNV_CODES_VALIDATOR2_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
 typedef struct {
@@ -128,6 +133,11 @@ typedef struct {
 } PnvCidr4;
 
 typedef struct {
+    guint8 address[16]; /* network byte order */
+    guint8 prefix;
+} PnvCidr6;
+
+typedef struct {
     GArray *ports; /* PnvPortRange; one entry with first == last for a single port */
     guint hop_interval;
     gboolean obfs_salamander;
@@ -148,15 +158,17 @@ typedef struct {
 
 typedef struct {
     guint16 port;
-    GArray *address; /* PnvCidr4; the first one is the TUN address */
+    GArray *address;  /* PnvCidr4; the first one is the TUN address */
+    GArray *address6; /* PnvCidr6 (schema 2); the first one is the TUN address; NULL: none */
     char *peer_public_key;
-    GArray *allowed_ips; /* PnvCidr4, normalized */
+    GArray *allowed_ips;  /* PnvCidr4, normalized; empty when there are only IPv6 entries */
+    GArray *allowed_ips6; /* PnvCidr6, normalized (schema 2); NULL: none */
     guint keepalive;     /* 0: off */
     GPtrArray *params;   /* PnvAwgParam, in key order */
     char *private_key;
     char *preshared_key;
     char *header_protection_key;
-    guint skipped_ipv6; /* IPv6 entries dropped from address and allowed-ips (phase 2) */
+    guint skipped_ipv6; /* IPv6 entries dropped from address and allowed-ips (schema 1) */
 } PnvAmneziawg;
 
 typedef struct {
@@ -178,7 +190,9 @@ typedef struct {
     const char *service;
     guint schema;
     char *server;
-    GPtrArray *dns; /* IPv4 literals; empty: not set */
+    GPtrArray *dns;  /* IPv4 literals; NULL: none */
+    GPtrArray *dns6; /* IPv6 literals (schema 2); NULL: none */
+    gboolean ipv6;   /* the proxies: IPv6 through the tunnel (schema 2) */
     gboolean kill_switch;
     gboolean allow_lan;
     guint mtu; /* 0: not set */
@@ -210,7 +224,11 @@ gboolean pnv_profile_check(const char *service, GHashTable *data, GHashTable *se
 void pnv_profile_free(PnvProfile *profile);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvProfile, pnv_profile_free)
 
-/* One field on its own, as the editor forms check it. */
+/* The oldest schema that holds this vpn.data, for a save to write (8.5): 2 if it has a key schema 1 lacks or an
+ * IPv6 entry in dns, address or allowed-ips, else 1, which the 0.1.0 daemon still reads. */
+guint pnv_profile_schema_needed(const char *service, GHashTable *data);
+
+/* One field on its own, as the editor forms check it (against the current schema). */
 gboolean pnv_check_field(const char *service, const char *key, const char *value, const PnvList *extra_allowed,
                          PnvProblem *problem);
 
@@ -224,11 +242,18 @@ gboolean pnv_parse_bool(const char *key, const char *value, gboolean *out, PnvPr
 gboolean pnv_parse_base64(const char *key, const char *value, gsize length, GBytes **out, PnvProblem *problem);
 gboolean pnv_parse_hex(const char *key, const char *value, gsize length, GBytes **out, PnvProblem *problem);
 gboolean pnv_parse_ip4_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *problem);
+/* Both families; max counts all entries. An output stays NULL when its family has none. */
+gboolean pnv_parse_ip_list(const char *key, const char *value, guint max, GPtrArray **out4, GPtrArray **out6,
+                           PnvProblem *problem);
 /* Like pnv_parse_cidr4_list, but valid IPv6 entries are skipped and counted instead of rejected. */
 gboolean pnv_parse_cidr_list_v4(const char *key, const char *value, guint max, GArray **out, guint *skipped6,
                                 PnvProblem *problem);
 /* Normalizes 0.0.0.0/1 + 128.0.0.0/1 to 0.0.0.0/0 and drops duplicates. */
 gboolean pnv_parse_cidr4_list(const char *key, const char *value, guint max, GArray **out, PnvProblem *problem);
+/* Both families, each normalized the same way (::/1 + 8000::/1 to ::/0); max counts all entries. out4 is always
+ * set, out6 only when there are IPv6 entries. */
+gboolean pnv_parse_cidr_list(const char *key, const char *value, guint max, GArray **out4, GArray **out6,
+                             PnvProblem *problem);
 gboolean pnv_parse_alpn(const char *key, const char *value, GPtrArray **out, PnvProblem *problem);
 /* Member paths are looked up as prefix + path; an entry "a.*" allows any member name directly under a. */
 gboolean pnv_parse_extra(const char *key, const char *value, const PnvList *allowed, const char *prefix, JsonObject **out,

@@ -100,9 +100,26 @@ def gone(uuid):
     return not units(uuid) and not tun_exists(uuid) and not run_dir_exists(uuid)
 
 
-def keyfile(name, data, secrets=None, never_default=False, uuid=None, service=SERVICE):
-    """A test .nmconnection (0600) in system-connections, loaded with nmcli; returns its UUID."""
+# The newest schema each published release reads (8.5): its daemon refuses a newer one. A new release goes here.
+RELEASE_SCHEMA = {"0.1.0": 1}
+
+
+def schema_needed(data):
+    """The oldest schema that holds the data, as the editors write it (pnv_profile_schema_needed)."""
+    if "ipv6" in data or any(":" in data.get(k, "") for k in ("dns", "address", "allowed-ips")):
+        return 2
+    return 1
+
+
+def keyfile(name, data, secrets=None, never_default=False, uuid=None, service=SERVICE, release=None):
+    """A test .nmconnection (0600) in system-connections, loaded with nmcli; returns its UUID. release: the published
+    release whose daemon must read the profile (the upgrade cases, 8.2)."""
     import uuid as uuidlib
+    schema = schema_needed(data)
+    if release:
+        assert schema <= RELEASE_SCHEMA[release], f"{name}: schema {schema} is too new for {release}"
+    if schema > 1:
+        data = {"schema": str(schema), **data}
     sh(f"nmcli connection delete {name}", check=False)
     uuid = uuid or str(uuidlib.uuid4())
     lines = ["[connection]", f"id={name}", f"uuid={uuid}", "type=vpn", "autoconnect=false", "",

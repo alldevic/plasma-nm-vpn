@@ -17,7 +17,7 @@ AWG = "/usr/lib/plasma-nm-vpn/bin/awg"
 PARAMS = ("Jc", "Jmin", "Jmax", "S1", "S2", "S3", "S4", "H1", "H2", "H3", "H4", "I1", "ContentPaddingAddition")
 
 
-def awg(name, **override):
+def awg(name, release=None, **override):
     """A test profile from the bench's client config; keyword arguments replace vpn.data fields."""
     kv = dict(re.findall(r"^(\w+)\s*=\s*(.+?)\s*$", open(CLIENT).read(), re.M))
     host, port = kv["Endpoint"].rsplit(":", 1)
@@ -27,7 +27,7 @@ def awg(name, **override):
     data.update({k.replace("_", "-"): v for k, v in override.items()})
     data = {k: v for k, v in data.items() if v != ""}
     secrets = {"private-key": kv["PrivateKey"], "awg-headerprotectionkey": kv["HeaderProtectionKey"]}
-    return keyfile(name, data, secrets, service=SERVICE)
+    return keyfile(name, data, secrets, service=SERVICE, release=release)
 
 
 def connect(name):

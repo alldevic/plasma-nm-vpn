@@ -161,9 +161,9 @@ Common `vpn.data` keys:
 
 | Key | Purpose |
 |------|------------|
-| `schema` | profile schema version; the daemon understands all past versions, and the editor migrates the profile to the current one on save |
+| `schema` | profile schema version (2 since 0.2.0); the daemon understands all past versions. A save writes the oldest schema that holds the profile, so that a profile using nothing of schema 2 stays readable by the 0.1.0 daemon after a downgrade (8.5) |
 | `server`, `port` | server host or IP and port (Hysteria2 uses `ports` instead of `port`) |
-| `dns` | tunnel DNS servers. If the field is empty and the tunnel is a default-route tunnel, the daemon uses `1.1.1.1` (Cloudflare) and `9.9.9.9` (Quad9) for every protocol; with never-default, no defaults are passed (see “DNS”). For AmneziaWG the importer fills the field from the `.conf` |
+| `dns` | tunnel DNS servers; IPv6 ones from schema 2, and a proxy profile with DNS servers needs an IPv4 one (see “IPv6 inside the tunnel”). If the field is empty and the tunnel is a default-route tunnel, the daemon uses `1.1.1.1` (Cloudflare) and `9.9.9.9` (Quad9) for every protocol; with never-default, no defaults are passed (see “DNS”). For AmneziaWG the importer fills the field from the `.conf` |
 | `kill-switch` | `yes`/`no`, default `no` |
 | `allow-lan` | `yes`/`no`, default `yes`: with the kill switch, local networks (RFC 1918, link-local) remain reachable |
 | `mtu` | optional |
@@ -173,15 +173,15 @@ Protocol keys:
 
 | Protocol | `vpn.data` | `vpn.secrets` |
 |----------|------------|---------------|
-| Hysteria2 | `ports` (ports in link format: `443` or `443,5000-6000`; the daemon converts them to sing-box format), `hop-interval`, `obfs` (`salamander` or empty), `tls-sni`, `tls-alpn`, `tls-insecure`, `tls-pin-sha256`, `up-mbps`, `down-mbps` | `password`, `obfs-password` |
-| VLESS XHTTP Reality | `encryption` (`none` or a VLESS Encryption ML-KEM key), `reality-pbk`, `reality-sid`, `reality-spx`, `tls-sni`, `tls-fingerprint`, `xhttp-mode`, `xhttp-path`, `xhttp-host`, `xhttp-extra` (JSON, allowlist) | `uuid` |
+| Hysteria2 | `ports` (ports in link format: `443` or `443,5000-6000`; the daemon converts them to sing-box format), `hop-interval`, `obfs` (`salamander` or empty), `tls-sni`, `tls-alpn`, `tls-insecure`, `tls-pin-sha256`, `up-mbps`, `down-mbps`, `ipv6` (schema 2) | `password`, `obfs-password` |
+| VLESS XHTTP Reality | `encryption` (`none` or a VLESS Encryption ML-KEM key), `reality-pbk`, `reality-sid`, `reality-spx`, `tls-sni`, `tls-fingerprint`, `xhttp-mode`, `xhttp-path`, `xhttp-host`, `xhttp-extra` (JSON, allowlist), `ipv6` (schema 2) | `uuid` |
 | AmneziaWG | `address`, `peer-public-key`, `allowed-ips`, `keepalive`, `awg-<parameter>` for AmneziaWG parameters (Jc, Jmin, Jmax, S1–S4, H1–H4, I1–I5; from AWG 3.0: ContentPaddingAddition, rekey/keepalive timings, MaxHandshakeAttempts; from 3.1: RandomTrailers, DisableCookies) | `private-key`, `preshared-key`, `awg-headerprotectionkey` |
 
 The list of allowed AmneziaWG parameters is data in the `plasma-nm-vpn-amneziawg` package, not code: a new parameter is added by updating the list together with the amneziawg-go version. The editor shows them as a key–value table restricted to this list. `HeaderProtectionKey` is not part of the table: it is a secret and has its own field.
 
 AmneziaWG rules in the MVP:
 - one `[Peer]` is supported; a `.conf` with several is rejected on import with a clear error;
-- the first IPv4 address is taken from `Address` (`Ip4Config` holds only one), and the rest are dropped with a warning; IPv6 addresses and IPv6 entries in `AllowedIPs` are dropped, because IPv6 in the tunnel is phase 2;
+- the first IPv4 address is taken from `Address` (`Ip4Config` holds only one), and the rest are dropped with a warning; an IPv4 address is required. In schema 1, IPv6 addresses and IPv6 entries in `AllowedIPs` are dropped (counted for the journal), as in 0.1.0; schema 2 keeps them (`::/1` + `8000::/1` normalized to `::/0`), and `allowed-ips` may then hold IPv6 entries only;
 - `0.0.0.0/1` + `128.0.0.0/1` in `AllowedIPs` are normalized to `0.0.0.0/0` by the shared validator library (so the importer, the editor and the daemon all treat them alike). The tunnel is considered a default-route tunnel if `AllowedIPs` contains `0.0.0.0/0` and never-default is not enabled; the DNS and IPv6 guard and the kill switch depend on this. Otherwise the daemon passes `NM_VPN_PLUGIN_IP4_CONFIG_NEVER_DEFAULT=true` and only the narrower `AllowedIPs` as routes, because NM would otherwise put a default route through any VPN;
 - if the `.conf` has no `DNS`, the importer leaves `dns` empty; when the tunnel is a default-route tunnel, the daemon then uses the same defaults as for the proxy cores (with never-default, no DNS is passed).
 
@@ -192,7 +192,7 @@ AmneziaWG rules in the MVP:
 **Validation** (2.2) is the library `common/profile` (GLib and json-glib only, so the editors and the import parsers link it too):
 - `pnv_profile_parse()` turns `vpn.data` + `vpn.secrets` into a typed `PnvProfile` or one `PnvProblem`, and the config generators read only the structure.
 - Unknown `vpn.data` keys (other than `<secret>-flags`, 0–7) and unknown `vpn.secrets` keys reject the profile, naming the key; compatibility with fields added later is what `schema` is for.
-- A profile without `schema` is schema 1 (profiles written by hand with nmcli); a newer schema is rejected before anything else, and migrations from older ones run in place (none yet).
+- A profile without `schema` is schema 1 (profiles written by hand with nmcli); a newer schema is rejected before anything else. An older schema needs no migration: the keys added later are unknown to it (`ipv6` in a schema 1 profile is an unknown key, as for the 0.1.0 daemon), and the field types parse by the profile's schema (schema 1: `dns` IPv4 only, AmneziaWG IPv6 entries dropped). `pnv_profile_schema_needed()` gives the schema a save writes: 2 for a key added in schema 2 or an IPv6 entry in `dns`, `address` or `allowed-ips`, else 1; the editors and the test helpers write it, and the editors leave `ipv6` out when it is `no`.
 - Every value, secrets included, must be valid UTF-8 without C0/C1 control characters or U+2028/U+2029; values have length limits. An empty value is the same as an absent one.
 - A problem is a stable code (`PnvCode`, append-only) plus the key, a JSON path, a position and limits; it never carries a value. The daemon writes `pnv_problem_describe()` to the journal (names escaped and cut at 64 characters); the editors render the code through ki18n.
 - `extra` is a JSON object of at most 8 KiB and 8 levels. Every member path (`tls.fragment`) must be on the core version's allowlist; arrays hold scalars only; strings follow the common rule after unescaping; `detour`, `path` and `*_path` are refused even if a list names them.
@@ -279,6 +279,7 @@ Proxy cores get no address from the server. The daemon takes a /30 subnet from 1
 - The lock is `/run/plasma-nm-vpn/pool.lock` (`flock`).
 - Addresses and route destinations of every table count as in use, except default routes.
 - The search starts at a position derived from a hash of the UUID; the TUN gets the first host address of the /30.
+- IPv6 (0.2.0, 8.5): a ULA /64 per profile, from the machine's /48 `fd<Global ID>::/48` (the Global ID as in “IPv6 inside the tunnel”) or from `[tun]` `pool6=` (one IPv6 prefix from /32 to /64; anything else is logged and the /48 is used). The same lock, the search from the UUID's hash over at most 65536 /64s, the in-use check on IPv6 addresses and non-default routes, and the reservation in the file `subnet6`. Code: `pnv_pool6_reserve()` in `common/daemon/pool.c`; the daemons use it from 8.6.
 
 ### DNS
 

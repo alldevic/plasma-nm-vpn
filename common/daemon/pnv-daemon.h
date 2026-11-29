@@ -83,6 +83,16 @@ char *pnv_resolve_server(GResolver *resolver, const char *name, guint timeout_ms
 char *pnv_cache_read(const char *dir, const char *uuid, const char *server);
 gboolean pnv_cache_write(const char *dir, const char *uuid, const char *server, const char *ip, GError **error);
 gboolean pnv_pool_reserve(const char *uuid, const char *run_dir, guint32 *network, GError **error);
+/* The ULA /64 of a profile (8.5): from the machine's /48 (fd + the Global ID) or the [tun] pool6 override, searched
+ * from a position derived from the UUID, skipping /64s that overlap an address, a non-default route or another
+ * profile's reservation. Reserved in the run directory's subnet6 file, released with it. */
+gboolean pnv_pool6_reserve(const char *uuid, const char *run_dir, PnvCidr6 *network, GError **error);
+/* The parts, for the tests: the Global ID from a machine ID (32 hex digits), as sd_id128_get_machine_app_specific()
+ * derives it; an override (one prefix from /32 to /64); the first free /64 from start; the reservations under root. */
+gboolean pnv_ula_global_id(const char *machine_id, guint8 out[5]);
+gboolean pnv_pool6_parse(const char *value, PnvCidr6 *out);
+gboolean pnv_pool6_pick(const PnvCidr6 *pool, guint32 start, const GArray *used, PnvCidr6 *out);
+void pnv_pool6_reserved(const char *root, const char *uuid, GArray *used);
 char *pnv_default_route_device(void);
 
 /* The liveness check (liveness.c). */

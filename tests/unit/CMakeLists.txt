@@ -34,6 +34,10 @@ add_executable(test-ip4plan test_ip4plan.c)
 target_link_libraries(test-ip4plan PRIVATE pnv-daemon)
 add_test(NAME ip4plan COMMAND test-ip4plan)
 
+add_executable(test-pool6 test_pool6.c)
+target_link_libraries(test-pool6 PRIVATE pnv-daemon)
+add_test(NAME pool6 COMMAND test-pool6)
+
 add_executable(test-xray-config test_xray_config.c)
 target_link_libraries(test-xray-config PRIVATE pnv-xray-config)
 add_test(NAME xray-config COMMAND test-xray-config ${PROJECT_SOURCE_DIR}/backends/xray/data

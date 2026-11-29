@@ -191,14 +191,23 @@ void PnvEditorWidget::loadSecrets(const NetworkManager::Setting::Ptr &setting)
             field->setText(secrets.value(key));
 }
 
+// The oldest schema that holds the data: what needs nothing newer stays readable by the 0.1.0 daemon (8.5).
+static guint schemaNeeded(const QString &service, const NMStringMap &data)
+{
+    g_autoptr(GHashTable) table = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    for (auto it = data.cbegin(); it != data.cend(); ++it)
+        g_hash_table_insert(table, g_strdup(it.key().toUtf8().constData()), g_strdup(it.value().toUtf8().constData()));
+    return pnv_profile_schema_needed(service.toUtf8().constData(), table);
+}
+
 QVariantMap PnvEditorWidget::setting() const
 {
     NetworkManager::VpnSetting vpn;
     vpn.setServiceType(m_service);
     NMStringMap data, secrets;
-    data.insert(QStringLiteral("schema"), QString::number(PNV_SCHEMA_VERSION));
     for (PnvBlock *block : m_blocks)
         block->write(data);
+    data.insert(QStringLiteral("schema"), QString::number(schemaNeeded(m_service, data)));
     for (const auto &[key, field] : m_secrets)
         pnvWriteSecret({key, field}, secretOption(key, field), data, secrets);
     vpn.setData(data);

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Schema 1: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). */
+/* Schema 2: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). A schema 1
+ * profile parses as in 0.1.0: no keys added since, IPv4 only. */
 #include <stddef.h>
 #include <string.h>
 
@@ -14,12 +15,12 @@ typedef enum {
     T_OBFS,
     T_ALPN,
     T_SHA256_HEX,
-    T_IP4_LIST,
+    T_IP_LIST,
     T_SECRET,
     T_EXTRA,
     T_PORT,
     T_KEY32,
-    T_CIDR4_LIST,
+    T_CIDR_LIST,
     T_AWG_PARAM,
     T_ENUM_LIST,
     T_B64URL32,
@@ -34,15 +35,18 @@ typedef struct {
     FieldType type;
     gsize offset;
     gboolean required;
-    guint min, max; /* T_UINT bounds; T_SECRET maximum length; T_CIDR4_LIST maximum entries */
+    guint min, max; /* T_UINT bounds; T_SECRET maximum length; T_IP_LIST, T_CIDR_LIST maximum entries, and for
+                     * T_CIDR_LIST the IPv4 entries required */
     const char *list; /* T_EXTRA, T_ENUM_LIST: the prefix of their entries in the protocol's lists */
+    gsize offset6;    /* T_IP_LIST, T_CIDR_LIST: where the IPv6 entries go (schema 2) */
+    guint since;      /* the schema that added the key; 0: schema 1 */
 } Field;
 
 #define AT(member) offsetof(PnvProfile, member)
 
 static const Field common_fields[] = {
     {"server", T_HOST, AT(server), TRUE},
-    {"dns", T_IP4_LIST, AT(dns), FALSE, 0, 8},
+    {"dns", T_IP_LIST, AT(dns), FALSE, 0, 8, .offset6 = AT(dns6)},
     {"kill-switch", T_BOOL, AT(kill_switch)},
     {"allow-lan", T_BOOL, AT(allow_lan)},
     {"mtu", T_UINT, AT(mtu), FALSE, 1280, 9000},
@@ -60,6 +64,7 @@ static const Field hysteria2_fields[] = {
     {"tls-pin-sha256", T_SHA256_HEX, AT(hysteria2.tls_pin_sha256)},
     {"up-mbps", T_UINT, AT(hysteria2.up_mbps), FALSE, 1, 100000},
     {"down-mbps", T_UINT, AT(hysteria2.down_mbps), FALSE, 1, 100000},
+    {"ipv6", T_BOOL, AT(ipv6), .since = 2},
     {NULL},
 };
 
@@ -77,9 +82,9 @@ static const PnvSecret hysteria2_secrets[] = {
 
 static const Field amneziawg_fields[] = {
     {"port", T_PORT, AT(amneziawg.port), TRUE},
-    {"address", T_CIDR4_LIST, AT(amneziawg.address), TRUE, 0, 8},
+    {"address", T_CIDR_LIST, AT(amneziawg.address), TRUE, 1, 8, .offset6 = AT(amneziawg.address6)},
     {"peer-public-key", T_KEY32, AT(amneziawg.peer_public_key), TRUE},
-    {"allowed-ips", T_CIDR4_LIST, AT(amneziawg.allowed_ips), TRUE, 0, 64},
+    {"allowed-ips", T_CIDR_LIST, AT(amneziawg.allowed_ips), TRUE, 0, 64, .offset6 = AT(amneziawg.allowed_ips6)},
     {"keepalive", T_UINT, AT(amneziawg.keepalive), FALSE, 0, 65535},
     {NULL},
 };
@@ -110,6 +115,7 @@ static const Field vless_fields[] = {
     {"xhttp-path", T_URL_PATH, AT(vless.xhttp_path)},
     {"xhttp-host", T_SNI, AT(vless.xhttp_host)},
     {"xhttp-extra", T_EXTRA, AT(vless.xhttp_extra), .list = "xhttp-extra/"},
+    {"ipv6", T_BOOL, AT(ipv6), .since = 2},
     {NULL},
 };
 
@@ -132,17 +138,14 @@ typedef struct {
     const Field *secret_fields;
     const PnvSecret *secrets;
     const char *param_prefix; /* data keys with this prefix are allowlisted parameters */
+    gboolean proxy;           /* a proxy core: its liveness check queries the first IPv4 DNS server */
 } Protocol;
 
 static const Protocol protocols[] = {
-    {PNV_SERVICE_HYSTERIA2, hysteria2_fields, hysteria2_secret_fields, hysteria2_secrets, NULL},
-    {PNV_SERVICE_AMNEZIAWG, amneziawg_fields, amneziawg_secret_fields, amneziawg_secrets, "awg-"},
-    {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL},
+    {PNV_SERVICE_HYSTERIA2, hysteria2_fields, hysteria2_secret_fields, hysteria2_secrets, NULL, TRUE},
+    {PNV_SERVICE_AMNEZIAWG, amneziawg_fields, amneziawg_secret_fields, amneziawg_secrets, "awg-", FALSE},
+    {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL, TRUE},
 };
-
-/* Upgrades vpn.data in place from schema `from` to from + 1; entry i handles schema i + 1. None yet. */
-typedef void (*Migration)(GHashTable *data);
-static const Migration migrations[] = {NULL};
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max)
 {
@@ -279,7 +282,7 @@ static const Field *flags_of(const Protocol *protocol, const char *key)
 static gboolean apply(const Field *f, const char *key, const char *value, const PnvList *allowlist,
                       PnvProfile *profile, PnvProblem *p)
 {
-    void *at = (char *)profile + f->offset;
+    void *at = (char *)profile + f->offset, *at6 = (char *)profile + f->offset6;
     gsize max = f->type == T_EXTRA ? 8192
                 : f->type == T_SECRET ? f->max
                 : f->type == T_AWG_PARAM || f->type == T_VLESS_ENCRYPTION ? 4096 /* ML-KEM-768 keys: ~1.6 KB */
@@ -321,9 +324,12 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
     case T_SHA256_HEX:
         g_clear_pointer((GBytes **)at, g_bytes_unref);
         return pnv_parse_hex(key, value, 32, at, p);
-    case T_IP4_LIST:
+    case T_IP_LIST:
         g_clear_pointer((GPtrArray **)at, g_ptr_array_unref);
-        return pnv_parse_ip4_list(key, value, f->max, at, p);
+        if (profile->schema < 2)
+            return pnv_parse_ip4_list(key, value, f->max, at, p);
+        g_clear_pointer((GPtrArray **)at6, g_ptr_array_unref);
+        return pnv_parse_ip_list(key, value, f->max, at, at6, p);
     case T_SECRET:
         g_free(*(char **)at);
         *(char **)at = g_strdup(value);
@@ -339,13 +345,19 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
         g_free(*(char **)at);
         *(char **)at = g_strdup(value);
         return TRUE;
-    case T_CIDR4_LIST: {
+    case T_CIDR_LIST: {
         guint skipped;
         g_clear_pointer((GArray **)at, g_array_unref);
-        if (!pnv_parse_cidr_list_v4(key, value, f->max, at, &skipped, p))
-            return FALSE;
-        profile->amneziawg.skipped_ipv6 += skipped;
-        if (!(*(GArray **)at)->len)
+        if (profile->schema < 2) {
+            if (!pnv_parse_cidr_list_v4(key, value, f->max, at, &skipped, p))
+                return FALSE;
+            profile->amneziawg.skipped_ipv6 += skipped;
+        } else {
+            g_clear_pointer((GArray **)at6, g_array_unref);
+            if (!pnv_parse_cidr_list(key, value, f->max, at, at6, p))
+                return FALSE;
+        }
+        if ((*(GArray **)at)->len < f->min || (!(*(GArray **)at)->len && !*(GArray **)at6))
             return fail(p, PNV_E_MISSING, key, NULL, 0, 0);
         return TRUE;
     }
@@ -443,6 +455,7 @@ void pnv_profile_free(PnvProfile *profile)
         return;
     g_free(profile->server);
     g_clear_pointer(&profile->dns, g_ptr_array_unref);
+    g_clear_pointer(&profile->dns6, g_ptr_array_unref);
     g_clear_pointer(&profile->extra, json_object_unref);
     g_clear_pointer(&profile->hysteria2.ports, g_array_unref);
     g_free(profile->hysteria2.tls_sni);
@@ -451,8 +464,10 @@ void pnv_profile_free(PnvProfile *profile)
     wipe(profile->hysteria2.password);
     wipe(profile->hysteria2.obfs_password);
     g_clear_pointer(&profile->amneziawg.address, g_array_unref);
+    g_clear_pointer(&profile->amneziawg.address6, g_array_unref);
     g_free(profile->amneziawg.peer_public_key);
     g_clear_pointer(&profile->amneziawg.allowed_ips, g_array_unref);
+    g_clear_pointer(&profile->amneziawg.allowed_ips6, g_array_unref);
     g_clear_pointer(&profile->amneziawg.params, g_ptr_array_unref);
     wipe(profile->amneziawg.private_key);
     wipe(profile->amneziawg.preshared_key);
@@ -496,15 +511,22 @@ static gboolean check_schema(GHashTable *data, guint *schema, PnvProblem *p)
 {
     const char *value = data ? g_hash_table_lookup(data, "schema") : NULL;
 
-    *schema = PNV_SCHEMA_VERSION;
+    /* Without the key: schema 1, as profiles written by hand for 0.1.0. */
+    *schema = 1;
     if (!value || !*value)
         return TRUE;
     if (!pnv_check_string("schema", value, 16, p) || !pnv_parse_uint("schema", value, 1, G_MAXINT, schema, p))
         return FALSE;
     if (*schema > PNV_SCHEMA_VERSION)
         return fail(p, PNV_E_SCHEMA_TOO_NEW, "schema", NULL, 1, PNV_SCHEMA_VERSION);
-    for (guint from = *schema; from < PNV_SCHEMA_VERSION; from++)
-        migrations[from - 1](data);
+    return TRUE;
+}
+
+/* The liveness check of a proxy queries the first IPv4 DNS server (design.md, "IPv6 inside the tunnel"). */
+static gboolean check_dns(const Protocol *protocol, const PnvProfile *profile, PnvProblem *p)
+{
+    if (protocol->proxy && profile->dns6 && !profile->dns)
+        return fail(p, PNV_E_DNS_NO_IP4, "dns", NULL, 0, 0);
     return TRUE;
 }
 
@@ -534,6 +556,7 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
     if (!check_schema(data, &schema, p))
         return NULL;
     profile = profile_new(protocol->service);
+    profile->schema = schema;
     data_keys = sorted_keys(data);
     for (guint i = 0; i < data_keys->len; i++) {
         const char *key = data_keys->pdata[i], *value = g_hash_table_lookup(data, key);
@@ -552,7 +575,7 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
             continue;
         }
         f = find_data_field(protocol, key, allowlist);
-        if (!f) {
+        if (!f || f->since > schema) {
             fail(p, PNV_E_UNKNOWN_KEY, key, NULL, 0, 0);
             return NULL;
         }
@@ -571,8 +594,8 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
         if (*value && !apply(f, key, value, NULL, profile, p))
             return NULL;
     }
-    profile->schema = schema;
-    if (!check_required(common_fields, profile, p) || !check_required(protocol->fields, profile, p))
+    if (!check_required(common_fields, profile, p) || !check_required(protocol->fields, profile, p) ||
+        !check_dns(protocol, profile, p))
         return NULL;
     for (const PnvSecret *s = protocol->secrets; s->key; s++) {
         const char *when = s->when && data ? g_hash_table_lookup(data, s->when) : NULL;
@@ -619,5 +642,29 @@ gboolean pnv_check_field(const char *service, const char *key, const char *value
     if (!*value)
         return f->required ? fail(p, PNV_E_MISSING, key, NULL, 0, 0) : TRUE;
     scratch = profile_new(protocol->service);
-    return apply(f, key, value, allowlist, scratch, p);
+    return apply(f, key, value, allowlist, scratch, p) && check_dns(protocol, scratch, p);
+}
+
+guint pnv_profile_schema_needed(const char *service, GHashTable *data)
+{
+    const Protocol *protocol = find_protocol(service);
+    GHashTableIter iter;
+    gpointer key, value;
+    guint needed = 1;
+
+    if (!protocol)
+        return PNV_SCHEMA_VERSION;
+    g_hash_table_iter_init(&iter, data);
+    while (g_hash_table_iter_next(&iter, &key, &value)) {
+        const Field *f = find_in(common_fields, key);
+
+        if (!f)
+            f = find_in(protocol->fields, key);
+        if (!f)
+            continue;
+        needed = MAX(needed, f->since);
+        if ((f->type == T_IP_LIST || f->type == T_CIDR_LIST) && strchr(value, ':'))
+            needed = MAX(needed, 2);
+    }
+    return needed;
 }

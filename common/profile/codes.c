@@ -26,8 +26,8 @@ static const struct {
     [PNV_E_BAD_BASE64] = {"bad-base64", "%K is not valid base64 (byte %P)"},
     [PNV_E_BAD_HEX] = {"bad-hex", "%K is not valid hex (byte %P)"},
     [PNV_E_BAD_LENGTH] = {"bad-length", "%K must be %X bytes long"},
-    [PNV_E_BAD_IP] = {"bad-ip", "%K: entry %P is not an IPv4 address"},
-    [PNV_E_BAD_CIDR] = {"bad-cidr", "%K: entry %P is not an IPv4 address or subnet"},
+    [PNV_E_BAD_IP] = {"bad-ip", "%K: entry %P is not an IP address"},
+    [PNV_E_BAD_CIDR] = {"bad-cidr", "%K: entry %P is not an IP address or subnet"},
     [PNV_E_TOO_MANY] = {"too-many", "%K has more than %X entries"},
     [PNV_E_BAD_ALPN] = {"bad-alpn", "%K: entry %P is not an ALPN protocol name"},
     [PNV_E_BAD_FLAGS] = {"bad-flags", "%K is not a secret flags value %N-%X"},
@@ -58,6 +58,7 @@ static const struct {
     [PNV_W_TO_EXTRA] = {"to-extra", "%K was carried into the additional parameters"},
     [PNV_W_EXPORT_LOST] = {"export-lost", "%K is not carried by the format and was left out"},
     [PNV_W_EXPORT_NO_SECRET] = {"export-no-secret", "%K is asked every time, so it is not in the export"},
+    [PNV_E_DNS_NO_IP4] = {"dns-no-ip4", "%K has no IPv4 server, which the connection check needs"},
 };
 
 const char *pnv_code_name(PnvCode code)

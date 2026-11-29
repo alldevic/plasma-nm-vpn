@@ -258,6 +258,32 @@ gboolean pnv_parse_ip4_list(const char *key, const char *value, guint max, GPtrA
     return TRUE;
 }
 
+gboolean pnv_parse_ip_list(const char *key, const char *value, guint max, GPtrArray **out4, GPtrArray **out6,
+                           PnvProblem *p)
+{
+    g_auto(GStrv) items = split_list(value);
+    g_autoptr(GPtrArray) list4 = g_ptr_array_new_with_free_func(g_free);
+    g_autoptr(GPtrArray) list6 = g_ptr_array_new_with_free_func(g_free);
+
+    if (!pnv_check_string(key, value, 255, p))
+        return FALSE;
+    if (!*value)
+        return fail(p, PNV_E_BAD_IP, key, 0, 0, 0);
+    for (guint i = 0; items[i]; i++) {
+        if (is_ip4(items[i]))
+            g_ptr_array_add(list4, g_strdup(items[i]));
+        else if (is_ip6(items[i]))
+            g_ptr_array_add(list6, g_strdup(items[i]));
+        else
+            return fail(p, PNV_E_BAD_IP, key, i, 0, 0);
+    }
+    if (list4->len + list6->len > max)
+        return fail(p, PNV_E_TOO_MANY, key, -1, 0, max);
+    *out4 = list4->len ? g_steal_pointer(&list4) : NULL;
+    *out6 = list6->len ? g_steal_pointer(&list6) : NULL;
+    return TRUE;
+}
+
 static gint cidr_index(GArray *list, PnvCidr4 c)
 {
     for (guint i = 0; i < list->len; i++) {
@@ -268,28 +294,63 @@ static gint cidr_index(GArray *list, PnvCidr4 c)
     return -1;
 }
 
-static gboolean parse_cidrs(const char *key, const char *value, guint max, GArray **out, guint *skipped6,
-                            PnvProblem *p);
+static gboolean same6(const PnvCidr6 *a, const PnvCidr6 *b)
+{
+    return a->prefix == b->prefix && memcmp(a->address, b->address, 16) == 0;
+}
+
+static gint cidr6_index(GArray *list, const PnvCidr6 *c)
+{
+    for (guint i = 0; i < list->len; i++)
+        if (same6(&g_array_index(list, PnvCidr6, i), c))
+            return i;
+    return -1;
+}
+
+/* IPv6 entries: out6 keeps them, skipped6 counts them, neither rejects them. */
+static gboolean parse_cidrs(const char *key, const char *value, guint max, GArray **out, GArray **out6,
+                            guint *skipped6, PnvProblem *p);
 
 gboolean pnv_parse_cidr4_list(const char *key, const char *value, guint max, GArray **out, PnvProblem *p)
 {
-    return parse_cidrs(key, value, max, out, NULL, p);
+    return parse_cidrs(key, value, max, out, NULL, NULL, p);
 }
 
 gboolean pnv_parse_cidr_list_v4(const char *key, const char *value, guint max, GArray **out, guint *skipped6,
                                 PnvProblem *p)
 {
     *skipped6 = 0;
-    return parse_cidrs(key, value, max, out, skipped6, p);
+    return parse_cidrs(key, value, max, out, NULL, skipped6, p);
 }
 
-static gboolean parse_cidrs(const char *key, const char *value, guint max, GArray **out, guint *skipped6,
-                            PnvProblem *p)
+gboolean pnv_parse_cidr_list(const char *key, const char *value, guint max, GArray **out4, GArray **out6,
+                             PnvProblem *p)
+{
+    return parse_cidrs(key, value, max, out4, out6, NULL, p);
+}
+
+static void add_cidr(GArray *list, PnvCidr4 c)
+{
+    if (cidr_index(list, c) < 0)
+        g_array_append_val(list, c);
+}
+
+static void add_cidr6(GArray *list, const PnvCidr6 *c)
+{
+    if (cidr6_index(list, c) < 0)
+        g_array_append_vals(list, c, 1);
+}
+
+static gboolean parse_cidrs(const char *key, const char *value, guint max, GArray **out, GArray **out6,
+                            guint *skipped6, PnvProblem *p)
 {
     static const PnvCidr4 all = {0, 0}, low = {0, 1}, high = {0x80000000u, 1};
+    static const PnvCidr6 all6 = {{0}, 0}, low6 = {{0}, 1}, high6 = {{0x80}, 1};
     g_auto(GStrv) items = split_list(value);
     g_autoptr(GArray) parsed = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
+    g_autoptr(GArray) parsed6 = g_array_new(FALSE, FALSE, sizeof(PnvCidr6));
     g_autoptr(GArray) list = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
+    g_autoptr(GArray) list6 = g_array_new(FALSE, FALSE, sizeof(PnvCidr6));
     gboolean both;
 
     if (!pnv_check_string(key, value, 4096, p))
@@ -301,13 +362,17 @@ static gboolean parse_cidrs(const char *key, const char *value, guint max, GArra
         struct in_addr a;
         guint64 prefix = 32;
 
-        if (skipped6 && parts[0] && strchr(parts[0], ':')) {
-            struct in6_addr a6;
+        if ((out6 || skipped6) && parts[0] && strchr(parts[0], ':')) {
+            PnvCidr6 c6;
             guint64 prefix6 = 128;
-            if (inet_pton(AF_INET6, parts[0], &a6) != 1 || (parts[1] && parts[2]) ||
+            if (inet_pton(AF_INET6, parts[0], c6.address) != 1 || (parts[1] && parts[2]) ||
                 (parts[1] && (!parse_decimal(parts[1], strlen(parts[1]), &prefix6) || prefix6 > 128)))
                 return fail(p, PNV_E_BAD_CIDR, key, i, 0, 0);
-            (*skipped6)++;
+            c6.prefix = prefix6;
+            if (out6)
+                g_array_append_val(parsed6, c6);
+            else
+                (*skipped6)++;
             continue;
         }
         if (!parts[0] || inet_pton(AF_INET, parts[0], &a) != 1 || (parts[1] && parts[2]) ||
@@ -315,18 +380,23 @@ static gboolean parse_cidrs(const char *key, const char *value, guint max, GArra
             return fail(p, PNV_E_BAD_CIDR, key, i, 0, 0);
         g_array_append_val(parsed, ((PnvCidr4){ntohl(a.s_addr), prefix}));
     }
-    /* 0.0.0.0/1 + 128.0.0.0/1 (the wg-quick way to win over a default route) is a default route. */
+    /* 0.0.0.0/1 + 128.0.0.0/1 (the wg-quick way to win over a default route) is a default route; ::/1 + 8000::/1
+     * likewise. */
     both = cidr_index(parsed, low) >= 0 && cidr_index(parsed, high) >= 0;
     for (guint i = 0; i < parsed->len; i++) {
         PnvCidr4 c = g_array_index(parsed, PnvCidr4, i);
-        if (both && c.prefix == 1 && (c.address == low.address || c.address == high.address))
-            c = all;
-        if (cidr_index(list, c) < 0)
-            g_array_append_val(list, c);
+        add_cidr(list, both && c.prefix == 1 && (c.address == low.address || c.address == high.address) ? all : c);
     }
-    if (list->len > max)
+    both = cidr6_index(parsed6, &low6) >= 0 && cidr6_index(parsed6, &high6) >= 0;
+    for (guint i = 0; i < parsed6->len; i++) {
+        const PnvCidr6 *c = &g_array_index(parsed6, PnvCidr6, i);
+        add_cidr6(list6, both && (same6(c, &low6) || same6(c, &high6)) ? &all6 : c);
+    }
+    if (list->len + list6->len > max)
         return fail(p, PNV_E_TOO_MANY, key, -1, 0, max);
     *out = g_steal_pointer(&list);
+    if (out6)
+        *out6 = list6->len ? g_steal_pointer(&list6) : NULL;
     return TRUE;
 }
 
