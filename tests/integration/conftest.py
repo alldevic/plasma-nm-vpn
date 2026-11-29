@@ -16,6 +16,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "kvm: needs the test VM's own kernel (sleep, Wi-Fi emulation)")
     config.addinivalue_line("markers", "test_build: needs the never-packaged test build")
     config.addinivalue_line("markers", "packages: needs the system under test installed from the .deb files")
+    config.addinivalue_line("markers", "upgrade: needs a published release installed first, to upgrade from (8.2)")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -23,6 +24,7 @@ def pytest_collection_modifyitems(config, items):
         "kvm": (os.environ.get("PNV_KVM") == "1", "needs kvm: not a VM with its own kernel"),
         "test_build": (os.environ.get("PNV_TEST_BUILD") == "1", "needs the test build of the daemons"),
         "packages": (os.environ.get("PNV_PACKAGES") == "1", "needs the packages installed"),
+        "upgrade": (os.environ.get("PNV_UPGRADE") == "1", "needs the upgrade job: a published release installed first"),
     }
     for item in items:
         for marker, (available, reason) in needs.items():

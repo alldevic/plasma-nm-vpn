@@ -1,0 +1,20 @@
+#!/bin/bash
+# fetch-release <owner/repo> <tag> <dir>: the packages of a published release, as apt would get them: InRelease
+# verified with the repository's key from data/keyring/, Packages against InRelease, each .deb against Packages.
+# For the upgrade job (8.2), which installs the previous release before the build under test. Needs gh and gpgv.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/cores.sh"
+
+repo=$1 tag=$2 dir=$3
+keyring=$root/data/keyring/${repo##*/}.gpg
+[ -f "$keyring" ] || die "no key for $repo in data/keyring/"
+mkdir -p "$dir"
+gh release download "$tag" --repo "$repo" --dir "$dir" --clobber -p InRelease -p Packages -p '*.deb'
+
+gpgv --keyring "$keyring" "$dir/InRelease" 2>/dev/null || die "$tag: InRelease does not verify with $keyring"
+want=$(sed -n '/^SHA256:/,/^[A-Z]/s/^ \([0-9a-f]\{64\}\) \+[0-9]\+ Packages$/\1/p' "$dir/InRelease")
+[ "$(sha256sum < "$dir/Packages" | cut -d' ' -f1)" = "$want" ] || die "$tag: Packages does not match InRelease"
+# Every package the index lists, under the name it gives (the assets carry the same names, 0.9).
+awk '/^Filename:/ {f=$2} /^SHA256:/ {print $2 "  " f}' "$dir/Packages" | (cd "$dir" && sha256sum --quiet -c) ||
+  die "$tag: a package does not match Packages"
+echo "$tag: $(grep -c '^Filename:' "$dir/Packages") packages verified"

@@ -1,0 +1,171 @@
+# The upgrade job (8.2): the guest starts with the published release (run.sh --old-debs), each case connects with
+# its daemon and then upgrades to the build under test with the session up. The old daemon keeps running through
+# the upgrade and must keep its session working with the new binaries and data files (design.md, "Packages",
+# item "Removal and upgrades"). No test build: the real timers of both releases apply.
+import glob
+import time
+
+import pytest
+
+from conftest import sh
+from helpers import core_pid, cursor, fetch, journal, no_traces, ok, run_dir_exists, tun_exists, units, wait_for
+from test_60_killswitch import (SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
+                                succeeded)
+from test_70_blocks import dead_server, gave_up  # noqa: F401
+from test_92_network import gateway_device, reconnected
+
+pytestmark = pytest.mark.upgrade
+
+OLD_DEBS = "/root/old-debs"
+NEW_DEBS = "/root/debs"
+MARK = "pnv-cores-1"
+# The profiles of these cases use only the keys of the published release, which its daemon checks.
+
+
+def install(debs):
+    files = [glob.glob(f"{debs}/plasma-nm-vpn-{p}_*.deb")[0] for p in ("common", "sb", "amneziawg", "xray")]
+    # dpkg, not apt: the files themselves, never a package of the same version from a configured repository.
+    sh(f"dpkg -i {' '.join(files)}", timeout=300)
+
+
+def version():
+    return sh("dpkg-query -W -f='${Version}' plasma-nm-vpn-common")
+
+
+@pytest.fixture
+def release():
+    """The published release installed; returns the upgrade to the build under test."""
+    install(OLD_DEBS)
+    old = version()
+
+    def upgrade():
+        install(NEW_DEBS)
+        assert version() != old
+    yield upgrade
+
+
+def connected_old(name, protocol="hysteria2", **fields):
+    """A kill switch profile up with the published release's daemon; its UUID and the daemon's PID."""
+    uuid = make(protocol, name, **fields)
+    since = cursor()
+    assert connect(name).returncode == 0 and succeeded(since, uuid)
+    return uuid, daemon_of(uuid)
+
+
+def working():
+    return "pnv stand: internet" in fetch("http://203.0.113.1/")
+
+
+def test_old_session_survives_a_core_crash(names, release):
+    names.append("pnv-u-crash")
+    uuid, daemon = connected_old("pnv-u-crash", server="198.51.100.1")
+    release()
+    since = cursor()
+    sh(f"kill -9 {core_pid(uuid)}")
+    assert wait_for(lambda: f"[{uuid}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
+    assert daemon_of(uuid) == daemon and working()
+
+
+def parents_up():
+    for name in ("stand", "stand-wifi"):
+        sh(f"nmcli --wait 30 connection up {name}", check=False)
+
+
+def test_old_session_survives_a_parent_change(names, release):
+    if not ok("nmcli -g GENERAL.STATE connection show stand-wifi"):
+        pytest.skip("no Wi-Fi on the bench (mac80211_hwsim)")
+    parents_up()
+    names.append("pnv-u-parent")
+    uuid, daemon = connected_old("pnv-u-parent", server="198.51.100.1")
+    release()
+    try:
+        since = cursor()
+        sh("nmcli device disconnect stand-cli")
+        assert reconnected(since, uuid, timeout=60) is not None
+        assert gateway_device() == "wlan0" and daemon_of(uuid) == daemon and working()
+    finally:
+        parents_up()
+
+
+def test_old_session_gives_up_and_keeps_the_block(names, release, dead_server):
+    """With the real timers: detection takes about three minutes, then the two-minute cycle."""
+    names.append("pnv-u-dead")
+    uuid, _ = connected_old("pnv-u-dead", server="198.51.100.1")
+    release()
+    since = cursor()
+    dead_server()
+    assert gave_up(since, uuid, timeout=480)
+    assert wait_for(lambda: not units(uuid), timeout=30) and kill_switch(uuid) and entry(uuid) and not direct()
+
+
+def test_old_daemon_killed_after_the_upgrade(names, release):
+    """The old guard unit's ExecStop runs the new plasma-nm-vpn-guard on the old session's run directory."""
+    names.append("pnv-u-gone")
+    uuid, daemon = connected_old("pnv-u-gone", server="198.51.100.1")
+    release()
+    since = cursor()
+    sh(f"kill -9 {daemon}")
+    assert wait_for(lambda: not units(uuid), timeout=30)
+    assert "cleaning up after it" in journal(since)
+    assert kill_switch(uuid) and not guard(uuid) and not tun_exists(uuid) and not run_dir_exists(uuid)
+    assert entry(uuid) and not direct()
+
+
+def test_nm_restart_with_the_old_daemon(names, release):
+    names.append("pnv-u-nm")
+    uuid, _ = connected_old("pnv-u-nm", server="198.51.100.1")
+    release()
+    sh("systemctl restart NetworkManager")
+    assert wait_for(lambda: not units(uuid), timeout=30)
+    assert kill_switch(uuid) and entry(uuid) and not direct()
+    wait_for(lambda: ok("nmcli -t general status"), timeout=30)
+    since = cursor()
+    assert connect("pnv-u-nm").returncode == 0 and succeeded(since, uuid)
+    assert wait_for(lambda: not entry(uuid), timeout=10) and working()
+
+
+def test_block_of_the_old_release_is_taken_over(names, release):
+    names.append("pnv-u-block")
+    uuid, daemon = connected_old("pnv-u-block", server="198.51.100.1")
+    sh(f"kill -9 {daemon}")
+    assert wait_for(lambda: not units(uuid), timeout=30) and kill_switch(uuid) and entry(uuid)
+    release()
+    since = cursor()
+    assert connect("pnv-u-block").returncode == 0 and succeeded(since, uuid)
+    assert wait_for(lambda: not entry(uuid), timeout=10) and working()
+    assert MARK in sh(f"nft list chain inet plasma_nm_vpn ks-out-{uuid}")
+
+
+def test_old_and_new_sessions_side_by_side(names, release):
+    """Both with the kill switch; a core crash of the old one then. Cores of both run as plasma-nm-vpn until
+    isolation (8.11), which repeats this case with cores of different users."""
+    names += ["pnv-u-old", "pnv-u-new"]
+    old, daemon = connected_old("pnv-u-old", server="198.51.100.1")
+    release()
+    new = make("vless", "pnv-u-new")
+    sh("nmcli connection modify pnv-u-new ipv4.never-default yes")
+    since = cursor()
+    assert connect("pnv-u-new").returncode == 0 and succeeded(since, new)
+    since = cursor()
+    sh(f"kill -9 {core_pid(old)}")
+    assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
+    assert daemon_of(old) == daemon and working()
+    assert sh("nmcli -g GENERAL.STATE connection show pnv-u-new").strip() == "activated"
+
+
+def test_new_service_type_right_after_the_upgrade():
+    pytest.skip("no service type new in this build yet: comes with TUIC (8.13)")
+
+
+def test_nothing_of_the_old_release_after_reconnecting(names, release):
+    names.append("pnv-u-again")
+    uuid, _ = connected_old("pnv-u-again", server="198.51.100.1")
+    release()
+    sh("nmcli connection down pnv-u-again")
+    assert no_traces(uuid, server_ips=SERVERS) == []
+    since = cursor()
+    assert connect("pnv-u-again").returncode == 0 and succeeded(since, uuid)
+    started = journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+    assert f"{version()} on " in started, started
+    time.sleep(1)
+    assert working()

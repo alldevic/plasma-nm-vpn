@@ -1,9 +1,12 @@
 #!/bin/bash
-# run.sh --dns-mode <resolvconf|resolved> --image <qcow2> --cores <dir> --debs <dir> --test-build <dir>
+# run.sh --dns-mode <resolvconf|resolved> --image <qcow2> --cores <dir> --debs <dir>
+#        [--test-build <dir>] [--old-debs <dir>] [--cases <pytest arguments>] [--timeout <minutes>]
 # Bring up the test VM, copy the source tree, the cores, the .deb files and the test build (a DESTDIR tree) in,
-# install the packages, start the bench, run all cases with pytest
+# install the packages, start the bench, run the cases with pytest (default: all of cases/)
 # and collect the report into $PNV_OUT (default ./integration-out); on failure also the VM's journal,
 # connections, ruleset, addresses and routes. Exit code: that of pytest.
+# With --old-debs (the upgrade job, 8.2) the guest starts with those packages, a published release; the cases
+# upgrade to --debs themselves. Without --test-build the cases marked test_build are skipped.
 set -euo pipefail
 
 here=$(dirname "$(readlink -f "$0")")
@@ -18,10 +21,15 @@ while [ $# -gt 0 ]; do
     --cores) cores=$(readlink -f "$2") ;;
     --debs) debs=$(readlink -f "$2") ;;
     --test-build) testbuild=$(readlink -f "$2") ;;
+    --old-debs) olddebs=$(readlink -f "$2") ;;
+    --cases) cases=$2 ;;
+    --timeout) timeout=$2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift 2
 done
+cases=${cases:-cases}
+timeout=${timeout:-50}
 mkdir -p "$out"
 
 t0=$(date +%s)
@@ -30,12 +38,22 @@ trap '"$vm" down' EXIT
 echo "VM up in $(( $(date +%s) - t0 )) s"
 
 tar -C "$root" --exclude=.git --exclude=./build --exclude=./cores-staging --exclude=./vm-state \
-  --exclude=./integration-out --exclude=./debs --exclude=./test-build --exclude='./*.qcow2' -cf - . |
+  --exclude=./integration-out --exclude=./debs --exclude=./old-debs --exclude=./test-build --exclude='./*.qcow2' -cf - . |
   "$vm" ssh "mkdir -p /root/src && tar -C /root/src -xf -"
 "$vm" copy "$cores" /root/cores
 "$vm" copy "$debs" /root/debs
-"$vm" copy "$testbuild" /root/test-build
-"$vm" ssh /root/src/tests/integration/guest/prepare /root/cores /root/debs
+env="-E PNV_DNS_MODE=$mode -E PNV_KVM=1 -E PNV_PACKAGES=1"
+if [ -n "${testbuild:-}" ]; then
+  "$vm" copy "$testbuild" /root/test-build
+  env="$env -E PNV_TEST_BUILD=1 -E PNV_TEST_BUILD_DIR=/root/test-build"
+fi
+installed=/root/debs
+if [ -n "${olddebs:-}" ]; then
+  "$vm" copy "$olddebs" /root/old-debs
+  installed=/root/old-debs
+  env="$env -E PNV_UPGRADE=1"
+fi
+"$vm" ssh /root/src/tests/integration/guest/prepare /root/cores $installed
 # A capture on the bench's client link for the whole run, kept on failure.
 "$vm" ssh "systemd-run --quiet --unit=pnv-capture tcpdump -n -i stand-cli -s 256 -w /root/stand-cli.pcap"
 
@@ -46,11 +64,11 @@ tar -C "$root" --exclude=.git --exclude=./build --exclude=./cores-staging --excl
 
 # The cases run detached in the guest: suspend (and later tests that cut the guest's networking) drops
 # the vsock session, so the harness reconnects and waits for the exit code instead of holding a session.
-"$vm" ssh "systemd-run --quiet --unit=pnv-cases --working-directory=/root/src/tests/integration \
-  -E PNV_DNS_MODE=$mode -E PNV_KVM=1 -E PNV_TEST_BUILD=1 -E PNV_TEST_BUILD_DIR=/root/test-build \
-  -E PNV_PACKAGES=1 sh -c 'python3 -m pytest -v -p no:cacheprovider -o junit_logging=system-out \
-  --junitxml=/root/report.xml cases > /root/cases.log 2>&1; echo \$? > /root/cases.rc'"
-for _ in $(seq 360); do
+"$vm" ssh "systemd-run --quiet --unit=pnv-cases --working-directory=/root/src/tests/integration $env \
+  sh -c 'python3 -m pytest -v -p no:cacheprovider -o junit_logging=system-out \
+  --junitxml=/root/report.xml $cases > /root/cases.log 2>&1; echo \$? > /root/cases.rc'"
+# Polls of about 5 s each, for the given minutes (below the job's timeout, so the logs are collected).
+for _ in $(seq $((timeout * 12))); do
   sleep 5
   "$vm" wait 60 && "$vm" ssh test -f /root/cases.rc 2>/dev/null && break
 done
