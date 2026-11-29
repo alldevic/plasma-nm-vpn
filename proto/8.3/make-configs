@@ -1,0 +1,52 @@
+#!/bin/bash
+# Write the 8.3 core configs for the TUN pnv-83000000 into /etc/pnv-proto/8.3, as 0.4's make-configs, with IPv6:
+# sing-box gets a ULA /64 next to the IPv4 /30 (its system stack takes the next address for its NAT);
+# xray gets the TUN as fd 3 and no addresses; awg gets ::/0 in AllowedIPs. Run as root, with a bench up.
+# SERVER6=1 points the cores at the server's IPv6 address.
+set -euo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+sec=$here/../../tests/integration/stand/secrets
+out=/etc/pnv-proto/8.3
+tun=pnv-83000000
+ula=${ULA:-fd38:3a2b:1c4d:1::1/64}
+server=198.51.100.1
+[ -n "${SERVER6:-}" ] && server=2001:db8:100::1
+. "$sec/env"
+
+install -d -m 0750 -g plasma-nm-vpn "$out"
+cert=$(sed 's/.*/"&"/' "$sec/hy2.crt" | paste -sd,)
+
+cat > "$out/sing-box.json" <<EOF
+{
+  "log": {"level": "info"},
+  "inbounds": [{"type": "tun", "tag": "tun", "interface_name": "$tun", "address": ["198.18.0.1/30", "$ula"],
+    "mtu": 1400, "auto_route": false, "stack": "system"}],
+  "outbounds": [{"type": "hysteria2", "tag": "proxy", "server": "$server", "server_port": 443,
+    "password": "$HY2_PASSWORD", "obfs": {"type": "salamander", "password": "$HY2_OBFS"},
+    "tls": {"enabled": true, "server_name": "srv.stand.test", "alpn": ["h3"], "certificate": [$cert]},
+    "bind_interface": "stand-cli"}],
+  "route": {"final": "proxy"}
+}
+EOF
+
+cat > "$out/xray.json" <<EOF
+{
+  "log": {"loglevel": "info"},
+  "inbounds": [{"tag": "tun", "port": 0, "protocol": "tun", "settings": {"name": "$tun", "mtu": 1400}}],
+  "outbounds": [{"protocol": "vless",
+    "settings": {"vnext": [{"address": "$server", "port": 443, "users": [{"id": "$VLESS_UUID", "encryption": "none"}]}]},
+    "streamSettings": {"network": "xhttp", "xhttpSettings": {"path": "$VLESS_PATH"},
+      "security": "reality", "realitySettings": {"serverName": "www.stand.test", "fingerprint": "chrome",
+        "password": "$REALITY_PUBLIC", "shortId": "$VLESS_SHORT_ID"},
+      "sockopt": {"interface": "stand-cli"}}}]
+}
+EOF
+
+key=$AWG_CLIENT4_KEY
+[ -n "${SERVER6:-}" ] && key=$AWG_CLIENT6_KEY
+sed -e "s|^PrivateKey = .*|PrivateKey = $key|" -e "s|^AllowedIPs = .*|AllowedIPs = 0.0.0.0/0, ::/0|" \
+  -e "s|^Endpoint = .*|Endpoint = $( [ -n "${SERVER6:-}" ] && echo "[$server]" || echo "$server"):51820|" \
+  "$sec/client/awg-4.conf" > "$out/awg.conf"
+chgrp plasma-nm-vpn "$out"/*
+chmod 0640 "$out"/*

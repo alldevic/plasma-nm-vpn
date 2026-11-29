@@ -1,0 +1,26 @@
+#!/bin/bash
+# restart-variant <variant>: sing-box running on pnv-83000000 with setup done; SIGKILL it, change the TUN as the
+# variant says, start it again; print whether it came up and IPv6 HTTP works. Run as root.
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+U=plasma-nm-vpn-core-83000000-0000-4000-8000-000000000000 tun=pnv-83000000
+systemctl kill -s KILL $U; sleep 2
+case $1 in
+  as-is) ;;
+  link-down) ip link set $tun down ;;
+  no-ipv6-addr) ip -6 addr flush dev $tun scope global ;;
+  no-ipv6-routes) ip -6 route del ::/1 dev $tun; ip -6 route del 8000::/1 dev $tun ;;
+  no-ipv4-routes) ip route del 0.0.0.0/1 dev $tun; ip route del 128.0.0.0/1 dev $tun ;;
+  no-dad) echo 0 > /proc/sys/net/ipv6/conf/$tun/accept_dad ;;
+  # What the daemon would do before restarting the core: the dead core's IPv6 rule (oif <tun>) and its table go.
+  clean-rules)
+    ip -6 rule show | awk -v t=$tun '$0 ~ "oif " t {sub(":", "", $1); print $1}' | while read -r prio; do
+      table=$(ip -6 rule show priority "$prio" | sed -n 's/.*lookup \([0-9]*\).*/\1/p')
+      ip -6 rule del priority "$prio"; [ -n "$table" ] && ip -6 route flush table "$table"
+    done ;;
+esac
+t0=$(date +%s)
+PNV_BIN=/opt/pnv-proto/bin "$here/../0.4/run-core" sing-box /etc/pnv-proto/8.3/sing-box.json 83000000-0000-4000-8000-000000000000
+sleep 3
+"$here/setup" sing-box 2>/dev/null
+echo "$1: $(systemctl is-active $U), http6 $(curl -s -m5 -o /dev/null -w '%{http_code}' 'http://[2001:db8:113::1]/'), $(journalctl --since "@$t0" -u $U --no-pager -o cat | grep -m1 -i 'error\|set routes' || echo ok)"

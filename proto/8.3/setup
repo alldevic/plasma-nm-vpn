@@ -1,0 +1,32 @@
+#!/bin/bash
+# setup <sing-box|xray|amneziawg-go>: what NM and the daemon would do around the core on pnv-83000000, by hand:
+# the TUN's addresses (IPv4 as from Ip4Config, the ULA as an Ip6Config would set it; AmneziaWG: its tunnel
+# addresses), the default routes of both families into the TUN, and the server's host routes via stand-cli.
+# teardown: everything back. Run as root.
+set -euo pipefail
+tun=pnv-83000000
+core=${1:?usage: setup <core>|teardown}
+if [ "$core" = teardown ]; then
+  systemctl stop plasma-nm-vpn-core-83000000-0000-4000-8000-000000000000 2>/dev/null || true
+  ip link del "$tun" 2>/dev/null || true
+  # sing-box's IPv6 rules (oif <tun>) outlive a killed core and the TUN; their tables go with them.
+  ip -6 rule show | awk -v t=$tun '$0 ~ "oif " t {sub(":", "", $1); print $1}' | while read -r prio; do
+    table=$(ip -6 rule show priority "$prio" | sed -n 's/.*lookup \([0-9]*\).*/\1/p')
+    ip -6 rule del priority "$prio"; [ -n "$table" ] && ip -6 route flush table "$table" 2>/dev/null
+  done
+  ip route del 198.51.100.1 2>/dev/null || true
+  ip -6 route del 2001:db8:100::1 2>/dev/null || true
+  exit 0
+fi
+case $core in
+  amneziawg-go) n=2; [ -n "${SERVER6:-}" ] && n=3; v4=100.64.0.$n/32 v6=2001:db8:64::$n/128 ;;
+  *) v4=198.18.0.1/30 v6=${ULA:-fd38:3a2b:1c4d:1::1/64} ;;
+esac
+ip addr replace "$v4" dev "$tun"
+ip -6 addr replace "$v6" dev "$tun" nodad
+ip link set "$tun" up
+gw4=$(ip -4 route show default dev stand-cli | awk '{print $3; exit}')
+ip route replace 198.51.100.1 via "$gw4" dev stand-cli
+ip -6 route replace 2001:db8:100::1 via 2001:db8:1::1 dev stand-cli
+ip route replace 0.0.0.0/1 dev "$tun"; ip route replace 128.0.0.0/1 dev "$tun"
+ip -6 route replace ::/1 dev "$tun"; ip -6 route replace 8000::/1 dev "$tun"

@@ -119,11 +119,11 @@ $awg_params
 # One peer per address family: amneziawg-go loses its first response after a peer switches family.
 [Peer]
 PublicKey = $AWG_CLIENT4_PUB
-AllowedIPs = 100.64.0.2/32
+AllowedIPs = 100.64.0.2/32, 2001:db8:64::2/128
 
 [Peer]
 PublicKey = $AWG_CLIENT6_PUB
-AllowedIPs = 100.64.0.3/32
+AllowedIPs = 100.64.0.3/32, 2001:db8:64::3/128
 EOF
 
   local host port key
@@ -322,6 +322,7 @@ servers() {
     ns "$bin/amneziawg-go" awg-srv 2>"$run/awg.log"
     ns "$bin/awg" setconf awg-srv "$run/awg.conf"
     ns ip addr add 100.64.0.1/24 dev awg-srv
+    ns ip addr add 2001:db8:64::1/64 dev awg-srv nodad
     ns ip link set awg-srv up
     touch "$run/awg.up"
   fi
