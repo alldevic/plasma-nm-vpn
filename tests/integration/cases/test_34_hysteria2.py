@@ -6,7 +6,7 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import core_pid, cursor, journal, no_traces, ok, units, wait_for, fetch
+from helpers import isolated, core_pid, cursor, journal, no_traces, ok, units, wait_for, fetch
 from test_32_network import connect, hy2
 
 pytestmark = pytest.mark.test_build
@@ -32,7 +32,7 @@ def test_connection_and_traffic(names):
     assert sh("nmcli -g GENERAL.STATE connection show pnv-h-traffic").strip() == "activated"
     assert wait_for(lambda: "stand.test" in sh("getent hosts stand.test", check=False), timeout=10)
     assert "pnv stand: internet" in fetch("http://stand.test/")
-    assert sh(f"ps -o user= -p {core_pid(uuid)}").strip() == "plasma-nm-vpn"
+    assert isolated(uuid, core_pid(uuid))
     sh("nmcli connection down pnv-h-traffic")
     assert no_traces(uuid) == []
 

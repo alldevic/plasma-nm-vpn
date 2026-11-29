@@ -207,6 +207,7 @@ static gboolean awg_connect(PnvSession *session, GError **error)
         .args = args,
         .capabilities = 1ULL << CAP_NET_ADMIN,
         .read_write_paths = read_write,
+        .group = PNV_CORE_USER,
     };
     g_autofree char *sock = pnv_uapi_socket(tun);
 

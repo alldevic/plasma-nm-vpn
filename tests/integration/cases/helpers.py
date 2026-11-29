@@ -53,6 +53,25 @@ def profile(name, service=SERVICE, data="server=198.51.100.1, ports=443", flags=
     return name
 
 
+# systemd's range for DynamicUser= (61184–65519).
+DYNAMIC_UIDS = range(61184, 65520)
+
+
+def isolated(uuid, pid):
+    """The core runs as its profile's own dynamic user, not as the 0.1.0 shared one (8.10)."""
+    unit = f"plasma-nm-vpn-core-{uuid}.service"
+    return (sh(f"systemctl show -p User --value {unit}").strip() == f"pnv-{uuid[:8]}"
+            and sh(f"systemctl show -p DynamicUser --value {unit}").strip() == "yes"
+            and int(sh(f"stat -c %u /proc/{pid}")) in DYNAMIC_UIDS)
+
+
+def core_processes():
+    """Cores still running as the shared user of 0.1.0 or as a dynamic user (the bench's own run as root)."""
+    out = sh("ps -eo uid=,comm= || true")
+    return [l for l in out.splitlines() if l.split()[1:] and l.split()[1] in ("sing-box", "xray", "amneziawg-go")
+            and (int(l.split()[0]) in DYNAMIC_UIDS or l.split()[0] == sh("id -u plasma-nm-vpn").strip())]
+
+
 def uuid_of(name):
     return sh(f"nmcli -g connection.uuid connection show {name}").strip()
 
@@ -161,8 +180,8 @@ def no_traces(uuid, server_ips=("198.51.100.1", "2001:db8:100::1"), timeout=20):
             problems.append("chains")
         if sh("systemctl list-units --all --no-legend --plain 'plasma-nm-vpn-*' || true").strip():
             problems.append("units")
-        if sh("pgrep -u plasma-nm-vpn || true").strip():
-            problems.append("plasma-nm-vpn processes")
+        if core_processes():
+            problems.append("core processes")
         if run_dir_exists(uuid):
             problems.append("run directory")
         return problems

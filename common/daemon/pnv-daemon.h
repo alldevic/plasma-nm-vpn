@@ -50,7 +50,7 @@ gboolean pnv_secret_needed(NMSettingVpn *s_vpn, const PnvSecret *secret);
 #define PNV_RUN_DIR "/run/plasma-nm-vpn"
 #define PNV_CORE_DIR "/usr/lib/plasma-nm-vpn/bin"
 #define PNV_GUARD "/usr/bin/plasma-nm-vpn-guard"
-#define PNV_CORE_USER "plasma-nm-vpn"
+#define PNV_CORE_USER "plasma-nm-vpn" /* the group of the AmneziaWG cores; the cores' user in 0.1.0 */
 #define PNV_CACHE_DIR "/var/lib/plasma-nm-vpn"
 #define PNV_CONF "/etc/plasma-nm-vpn/plasma-nm-vpn.conf"
 #define PNV_DATA_DIR "/usr/share/plasma-nm-vpn"
@@ -72,9 +72,12 @@ gboolean pnv_killswitch_present(const char *uuid);
 gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, GError **error);
 void pnv_temp_block_remove(const char *uuid);
 GStrv pnv_killswitch_list(void); /* the UUIDs that have kill switch chains */
-/* Gives every chain of ours that lacks this release's core exemption the exemption, as its first rule. */
+/* Creates the cores set if it is missing, and gives every chain of ours that lacks this release's core exemption
+ * the exemption, as its first rule. */
 gboolean pnv_nft_exempt_cores(GError **error);
 extern const char pnv_cores_rule[]; /* the exemption rule, as the templates carry it */
+/* The cgroup of a core unit in the cores set (8.10): systemd adds it through NFTSet=; added here if it is not. */
+gboolean pnv_nft_core_exempt(const char *unit, GError **error);
 
 /* guard-status (status.c): reason is gave-up, daemon-gone or inherited. */
 void pnv_status_block(const char *uuid, const char *reason);
@@ -185,6 +188,7 @@ typedef struct {
     const char *const *args;
     guint64 capabilities;                /* ambient and bounding set */
     const char *const *read_write_paths; /* NULL-terminated, or NULL */
+    const char *group;                   /* a supplementary group (AmneziaWG: plasma-nm-vpn for /run/amneziawg) */
 } PnvCore;
 
 /* config may be NULL for a core configured otherwise (AmneziaWG over UAPI): no LoadCredential= then. */

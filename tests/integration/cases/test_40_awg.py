@@ -7,7 +7,7 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import core_pid, cursor, daemon_pid, journal, keyfile, no_traces, ok, scope_pids, tun, wait_for
+from helpers import isolated, core_pid, cursor, daemon_pid, journal, keyfile, no_traces, ok, scope_pids, tun, wait_for
 
 pytestmark = pytest.mark.test_build
 
@@ -56,9 +56,10 @@ def test_connects_without_root(names):
     assert connect("pnv-a-up").returncode == 0
     assert wait_for(lambda: handshake(uuid) > time.time() - 60, timeout=10)
     assert ok("ping -c1 -W3 100.64.0.1")
-    assert sh(f"ps -o user= -p {core_pid(uuid)}").strip() == "plasma-nm-vpn"
+    assert isolated(uuid, core_pid(uuid))
+    assert "plasma-nm-vpn" in sh(f"ps -o supgrp= -p {core_pid(uuid)}")
     assert "persist on" in sh(f"ip -d link show {tun(uuid)}")
-    assert sh(f"cat /sys/class/net/{tun(uuid)}/owner").strip() == sh("id -u plasma-nm-vpn").strip()
+    assert sh(f"cat /sys/class/net/{tun(uuid)}/owner").strip() == "-1"
     assert not ok("command -v awg-quick") and not ok("test -e /usr/lib/plasma-nm-vpn/bin/awg-quick")
 
 

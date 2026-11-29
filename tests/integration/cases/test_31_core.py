@@ -5,8 +5,8 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import (core_pid, cursor, daemon_pid, gone, journal, ok, profile, run_dir_exists, scope_pids, tun,
-                     tun_exists, units, uuid_of, wait_for)
+from helpers import (core_pid, cursor, daemon_pid, gone, isolated, journal, ok, profile, run_dir_exists, scope_pids,
+                     tun, tun_exists, units, uuid_of, wait_for)
 
 pytestmark = pytest.mark.test_build
 
@@ -47,7 +47,7 @@ def test_up_and_down(active):
     assert u.get(f"plasma-nm-vpn-core-{uuid}.service") == "active"
     assert u.get(f"plasma-nm-vpn-guard-{uuid}.service") == "active"
     assert u.get(f"plasma-nm-vpn-daemon-{uuid}.scope") == "active"
-    assert sh(f"ps -o user= -p {core_pid(uuid)}").strip() == "plasma-nm-vpn"
+    assert isolated(uuid, core_pid(uuid))
     assert tun_exists(uuid)
     assert sh(f"stat -c '%a %U' /run/plasma-nm-vpn /run/plasma-nm-vpn/{uuid}").split() == ["755", "root", "700", "root"]
     assert chain_exists(uuid)

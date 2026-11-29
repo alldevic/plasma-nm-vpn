@@ -6,8 +6,8 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import (ND_MLD, core_pid, cursor, daemon_pid, fetch, journal, keyfile, no_traces, ok, scope_pids, tun, units,
-                     wait_for)
+from helpers import (ND_MLD, core_pid, cursor, daemon_pid, fetch, isolated, journal, keyfile, no_traces, ok,
+                     scope_pids, tun, units, wait_for)
 from test_32_network import bench_secrets
 
 pytestmark = pytest.mark.test_build
@@ -45,7 +45,7 @@ def test_tcp_and_udp_through_the_tunnel(names):
     assert "pnv stand: internet" in fetch("http://stand.test/")
     assert "203.0.113.1" in sh("dig +short +tries=2 +time=3 @203.0.113.1 stand.test A")
     pid = core_pid(uuid)
-    assert sh(f"ps -o user= -p {pid}").strip() == "plasma-nm-vpn"
+    assert isolated(uuid, pid)
     assert sh(f"grep -E '^Cap(Eff|Prm):' /proc/{pid}/status").split()[1::2] == ["0000000000000000"] * 2
     assert "persist on" in sh(f"ip -d link show {tun(uuid)}")
 

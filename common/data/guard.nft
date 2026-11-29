@@ -6,7 +6,10 @@ add table inet plasma_nm_vpn
 add chain inet plasma_nm_vpn guard-out-@UUID@ { type filter hook output priority filter; policy accept; }
 add chain inet plasma_nm_vpn guard-fwd-@UUID@ { type filter hook forward priority filter; policy accept; }
 
-# The core itself talks to the server over the parent device, IPv6 and all.
+# The core itself talks to the server over the parent device, IPv6 and all: its unit's cgroup is in the set (0.2.0);
+# the user plasma-nm-vpn is a 0.1.0 session's core, still running through an upgrade.
+add set inet plasma_nm_vpn cores { type cgroupsv2; }
+add rule inet plasma_nm_vpn guard-out-@UUID@ socket cgroupv2 level 2 @cores return comment "pnv-cores-2"
 add rule inet plasma_nm_vpn guard-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname "lo" return
 

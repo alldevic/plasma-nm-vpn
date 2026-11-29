@@ -8,7 +8,7 @@ here=$(dirname "$(readlink -f "$0")")
 cores=$(readlink -f "$1")
 
 getent passwd plasma-nm-vpn >/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin plasma-nm-vpn
-install -d -o plasma-nm-vpn -g plasma-nm-vpn -m 0750 /run/amneziawg
+install -d -o root -g plasma-nm-vpn -m 1770 /run/amneziawg
 install -D -m 0755 -t /opt/pnv-proto/bin "$cores"/bin/*
 if [ -n "${2:-}" ]; then
   apt-get install -y -q "$(readlink -f "$2")"/plasma-nm-vpn-common_*.deb \

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 /* The daemon for the protocols of the xray core: VLESS XHTTP Reality. xray gets the daemon's TUN as fd 3 through
- * plasma-nm-vpn-tun-fd, so it needs no capabilities and leaves the link alone. */
+ * plasma-nm-vpn-tun-fd, which holds CAP_NET_ADMIN to attach and drops it before exec: xray runs with no
+ * capabilities and leaves the link alone. */
+#include <linux/capability.h>
 #include <string.h>
 
 #include "config.h"
@@ -13,7 +15,7 @@ static gboolean vless_connect(PnvSession *session, GError **error)
 {
     const char *args[] = {pnv_session_tun(session), "XRAY_TUN_FD", PNV_CORE_DIR "/xray", "run", "-c",
                           "${CREDENTIALS_DIRECTORY}/config.json", NULL};
-    const PnvCore xray = {.binary = TUN_FD, .args = args, .capabilities = 0};
+    const PnvCore xray = {.binary = TUN_FD, .args = args, .capabilities = 1ULL << CAP_NET_ADMIN};
     g_autoptr(JsonNode) template = pnv_data_json(DATA_DIR "/vless.json", error);
     PnvXrayTarget target = {
         .tun = pnv_session_tun(session),

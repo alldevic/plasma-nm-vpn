@@ -12,7 +12,7 @@ from test_32_network import hy2
 from test_60_killswitch import connect, make, names, succeeded  # noqa: F401
 
 OLD = "00000000-0000-4000-8000-000000000010"
-MARK = "pnv-cores-1"
+MARK = "pnv-cores-2"
 DATA_010 = os.path.join(os.path.dirname(__file__), "..", "data", "0.1.0")
 
 
@@ -37,13 +37,22 @@ def substitute_010(template, uuid, prefix=None, allow_lan=True):
     return "\n".join(lines) + "\n"
 
 
+# The cores set as this release's daemon leaves it with a core running (8.10), for the run over a filled set.
+FILLED_SET = ("add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores { type cgroupsv2; }\n"
+              'add element inet plasma_nm_vpn cores { "system.slice/systemd-journald.service" }\n')
+
+
+@pytest.mark.parametrize("filled", [False, True], ids=["empty", "filled-set"])
 @pytest.mark.parametrize("kind", ["guard", "ks", "tb", "ks-no-lan"])
-def test_installed_templates_load_as_010_does(kind):
-    """In an empty network namespace: no table yet, as right after the upgrade."""
+def test_installed_templates_load_as_010_does(kind, filled, tmp_path):
+    """In an empty network namespace: no table yet, as right after the upgrade; or this release's cores set with a
+    core in it, which the templates' own set line must leave alone."""
     file, prefix, lan = {"guard": ("guard.nft", None, True), "ks": ("killswitch.nft", "ks-", True),
                          "tb": ("killswitch.nft", "tb-", True), "ks-no-lan": ("killswitch.nft", "ks-", False)}[kind]
     script = substitute_010(open(f"/usr/share/plasma-nm-vpn/{file}").read(), OLD, prefix, lan)
-    r = subprocess.run(["unshare", "-n", "nft", "-c", "-f", "-"], input=script, capture_output=True, text=True)
+    (tmp_path / "set.nft").write_text(FILLED_SET)
+    check = f"nft -f {tmp_path / 'set.nft'} && nft -c -f -" if filled else "nft -c -f -"
+    r = subprocess.run(["unshare", "-n", "sh", "-c", check], input=script, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
 
 

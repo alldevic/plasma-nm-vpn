@@ -174,8 +174,10 @@ GStrv pnv_killswitch_list(void)
  * The comment marks it, so a chain without it is known to come from another release. A later release with a
  * different exemption gives it a new mark and adds it; it never removes or rewrites this one (design.md,
  * "Packages", item "Removal and upgrades"). */
-#define CORES_MARK "pnv-cores-1"
-const char pnv_cores_rule[] = "meta skuid \"" PNV_CORE_USER "\" return comment \"" CORES_MARK "\"";
+#define CORES_MARK "pnv-cores-2"
+const char pnv_cores_rule[] = "socket cgroupv2 level 2 @cores return comment \"" CORES_MARK "\"";
+/* Frozen with its name and type (8.1): every release's templates and chains refer to it. */
+static const char cores_set[] = "add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores { type cgroupsv2; }\n";
 
 static const char *const exempt_prefixes[] = {"guard-out-", "ks-out-", "tb-out-", NULL};
 
@@ -237,6 +239,9 @@ gboolean pnv_nft_exempt_cores(GError **error)
 {
     g_autoptr(GError) last = NULL;
 
+    /* Before any core starts: systemd skips a missing set silently (8.9). add never recreates an existing one. */
+    if (!pnv_nft_run(cores_set, error))
+        return FALSE;
     /* One transaction; an old daemon replacing a chain in between makes it fail, so it is retried. */
     for (int attempt = 0; attempt < 3; attempt++) {
         g_auto(GStrv) chains = unexempted_chains(error);
@@ -254,4 +259,16 @@ gboolean pnv_nft_exempt_cores(GError **error)
     }
     g_propagate_error(error, g_steal_pointer(&last));
     return FALSE;
+}
+
+gboolean pnv_nft_core_exempt(const char *unit, GError **error)
+{
+    g_autofree char *element = g_strdup_printf("{ \"system.slice/%s\" }", unit);
+    g_autofree char *get = g_strdup_printf("get element inet plasma_nm_vpn cores %s\n", element);
+    g_autofree char *add = g_strdup_printf("%sadd element inet plasma_nm_vpn cores %s\n", cores_set, element);
+
+    if (pnv_nft_run(get, NULL))
+        return TRUE;
+    g_warning("%s was not in the cores set (was the table flushed?): adding it", unit);
+    return pnv_nft_run(add, error);
 }

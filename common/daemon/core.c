@@ -5,6 +5,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <glib/gstdio.h>
+#include <linux/netfilter.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -15,6 +16,8 @@
 #define READY_WAIT_MS 15000
 #define STOP_WAIT_MS 10000
 #define DEFAULT_MTU 1400
+/* systemd's NFTSetSource for NFTSet=cgroup:… (the D-Bus property is a(iiss)). */
+#define NFT_SET_SOURCE_CGROUP 3
 
 
 static GVariant *strv(const char *a, const char *b)
@@ -975,7 +978,20 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
         pnv_prop(&p, "LoadCredential", g_variant_builder_end(&credentials));
     else
         g_variant_builder_clear(&credentials);
-    pnv_prop(&p, "User", g_variant_new_string(PNV_CORE_USER));
+    /* A dynamic user per profile, so that cores cannot reach each other (design.md, "Core launch"); systemd puts
+     * the unit's cgroup into the exemption set before the core runs. */
+    {
+        g_autofree char *user = g_strdup_printf("pnv-%.8s", s->uuid);
+        GVariantBuilder set;
+
+        g_variant_builder_init(&set, G_VARIANT_TYPE("a(iiss)"));
+        g_variant_builder_add(&set, "(iiss)", NFT_SET_SOURCE_CGROUP, NFPROTO_INET, "plasma_nm_vpn", "cores");
+        pnv_prop(&p, "DynamicUser", g_variant_new_boolean(TRUE));
+        pnv_prop(&p, "User", g_variant_new_string(user));
+        pnv_prop(&p, "NFTSet", g_variant_builder_end(&set));
+    }
+    if (core->group)
+        pnv_prop(&p, "SupplementaryGroups", strv(core->group, NULL));
     pnv_prop(&p, "AmbientCapabilities", g_variant_new_uint64(core->capabilities));
     pnv_prop(&p, "CapabilityBoundingSet", g_variant_new_uint64(core->capabilities));
     pnv_prop(&p, "NoNewPrivileges", g_variant_new_boolean(TRUE));
@@ -996,6 +1012,9 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
 
     for (guint t = 0; t < READY_WAIT_MS; t += 100) {
         if (pnv_tun_carrier(s->tun) == 1) {
+            /* The core runs, so its cgroup exists: right after StartTransientUnit it may not yet. */
+            if (!pnv_nft_core_exempt(s->core, error))
+                return FALSE;
             s->core_ready = TRUE;
             pnv_message(s, "%s attached to %s", s->core, s->tun);
             return TRUE;

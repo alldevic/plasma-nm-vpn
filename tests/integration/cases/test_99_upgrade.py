@@ -18,7 +18,7 @@ pytestmark = pytest.mark.upgrade
 
 OLD_DEBS = "/root/old-debs"
 NEW_DEBS = "/root/debs"
-MARK = "pnv-cores-1"
+MARK = "pnv-cores-2"
 
 
 def install(debs):

@@ -58,7 +58,8 @@ def test_tun_route_and_cache(names):
     assert connect("pnv-n-basic").returncode == 0
     t = tun(uuid)
     assert "persist on" in sh(f"ip -d link show {t}")
-    assert sh(f"cat /sys/class/net/{t}/owner").strip() == sh("id -u plasma-nm-vpn").strip()
+    # No owner: only CAP_NET_ADMIN holders attach (8.10).
+    assert sh(f"cat /sys/class/net/{t}/owner").strip() == "-1"
     addr = subnet(uuid)
     assert addr.endswith("/30") and addr.startswith("198.1")
     assert "UP" in sh(f"ip -br link show {t}")

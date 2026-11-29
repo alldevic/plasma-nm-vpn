@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MIT */
-/* The persistent TUN pnv-<8 characters of the UUID>: owned by the daemon, attached to by the core (0.4). */
+/* The persistent TUN pnv-<8 characters of the UUID>: owned by the daemon, attached to by the core (0.4). It has no
+ * owner, so that only CAP_NET_ADMIN holders attach: each core runs as its own user (8.10). */
 #include <fcntl.h>
 #include <linux/fib_rules.h>
 #include <linux/if_tun.h>
 #include <linux/rtnetlink.h>
 #include <string.h>
-#include <pwd.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -25,18 +25,12 @@ gboolean pnv_tun_exists(const char *name)
 gboolean pnv_tun_create(const char *name, guint mtu, GError **error)
 {
     struct ifreq ifr = {.ifr_flags = IFF_TUN | IFF_NO_PI};
-    struct passwd *pw = getpwnam(PNV_CORE_USER);
     int fd, s = -1;
     gboolean ok;
 
-    if (!pw) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "no user %s", PNV_CORE_USER);
-        return FALSE;
-    }
     fd = open("/dev/net/tun", O_RDWR | O_CLOEXEC);
     g_strlcpy(ifr.ifr_name, name, IFNAMSIZ);
-    ok = fd >= 0 && ioctl(fd, TUNSETIFF, &ifr) == 0 && ioctl(fd, TUNSETOWNER, pw->pw_uid) == 0 &&
-         ioctl(fd, TUNSETPERSIST, 1) == 0;
+    ok = fd >= 0 && ioctl(fd, TUNSETIFF, &ifr) == 0 && ioctl(fd, TUNSETPERSIST, 1) == 0;
     if (ok && mtu) {
         s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
         ifr.ifr_mtu = mtu;
