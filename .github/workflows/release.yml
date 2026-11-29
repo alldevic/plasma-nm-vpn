@@ -1,6 +1,6 @@
 name: release
 
-# A v* tag: build the packages, attest them, sign the apt index (the only job with the key, after manual
+# A v* tag: build the packages, attest them, test the upgrade from the previous release (upgrade.yml), sign the apt index (the only job with the key, after manual
 # approval in the Environment "release"), publish the GitHub release. See docs/design.md, "Distribution".
 on:
   push:
@@ -67,8 +67,17 @@ jobs:
         with:
           subject-path: out/*.deb
 
+  # The upgrade from the previous release, on exactly these packages; nothing is signed if it fails.
+  upgrade:
+    needs: build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/upgrade.yml
+    with:
+      debs-artifact: build
+
   sign:
-    needs: attest
+    needs: [attest, upgrade]
     runs-on: ubuntu-24.04
     container: debian:forky
     environment: release
