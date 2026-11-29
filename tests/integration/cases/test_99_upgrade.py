@@ -9,7 +9,7 @@ import pytest
 
 from conftest import sh
 from helpers import core_pid, cursor, fetch, journal, no_traces, ok, run_dir_exists, tun_exists, units, wait_for
-from test_60_killswitch import (SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
+from test_60_killswitch import (PROTOCOLS, SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
                                 succeeded)
 from test_70_blocks import dead_server, gave_up  # noqa: F401
 from test_92_network import gateway_device, reconnected
@@ -56,9 +56,10 @@ def working():
     return "pnv stand: internet" in fetch("http://203.0.113.1/")
 
 
-def test_old_session_survives_a_core_crash(names, release):
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_old_session_survives_a_core_crash(names, release, protocol):
     names.append("pnv-u-crash")
-    uuid, daemon = connected_old("pnv-u-crash", server="198.51.100.1")
+    uuid, daemon = connected_old("pnv-u-crash", protocol)
     release()
     since = cursor()
     sh(f"kill -9 {core_pid(uuid)}")
@@ -151,6 +152,20 @@ def test_old_and_new_sessions_side_by_side(names, release):
     assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
     assert daemon_of(old) == daemon and working()
     assert sh("nmcli -g GENERAL.STATE connection show pnv-u-new").strip() == "activated"
+
+
+def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
+    """The old session's guard chain rejects IPv6 that does not leave through a pnv-* TUN; a core of this release
+    reaching its server over IPv6 needs this release's exemption in it (8.1). Meaningful once cores run as
+    different users (8.11): until then the old rule exempts both."""
+    names += ["pnv-u-guard", "pnv-u-v6"]
+    old, _ = connected_old("pnv-u-guard", server="198.51.100.1")
+    release()
+    new = make("hysteria2", "pnv-u-v6", server="srv6.stand.test")
+    sh("nmcli connection modify pnv-u-v6 ipv4.never-default yes")
+    since = cursor()
+    assert connect("pnv-u-v6").returncode == 0 and succeeded(since, new)
+    assert MARK in sh(f"nft list chain inet plasma_nm_vpn guard-out-{old}")
 
 
 def test_new_service_type_right_after_the_upgrade():
