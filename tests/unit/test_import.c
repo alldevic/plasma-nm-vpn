@@ -217,16 +217,29 @@ static void test_amneziawg_rules(void)
                                             "\nEndpoint = h.example:51820\nAllowedIPs = 0.0.0.0/0\n");
     g_autofree char *w = warnings(hooks), *wd = warnings(dns);
 
-    g_assert_cmpstr(w, ==, "wg-quick:PostUp:0 wg-quick:Table:0 dropped:ListenPort:0 ipv6:Address:0 "
-                           "extra-address:Address:2 ipv6:AllowedIPs:1");
-    g_assert_cmpstr(data(hooks, "address"), ==, "10.8.0.2/24");
-    g_assert_cmpstr(data(hooks, "allowed-ips"), ==, "0.0.0.0/0");
+    /* IPv6 entries are kept since schema 2 (8.8): the first address of each family, both halves of each default. */
+    g_assert_cmpstr(w, ==, "wg-quick:PostUp:0 wg-quick:Table:0 dropped:ListenPort:0 extra-address:Address:2");
+    g_assert_cmpstr(data(hooks, "address"), ==, "10.8.0.2/24, fd00::2/64");
+    g_assert_cmpstr(data(hooks, "allowed-ips"), ==, "0.0.0.0/0, ::/0");
+    g_assert_cmpstr(data(hooks, "schema"), ==, "2");
     g_assert_cmpstr(data(hooks, "server"), ==, "2001:db8::1");
-    g_assert_cmpstr(data(dns, "dns"), ==, "10.8.0.1");
-    g_assert_cmpstr(wd, ==, "ipv6:DNS:1 dns-name:DNS:2");
+    g_assert_cmpstr(data(dns, "dns"), ==, "10.8.0.1, 2001:db8::1");
+    g_assert_cmpstr(wd, ==, "dns-name:DNS:2");
+    g_assert_null(data(no_dns, "schema"));
     g_assert_cmpstr(data(dns, "address"), ==, "10.8.0.2/32");
     g_assert_null(data(no_dns, "dns"));
     g_assert_cmpuint(g_hash_table_size(no_dns->secrets), ==, 0);
+    {
+        g_autoptr(PnvImport) six = import_ok("[Interface]\nAddress = 10.8.0.2/32, 2001:db8:64::2, fd00::3/64\n[Peer]\n"
+                                             "PublicKey = " KEY_A "\nEndpoint = h.example:51820\nAllowedIPs = ::/1, 8000::/1\n");
+        g_autofree char *ws = warnings(six);
+        g_assert_cmpstr(data(six, "address"), ==, "10.8.0.2/32, 2001:db8:64::2/128");
+        g_assert_cmpstr(data(six, "allowed-ips"), ==, "::/0");
+        g_assert_cmpstr(ws, ==, "extra-address:Address:2");
+    }
+    /* The Ip4Config still needs an IPv4 address. */
+    import_fails("[Interface]\nAddress = fd00::2/64\n[Peer]\nPublicKey = " KEY_A "\nEndpoint = h:1\nAllowedIPs = ::/0\n",
+                 PNV_E_MISSING);
     import_fails("[Interface]\nAddress = 10.8.0.2/32\n[Peer]\nPublicKey = " KEY_A "\nEndpoint = h:1\nAllowedIPs = 0.0.0.0/0\n"
                  "[Peer]\nPublicKey = " KEY_B "\nEndpoint = g:1\nAllowedIPs = 10.0.0.0/8\n",
                  PNV_E_IMPORT_PEERS);

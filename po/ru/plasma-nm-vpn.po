@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-29 08:05+0000\n"
+"POT-Creation-Date: 2026-11-29 09:56+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -15,104 +15,112 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: backends/awg/editor/awgwidget.cpp:75
+#: backends/awg/editor/awgwidget.cpp:90
 #, kde-format
 msgctxt "@info:placeholder"
-msgid "One IPv4 address with its prefix, for example 10.8.0.2/32"
-msgstr "Один IPv4-адрес с префиксом, например 10.8.0.2/32"
+msgid ""
+"One IPv4 address with its prefix, and one IPv6 if any, for example "
+"10.8.0.2/32, fd00::2/128"
+msgstr "Один IPv4-адрес с префиксом и, если есть, один IPv6, например 10.8.0.2/32, fd00::2/128"
 
-#: backends/awg/editor/awgwidget.cpp:77
+#: backends/awg/editor/awgwidget.cpp:92
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Address:"
 msgstr "Адрес:"
 
-#: backends/awg/editor/awgwidget.cpp:112
+#: backends/awg/editor/awgwidget.cpp:121
+#, kde-format
+msgctxt "@info"
+msgid "%1: one IPv4 address, and at most one IPv6 address"
+msgstr "%1: один IPv4-адрес и не больше одного IPv6-адреса"
+
+#: backends/awg/editor/awgwidget.cpp:135
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Base64"
 msgstr "Base64"
 
-#: backends/awg/editor/awgwidget.cpp:113
+#: backends/awg/editor/awgwidget.cpp:136
 #, kde-format
 msgctxt "@info:placeholder"
-msgid "0.0.0.0/0 for all traffic, or IPv4 subnets"
-msgstr "0.0.0.0/0 для всего трафика или подсети IPv4"
+msgid "0.0.0.0/0, ::/0 for all traffic, or subnets"
+msgstr "0.0.0.0/0, ::/0 для всего трафика или подсети"
 
-#: backends/awg/editor/awgwidget.cpp:114
+#: backends/awg/editor/awgwidget.cpp:137
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Seconds; off when empty"
 msgstr "Секунды; пусто — выключено"
 
-#: backends/awg/editor/awgwidget.cpp:116
+#: backends/awg/editor/awgwidget.cpp:139
 #: backends/xray/editor/vlesswidget.cpp:124
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Public key:"
 msgstr "Открытый ключ:"
 
-#: backends/awg/editor/awgwidget.cpp:117
+#: backends/awg/editor/awgwidget.cpp:140
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Allowed IPs:"
 msgstr "Разрешённые IP:"
 
-#: backends/awg/editor/awgwidget.cpp:118
+#: backends/awg/editor/awgwidget.cpp:141
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Keepalive:"
 msgstr "Keepalive:"
 
-#: backends/awg/editor/awgwidget.cpp:202
+#: backends/awg/editor/awgwidget.cpp:234
 #, kde-format
 msgctxt "@action:button"
 msgid "Add Parameter"
 msgstr "Добавить параметр"
 
-#: backends/awg/editor/awgwidget.cpp:234
+#: backends/awg/editor/awgwidget.cpp:266
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Remove this parameter"
 msgstr "Удалить этот параметр"
 
-#: backends/awg/editor/awgwidget.cpp:334
+#: backends/awg/editor/awgwidget.cpp:366
 #, kde-format
 msgctxt "@title:group"
 msgid "Interface"
 msgstr "Интерфейс"
 
-#: backends/awg/editor/awgwidget.cpp:335 backends/awg/editor/awgwidget.cpp:369
+#: backends/awg/editor/awgwidget.cpp:367 backends/awg/editor/awgwidget.cpp:405
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Private key:"
 msgstr "Закрытый ключ:"
 
-#: backends/awg/editor/awgwidget.cpp:336
+#: backends/awg/editor/awgwidget.cpp:368
 #, kde-format
 msgctxt "@title:group"
 msgid "Peer"
 msgstr "Пир"
 
-#: backends/awg/editor/awgwidget.cpp:338 backends/awg/editor/awgwidget.cpp:370
+#: backends/awg/editor/awgwidget.cpp:370 backends/awg/editor/awgwidget.cpp:406
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Preshared key:"
 msgstr "Общий ключ (PSK):"
 
-#: backends/awg/editor/awgwidget.cpp:339
+#: backends/awg/editor/awgwidget.cpp:371
 #, kde-format
 msgctxt "@title:group"
 msgid "AmneziaWG parameters"
 msgstr "Параметры AmneziaWG"
 
-#: backends/awg/editor/awgwidget.cpp:340 backends/awg/editor/awgwidget.cpp:371
+#: backends/awg/editor/awgwidget.cpp:372 backends/awg/editor/awgwidget.cpp:407
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Header protection key:"
 msgstr "Ключ защиты заголовков:"
 
-#: backends/awg/editor/awgwidget.cpp:342
+#: backends/awg/editor/awgwidget.cpp:374
 #: backends/sb/editor/hysteria2widget.cpp:127
 #: backends/xray/editor/vlesswidget.cpp:223
 #, kde-format
@@ -120,7 +128,7 @@ msgctxt "@title:group"
 msgid "Protection"
 msgstr "Защита"
 
-#: backends/awg/editor/awgwidget.cpp:343
+#: backends/awg/editor/awgwidget.cpp:375
 #: backends/sb/editor/hysteria2widget.cpp:128
 #: backends/xray/editor/vlesswidget.cpp:224
 #, kde-format
@@ -128,7 +136,15 @@ msgctxt "@title:group"
 msgid "Advanced"
 msgstr "Дополнительно"
 
-#: backends/awg/editor/awgwidget.cpp:354
+#: backends/awg/editor/awgwidget.cpp:389
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Allowed IPs include ::/0 but not 0.0.0.0/0, so not all IPv4 traffic goes "
+"through the VPN"
+msgstr "Разрешённые IP включают ::/0, но не 0.0.0.0/0, поэтому не весь трафик IPv4 идёт через VPN"
+
+#: backends/awg/editor/awgwidget.cpp:390
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -255,7 +271,7 @@ msgctxt "@info:placeholder"
 msgid "Hex, up to 16 digits; may be empty"
 msgstr "Hex, до 16 цифр; может быть пустым"
 
-#: backends/xray/editor/vlesswidget.cpp:123 common/widgets/*.ui:26
+#: backends/xray/editor/vlesswidget.cpp:123 common/widgets/*.ui:30
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Server name (SNI):"
@@ -273,13 +289,13 @@ msgctxt "@label:textbox"
 msgid "Spider path:"
 msgstr "Путь spider:"
 
-#: backends/xray/editor/vlesswidget.cpp:127 common/widgets/*.ui:34
+#: backends/xray/editor/vlesswidget.cpp:127 common/widgets/*.ui:38
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Fingerprint:"
 msgstr "Отпечаток:"
 
-#: backends/xray/editor/vlesswidget.cpp:173 common/widgets/*.ui:28
+#: backends/xray/editor/vlesswidget.cpp:173 common/widgets/*.ui:32
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server address"
@@ -844,8 +860,8 @@ msgstr "%1 — настройка wg-quick, отброшена"
 #: common/widgets/messages.cpp:65
 #, kde-format
 msgctxt "@info"
-msgid "%1: entry %2 was dropped, only the first IPv4 address is used"
-msgstr "%1: элемент %2 отброшен, используется только первый IPv4-адрес"
+msgid "%1: entry %2 was dropped, only the first address of each family is used"
+msgstr "%1: элемент %2 отброшен, используется только первый адрес каждого семейства"
 
 #: common/widgets/messages.cpp:66
 #, kde-format
@@ -881,7 +897,8 @@ msgstr "%1 запрашивается каждый раз, поэтому не �
 #, kde-format
 msgctxt "@info"
 msgid "%1: add at least one IPv4 server, the connection check needs one"
-msgstr "%1: добавьте хотя бы один IPv4-сервер, он нужен для проверки соединения"
+msgstr ""
+"%1: добавьте хотя бы один IPv4-сервер, он нужен для проверки соединения"
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format
@@ -935,8 +952,10 @@ msgstr "Блокировать трафик в обход VPN (kill switch)"
 #: common/widgets/*.ui:12
 #, kde-format
 msgctxt "@info"
-msgid "The kill switch applies only when all traffic goes through the VPN"
-msgstr "Kill switch действует, только когда весь трафик идёт через VPN"
+msgid ""
+"The kill switch applies only when all traffic goes through the VPN. It "
+"blocks IPv4 and IPv6 alike."
+msgstr "Kill switch действует, только когда весь трафик идёт через VPN. Он блокирует и IPv4, и IPv6."
 
 #: common/widgets/*.ui:14
 #, kde-format
@@ -946,53 +965,67 @@ msgstr "Разрешить локальную сеть во время блок�
 
 #: common/widgets/*.ui:16
 #, kde-format
+msgctxt "@option:check"
+msgid "Send IPv6 through the VPN"
+msgstr "Пропускать IPv6 через VPN"
+
+#: common/widgets/*.ui:18
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Only if the server reaches IPv6 sites: otherwise browsers wait on IPv6 "
+"instead of using IPv4."
+msgstr "Только если сервер выходит на IPv6-сайты: иначе браузеры ждут ответа по IPv6, а не переходят на IPv4."
+
+#: common/widgets/*.ui:20
+#, kde-format
 msgctxt "@label:textbox"
 msgid "DNS servers:"
 msgstr "DNS-серверы:"
 
-#: common/widgets/*.ui:18
+#: common/widgets/*.ui:22
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"
 msgstr "1.1.1.1, 9.9.9.9, когда весь трафик идёт через VPN"
 
-#: common/widgets/*.ui:20
+#: common/widgets/*.ui:24
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Server:"
 msgstr "Сервер:"
 
-#: common/widgets/*.ui:22
+#: common/widgets/*.ui:26
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Host name or IP address"
 msgstr "Имя хоста или IP-адрес"
 
-#: common/widgets/*.ui:24
+#: common/widgets/*.ui:28
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Port:"
 msgstr "Порт:"
 
-#: common/widgets/*.ui:30
+#: common/widgets/*.ui:34
 #, kde-format
 msgctxt "@label:textbox"
 msgid "ALPN:"
 msgstr "ALPN:"
 
-#: common/widgets/*.ui:32
+#: common/widgets/*.ui:36
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "For example h3, comma-separated"
 msgstr "Например h3, через запятую"
 
-#: common/widgets/*.ui:36
+#: common/widgets/*.ui:40
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Certificate SHA-256:"
 msgstr "SHA-256 сертификата:"
 
-#: common/widgets/*.ui:38
+#: common/widgets/*.ui:42
 #, kde-format
 msgctxt "@option:check"
 msgid "Do not verify the server certificate (insecure)"

@@ -176,7 +176,24 @@ private Q_SLOTS:
     {
         QTest::addColumn<QString>("address");
         QTest::newRow("two") << "100.64.0.2/24, 100.64.0.3/24";
-        QTest::newRow("IPv6") << "fd00::2/64";
+        QTest::newRow("IPv6 only") << "fd00::2/64";
+        QTest::newRow("two IPv6") << "100.64.0.2/24, fd00::2/64, fd00::3/64";
+    }
+
+    // Schema 2 (8.8): an IPv6 address next to the IPv4 one, IPv6 allowed IPs and DNS; saved as schema 2.
+    void ipv6Entries()
+    {
+        AwgWidget widget(profile(full, secrets), nullptr, DataDir);
+        widget.findChild<QLineEdit *>(QStringLiteral("address"))->setText(QStringLiteral("100.64.0.2/24, 2001:db8:64::2/128"));
+        widget.findChild<QLineEdit *>(QStringLiteral("allowedIps"))->setText(QStringLiteral("0.0.0.0/0, ::/1, 8000::/1"));
+        widget.findChild<QLineEdit *>(QStringLiteral("dns"))->setText(QStringLiteral("2001:db8:113::1"));
+        QVERIFY2(widget.isValid(), qPrintable(problems(widget)));
+        const NMStringMap data = saved(widget).data();
+        QCOMPARE(data.value(QStringLiteral("allowed-ips")), QStringLiteral("0.0.0.0/0, ::/0"));
+        QCOMPARE(data.value(QStringLiteral("address")), QStringLiteral("100.64.0.2/24, 2001:db8:64::2/128"));
+        QCOMPARE(data.value(QStringLiteral("schema")), QStringLiteral("2"));
+        QVERIFY(!data.contains(QStringLiteral("ipv6")));
+        QVERIFY(!widget.findChild<QCheckBox *>(QStringLiteral("ipv6"))->isVisibleTo(&widget));
     }
 
     void oneIPv4Address()
@@ -203,8 +220,10 @@ private Q_SLOTS:
         QVERIFY(box->isEnabled() && !reason->isVisibleTo(&widget));
         QCOMPARE(saved(widget).data().value(QStringLiteral("allowed-ips")), QStringLiteral("0.0.0.0/0"));
         QVERIFY(hint->isVisibleTo(&widget));
+        allowed->setText(QStringLiteral("::/0"));
+        QVERIFY(!box->isEnabled() && reason->text().contains(QLatin1String("::/0")));
         allowed->setText(QStringLiteral("0.0.0.0/0, ::/0"));
-        QVERIFY(!widget.isValid());
+        QVERIFY(box->isEnabled() && widget.isValid());
     }
 
     void secretsAreMaskedAndSecret()

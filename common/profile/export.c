@@ -17,7 +17,8 @@ static void warn(GArray *warnings, PnvCode code, const char *key)
         g_array_append_val(warnings, w);
 }
 
-/* A value the format has no place for; a field at its default (kill switch off, local network allowed) is not lost.
+/* A value the format has no place for; a field at its default (kill switch off, local network allowed, no IPv6)
+ * is not lost.
  * carried: the keys the format writes, NULL-terminated. */
 static void report_lost(GHashTable *data, const char *const *carried, GArray *warnings)
 {
@@ -28,7 +29,8 @@ static void report_lost(GHashTable *data, const char *const *carried, GArray *wa
         if (!value || g_str_equal(key, "schema") || g_str_has_suffix(key, "-flags") || g_strv_contains(carried, key))
             continue;
         if ((g_str_equal(key, "kill-switch") && g_str_equal(value, "no")) ||
-            (g_str_equal(key, "allow-lan") && g_str_equal(value, "yes")))
+            (g_str_equal(key, "allow-lan") && g_str_equal(value, "yes")) ||
+            (g_str_equal(key, "ipv6") && g_str_equal(value, "no")))
             continue;
         warn(warnings, PNV_W_EXPORT_LOST, key);
     }

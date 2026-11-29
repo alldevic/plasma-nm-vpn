@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The Hysteria2 editor form (6.3): what setting() returns to plasma-nm for a loaded profile, the secrets, the
 // flags, persistent and schema; the prompt widget.
+#include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QFile>
@@ -131,7 +132,36 @@ private Q_SLOTS:
         Hysteria2Widget widget(profile(full), nullptr, extraList);
         auto *hint = widget.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
         QVERIFY(hint && hint->isVisibleTo(&widget));
-        QCOMPARE(hint->text(), QStringLiteral("The kill switch applies only when all traffic goes through the VPN"));
+        QCOMPARE(hint->text(),
+                 QStringLiteral("The kill switch applies only when all traffic goes through the VPN. It blocks IPv4 and "
+                                "IPv6 alike."));
+    }
+
+    // IPv6 opt-in (8.8): off leaves the key out (schema 1 for the 0.1.0 daemon), on writes ipv6=yes and schema 2,
+    // with IPv6 DNS servers next to an IPv4 one; IPv6 servers alone are refused (the liveness check needs IPv4).
+    void ipv6OptIn()
+    {
+        Hysteria2Widget widget(profile(full), nullptr, extraList);
+        auto *box = widget.findChild<QCheckBox *>(QStringLiteral("ipv6"));
+        auto *hint = widget.findChild<QLabel *>(QStringLiteral("ipv6Hint"));
+        auto *dns = widget.findChild<QLineEdit *>(QStringLiteral("dns"));
+        QVERIFY(box && box->isVisibleTo(&widget) && !box->isChecked() && hint->isVisibleTo(&widget));
+        QVERIFY(!saved(widget).data().contains(QStringLiteral("ipv6")));
+        box->setChecked(true);
+        dns->setText(QStringLiteral("203.0.113.1, 2001:db8:113::1"));
+        QVERIFY(widget.isValid());
+        NMStringMap data = saved(widget).data();
+        QCOMPARE(data.value(QStringLiteral("ipv6")), QStringLiteral("yes"));
+        QCOMPARE(data.value(QStringLiteral("schema")), QStringLiteral("2"));
+        Hysteria2Widget reloaded(profile(data), nullptr, extraList);
+        QVERIFY(reloaded.findChild<QCheckBox *>(QStringLiteral("ipv6"))->isChecked());
+        dns->setText(QStringLiteral("2001:db8:113::1"));
+        QVERIFY(!widget.isValid());
+        box->setChecked(false);
+        dns->setText(QStringLiteral("203.0.113.1"));
+        data = saved(widget).data();
+        QVERIFY(!data.contains(QStringLiteral("ipv6")));
+        QCOMPARE(data.value(QStringLiteral("schema")), QStringLiteral("1"));
     }
 
     void importFillsTheForm()

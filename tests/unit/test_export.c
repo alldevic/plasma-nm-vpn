@@ -182,6 +182,26 @@ static void test_amneziawg(void)
     }
 }
 
+/* Schema 2 (8.8): the IPv6 entries of a .conf come back; a link has no place for ipv6. */
+static void test_ipv6_fields(void)
+{
+    const char *const conf_data[] = {"schema", "2", "server", "198.51.100.1", "port", "51820",
+                                     "address", "100.64.0.2/24, 2001:db8:64::2/128", "dns", "203.0.113.1, 2001:db8:113::1",
+                                     "peer-public-key", KEY_A, "allowed-ips", "0.0.0.0/0, ::/0", NULL};
+    const char *const conf_secrets[] = {"private-key", KEY_B, NULL};
+    const char *const conf_carried[] = {"server", "port", "address", "dns", "peer-public-key", "allowed-ips", NULL};
+    const char *const link_data[] = {"schema", "2", "server", "srv.stand.test", "ports", "443", "ipv6", "yes", NULL};
+    const char *const link_secrets[] = {"password", "pw", NULL};
+    const char *const link_carried[] = {"server", "ports", NULL};
+    g_autofree char *conf = NULL, *link = NULL;
+    g_autofree char *conf_lost = round_trip(PNV_SERVICE_AMNEZIAWG, conf_data, conf_secrets, TRUE, conf_carried, &conf);
+    g_autofree char *link_lost = round_trip(PNV_SERVICE_HYSTERIA2, link_data, link_secrets, TRUE, link_carried, &link);
+
+    g_assert_cmpstr(conf_lost, ==, "");
+    g_assert_nonnull(strstr(conf, "AllowedIPs = 0.0.0.0/0, ::/0\n"));
+    g_assert_cmpstr(link_lost, ==, "export-lost:ipv6");
+}
+
 static void test_asked_secrets(void)
 {
     const char *const data_pairs[] = {"server", "h.example", "ports", "443", "password-flags", "2",
@@ -212,6 +232,7 @@ int main(int argc, char **argv)
     source = argv[1];
     g_test_add_func("/export/hysteria2", test_hysteria2);
     g_test_add_func("/export/ipv6-server", test_ipv6_server);
+    g_test_add_func("/export/ipv6-fields", test_ipv6_fields);
     g_test_add_func("/export/vless", test_vless);
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);

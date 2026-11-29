@@ -65,8 +65,9 @@ typedef enum {
     PNV_E_IMPORT_DUPLICATE,   /* key: given twice */
     PNV_W_DROPPED,            /* key: a parameter neither in the form nor on the extra allowlist, dropped */
     PNV_W_WG_QUICK,           /* key: a wg-quick key (hook, Table, SaveConfig), dropped */
-    PNV_W_EXTRA_ADDRESS,      /* key, position: an IPv4 entry after the first, dropped (Ip4Config holds one) */
-    PNV_W_IPV6,               /* key, position: an IPv6 entry, dropped (IPv6 in the tunnel is phase 2) */
+    PNV_W_EXTRA_ADDRESS,      /* key, position: an entry after the first of its family, dropped (Ip4Config and
+                               * Ip6Config hold one each) */
+    PNV_W_IPV6,               /* key, position: an IPv6 entry, dropped; not issued since 0.2.0 (8.8) */
     PNV_W_DNS_NAME,           /* key, position: a DNS entry that is not an IP address (a search domain), dropped */
     PNV_W_TO_EXTRA,           /* key: a parameter the form lacks, carried into extra by the allowlist (6.7) */
     /* The export (6.8). */

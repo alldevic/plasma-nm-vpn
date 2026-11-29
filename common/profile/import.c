@@ -349,27 +349,32 @@ static gboolean is_ip(int family, const char *text)
     return inet_pton(family, bare, buf) == 1;
 }
 
-/* Address: the first IPv4 entry, the others dropped with a warning; an entry without a prefix is a host. */
+/* Address: the first entry of each family (the Ip4Config and the Ip6Config hold one each), the others dropped with
+ * a warning; an entry without a prefix is a host. */
 static void take_address(PnvImport *import, const char *value)
 {
     g_auto(GStrv) items = g_strsplit(value, ",", -1);
-    gboolean taken = FALSE;
+    g_autofree char *v4 = NULL, *v6 = NULL;
 
     for (guint i = 0; items[i]; i++) {
         const char *item = g_strstrip(items[i]);
-        if (is_ip(AF_INET6, item)) {
-            warn(import, PNV_W_IPV6, "Address", i);
-        } else if (taken) {
+        gboolean six = is_ip(AF_INET6, item);
+        char **taken = six ? &v6 : &v4;
+
+        if (*taken)
             warn(import, PNV_W_EXTRA_ADDRESS, "Address", i);
-        } else {
-            g_autofree char *address = strchr(item, '/') ? g_strdup(item) : g_strconcat(item, "/32", NULL);
-            put(import->data, "address", address);
-            taken = TRUE;
-        }
+        else
+            *taken = strchr(item, '/') ? g_strdup(item) : g_strconcat(item, six ? "/128" : "/32", NULL);
+    }
+    if (v4 && v6) {
+        g_autofree char *both = g_strconcat(v4, ", ", v6, NULL);
+        put(import->data, "address", both);
+    } else if (v4 || v6) {
+        put(import->data, "address", v4 ? v4 : v6);
     }
 }
 
-/* DNS: IPv4 entries; IPv6 and search domains (wg-quick takes both there) dropped with a warning each. */
+/* DNS: IP addresses of both families; search domains (wg-quick takes them there too) dropped with a warning each. */
 static void take_dns(PnvImport *import, const char *value)
 {
     g_auto(GStrv) items = g_strsplit(value, ",", -1);
@@ -380,10 +385,8 @@ static void take_dns(PnvImport *import, const char *value)
         char *item = g_strstrip(items[i]);
         if (!*item)
             continue;
-        if (is_ip(AF_INET, item) && !strchr(item, '/'))
+        if ((is_ip(AF_INET, item) || is_ip(AF_INET6, item)) && !strchr(item, '/'))
             g_ptr_array_add(kept, item);
-        else if (is_ip(AF_INET6, item))
-            warn(import, PNV_W_IPV6, "DNS", i);
         else
             warn(import, PNV_W_DNS_NAME, "DNS", i);
     }
@@ -391,35 +394,31 @@ static void take_dns(PnvImport *import, const char *value)
     put(import->data, "dns", joined);
 }
 
-/* AllowedIPs: IPv6 entries dropped with a warning each; the IPv4 ones normalized by the 2.2 library (so
- * 0.0.0.0/1 + 128.0.0.0/1 becomes 0.0.0.0/0, as in the editor and the daemon). */
+/* AllowedIPs: both families, normalized by the 2.2 library (so 0.0.0.0/1 + 128.0.0.0/1 becomes 0.0.0.0/0 and
+ * ::/1 + 8000::/1 becomes ::/0, as in the editor and the daemon). */
 static gboolean take_allowed_ips(PnvImport *import, const char *value, PnvProblem *p)
 {
-    g_auto(GStrv) items = g_strsplit(value, ",", -1);
-    g_autoptr(GPtrArray) v4 = g_ptr_array_new_null_terminated(0, NULL, TRUE);
-    g_autofree char *joined = NULL;
     g_autoptr(GString) out = g_string_new(NULL);
-    GArray *list = NULL;
+    GArray *list = NULL, *list6 = NULL;
 
-    for (guint i = 0; items[i]; i++) {
-        char *item = g_strstrip(items[i]);
-        if (is_ip(AF_INET6, item))
-            warn(import, PNV_W_IPV6, "AllowedIPs", i);
-        else
-            g_ptr_array_add(v4, item);
-    }
-    if (!v4->len)
-        return TRUE;
-    joined = g_strjoinv(",", (char **)v4->pdata);
-    if (!pnv_parse_cidr4_list("allowed-ips", joined, 64, &list, p))
+    if (!pnv_parse_cidr_list("allowed-ips", value, 64, &list, &list6, p))
         return FALSE;
     for (guint i = 0; i < list->len; i++) {
         PnvCidr4 c = g_array_index(list, PnvCidr4, i);
-        g_string_append_printf(out, "%s%u.%u.%u.%u/%u", i ? ", " : "", c.address >> 24, (c.address >> 16) & 0xff,
-                               (c.address >> 8) & 0xff, c.address & 0xff, c.prefix);
+        g_string_append_printf(out, "%s%u.%u.%u.%u/%u", out->len ? ", " : "", c.address >> 24,
+                               (c.address >> 16) & 0xff, (c.address >> 8) & 0xff, c.address & 0xff, c.prefix);
+    }
+    for (guint i = 0; list6 && i < list6->len; i++) {
+        const PnvCidr6 *c = &g_array_index(list6, PnvCidr6, i);
+        char text[INET6_ADDRSTRLEN];
+        g_string_append_printf(out, "%s%s/%u", out->len ? ", " : "", inet_ntop(AF_INET6, c->address, text, sizeof text),
+                               c->prefix);
     }
     g_array_unref(list);
-    put(import->data, "allowed-ips", out->str);
+    if (list6)
+        g_array_unref(list6);
+    if (out->len)
+        put(import->data, "allowed-ips", out->str);
     return TRUE;
 }
 
@@ -581,6 +580,11 @@ PnvImport *pnv_import(const char *text, const PnvList *lists, PnvProblem *p)
     /* Everything through the same validators as the editors and the daemon; the secrets may be missing (an export
      * without them). */
     secrets = g_hash_table_ref(import->secrets);
+    /* Checked against the schema the editor will save it with: IPv6 entries need schema 2. */
+    if (pnv_profile_schema_needed(service, import->data) > 1) {
+        g_autofree char *schema = g_strdup_printf("%u", pnv_profile_schema_needed(service, import->data));
+        put(import->data, "schema", schema);
+    }
     if (!pnv_profile_check(service, import->data, secrets, lists, p))
         return NULL;
     return g_steal_pointer(&import);

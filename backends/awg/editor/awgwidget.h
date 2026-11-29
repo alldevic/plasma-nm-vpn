@@ -38,15 +38,16 @@ public:
     explicit AwgPeerBlock(QWidget *parent = nullptr);
     void load(const NMStringMap &data) override;
     void write(NMStringMap &data) const override;
-    // allowed-ips holds 0.0.0.0/0 (after normalization): a default-route tunnel unless never-default.
-    bool defaultRoute() const;
+    // allowed-ips holds 0.0.0.0/0 (after normalization): a default-route tunnel unless never-default. defaultRoute6:
+    // whether it holds ::/0.
+    bool defaultRoute(bool *defaultRoute6 = nullptr) const;
 
 protected:
     QList<Field> fields() const override;
     QStringList extraProblems() const override;
 
 private:
-    QString normalizedAllowedIps(bool *defaultRoute = nullptr) const;
+    QString normalizedAllowedIps(bool *defaultRoute = nullptr, bool *defaultRoute6 = nullptr) const;
 
     QLineEdit *m_peerKey, *m_allowedIps, *m_keepalive;
     QList<QLabel *> m_labels;

@@ -2,7 +2,7 @@
 import pytest
 
 from conftest import sh
-from editors import form, form_available, persistent, show, up, works  # noqa: F401
+from editors import works6, form, form_available, persistent, show, up, works  # noqa: F401
 from helpers import cursor, wait_for
 from test_32_network import bench_secrets
 from test_60_killswitch import daemon_of, kill_switch, names, succeeded, units  # noqa: F401
@@ -88,3 +88,14 @@ def test_banner_in_the_form(names):
     assert wait_for(lambda: not units(uuid), timeout=20) and kill_switch(uuid)
     out = form(SERVICE, "edit", uuid)
     assert "Kill switch block active" in out.get("banner", "") and "pnv-e-block" in out["banner"], out
+
+
+def test_ipv6_check_box_connects(names):
+    """The opt-in (8.8): saved as ipv6=yes with schema 2, and IPv6 goes through the tunnel."""
+    names.append("pnv-e-six")
+    out = new("pnv-e-six", ipv6="yes", dns="203.0.113.1, 2001:db8:113::1")
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-e-six", "vpn.data")
+    assert data["ipv6"] == "yes" and data["schema"] == "2"
+    assert up("pnv-e-six").returncode == 0
+    works6("pnv-e-six")

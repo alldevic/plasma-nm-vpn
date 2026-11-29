@@ -7,7 +7,7 @@ import re
 import pytest
 
 from conftest import sh
-from editors import form, form_available, show, up, works  # noqa: F401
+from editors import works6, form, form_available, show, up, works  # noqa: F401
 from helpers import wait_for
 from test_32_network import bench_secrets
 from test_40_awg import CLIENT, handshake
@@ -95,9 +95,10 @@ def test_conf_warnings_are_listed(names, conf):
                                        "Address = fd00::2/64, 10.8.0.2/24, 10.8.0.3/24", 1)
     out = imported(AWG, "pnv-i-warn", [f"importFile={conf(text)}"])
     message = out.get("import", "")
-    for dropped in ("PostUp is a wg-quick setting", "Table is a wg-quick setting", "Address: entry 1 is IPv6",
-                    "Address: entry 3 was dropped"):
+    for dropped in ("PostUp is a wg-quick setting", "Table is a wg-quick setting", "Address: entry 3 was dropped"):
         assert dropped in message, message
+    # The IPv6 address is kept since 0.2.0 (8.8).
+    assert "IPv6" not in message, message
 
 
 @pytest.mark.parametrize("case", ["peers", "gecko", "other-protocol"])
@@ -167,3 +168,22 @@ def test_export_secrets_and_modes(names, conf, tmp_path, protocol):
     assert os.stat(with_secrets).st_mode & 0o777 == 0o600
     if protocol != "amneziawg":
         assert all(secret in with_secrets.read_text() for secret in secrets)
+
+
+def test_conf_with_ipv6_connects(names, conf):
+    """A provider's .conf with IPv6 entries (8.8): imported as they are, no warnings, saved as schema 2, connected,
+    and IPv6 goes through the tunnel."""
+    names.append("pnv-i-six")
+    text = open(CLIENT).read().replace("[Interface]", "[Interface]\nAddress = 100.64.0.2/24, 2001:db8:64::2/128\n"
+                                       "DNS = 203.0.113.1, 2001:db8:113::1", 1)
+    text = re.sub(r"^AllowedIPs\s*=.*$", "AllowedIPs = 0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1", text, flags=re.M)
+    out = imported(AWG, "pnv-i-six", [f"importFile={conf(text)}"], "private-key:option=all",
+                   "awg-headerprotectionkey:option=all")
+    assert out["valid"] and "error" not in out, out
+    assert "Imported." in out.get("import", ""), out
+    data = show("pnv-i-six", "vpn.data")
+    assert data["address"] == "100.64.0.2/24, 2001:db8:64::2/128" and data["allowed-ips"] == "0.0.0.0/0, ::/0"
+    assert data["dns"] == "203.0.113.1, 2001:db8:113::1" and data["schema"] == "2"
+    assert up("pnv-i-six").returncode == 0
+    assert wait_for(lambda: handshake(out["uuid"]) > 0, timeout=20)
+    works6("pnv-i-six")

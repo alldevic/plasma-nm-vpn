@@ -54,6 +54,12 @@ def up(name, *extra):
     return subprocess.run(["nmcli", "--wait", "40", "connection", "up", name, *extra], capture_output=True, text=True)
 
 
+def works6(name):
+    """IPv6 through the tunnel to the bench "internet" (unreachable past it), then down (8.8)."""
+    assert "pnv stand: internet" in fetch("http://[2001:db8:113::1]/")
+    sh(f"nmcli connection down {name}")
+
+
 def works(name):
     assert "pnv stand: internet" in fetch("http://203.0.113.1/")
     sh(f"nmcli connection down {name}")

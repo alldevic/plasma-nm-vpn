@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "awgwidget.h"
 
+#include <arpa/inet.h>
+
 #include <KLocalizedString>
 #include <QComboBox>
 #include <QFormLayout>
@@ -53,26 +55,39 @@ static QLabel *problemLabel(QFormLayout *form, QWidget *parent)
     return problems;
 }
 
-// The CIDR list through the 2.2 library, with this editor's limit; the message if it does not pass.
-static QString cidrProblem(const char *key, const QString &value, guint max, const QString &label, GArray **out = nullptr)
+// A CIDR list of both families through the 2.2 library (schema 2, 8.8), with this editor's limit; the message if
+// it does not pass. The lists are the library's normalized ones; out6 stays NULL without IPv6 entries.
+static QString cidrProblem(const char *key, const QString &value, guint max, const QString &label,
+                           GArray **out4 = nullptr, GArray **out6 = nullptr)
 {
     g_auto(PnvProblem) problem = {};
-    GArray *list = nullptr;
+    GArray *list4 = nullptr, *list6 = nullptr;
     const QByteArray v = value.toUtf8();
-    if (!pnv_parse_cidr4_list(key, v.constData(), max, &list, &problem))
+    if (!pnv_parse_cidr_list(key, v.constData(), max, &list4, &list6, &problem))
         return pnvProblemMessage(problem, label);
-    if (out)
-        *out = list;
+    if (out4)
+        *out4 = list4;
     else
-        g_array_unref(list);
+        g_array_unref(list4);
+    if (out6)
+        *out6 = list6;
+    else if (list6)
+        g_array_unref(list6);
     return {};
+}
+
+static QString cidr6Text(const PnvCidr6 &c)
+{
+    char text[INET6_ADDRSTRLEN];
+    return QStringLiteral("%1/%2").arg(QString::fromLatin1(inet_ntop(AF_INET6, c.address, text, sizeof text))).arg(c.prefix);
 }
 
 AwgInterfaceBlock::AwgInterfaceBlock(QWidget *parent)
     : PnvBlock(Service, parent)
     , m_address(named<QLineEdit>(QStringLiteral("address"), this))
 {
-    m_address->setPlaceholderText(i18nc("@info:placeholder", "One IPv4 address with its prefix, for example 10.8.0.2/32"));
+    m_address->setPlaceholderText(
+        i18nc("@info:placeholder", "One IPv4 address with its prefix, and one IPv6 if any, for example 10.8.0.2/32, fd00::2/128"));
     auto *form = new QFormLayout(this);
     m_label = pnvBuddyLabel(i18nc("@label:textbox", "Address:"), m_address);
     form->addRow(m_label, m_address);
@@ -99,7 +114,15 @@ QStringList AwgInterfaceBlock::extraProblems() const
 {
     if (m_address->text().isEmpty())
         return {};
-    const QString problem = cidrProblem("address", m_address->text(), 1, fieldName(m_label));
+    GArray *v4 = nullptr, *v6 = nullptr;
+    QString problem = cidrProblem("address", m_address->text(), 2, fieldName(m_label), &v4, &v6);
+    // The Ip4Config holds one IPv4 address and the Ip6Config one IPv6 address.
+    if (problem.isEmpty() && (v4->len != 1 || (v6 && v6->len > 1)))
+        problem = i18nc("@info", "%1: one IPv4 address, and at most one IPv6 address", fieldName(m_label));
+    if (v4)
+        g_array_unref(v4);
+    if (v6)
+        g_array_unref(v6);
     return problem.isEmpty() ? QStringList() : QStringList{problem};
 }
 
@@ -110,7 +133,7 @@ AwgPeerBlock::AwgPeerBlock(QWidget *parent)
     , m_keepalive(named<QLineEdit>(QStringLiteral("keepalive"), this))
 {
     m_peerKey->setPlaceholderText(i18nc("@info:placeholder", "Base64"));
-    m_allowedIps->setPlaceholderText(i18nc("@info:placeholder", "0.0.0.0/0 for all traffic, or IPv4 subnets"));
+    m_allowedIps->setPlaceholderText(i18nc("@info:placeholder", "0.0.0.0/0, ::/0 for all traffic, or subnets"));
     m_keepalive->setPlaceholderText(i18nc("@info:placeholder", "Seconds; off when empty"));
     auto *form = new QFormLayout(this);
     for (const auto &[text, edit] : {std::pair{i18nc("@label:textbox", "Public key:"), m_peerKey},
@@ -131,12 +154,14 @@ void AwgPeerBlock::load(const NMStringMap &data)
     m_keepalive->setText(data.value(QStringLiteral("keepalive")));
 }
 
-QString AwgPeerBlock::normalizedAllowedIps(bool *defaultRoute) const
+QString AwgPeerBlock::normalizedAllowedIps(bool *defaultRoute, bool *defaultRoute6) const
 {
-    GArray *list = nullptr;
+    GArray *list = nullptr, *list6 = nullptr;
     if (defaultRoute)
         *defaultRoute = false;
-    if (!cidrProblem("allowed-ips", m_allowedIps->text(), 64, {}, &list).isEmpty() || !list)
+    if (defaultRoute6)
+        *defaultRoute6 = false;
+    if (!cidrProblem("allowed-ips", m_allowedIps->text(), 64, {}, &list, &list6).isEmpty() || !list)
         return m_allowedIps->text();
     QStringList entries;
     for (guint i = 0; i < list->len; i++) {
@@ -151,21 +176,29 @@ QString AwgPeerBlock::normalizedAllowedIps(bool *defaultRoute) const
             *defaultRoute = true;
     }
     g_array_unref(list);
+    for (guint i = 0; list6 && i < list6->len; i++) {
+        const PnvCidr6 &c = g_array_index(list6, PnvCidr6, i);
+        entries << cidr6Text(c);
+        if (defaultRoute6 && c.prefix == 0)
+            *defaultRoute6 = true;
+    }
+    if (list6)
+        g_array_unref(list6);
     return entries.join(QStringLiteral(", "));
 }
 
 void AwgPeerBlock::write(NMStringMap &data) const
 {
     set(data, QStringLiteral("peer-public-key"), m_peerKey->text());
-    // 0.0.0.0/1 + 128.0.0.0/1 is saved as 0.0.0.0/0, as the importer and the daemon read it.
+    // 0.0.0.0/1 + 128.0.0.0/1 is saved as 0.0.0.0/0 (::/1 + 8000::/1 as ::/0), as the importer and the daemon read it.
     set(data, QStringLiteral("allowed-ips"), normalizedAllowedIps());
     set(data, QStringLiteral("keepalive"), m_keepalive->text());
 }
 
-bool AwgPeerBlock::defaultRoute() const
+bool AwgPeerBlock::defaultRoute(bool *defaultRoute6) const
 {
     bool result = false;
-    normalizedAllowedIps(&result);
+    normalizedAllowedIps(&result, defaultRoute6);
     return result;
 }
 
@@ -176,7 +209,6 @@ QList<PnvBlock::Field> AwgPeerBlock::fields() const
             {QStringLiteral("keepalive"), fieldName(m_labels[2])}};
 }
 
-// IPv6 in the tunnel is phase 2: the editor takes IPv4 only, where the schema skips IPv6 entries of a .conf.
 QStringList AwgPeerBlock::extraProblems() const
 {
     if (m_allowedIps->text().isEmpty())
@@ -347,11 +379,15 @@ AwgWidget::AwgWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *pa
     updateKillSwitch();
 }
 
+// The kill switch needs the IPv4 default in the tunnel; ::/0 alone does not make one (the daemon's rule).
 void AwgWidget::updateKillSwitch()
 {
+    bool all6 = false;
+    const bool all = m_peer->defaultRoute(&all6);
     m_protection->setKillSwitchDisabled(
-        m_peer->defaultRoute() ? QString()
-                               : i18nc("@info", "Allowed IPs do not include 0.0.0.0/0, so not all traffic goes through the VPN"));
+        all    ? QString()
+        : all6 ? i18nc("@info", "Allowed IPs include ::/0 but not 0.0.0.0/0, so not all IPv4 traffic goes through the VPN")
+               : i18nc("@info", "Allowed IPs do not include 0.0.0.0/0, so not all traffic goes through the VPN"));
 }
 
 // An optional key left empty is not required, unless the user chose to be asked for it.

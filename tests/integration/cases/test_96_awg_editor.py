@@ -4,7 +4,7 @@ import re
 import pytest
 
 from conftest import sh
-from editors import form, form_available, persistent, show, up, works  # noqa: F401
+from editors import works6, form, form_available, persistent, show, up, works  # noqa: F401
 from helpers import cursor, data_dir, wait_for
 from test_40_awg import CLIENT, PARAMS, handshake
 from test_60_killswitch import daemon_of, kill_switch, names, succeeded, units  # noqa: F401
@@ -109,3 +109,16 @@ def test_banner_in_the_form(names):
     assert wait_for(lambda: not units(uuid), timeout=20) and kill_switch(uuid)
     out = form(SERVICE, "edit", uuid)
     assert "Kill switch block active" in out.get("banner", "") and "pnv-a-block" in out["banner"], out
+
+
+def test_ipv6_from_the_form_connects(names):
+    """IPv6 in Address and Allowed IPs (8.8): saved as schema 2, and IPv6 goes through the tunnel."""
+    names.append("pnv-a-six")
+    out = new("pnv-a-six", address="100.64.0.2/24, 2001:db8:64::2/128", allowedIps="0.0.0.0/0, ::/1, 8000::/1",
+              dns="203.0.113.1, 2001:db8:113::1")
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-a-six", "vpn.data")
+    assert data["allowed-ips"] == "0.0.0.0/0, ::/0" and data["schema"] == "2" and "ipv6" not in data
+    assert up("pnv-a-six").returncode == 0
+    assert wait_for(lambda: handshake(out["uuid"]) > 0, timeout=20)
+    works6("pnv-a-six")

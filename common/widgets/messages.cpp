@@ -62,7 +62,7 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_DUPLICATE, kli18nc("@info", "%1 is given twice"), "k"},
     {PNV_W_DROPPED, kli18nc("@info", "%1 is not supported here and was dropped"), "k"},
     {PNV_W_WG_QUICK, kli18nc("@info", "%1 is a wg-quick setting and was dropped"), "k"},
-    {PNV_W_EXTRA_ADDRESS, kli18nc("@info", "%1: entry %2 was dropped, only the first IPv4 address is used"), "kp"},
+    {PNV_W_EXTRA_ADDRESS, kli18nc("@info", "%1: entry %2 was dropped, only the first address of each family is used"), "kp"},
     {PNV_W_IPV6, kli18nc("@info", "%1: entry %2 is IPv6 and was dropped"), "kp"},
     {PNV_W_DNS_NAME, kli18nc("@info", "%1: entry %2 is not an IP address and was dropped"), "kp"},
     {PNV_W_TO_EXTRA, kli18nc("@info", "%1 was carried into the additional parameters"), "k"},

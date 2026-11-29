@@ -24,11 +24,20 @@ Passed on 2026-11-28 with the build at commit `a8786d6` (6.8) in the local VM (D
 
 ## Kill switch
 
-- [x] “The kill switch applies only when all traffic goes through the VPN” is shown next to the checkbox in all three editors.
+- [x] “The kill switch applies only when all traffic goes through the VPN” is shown next to the checkbox in all three editors. From 0.2.0 it adds “It blocks IPv4 and IPv6 alike.” Automated: `test-hysteria2-editor`.
 - [x] AmneziaWG: without `0.0.0.0/0` in Allowed IPs the checkbox is disabled with “Allowed IPs do not include 0.0.0.0/0, so not all traffic goes through the VPN”. It follows the field as it is edited. Automated: `test-awg-editor`.
 - [x] With a block left (the daemon killed after success), the form shows “Kill switch block active” with the profile name, the reason and the time. Without a block there is no banner.
 - [x] “Clear” asks for administrator credentials (“Authentication is required to remove a kill switch block that cuts this computer off the network”). Cancelled, the block and the banner stay, with “The block was not cleared: authentication was refused or failed.” With the password, the chains and the `guard-status` entry are gone and so is the banner.
 - [x] “Clear All” skips a profile that is connected or connecting, which stays listed as such. Automated: `test_93_banner.py`.
+
+## IPv6 (0.2.0)
+
+- [ ] Hysteria2 and VLESS: “Send IPv6 through the VPN” under “Protection”, off for a new profile and for a profile of 0.1.0, with the hint about servers without IPv6 egress below it. AmneziaWG has no such checkbox. Automated: `test-hysteria2-editor`, `test-awg-editor`.
+- [ ] Checked and saved, the profile connects from the applet and an IPv6-only site loads through the tunnel; unchecked, the profile is saved without `ipv6` (schema 1) and behaves as in 0.1.0. Automated: `test_94_hysteria2_editor.py`, `test_55_ipv6.py`.
+- [ ] DNS servers of both families are accepted; IPv6 servers alone are refused with “add at least one IPv4 server” for Hysteria2 and VLESS, accepted for AmneziaWG. Automated: `test-hysteria2-editor`, `test-profile`.
+- [ ] AmneziaWG: Address takes one IPv4 address and at most one IPv6 one; Allowed IPs takes both families, `::/1, 8000::/1` saved as `::/0`. With `::/0` but not `0.0.0.0/0` the kill switch checkbox is disabled with the reason naming `::/0`. Automated: `test-awg-editor`, `test_96_awg_editor.py`.
+- [ ] An AmneziaWG `.conf` with IPv6 entries is imported without warnings about them and connects with IPv6 through the tunnel; “Export…” writes them back. Automated: `test_97_import.py`, `test-export`.
+- [ ] The strings are translated (Russian).
 
 ## Import and export
 

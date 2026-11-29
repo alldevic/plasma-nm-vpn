@@ -13,7 +13,7 @@
    <item row="1" column="1">
     <widget class="QLabel" name="killSwitchHint">
      <property name="text">
-      <string comment="@info">The kill switch applies only when all traffic goes through the VPN</string>
+      <string comment="@info">The kill switch applies only when all traffic goes through the VPN. It blocks IPv4 and IPv6 alike.</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -34,7 +34,24 @@
      </property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="4" column="1">
+    <widget class="QCheckBox" name="ipv6">
+     <property name="text">
+      <string comment="@option:check">Send IPv6 through the VPN</string>
+     </property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QLabel" name="ipv6Hint">
+     <property name="text">
+      <string comment="@info">Only if the server reaches IPv6 sites: otherwise browsers wait on IPv6 instead of using IPv4.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="0">
     <widget class="QLabel" name="dnsLabel">
      <property name="text">
       <string comment="@label:textbox">DNS servers:</string>
@@ -44,14 +61,14 @@
      </property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="6" column="1">
     <widget class="QLineEdit" name="dns">
      <property name="placeholderText">
       <string comment="@info:placeholder">1.1.1.1, 9.9.9.9 when all traffic goes through the VPN</string>
      </property>
     </widget>
    </item>
-   <item row="5" column="0" colspan="2">
+   <item row="7" column="0" colspan="2">
     <widget class="QLabel" name="problems"/>
    </item>
   </layout>
