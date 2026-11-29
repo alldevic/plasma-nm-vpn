@@ -3,7 +3,8 @@ set -e
 
 # On remove (not on upgrade) bring this core's connections down, so that their daemons clean up.
 if [ "$1" = remove ] && [ -x /usr/lib/plasma-nm-vpn/deactivate-connections ]; then
-    /usr/lib/plasma-nm-vpn/deactivate-connections org.freedesktop.NetworkManager.pnv.amneziawg
+    # The package's service types, from its data (8.12): one series directory is installed at a time.
+    /usr/lib/plasma-nm-vpn/deactivate-connections $(cat /usr/share/plasma-nm-vpn/0.*/amneziawg/services 2>/dev/null | grep -v '^#')
 fi
 
 #DEBHELPER#

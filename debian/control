@@ -44,8 +44,8 @@ Depends: plasma-nm-vpn-common (= ${pnv:Version}),
          plasma-nm (>= 4:6.0), plasma-nm (<< 4:7),
          libqt6core6t64 (>= ${qt:BuildVersion}),
          ${shlibs:Depends}, ${misc:Depends}
-Description: Hysteria2 VPN for NetworkManager and KDE Plasma
- NetworkManager VPN plugin and Plasma editor for Hysteria2, using the
+Description: sing-box VPN protocols for NetworkManager and KDE Plasma
+ NetworkManager VPN plugins and Plasma editors for the protocols of the
  sing-box core (GPL-3.0-or-later; the core is shipped unchanged from its
  upstream release). Supported protocols: Hysteria2.
 

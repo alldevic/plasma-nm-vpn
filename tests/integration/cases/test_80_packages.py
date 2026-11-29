@@ -5,8 +5,9 @@ import glob
 import pytest
 
 from conftest import sh
-from helpers import no_traces, units, wait_for
-from test_32_network import connect, hy2
+from helpers import data_dir, no_traces, units, wait_for
+from test_32_network import connect
+from test_60_killswitch import make
 
 pytestmark = pytest.mark.packages
 
@@ -19,17 +20,30 @@ def reinstall():
     # Removing common takes every core package with it: all of them come back, as prepare installed them.
     debs = [glob.glob(f"{DEBS}/plasma-nm-vpn-{p}_*.deb")[0] for p in ("common", "sb", "amneziawg", "xray")]
     sh(f"apt-get install -y -q {' '.join(debs)}", timeout=300)
-    sh("nmcli connection delete pnv-p-remove", check=False)
+    for name in sh("nmcli -g NAME connection show").split():
+        if name.startswith("pnv-p-remove"):
+            sh(f"nmcli connection delete {name}", check=False)
+
+
+def services(core):
+    """The service types the core package declares (its data file services, 8.12)."""
+    return [l for l in open(f"{data_dir()}/{core}/services").read().splitlines() if l and not l.startswith("#")]
 
 
 def test_remove_the_core_package_then_common(reinstall):
-    uuid = hy2("pnv-p-remove")
-    assert connect("pnv-p-remove").returncode == 0
-    assert units(uuid)
+    """A connection of every service type of plasma-nm-vpn-sb is up; removing the package brings each down."""
+    uuids = {}
+    for i, service in enumerate(services("sb")):
+        name = f"pnv-p-remove{i}"
+        uuids[name] = make(service.rsplit(".", 1)[1], name, kill_switch="no")
+        sh(f"nmcli connection modify {name} ipv4.never-default {'no' if i == 0 else 'yes'}")
+        assert connect(name).returncode == 0
+        assert units(uuids[name])
     out = sh("apt-get remove -y -q plasma-nm-vpn-sb 2>&1", timeout=300)
-    assert f"plasma-nm-vpn: brought down {uuid}, cleaned up after" in out
-    assert sh("nmcli -g GENERAL.STATE connection show pnv-p-remove").strip() == ""
-    assert no_traces(uuid) == []
+    for name, uuid in uuids.items():
+        assert uuid in out.split("brought down", 1)[1].split(",", 1)[0], out
+        assert sh(f"nmcli -g GENERAL.STATE connection show {name}").strip() == ""
+        assert no_traces(uuid) == []
     sh("nft add table inet plasma_nm_vpn && nft add chain inet plasma_nm_vpn tst-left")
     sh("touch /run/plasma-nm-vpn/guard-status")
     sh("apt-get remove -y -q plasma-nm-vpn-common", timeout=300)

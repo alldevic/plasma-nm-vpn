@@ -25,3 +25,16 @@ for f in "$current"/*.json "$root"/tests/golden/release-*/"$dir"/*.json; do
   n=$((n + 1))
 done
 echo "$core $version: $n golden configs, the previous release's included, pass the core's check"
+# The uTLS fingerprints the sing-box forms offer (8.12): each one in an otherwise minimal outbound.
+if [ "$core" = sb ]; then
+  tmp=$(mktemp)
+  trap 'rm -f "$tmp"' EXIT
+  m=0
+  for fp in $(grep -v '^#' "$root/backends/sb/data/tls-fingerprint.list"); do
+    printf '{"outbounds":[{"type":"anytls","tag":"proxy","server":"192.0.2.1","server_port":443,"password":"x",
+      "tls":{"enabled":true,"server_name":"a.example","utls":{"enabled":true,"fingerprint":"%s"}}}]}' "$fp" > "$tmp"
+    "$bin" check -c "$tmp" || die "sing-box $version refuses the uTLS fingerprint $fp"
+    m=$((m + 1))
+  done
+  echo "sb $version: $m uTLS fingerprints pass the core's check"
+fi

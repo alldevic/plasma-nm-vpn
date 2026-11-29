@@ -1,16 +1,42 @@
 /* SPDX-License-Identifier: MIT */
-/* Golden files for the Hysteria2 sing-box config (2.5): every <case>.profile in the golden directory of the
- * pinned sing-box version must generate exactly <case>.json. PNV_GOLDEN_UPDATE=1 rewrites them instead.
- * Usage: test-sb-config <template> <extra allowlist> <golden dir> */
+/* Golden files for the sing-box configs (2.5, 8.12): every <protocol>-<case>.profile in the golden directory of the
+ * pinned sing-box version must generate exactly <protocol>-<case>.json, from the package's <protocol>.json and
+ * <protocol>-extra.list. PNV_GOLDEN_UPDATE=1 rewrites them instead.
+ * Usage: test-sb-config <data dir> <golden dir> */
 #include <string.h>
 
 #include "config.h"
 
-static const char *template_path, *allowlist_path, *golden_dir;
+static const char *data_dir, *golden_dir;
+
+typedef char *(*Generator)(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error);
+
+/* The package's protocols: the file prefix, the service type and the generator. */
+static const struct {
+    const char *name, *service;
+    Generator generate;
+} protocols[] = {
+    {"hysteria2", PNV_SERVICE_HYSTERIA2, pnv_sb_hysteria2_config},
+};
+
+static int protocol_of(const char *file)
+{
+    for (gsize i = 0; i < G_N_ELEMENTS(protocols); i++)
+        if (g_str_has_prefix(file, protocols[i].name) && file[strlen(protocols[i].name)] == '-')
+            return i;
+    g_error("%s: no protocol of this package", file);
+}
+
+static char *data_file(int protocol, const char *suffix)
+{
+    g_autofree char *name = g_strconcat(protocols[protocol].name, suffix, NULL);
+    return g_build_filename(data_dir, name, NULL);
+}
 
 /* "data key=value", "secret key=value" and "ip <server IP>" lines. */
-static PnvProfile *load_profile(const char *path, char **ip, PnvProblem *problem)
+static PnvProfile *load_profile(int protocol, const char *path, char **ip, PnvProblem *problem)
 {
+    g_autofree char *allowlist_path = data_file(protocol, "-extra.list");
     g_autofree char *text = NULL;
     g_auto(GStrv) lines = NULL;
     g_autoptr(GHashTable) data = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
@@ -30,15 +56,18 @@ static PnvProfile *load_profile(const char *path, char **ip, PnvProblem *problem
                                 g_strdup(eq + 1));
     }
     g_assert_nonnull(allowed);
-    return pnv_profile_parse(PNV_SERVICE_HYSTERIA2, data, secrets, allowed, problem);
+    return pnv_profile_parse(protocols[protocol].service, data, secrets, allowed, problem);
 }
 
 static char *generate(const char *profile_path, GError **error)
 {
+    g_autofree char *base = g_path_get_basename(profile_path);
+    int protocol = protocol_of(base);
+    g_autofree char *template_path = data_file(protocol, ".json");
     g_autoptr(JsonNode) template = pnv_sb_load_template(template_path, NULL);
     g_auto(PnvProblem) problem = {0};
     g_autofree char *ip = NULL;
-    g_autoptr(PnvProfile) profile = load_profile(profile_path, &ip, &problem);
+    g_autoptr(PnvProfile) profile = load_profile(protocol, profile_path, &ip, &problem);
     PnvSbTarget target = {"pnv-5ca1ab1e", "198.18.0.1/30", 1400, NULL, "eth0"};
 
     if (!profile)
@@ -49,7 +78,7 @@ static char *generate(const char *profile_path, GError **error)
     /* The daemon's ULA when the profile opts in and ipv6.method is auto (8.6). */
     if (profile->ipv6)
         target.tun_cidr6 = "fd12:3456:789a:1::1/64";
-    return pnv_sb_hysteria2_config(template, profile, &target, error);
+    return protocols[protocol].generate(template, profile, &target, error);
 }
 
 static void test_golden(void)
@@ -84,6 +113,7 @@ static void test_golden(void)
 
 static void test_rejected(void)
 {
+    g_autofree char *template_path = data_file(0, ".json"), *allowlist_path = data_file(0, "-extra.list");
     g_autoptr(JsonNode) template = pnv_sb_load_template(template_path, NULL);
     g_autoptr(PnvList) allowed = pnv_list_new();
 
@@ -121,11 +151,10 @@ static void test_rejected(void)
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
-    if (argc != 4)
-        g_error("usage: test-sb-config <template> <extra allowlist> <golden dir>");
-    template_path = argv[1];
-    allowlist_path = argv[2];
-    golden_dir = argv[3];
+    if (argc != 3)
+        g_error("usage: test-sb-config <data dir> <golden dir>");
+    data_dir = argv[1];
+    golden_dir = argv[2];
     g_test_add_func("/sb/golden", test_golden);
     g_test_add_func("/sb/rejected", test_rejected);
     return g_test_run();

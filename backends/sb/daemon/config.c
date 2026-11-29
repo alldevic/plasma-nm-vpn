@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-/* The sing-box config for Hysteria2: the template for the pinned core version, filled from the validated
- * profile and the session. Only this generated config reaches the core. */
+/* The sing-box configs: the template of each protocol for the pinned core version, filled from the validated
+ * profile and the session. Only this generated config reaches the core. The TUN inbound, the interface binding
+ * and extra are the same for every protocol (8.12). */
 #include "config.h"
 
 static JsonObject *object(JsonObject *parent, const char *member)
@@ -60,29 +61,38 @@ static void set_ports(JsonObject *outbound, const PnvHysteria2 *h)
     set_string(outbound, "hop_interval", interval);
 }
 
-char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,
-                              GError **error)
+/* The outbound with this tag, or NULL. */
+static JsonObject *outbound_tagged(JsonNode *root, const char *tag)
 {
-    const PnvHysteria2 *h = &profile->hysteria2;
-    g_autoptr(JsonNode) root = NULL;
-    JsonObject *tun, *outbound, *tls, *obfs;
+    JsonArray *outbounds = json_object_get_array_member(json_node_get_object(root), "outbounds");
+
+    for (guint i = 0; outbounds && i < json_array_get_length(outbounds); i++) {
+        JsonObject *o = json_array_get_object_element(outbounds, i);
+        if (o && g_strcmp0(json_object_get_string_member_with_default(o, "tag", NULL), tag) == 0)
+            return o;
+    }
+    return NULL;
+}
+
+/* A copy of the template with the TUN inbound filled; *proxy is the outbound tagged "proxy", the one route.final
+ * names, which extra goes into. */
+static JsonNode *start(JsonNode *template, const PnvSbTarget *target, JsonObject **proxy, GError **error)
+{
+    JsonNode *root;
+    JsonObject *tun;
     JsonArray *address;
 
-    if (h->tls_pin_sha256) {
-        /* sing-box 1.14 pins the public key (certificate_public_key_sha256), Hysteria2 links the certificate. */
-        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
-                            "tls-pin-sha256 is not supported: sing-box pins the public key, not the certificate");
-        return NULL;
-    }
     if (!JSON_NODE_HOLDS_OBJECT(template)) {
         g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the template is not a JSON object");
         return NULL;
     }
     root = json_node_copy(template);
+    if (!(*proxy = outbound_tagged(root, "proxy"))) {
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the template has no outbound tagged proxy");
+        json_node_unref(root);
+        return NULL;
+    }
     tun = json_array_get_object_element(json_object_get_array_member(json_node_get_object(root), "inbounds"), 0);
-    outbound = json_array_get_object_element(json_object_get_array_member(json_node_get_object(root), "outbounds"), 0);
-    tls = object(outbound, "tls");
-
     set_string(tun, "interface_name", target->tun);
     address = json_array_new();
     json_array_add_string_element(address, target->tun_cidr);
@@ -90,6 +100,37 @@ char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, con
         json_array_add_string_element(address, target->tun_cidr6);
     json_object_set_array_member(tun, "address", address);
     json_object_set_int_member(tun, "mtu", target->mtu);
+    return root;
+}
+
+/* dial: the outbound that connects to the server (the proxy itself, or the one it detours through), bound to the
+ * parent device; extra goes into the proxy outbound. */
+static char *finish(JsonNode *root, JsonObject *proxy, JsonObject *dial, const PnvProfile *profile,
+                    const PnvSbTarget *target)
+{
+    if (target->parent)
+        set_string(dial, "bind_interface", target->parent);
+    if (profile->extra)
+        merge(proxy, profile->extra);
+    return json_to_string(root, TRUE);
+}
+
+char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,
+                              GError **error)
+{
+    const PnvHysteria2 *h = &profile->hysteria2;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *outbound, *tls, *obfs;
+
+    if (h->tls_pin_sha256) {
+        /* sing-box 1.14 pins the public key (certificate_public_key_sha256), Hysteria2 links the certificate. */
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                            "tls-pin-sha256 is not supported: sing-box pins the public key, not the certificate");
+        return NULL;
+    }
+    if (!(root = start(template, target, &outbound, error)))
+        return NULL;
+    tls = object(outbound, "tls");
 
     set_string(outbound, "server", target->server_ip);
     set_ports(outbound, h);
@@ -109,11 +150,7 @@ char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, con
         json_object_set_array_member(tls, "alpn", strings(h->tls_alpn));
     if (h->tls_insecure)
         json_object_set_boolean_member(tls, "insecure", TRUE);
-    if (target->parent)
-        set_string(outbound, "bind_interface", target->parent);
-    if (profile->extra)
-        merge(outbound, profile->extra);
-    return json_to_string(root, TRUE);
+    return finish(root, outbound, outbound, profile, target);
 }
 
 JsonNode *pnv_sb_load_template(const char *path, GError **error)
