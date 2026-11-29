@@ -1,0 +1,17 @@
+#!/bin/bash
+# cycles <name> [n]: kill -9 the core n times (default 3: odd and even cycles) and show after each whether the
+# daemon reconnected, NM's state and IPv6 through the tunnel. Run as root in the VM.
+name=$1 n=${2:-3}
+u=$(nmcli -g connection.uuid connection show "$name"); t=pnv-${u:0:8}
+for i in $(seq "$n"); do
+  cur=$(journalctl -n0 --show-cursor | sed -n 's/^-- cursor: //p')
+  kill -9 "$(systemctl show -p MainPID --value "plasma-nm-vpn-core-$u.service")"
+  for s in $(seq 60); do
+    journalctl --no-pager -o cat --after-cursor "$cur" GLIB_DOMAIN=plasma-nm-vpn | grep -q "\[$u\] reconnected" && break
+    sleep 1
+  done
+  sleep 2
+  echo "kill $i: after ${s}s $(journalctl --no-pager -o cat --after-cursor "$cur" GLIB_DOMAIN=plasma-nm-vpn | grep "$u" | grep -oE "reconnected|proto: [^(]*\(cycle [0-9]+" | paste -sd,)" \
+    "state=$(nmcli -g GENERAL.STATE connection show "$name") default6=$(ip -6 route show default dev "$t" | cut -d' ' -f1-3) addr6=$(ip -6 -o addr show dev "$t" scope global | awk '{print $4}')" \
+    "tcp6=$(curl -s -m6 -o /dev/null -w %{http_code} 'http://[2001:db8:113::1]/') v4=$(curl -s -m6 -o /dev/null -w %{http_code} http://203.0.113.1/)"
+done

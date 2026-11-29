@@ -1,0 +1,12 @@
+#!/bin/bash
+# profile <hysteria2|vless|amneziawg> <name> [field=value...]: a bench profile as the integration cases make it
+# (kill switch on); prints its UUID. Run as root in the VM, with the bench up.
+set -euo pipefail
+cases=$(dirname "$(readlink -f "$0")")/../../tests/integration/cases
+exec python3 -B - "$@" <<PY
+import sys
+sys.path.insert(0, "$cases"); sys.path.insert(0, "$cases/..")
+from test_60_killswitch import make
+proto, name, *kv = sys.argv[1:]
+print(make(proto, name, **dict(a.split("=", 1) for a in kv)))
+PY

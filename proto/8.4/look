@@ -1,0 +1,16 @@
+#!/bin/bash
+# look <name>: the state of an up profile: NM state, the TUN's IPv6 addresses and routes, the defaults, IPv6 and
+# IPv4 through the tunnel, DNS as configured, the daemon's last lines. Run as root in the VM.
+name=$1
+u=$(nmcli -g connection.uuid connection show "$name"); t=pnv-${u:0:8}
+echo "state: $(nmcli -g GENERAL.STATE connection show "$name") ipv6.method=$(nmcli -g ipv6.method connection show "$name")"
+echo "addr6: $(ip -6 -o addr show dev "$t" 2>/dev/null | awk '{print $4}' | paste -sd' ')"
+echo "routes6 on tun: $(ip -6 route show dev "$t" 2>/dev/null | cut -d' ' -f1-5 | paste -sd';')"
+echo "default6: $(ip -6 route show default | cut -d' ' -f1-7 | paste -sd';')"
+echo "table main ::/0: $(ip -6 route show table all | grep -E '^default.*'"$t" | cut -d' ' -f1-9 | paste -sd';')"
+echo "get 2001:db8:113::1: $(ip -6 route get 2001:db8:113::1 2>&1 | head -1 | cut -d' ' -f1-9)"
+echo "tcp6 $(curl -s -m6 -o /dev/null -w %{http_code} 'http://[2001:db8:113::1]/') udp6 $(dig +short +tries=1 +time=3 @2001:db8:113::1 stand.test AAAA | head -1) v4 $(curl -s -m6 -o /dev/null -w %{http_code} http://203.0.113.1/)"
+echo "resolv.conf: $(grep -v '^#' /etc/resolv.conf | paste -sd';')"
+command -v resolvectl >/dev/null && systemctl is-active -q systemd-resolved && resolvectl status | grep -E '^Link|Current DNS|DNS Servers|Default Route|DNS Domain' | paste -sd' ' | sed 's/Link /\nLink /g'
+echo "nm ip6 of vpn: $(nmcli -g IP6.ADDRESS,IP6.DNS,IP6.ROUTE,IP6.GATEWAY connection show "$name" | paste -sd'|')"
+journalctl --no-pager -o cat --since -2min GLIB_DOMAIN=plasma-nm-vpn | grep "$u" | tail -3

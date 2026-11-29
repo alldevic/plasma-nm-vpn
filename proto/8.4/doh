@@ -1,0 +1,43 @@
+#!/bin/bash
+# doh start|stop: a DNS-over-HTTPS endpoint https://doh.stand.test/dns-query on the bench "internet" (203.0.113.1
+# and 2001:db8:113::1, port 443), passing queries to its dnsmasq; a CA for it in /run/pnv-stand/doh. Run as root
+# with the bench up. For the browser checks of 8.4 only.
+set -euo pipefail
+d=/run/pnv-stand/doh
+if [ "$1" = stop ]; then
+  [ -f $d/pid ] && kill "$(cat $d/pid)" 2>/dev/null || true
+  sed -i '/doh.stand.test/d' /etc/hosts
+  exit 0
+fi
+mkdir -p $d
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=pnv-doh-ca \
+  -addext basicConstraints=critical,CA:TRUE -keyout $d/ca.key -out $d/ca.crt 2>/dev/null
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=doh.stand.test -keyout $d/key.pem \
+  -out $d/req.pem 2>/dev/null
+openssl x509 -req -in $d/req.pem -CA $d/ca.crt -CAkey $d/ca.key -days 2 -out $d/cert.pem \
+  -extfile <(echo "subjectAltName=DNS:doh.stand.test") 2>/dev/null
+chmod 0644 $d/ca.crt
+grep -q doh.stand.test /etc/hosts || echo "203.0.113.1 doh.stand.test" >> /etc/hosts
+ip netns exec stand python3 -B - $d <<'PY' > $d/log 2>&1 &
+import base64, http.server, socket, ssl, sys, threading
+d = sys.argv[1]
+class H(http.server.BaseHTTPRequestHandler):
+    def answer(self, q):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+        s.sendto(q, ("203.0.113.1", 53)); r = s.recv(65535)
+        self.send_response(200); self.send_header("content-type", "application/dns-message")
+        self.send_header("content-length", str(len(r))); self.end_headers(); self.wfile.write(r)
+    def do_GET(self):
+        q = self.path.split("dns=", 1)[1].split("&")[0]
+        self.answer(base64.urlsafe_b64decode(q + "=" * (-len(q) % 4)))
+    def do_POST(self):
+        self.answer(self.rfile.read(int(self.headers["content-length"])))
+class S6(http.server.ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(f"{d}/cert.pem", f"{d}/key.pem")
+for cls, addr in ((http.server.ThreadingHTTPServer, "203.0.113.1"), (S6, "2001:db8:113::1")):
+    srv = cls((addr, 443), H); srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+threading.Event().wait()
+PY
+echo $! > $d/pid

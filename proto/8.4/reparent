@@ -1,0 +1,16 @@
+#!/bin/bash
+# reparent <name>: take stand-cli down so the session steps aside and moves to wlan0, show the outcome, bring the
+# parents back. Run as root in the VM.
+name=$1
+u=$(nmcli -g connection.uuid connection show "$name"); t=pnv-${u:0:8}
+cur=$(journalctl -n0 --show-cursor | sed -n 's/^-- cursor: //p')
+nmcli device disconnect stand-cli >/dev/null
+for s in $(seq 60); do
+  journalctl --no-pager -o cat --after-cursor "$cur" GLIB_DOMAIN=plasma-nm-vpn | grep -q "\[$u\] reconnected" && break
+  sleep 1
+done
+sleep 2
+echo "after ${s}s: $(journalctl --no-pager -o cat --after-cursor "$cur" GLIB_DOMAIN=plasma-nm-vpn | grep "$u" | grep -oE "reconnected|stepping aside|proto: .*" | paste -sd,)"
+echo "  state=$(nmcli -g GENERAL.STATE connection show "$name") parent=$(ip route get 198.51.100.1 | grep -o 'dev [^ ]*') default6=$(ip -6 route show default | cut -d' ' -f1-5 | paste -sd';')"
+echo "  tcp6=$(curl -s -m6 -o /dev/null -w %{http_code} 'http://[2001:db8:113::1]/') v4=$(curl -s -m6 -o /dev/null -w %{http_code} http://203.0.113.1/)"
+for c in stand stand-wifi; do nmcli --wait 30 connection up $c >/dev/null 2>&1; done

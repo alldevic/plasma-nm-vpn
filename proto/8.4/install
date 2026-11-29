@@ -1,0 +1,15 @@
+#!/bin/bash
+# install <build dir>|restore: the daemons built with ip6.patch over the packaged ones (originals kept as .pkg),
+# or the packaged ones back. Run as root in the VM.
+set -euo pipefail
+lib=/usr/lib/plasma-nm-vpn
+for b in sb xray awg; do
+  f=$lib/plasma-nm-vpn-service-$b
+  if [ "$1" = restore ]; then
+    [ -f "$f.pkg" ] && mv "$f.pkg" "$f"
+  else
+    [ -f "$f.pkg" ] || cp -p "$f" "$f.pkg"
+    install -m 0755 "$1/backends/$b/daemon/plasma-nm-vpn-service-$b" "$f"
+  fi
+done
+if [ "$1" = restore ]; then rm -f /etc/plasma-nm-vpn/proto-ip6.conf; fi

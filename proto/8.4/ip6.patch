@@ -1,0 +1,82 @@
+diff --git a/common/daemon/core.c b/common/daemon/core.c
+index 3b79718..33b71e0 100644
+--- a/common/daemon/core.c
++++ b/common/daemon/core.c
+@@ -962,6 +962,60 @@ static GVariant *ip4(const char *text)
+     return g_variant_new_uint32(a.s_addr);
+ }
+ 
++/* Prototype 8.4, never in the product: HAS_IP6 and an Ip6Config from /etc/plasma-nm-vpn/proto-ip6.conf, re-read at
++ * every send. [ip6] address, prefix, dns (list), routes (list of prefix/length), never-default, follow-ip4
++ * (never-default also while stepping aside), odd-cycle-route (a /128 on odd cycles), no-ip6config (HAS_IP6 only). */
++static GKeyFile *proto_ip6(void)
++{
++    GKeyFile *k = g_key_file_new();
++    if (g_key_file_load_from_file(k, "/etc/plasma-nm-vpn/proto-ip6.conf", G_KEY_FILE_NONE, NULL))
++        return k;
++    g_key_file_free(k);
++    return NULL;
++}
++
++static GVariant *ip6(const char *text)
++{
++    struct in6_addr a;
++    inet_pton(AF_INET6, text, &a);
++    return g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, &a, sizeof a, 1);
++}
++
++static void proto_send_ip6(PnvSession *s, GKeyFile *k)
++{
++    GVariantBuilder b, servers, routes;
++    g_auto(GStrv) dns = g_key_file_get_string_list(k, "ip6", "dns", NULL, NULL);
++    g_auto(GStrv) rts = g_key_file_get_string_list(k, "ip6", "routes", NULL, NULL);
++    g_autofree char *address = g_key_file_get_string(k, "ip6", "address", NULL);
++    gboolean never_default = g_key_file_get_boolean(k, "ip6", "never-default", NULL);
++
++    if (g_key_file_get_boolean(k, "ip6", "no-ip6config", NULL)) {
++        pnv_message(s, "proto: no Ip6Config");
++        return;
++    }
++    g_variant_builder_init(&servers, G_VARIANT_TYPE("aay"));
++    for (char **d = dns; d && *d; d++)
++        g_variant_builder_add_value(&servers, ip6(*d));
++    g_variant_builder_init(&routes, G_VARIANT_TYPE("a(ayuayu)"));
++    for (char **r = rts; r && *r; r++) {
++        g_auto(GStrv) parts = g_strsplit(*r, "/", 2);
++        g_variant_builder_add(&routes, "(@ayu@ayu)", ip6(parts[0]), (guint)atoi(parts[1] ? parts[1] : "128"),
++                              ip6("::"), 0u);
++    }
++    if (g_key_file_get_boolean(k, "ip6", "odd-cycle-route", NULL) && s->cycle_count % 2)
++        g_variant_builder_add(&routes, "(@ayu@ayu)", ip6("fd00::ffff"), 128u, ip6("::"), 0u);
++    g_variant_builder_init(&b, G_VARIANT_TYPE_VARDICT);
++    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_ADDRESS, ip6(address));
++    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_PREFIX,
++                          g_variant_new_uint32(g_key_file_get_integer(k, "ip6", "prefix", NULL)));
++    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_DNS, g_variant_builder_end(&servers));
++    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_ROUTES, g_variant_builder_end(&routes));
++    if (never_default || (s->reparenting && g_key_file_get_boolean(k, "ip6", "follow-ip4", NULL)))
++        g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP6_CONFIG_NEVER_DEFAULT, g_variant_new_boolean(TRUE));
++    nm_vpn_service_plugin_set_ip6_config(s->plugin, g_variant_builder_end(&b));
++    pnv_message(s, "proto: Ip6Config sent (cycle %u, reparenting %d)", s->cycle_count, s->reparenting);
++}
++
+ /* Sent once the core has attached (and, from 2.6, the chains are in place). NM sets the address, routes and DNS
+  * itself; the route to the gateway goes via the parent device. */
+ void pnv_session_send_config(PnvSession *s)
+@@ -978,7 +1032,8 @@ void pnv_session_send_config(PnvSession *s)
+     else
+         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_EXT_GATEWAY, ip4(s->server_ip));
+     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_HAS_IP4, g_variant_new_boolean(TRUE));
+-    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_HAS_IP6, g_variant_new_boolean(FALSE));
++    g_autoptr(GKeyFile) k6 = proto_ip6();
++    g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_HAS_IP6, g_variant_new_boolean(k6 != NULL));
+     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CAN_PERSIST, g_variant_new_boolean(TRUE));
+     if (s->profile->mtu)
+         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));
+@@ -1016,4 +1071,6 @@ void pnv_session_send_config(PnvSession *s)
+         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_IP4_CONFIG_NEVER_DEFAULT, g_variant_new_boolean(TRUE));
+     nm_vpn_service_plugin_set_ip4_config(s->plugin, g_variant_builder_end(&b));
+     pnv_message(s, "Config and Ip4Config sent");
++    if (k6)
++        proto_send_ip6(s, k6);
+ }

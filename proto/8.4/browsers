@@ -1,0 +1,42 @@
+#!/bin/bash
+# browsers: fetch http://stand.test/ (A and AAAA through the tunnel) with headless Firefox and Chromium, without
+# and with DoH (proto/8.4/doh running), and show which family reached the bench "internet". Run as the desktop
+# user in the VM with a profile up; reads the bench logs with sudo.
+set -uo pipefail
+d=/run/pnv-stand/doh u=http://stand.test/
+L4=/run/pnv-stand/http-inet4.log L6=/run/pnv-stand/http-inet6.log
+count() { echo "$(sudo wc -l < $L4) $(sudo wc -l < $L6)"; }
+run() {
+  local label=$1; shift
+  read -r a4 a6 <<<"$(count)"; local s=$(date +%s%N)
+  "$@" >/dev/null 2>&1; local rc=$?
+  read -r b4 b6 <<<"$(count)"
+  echo "$label: v4 +$((b4 - a4)) v6 +$((b6 - a6)), $(( ($(date +%s%N) - s) / 1000000 )) ms, exit $rc"
+}
+ff() {
+  rm -rf /tmp/p84-ff; mkdir -p /tmp/p84-ff
+  if [ "$1" = doh ]; then
+    certutil -d sql:/tmp/p84-ff -N --empty-password
+    certutil -d sql:/tmp/p84-ff -A -t C,, -n pnv-doh-ca -i $d/ca.crt
+    printf '%s\n' 'user_pref("network.trr.mode", 3);' 'user_pref("network.trr.uri", "https://doh.stand.test/dns-query");' \
+      'user_pref("network.trr.bootstrapAddr", "203.0.113.1");' 'user_pref("network.trr.confirmationNS", "skip");' \
+      > /tmp/p84-ff/user.js
+  fi
+  timeout 60 firefox --headless --no-remote --profile /tmp/p84-ff --screenshot /tmp/p84-ff.png $u
+}
+ch() {
+  rm -rf /tmp/p84-ch ~/.pki; mkdir -p /tmp/p84-ch ~/.pki/nssdb
+  local flags=()
+  if [ "$1" = doh ]; then
+    certutil -d sql:$HOME/.pki/nssdb -N --empty-password
+    certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n pnv-doh-ca -i $d/ca.crt
+    flags=(--enable-features=DnsOverHttps "--dns-over-https-templates=https://doh.stand.test/dns-query"
+      --dns-over-https-mode=secure)
+  fi
+  timeout 60 chromium --headless=new --no-sandbox --user-data-dir=/tmp/p84-ch "${flags[@]}" --dump-dom $u
+}
+run "firefox      " ff no
+run "firefox DoH  " ff doh
+run "chromium     " ch no
+run "chromium DoH " ch doh
+sudo grep -c "POST\|GET" $d/log 2>/dev/null | sed 's/^/DoH requests: /'
