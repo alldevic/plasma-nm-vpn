@@ -12,11 +12,21 @@
 #include "passwordfield.h"
 #include "settingwidget.h"
 
+class QComboBox;
 class QLabel;
 class QScrollArea;
 class QVBoxLayout;
 
 QLabel *pnvBuddyLabel(const QString &text, QWidget *buddy);
+
+// A choice from a value list: the entries in file order, the first one for an empty value (the lists put the
+// core's default first); a value outside the list stays, for the validator to name.
+class PnvChoice
+{
+public:
+    static void fill(QComboBox *box, const QStringList &entries);
+    static void select(QComboBox *box, const QString &value);
+};
 
 class PnvEditorWidget : public SettingWidget
 {

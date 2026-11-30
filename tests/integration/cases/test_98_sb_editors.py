@@ -1,0 +1,60 @@
+# The TUIC, AnyTLS and ShadowTLS editors (8.16) without a desktop, through the test driver (editors.py): a profile
+# typed into each form is saved as plasma-nm saves it (schema 2, secrets stored for all users here) and connects to
+# the bench, IPv6 included where the form turns it on.
+import pytest
+
+from editors import form, form_available, persistent, show, up, works, works6  # noqa: F401
+from helpers import cursor, wait_for, journal
+from test_32_network import bench_secrets
+from test_60_killswitch import names  # noqa: F401
+
+pytestmark = [pytest.mark.test_build, pytest.mark.usefixtures("form_available")]
+
+PNV = "org.freedesktop.NetworkManager.pnv."
+
+
+def new(protocol, name, **fields):
+    s = bench_secrets()
+    values = {
+        "tuic": {"server": "198.51.100.1", "port": "8443", "sni": "srv.stand.test", "insecure": "yes",
+                 "uuid": s["TUIC_UUID"], "uuid:option": "all", "password": s["TUIC_PASSWORD"], "password:option": "all"},
+        "anytls": {"server": "198.51.100.1", "port": "8444", "sni": "srv.stand.test", "insecure": "yes",
+                   "fingerprint": "firefox", "password": s["ANYTLS_PASSWORD"], "password:option": "all"},
+        "shadowtls": {"server": "198.51.100.1", "port": "8445", "sni": "www.stand.test", "insecure": "yes",
+                      "password": s["SHADOWTLS_PASSWORD"], "password:option": "all",
+                      "ss-password": s["SS_PASSWORD"], "ss-password:option": "all"},
+    }[protocol]
+    values = {**values, "dns": "203.0.113.1", **fields}
+    return form(PNV + protocol, "new", name, *(f"{k}={v}" for k, v in values.items() if v is not None))
+
+
+@pytest.mark.parametrize("protocol", ["tuic", "anytls", "shadowtls"])
+def test_profile_from_the_form_connects(names, protocol):
+    names.append("pnv-e-new")
+    out = new(protocol, "pnv-e-new")
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-e-new", "vpn.data")
+    assert data["schema"] == "2" and persistent("pnv-e-new") == "yes"
+    assert not {"password", "uuid", "ss-password"} & set(data)
+    since = cursor()
+    assert up("pnv-e-new").returncode == 0
+    assert wait_for(lambda: f"[{out['uuid']}] session succeeded" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"),
+                    timeout=30)
+    works("pnv-e-new")
+
+
+def test_tuic_choices_and_ipv6_from_the_form(names):
+    names.append("pnv-e-tuic6")
+    out = new("tuic", "pnv-e-tuic6", congestionControl="bbr", udpRelayMode="quic", ipv6="yes",
+              dns="203.0.113.1, 2001:db8:113::1")
+    assert out["valid"], out
+    data = show("pnv-e-tuic6", "vpn.data")
+    assert data["congestion-control"] == "bbr" and data["udp-relay-mode"] == "quic" and data["ipv6"] == "yes"
+    assert up("pnv-e-tuic6").returncode == 0
+    works6("pnv-e-tuic6")
+
+
+def test_shadowtls_key_of_the_wrong_length_is_refused(names):
+    names.append("pnv-e-sskey")
+    out = new("shadowtls", "pnv-e-sskey", **{"ss-password": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="})
+    assert not out["valid"], out

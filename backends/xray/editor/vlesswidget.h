@@ -10,15 +10,6 @@ class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 
-// A choice from a value list: the entries in file order, the first one for an empty value (the lists put the
-// core's default first); a value outside the list stays, for the validator to name.
-class VlessChoice
-{
-public:
-    static void fill(QComboBox *box, const QStringList &entries);
-    static void select(QComboBox *box, const QString &value);
-};
-
 // encryption: "none" for a new profile, otherwise kept exactly as entered or loaded.
 class VlessEncryptionBlock : public PnvBlock
 {

@@ -2,6 +2,7 @@
 #include "pnv-editor.h"
 
 #include <KLocalizedString>
+#include <QComboBox>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QLabel>
@@ -15,6 +16,27 @@
 #include "killswitchbanner.h"
 #include "pnv-profile.h"
 #include "pnv-secrets.h"
+
+void PnvChoice::fill(QComboBox *box, const QStringList &entries)
+{
+    // Values of the core, shown as they are.
+    for (const QString &entry : entries)
+        box->addItem(entry, entry);
+}
+
+void PnvChoice::select(QComboBox *box, const QString &value)
+{
+    if (value.isEmpty()) {
+        box->setCurrentIndex(box->count() > 0 ? 0 : -1);
+        return;
+    }
+    int index = box->findData(value);
+    if (index < 0) {
+        box->addItem(value, value);
+        index = box->count() - 1;
+    }
+    box->setCurrentIndex(index);
+}
 
 QLabel *pnvBuddyLabel(const QString &text, QWidget *buddy)
 {

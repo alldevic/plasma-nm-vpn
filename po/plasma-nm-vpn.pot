@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-29 09:56+0000\n"
+"POT-Creation-Date: 2026-11-30 12:46+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -56,7 +56,7 @@ msgid "Seconds; off when empty"
 msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:139
-#: backends/xray/editor/vlesswidget.cpp:124
+#: backends/xray/editor/vlesswidget.cpp:103
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Public key:"
@@ -122,17 +122,21 @@ msgctxt "@label:textbox"
 msgid "Header protection key:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:374
+#: backends/awg/editor/awgwidget.cpp:374 backends/sb/editor/anytlswidget.cpp:26
 #: backends/sb/editor/hysteria2widget.cpp:127
-#: backends/xray/editor/vlesswidget.cpp:223
+#: backends/sb/editor/shadowtlswidget.cpp:142
+#: backends/sb/editor/tuicwidget.cpp:117
+#: backends/xray/editor/vlesswidget.cpp:202
 #, kde-format
 msgctxt "@title:group"
 msgid "Protection"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:375
+#: backends/awg/editor/awgwidget.cpp:375 backends/sb/editor/anytlswidget.cpp:27
 #: backends/sb/editor/hysteria2widget.cpp:128
-#: backends/xray/editor/vlesswidget.cpp:224
+#: backends/sb/editor/shadowtlswidget.cpp:143
+#: backends/sb/editor/tuicwidget.cpp:118
+#: backends/xray/editor/vlesswidget.cpp:203
 #, kde-format
 msgctxt "@title:group"
 msgid "Advanced"
@@ -153,6 +157,45 @@ msgid ""
 "Allowed IPs do not include 0.0.0.0/0, so not all traffic goes through the VPN"
 msgstr ""
 
+#: backends/sb/editor/anytlswidget.cpp:23
+#: backends/sb/editor/hysteria2widget.cpp:122
+#: backends/sb/editor/shadowtlswidget.cpp:137
+#: backends/sb/editor/tuicwidget.cpp:110
+#: backends/xray/editor/vlesswidget.cpp:196
+#, kde-format
+msgctxt "@title:group"
+msgid "Server"
+msgstr ""
+
+#: backends/sb/editor/anytlswidget.cpp:24
+#: backends/sb/editor/hysteria2widget.cpp:123
+#: backends/sb/editor/tuicwidget.cpp:111
+#: backends/xray/editor/vlesswidget.cpp:197
+#, kde-format
+msgctxt "@title:group"
+msgid "Authentication"
+msgstr ""
+
+#: backends/sb/editor/anytlswidget.cpp:24
+#: backends/sb/editor/anytlswidget.cpp:33
+#: backends/sb/editor/hysteria2widget.cpp:123
+#: backends/sb/editor/hysteria2widget.cpp:141
+#: backends/sb/editor/shadowtlswidget.cpp:82
+#: backends/sb/editor/shadowtlswidget.cpp:139
+#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:124
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Password:"
+msgstr ""
+
+#: backends/sb/editor/anytlswidget.cpp:25
+#: backends/sb/editor/hysteria2widget.cpp:125
+#: backends/sb/editor/tuicwidget.cpp:114
+#, kde-format
+msgctxt "@title:group"
+msgid "TLS"
+msgstr ""
+
 #: backends/sb/editor/hysteria2widget.cpp:33
 #, kde-format
 msgctxt "@item:inlistbox no obfuscation"
@@ -160,6 +203,7 @@ msgid "None"
 msgstr ""
 
 #: backends/sb/editor/hysteria2widget.cpp:36
+#: backends/sb/editor/tuicwidget.cpp:48
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Seconds; the core's default when empty"
@@ -209,167 +253,212 @@ msgctxt "@label"
 msgid "Obfuscation"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:122
-#: backends/xray/editor/vlesswidget.cpp:217
-#, kde-format
-msgctxt "@title:group"
-msgid "Server"
-msgstr ""
-
-#: backends/sb/editor/hysteria2widget.cpp:123
-#: backends/xray/editor/vlesswidget.cpp:218
-#, kde-format
-msgctxt "@title:group"
-msgid "Authentication"
-msgstr ""
-
-#: backends/sb/editor/hysteria2widget.cpp:123
-#: backends/sb/editor/hysteria2widget.cpp:141
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Password:"
-msgstr ""
-
-#: backends/sb/editor/hysteria2widget.cpp:125
-#, kde-format
-msgctxt "@title:group"
-msgid "TLS"
-msgstr ""
-
 #: backends/sb/editor/hysteria2widget.cpp:126
 #, kde-format
 msgctxt "@title:group"
 msgid "Obfuscation, port hopping"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:83
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "none, or a VLESS Encryption (ML-KEM) key"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:87
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Encryption:"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:118
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "The site the server borrows its TLS from"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:119
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "The server's public key, base64url"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:120
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "Hex, up to 16 digits; may be empty"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:123 common/widgets/*.ui:30
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Server name (SNI):"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:125
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Short ID:"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:126
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Spider path:"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:127 common/widgets/*.ui:38
+#: backends/sb/editor/shadowtlswidget.cpp:46
 #, kde-format
 msgctxt "@label:listbox"
-msgid "Fingerprint:"
+msgid "Version:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:173 common/widgets/*.ui:32
+#: backends/sb/editor/shadowtlswidget.cpp:74
 #, kde-format
-msgctxt "@info:placeholder"
-msgid "The server address"
+msgctxt "@info"
+msgid ""
+"The server must be sing-box, which takes UDP over TCP: through other "
+"Shadowsocks servers UDP does not work, and the connection gives up when its "
+"check fails."
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:174
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
-msgstr ""
-
-#: backends/xray/editor/vlesswidget.cpp:176
+#: backends/sb/editor/shadowtlswidget.cpp:81
 #, kde-format
 msgctxt "@label:listbox"
-msgid "Mode:"
+msgid "Method:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:177
+#: backends/sb/editor/shadowtlswidget.cpp:136
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The cover site, for example www.example.com"
+msgstr ""
+
+#: backends/sb/editor/shadowtlswidget.cpp:150
 #, kde-format
 msgctxt "@label:textbox"
-msgid "Path:"
+msgid "ShadowTLS password:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:178
+#: backends/sb/editor/shadowtlswidget.cpp:151
 #, kde-format
 msgctxt "@label:textbox"
-msgid "Host:"
+msgid "Shadowsocks password:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:179
+#: backends/sb/editor/tuicwidget.cpp:32
+#, kde-format
+msgctxt "@option:check"
+msgid "0-RTT handshake"
+msgstr ""
+
+#: backends/sb/editor/tuicwidget.cpp:45
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Data sent in the first round trip can be replayed by anyone who records it: "
+"turn this on only if the server's applications tolerate that."
+msgstr ""
+
+#: backends/sb/editor/tuicwidget.cpp:51
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Congestion control:"
+msgstr ""
+
+#: backends/sb/editor/tuicwidget.cpp:52
+#, kde-format
+msgctxt "@label:listbox"
+msgid "UDP relay mode:"
+msgstr ""
+
+#: backends/sb/editor/tuicwidget.cpp:53
 #, kde-format
 msgctxt "@label:textbox"
-msgid "Additional XHTTP parameters (JSON):"
+msgid "Heartbeat:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:219
-#: backends/xray/editor/vlesswidget.cpp:234
+#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/tuicwidget.cpp:124
+#: backends/xray/editor/vlesswidget.cpp:198
+#: backends/xray/editor/vlesswidget.cpp:213
 #, kde-format
 msgctxt "@label:textbox"
 msgid "UUID:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:220
+#: backends/xray/editor/vlesswidget.cpp:62
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "none, or a VLESS Encryption (ML-KEM) key"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:66
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Encryption:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:97
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The site the server borrows its TLS from"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:98
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The server's public key, base64url"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:99
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Hex, up to 16 digits; may be empty"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:102 common/widgets/*.ui:30
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Server name (SNI):"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:104
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Short ID:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:105
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Spider path:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:106 common/widgets/*.ui:38
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Fingerprint:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:152 common/widgets/*.ui:32
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The server address"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:153
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:155
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Mode:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:156
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Path:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:157
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Host:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:158
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Additional XHTTP parameters (JSON):"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:199
 #, kde-format
 msgctxt "@title:group"
 msgid "Reality"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:221
+#: backends/xray/editor/vlesswidget.cpp:200
 #, kde-format
 msgctxt "@title:group"
 msgid "XHTTP transport"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:95
+#: common/editor/pnv-editor.cpp:117
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:101
+#: common/editor/pnv-editor.cpp:123
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:149
+#: common/editor/pnv-editor.cpp:171
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:150
+#: common/editor/pnv-editor.cpp:172
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."

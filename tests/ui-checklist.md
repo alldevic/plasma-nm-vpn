@@ -39,6 +39,15 @@ Passed on 2026-11-28 with the build at commit `a8786d6` (6.8) in the local VM (D
 - [ ] An AmneziaWG `.conf` with IPv6 entries is imported without warnings about them and connects with IPv6 through the tunnel; “Export…” writes them back. Automated: `test_97_import.py`, `test-export`.
 - [ ] The strings are translated (Russian).
 
+## New protocols (0.2.0)
+
+- [ ] “+” lists “TUIC”, “AnyTLS” and “ShadowTLS”, each with “(plasma-nm-vpn)” as its description (Russian: “VPN-соединение … (plasma-nm-vpn)”); each opens its form.
+- [ ] TUIC: Server, Authentication (UUID, password), TLS with `h3` as the ALPN placeholder, “TUIC” (congestion control, UDP relay mode, heartbeat, 0-RTT with its warning shown only when checked), Protection with IPv6, Advanced. Automated: `test-sb-editors`, `test_98_sb_editors.py`.
+- [ ] AnyTLS: Server with 443 as the port placeholder, Authentication, TLS with the sing-box fingerprints (“Default” first), Protection with IPv6, Advanced. Automated: `test-sb-editors`.
+- [ ] ShadowTLS: Server, “ShadowTLS” (version, password, TLS with the cover site as the SNI placeholder and the fingerprints), “Shadowsocks” (method, password, the note that the server must be sing-box); a 32-byte key with a 16-byte method is refused in the form. No “Import and Export” group. Automated: `test-sb-editors`.
+- [ ] A profile of each type filled in by hand connects to the bench from the applet; with “Ask for this password every time”, kded6's prompt asks for that type's secrets.
+- [ ] The strings are translated (Russian).
+
 ## Import and export
 
 - [x] A link pasted into “Import and Export” and imported fills the form. The paste field is emptied, and “Imported, with these changes:” lists what was dropped (VLESS with `pcs`). The profile then saves and connects from the applet.

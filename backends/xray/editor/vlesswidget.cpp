@@ -55,27 +55,6 @@ static QLabel *problemLabel(QFormLayout *form, QWidget *parent)
     return problems;
 }
 
-void VlessChoice::fill(QComboBox *box, const QStringList &entries)
-{
-    // Values of the core, shown as they are.
-    for (const QString &entry : entries)
-        box->addItem(entry, entry);
-}
-
-void VlessChoice::select(QComboBox *box, const QString &value)
-{
-    if (value.isEmpty()) {
-        box->setCurrentIndex(box->count() > 0 ? 0 : -1);
-        return;
-    }
-    int index = box->findData(value);
-    if (index < 0) {
-        box->addItem(value, value);
-        index = box->count() - 1;
-    }
-    box->setCurrentIndex(index);
-}
-
 VlessEncryptionBlock::VlessEncryptionBlock(QWidget *parent)
     : PnvBlock(Service, parent)
     , m_encryption(named<QLineEdit>("encryption", this))
@@ -114,7 +93,7 @@ VlessRealityBlock::VlessRealityBlock(const QString &fingerprintList, QWidget *pa
     , m_fingerprint(named<QComboBox>("fingerprint", this))
 {
     loadList(fingerprintList, "tls-fingerprint/");
-    VlessChoice::fill(m_fingerprint, listEntries("tls-fingerprint/"));
+    PnvChoice::fill(m_fingerprint, listEntries("tls-fingerprint/"));
     m_sni->setPlaceholderText(i18nc("@info:placeholder", "The site the server borrows its TLS from"));
     m_pbk->setPlaceholderText(i18nc("@info:placeholder", "The server's public key, base64url"));
     m_sid->setPlaceholderText(i18nc("@info:placeholder", "Hex, up to 16 digits; may be empty"));
@@ -137,7 +116,7 @@ void VlessRealityBlock::load(const NMStringMap &data)
     m_pbk->setText(data.value(QStringLiteral("reality-pbk")));
     m_sid->setText(data.value(QStringLiteral("reality-sid")));
     m_spx->setText(data.value(QStringLiteral("reality-spx")));
-    VlessChoice::select(m_fingerprint, data.value(QStringLiteral("tls-fingerprint")));
+    PnvChoice::select(m_fingerprint, data.value(QStringLiteral("tls-fingerprint")));
 }
 
 void VlessRealityBlock::write(NMStringMap &data) const
@@ -168,7 +147,7 @@ VlessXhttpBlock::VlessXhttpBlock(const QString &modeList, const QString &extraAl
 {
     loadList(modeList, "xhttp-mode/");
     loadList(extraAllowlist, "xhttp-extra/");
-    VlessChoice::fill(m_mode, listEntries("xhttp-mode/"));
+    PnvChoice::fill(m_mode, listEntries("xhttp-mode/"));
     m_path->setPlaceholderText(QStringLiteral("/"));
     m_host->setPlaceholderText(i18nc("@info:placeholder", "The server address"));
     m_extra->setPlaceholderText(i18nc("@info:placeholder", "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"));
@@ -186,7 +165,7 @@ VlessXhttpBlock::VlessXhttpBlock(const QString &modeList, const QString &extraAl
 
 void VlessXhttpBlock::load(const NMStringMap &data)
 {
-    VlessChoice::select(m_mode, data.value(QStringLiteral("xhttp-mode")));
+    PnvChoice::select(m_mode, data.value(QStringLiteral("xhttp-mode")));
     m_path->setText(data.value(QStringLiteral("xhttp-path")));
     m_host->setText(data.value(QStringLiteral("xhttp-host")));
     m_extra->setPlainText(data.value(QStringLiteral("xhttp-extra")));
