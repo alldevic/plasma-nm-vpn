@@ -193,6 +193,31 @@ char *pnv_sb_tuic_config(JsonNode *template, const PnvProfile *profile, const Pn
     return finish(root, outbound, outbound, profile, target);
 }
 
+/* AnyTLS (8.14): TLS over TCP, always with the uTLS fingerprint of the profile. */
+char *pnv_sb_anytls_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error)
+{
+    const PnvAnytls *a = &profile->anytls;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *outbound, *tls, *utls;
+
+    if (!(root = start(template, target, &outbound, error)))
+        return NULL;
+    tls = object(outbound, "tls");
+    set_string(outbound, "server", target->server_ip);
+    json_object_set_int_member(outbound, "server_port", a->port);
+    set_string(outbound, "password", a->password);
+    set_string(tls, "server_name", a->tls_sni ? a->tls_sni : profile->server);
+    if (a->tls_alpn)
+        json_object_set_array_member(tls, "alpn", strings(a->tls_alpn));
+    if (a->tls_insecure)
+        json_object_set_boolean_member(tls, "insecure", TRUE);
+    utls = json_object_new();
+    json_object_set_boolean_member(utls, "enabled", TRUE);
+    set_string(utls, "fingerprint", a->tls_fingerprint);
+    json_object_set_object_member(tls, "utls", utls);
+    return finish(root, outbound, outbound, profile, target);
+}
+
 JsonNode *pnv_sb_load_template(const char *path, GError **error)
 {
     g_autoptr(JsonParser) parser = json_parser_new();

@@ -2,3 +2,4 @@
 # test_80_packages makes a profile of each (8.12).
 org.freedesktop.NetworkManager.pnv.hysteria2
 org.freedesktop.NetworkManager.pnv.tuic
+org.freedesktop.NetworkManager.pnv.anytls

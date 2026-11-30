@@ -127,7 +127,7 @@ RELEASE_SCHEMA = {"0.1.0": 1}
 
 
 # Service types added in schema 2: their profiles never have less (8.13).
-SCHEMA2_SERVICES = ("org.freedesktop.NetworkManager.pnv.tuic",)
+SCHEMA2_SERVICES = ("org.freedesktop.NetworkManager.pnv.tuic", "org.freedesktop.NetworkManager.pnv.anytls")
 
 
 def schema_needed(data, service=SERVICE):

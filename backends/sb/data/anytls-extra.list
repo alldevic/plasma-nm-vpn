@@ -1,0 +1,7 @@
+# Keys of the anytls outbound that a profile's extra may set, sing-box 1.14.x (design.md, "Validation"; 8.14): the
+# idle session settings, each checked with sing-box check. Not here: what the generator sets (server, server_port,
+# password, tls.server_name, tls.alpn, tls.insecure, tls.utls, bind_interface), tcp_fast_open (sing-box refuses it
+# for anytls), file paths, detour and the dial fields.
+idle_session_check_interval
+idle_session_timeout
+min_idle_session

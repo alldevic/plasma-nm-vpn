@@ -155,6 +155,27 @@ static const PnvSecret tuic_secrets[] = {
     {NULL},
 };
 
+/* AnyTLS (8.14): a protocol of schema 2. */
+static const Field anytls_fields[] = {
+    {"port", T_PORT, AT(anytls.port)},
+    {"tls-sni", T_SNI, AT(anytls.tls_sni)},
+    {"tls-alpn", T_ALPN, AT(anytls.tls_alpn)},
+    {"tls-insecure", T_BOOL, AT(anytls.tls_insecure)},
+    {"tls-fingerprint", T_ENUM_LIST, AT(anytls.tls_fingerprint), .list = "tls-fingerprint/"},
+    {"ipv6", T_BOOL, AT(ipv6)},
+    {NULL},
+};
+
+static const Field anytls_secret_fields[] = {
+    {"password", T_SECRET, AT(anytls.password), FALSE, 1, 1024},
+    {NULL},
+};
+
+static const PnvSecret anytls_secrets[] = {
+    {"password", "Password", NULL, FALSE},
+    {NULL},
+};
+
 /* awg-<parameter> keys, checked against the list entry "awg/awg-<parameter> <config key> <type>". */
 static const Field awg_param = {NULL, T_AWG_PARAM, AT(amneziawg.params)};
 
@@ -173,6 +194,7 @@ static const Protocol protocols[] = {
     {PNV_SERVICE_AMNEZIAWG, amneziawg_fields, amneziawg_secret_fields, amneziawg_secrets, "awg-", FALSE},
     {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL, TRUE},
     {PNV_SERVICE_TUIC, tuic_fields, tuic_secret_fields, tuic_secrets, NULL, TRUE, 2},
+    {PNV_SERVICE_ANYTLS, anytls_fields, anytls_secret_fields, anytls_secrets, NULL, TRUE, 2},
 };
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max)
@@ -468,6 +490,8 @@ static PnvProfile *profile_new(const char *service)
     profile->vless.xhttp_path = g_strdup("/");
     profile->tuic.congestion_control = g_strdup("cubic");
     profile->tuic.udp_relay_mode = g_strdup("native");
+    profile->anytls.port = 443;
+    profile->anytls.tls_fingerprint = g_strdup("chrome");
     return profile;
 }
 
@@ -519,6 +543,10 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->tuic.udp_relay_mode);
     wipe(profile->tuic.uuid);
     wipe(profile->tuic.password);
+    g_free(profile->anytls.tls_sni);
+    g_clear_pointer(&profile->anytls.tls_alpn, g_ptr_array_unref);
+    g_free(profile->anytls.tls_fingerprint);
+    wipe(profile->anytls.password);
     g_free(profile);
 }
 

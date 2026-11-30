@@ -18,6 +18,7 @@ static const struct {
 } protocols[] = {
     {"hysteria2", PNV_SERVICE_HYSTERIA2, pnv_sb_hysteria2_config},
     {"tuic", PNV_SERVICE_TUIC, pnv_sb_tuic_config},
+    {"anytls", PNV_SERVICE_ANYTLS, pnv_sb_anytls_config},
 };
 
 static int protocol_of(const char *file)
@@ -35,7 +36,8 @@ static char *data_file(int protocol, const char *suffix)
 }
 
 /* "data key=value", "secret key=value" and "ip <server IP>" lines. */
-/* Every <protocol>-<name>.list of the package under the prefix <name>/, as the daemon merges them. */
+/* Every <protocol>-<name>.list of the package under the prefix <name>/, and the shared fingerprint list, as the
+ * daemon merges them. */
 static PnvList *protocol_lists(int protocol)
 {
     g_autoptr(GDir) dir = g_dir_open(data_dir, 0, NULL);
@@ -50,6 +52,10 @@ static PnvList *protocol_lists(int protocol)
         g_autofree char *rest = g_strndup(name + strlen(start), strlen(name) - strlen(start) - strlen(".list"));
         g_autofree char *prefix = g_strconcat(rest, "/", NULL);
         g_assert_true(pnv_list_merge_file(lists, path, prefix, NULL));
+    }
+    {
+        g_autofree char *fingerprints = g_build_filename(data_dir, "tls-fingerprint.list", NULL);
+        g_assert_true(pnv_list_merge_file(lists, fingerprints, "tls-fingerprint/", NULL));
     }
     return lists;
 }
@@ -208,6 +214,45 @@ static void test_tuic_rules(void)
     }
 }
 
+/* AnyTLS (8.14): the sing-box fingerprint list, no tcp_fast_open, 443 when the port is not set. */
+static void test_anytls_rules(void)
+{
+    static const struct {
+        const char *key, *value;
+        gboolean secret;
+        PnvCode code;
+    } cases[] = {
+        {NULL, NULL, FALSE, PNV_OK},
+        {"tls-fingerprint", "hellochrome_131", FALSE, PNV_E_BAD_ENUM},
+        {"extra", "{\"tcp_fast_open\":true}", FALSE, PNV_E_EXTRA_NOT_ALLOWED},
+        {"extra", "{\"detour\":\"direct\"}", FALSE, PNV_E_EXTRA_FORBIDDEN},
+        {"extra", "{\"tls\":{\"reality\":{}}}", FALSE, PNV_E_EXTRA_NOT_ALLOWED},
+        {"password", "", TRUE, PNV_E_MISSING},
+        {"port", "0", FALSE, PNV_E_BAD_PORT},
+    };
+    g_autoptr(PnvList) lists = protocol_lists(2);
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+        g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+        g_auto(PnvProblem) problem = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+
+        g_hash_table_insert(data, "server", "198.51.100.1");
+        g_hash_table_insert(secrets, "password", "p");
+        if (cases[i].key)
+            g_hash_table_insert(cases[i].secret ? secrets : data, (gpointer)cases[i].key, (gpointer)cases[i].value);
+        profile = pnv_profile_parse(PNV_SERVICE_ANYTLS, data, secrets, lists, &problem);
+        if (cases[i].code == PNV_OK ? !profile : profile || problem.code != cases[i].code)
+            g_error("anytls case %zu (%s): got %s", i, cases[i].key, profile ? "ok" : pnv_code_name(problem.code));
+        if (profile) {
+            g_assert_cmpuint(profile->schema, ==, 2);
+            g_assert_cmpuint(profile->anytls.port, ==, 443);
+            g_assert_cmpstr(profile->anytls.tls_fingerprint, ==, "chrome");
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -218,5 +263,6 @@ int main(int argc, char **argv)
     g_test_add_func("/sb/golden", test_golden);
     g_test_add_func("/sb/rejected", test_rejected);
     g_test_add_func("/sb/tuic-rules", test_tuic_rules);
+    g_test_add_func("/sb/anytls-rules", test_anytls_rules);
     return g_test_run();
 }

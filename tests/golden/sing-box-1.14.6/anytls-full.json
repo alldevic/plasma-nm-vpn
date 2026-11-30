@@ -1,0 +1,47 @@
+{
+  "log" : {
+    "level" : "info",
+    "timestamp" : false
+  },
+  "inbounds" : [
+    {
+      "type" : "tun",
+      "tag" : "tun-in",
+      "interface_name" : "pnv-5ca1ab1e",
+      "address" : [
+        "198.18.0.1/30"
+      ],
+      "auto_route" : false,
+      "stack" : "system",
+      "mtu" : 1400
+    }
+  ],
+  "outbounds" : [
+    {
+      "type" : "anytls",
+      "tag" : "proxy",
+      "server" : "198.51.100.1",
+      "password" : "golden-password",
+      "tls" : {
+        "enabled" : true,
+        "server_name" : "sni.example.com",
+        "alpn" : [
+          "h2",
+          "http/1.1"
+        ],
+        "insecure" : true,
+        "utls" : {
+          "enabled" : true,
+          "fingerprint" : "firefox"
+        }
+      },
+      "server_port" : 8444,
+      "bind_interface" : "eth0",
+      "idle_session_timeout" : "60s",
+      "min_idle_session" : 2
+    }
+  ],
+  "route" : {
+    "final" : "proxy"
+  }
+}

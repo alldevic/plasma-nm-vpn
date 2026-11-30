@@ -1,0 +1,9 @@
+data server=srv.stand.test
+data port=8444
+data tls-sni=sni.example.com
+data tls-alpn=h2,http/1.1
+data tls-insecure=yes
+data tls-fingerprint=firefox
+data extra={"idle_session_timeout":"60s","min_idle_session":2}
+secret password=golden-password
+ip 198.51.100.1

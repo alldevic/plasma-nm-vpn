@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13). */
+/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13), AnyTLS (8.14). */
 #include <linux/capability.h>
 #include <string.h>
 
@@ -48,6 +48,11 @@ static gboolean tuic_connect(PnvSession *session, GError **error)
     return start_core(session, TEMPLATE_DIR "/tuic.json", pnv_sb_tuic_config, error);
 }
 
+static gboolean anytls_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/anytls.json", pnv_sb_anytls_config, error);
+}
+
 static const PnvProtocol hysteria2 = {
     .service = PNV_SERVICE_HYSTERIA2,
     .name = "hysteria2",
@@ -67,7 +72,17 @@ static const PnvProtocol tuic = {
     .connect = tuic_connect,
 };
 
-static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, NULL};
+static const PnvProtocol anytls = {
+    .service = PNV_SERVICE_ANYTLS,
+    .name = "anytls",
+    .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/anytls-extra.list"},
+                                    {"tls-fingerprint/", TEMPLATE_DIR "/tls-fingerprint.list"},
+                                    {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/anytls.json", NULL},
+    .connect = anytls_connect,
+};
+
+static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, NULL};
 
 int main(int argc, char **argv)
 {

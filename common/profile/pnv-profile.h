@@ -15,6 +15,7 @@ G_BEGIN_DECLS
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
 #define PNV_SERVICE_VLESS "org.freedesktop.NetworkManager.pnv.vless"
 #define PNV_SERVICE_TUIC "org.freedesktop.NetworkManager.pnv.tuic"
+#define PNV_SERVICE_ANYTLS "org.freedesktop.NetworkManager.pnv.anytls"
 
 /* Stable message codes: the daemon renders them for the journal, the editors through ki18n. Append only. */
 typedef enum {
@@ -202,6 +203,16 @@ typedef struct {
     char *password;
 } PnvTuic;
 
+/* AnyTLS (0.2.0, 8.14): TLS over TCP with a uTLS fingerprint. */
+typedef struct {
+    guint16 port; /* 443 when not set */
+    char *tls_sni;
+    GPtrArray *tls_alpn;
+    gboolean tls_insecure;
+    char *tls_fingerprint;
+    char *password;
+} PnvAnytls;
+
 typedef struct {
     const char *service;
     guint schema;
@@ -217,6 +228,7 @@ typedef struct {
     PnvAmneziawg amneziawg;
     PnvVless vless;
     PnvTuic tuic;
+    PnvAnytls anytls;
 } PnvProfile;
 
 /* The secrets of a service type, for need_secrets and the auth dialog. A secret with `when` is needed only if

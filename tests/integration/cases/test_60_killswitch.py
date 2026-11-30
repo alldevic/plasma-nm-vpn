@@ -36,6 +36,9 @@ def make(protocol, name, release=None, **fields):
     if protocol == "tuic":
         from test_35_tuic import tuic
         return tuic(name, release=release, **fields)
+    if protocol == "anytls":
+        from test_36_anytls import anytls
+        return anytls(name, release=release, **fields)
     return (awg if protocol == "amneziawg" else vless)(name, release=release, **fields)
 
 
