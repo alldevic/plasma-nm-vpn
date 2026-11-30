@@ -34,7 +34,7 @@ def dead_server():
     def stop():
         sh(f"{N} add table inet tst-dead && {N} add chain inet tst-dead input "
            "'{ type filter hook input priority -10; }' && "
-           f"{N} add rule inet tst-dead input udp dport '{{ 443, 51820 }}' drop && "
+           f"{N} add rule inet tst-dead input udp dport '{{ 443, 8443, 51820 }}' drop && "
            f"{N} add rule inet tst-dead input tcp dport 443 drop")
     yield stop
     sh(f"{N} destroy table inet tst-dead", check=False)
@@ -172,10 +172,12 @@ def test_bare_clear(names, polkit_consents):
 
 
 WRONG = {"hysteria2": {"password": "wrong"}, "vless": {"uuid": "00000000-1111-4222-8333-444444444444"},
-         "amneziawg": {"private-key": "4KSwMmT7m1tWQ8m3rRmQqRQGqCmY6gfnnu5M7pH1OVo="}}
+         "amneziawg": {"private-key": "4KSwMmT7m1tWQ8m3rRmQqRQGqCmY6gfnnu5M7pH1OVo="},
+         "tuic": {"uuid": "00000000-1111-4222-8333-444444444444"}}
 
 
-@pytest.mark.parametrize("protocol", PROTOCOLS)
+# The per-protocol liveness and give-up of the later sing-box protocols (design.md, "Testing") live here too.
+@pytest.mark.parametrize("protocol", PROTOCOLS + ["tuic"])
 @pytest.mark.parametrize("why", ["wrong-secret", "dead-server"])
 def test_liveness_detects_a_bad_first_connection(names, dead_server, protocol, why):
     names.append("pnv-b-live")

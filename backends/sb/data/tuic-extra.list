@@ -1,0 +1,10 @@
+# Keys of the tuic outbound that a profile's extra may set, sing-box 1.14.x (design.md, "Validation"; 8.13): SNI
+# off and the QUIC tuning, each checked with sing-box check. Not here: what the generator sets (server, uuid,
+# password, congestion_control, udp_relay_mode, udp_over_stream, zero_rtt_handshake, heartbeat, tls.server_name,
+# tls.alpn, tls.insecure, bind_interface), uTLS (QUIC has none), file paths, detour and the dial fields.
+tls
+tls.disable_sni
+max_concurrent_streams
+initial_packet_size
+keep_alive_period
+idle_timeout

@@ -153,6 +153,46 @@ char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, con
     return finish(root, outbound, outbound, profile, target);
 }
 
+/* TUIC v5 (8.13): ALPN h3 when the profile has none; udp-relay-mode stream is sing-box's udp_over_stream, which
+ * excludes udp_relay_mode. */
+char *pnv_sb_tuic_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error)
+{
+    const PnvTuic *t = &profile->tuic;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *outbound, *tls;
+
+    if (!(root = start(template, target, &outbound, error)))
+        return NULL;
+    tls = object(outbound, "tls");
+    set_string(outbound, "server", target->server_ip);
+    json_object_set_int_member(outbound, "server_port", t->port);
+    set_string(outbound, "uuid", t->uuid);
+    if (t->password)
+        set_string(outbound, "password", t->password);
+    set_string(outbound, "congestion_control", t->congestion_control);
+    if (g_str_equal(t->udp_relay_mode, "stream"))
+        json_object_set_boolean_member(outbound, "udp_over_stream", TRUE);
+    else
+        set_string(outbound, "udp_relay_mode", t->udp_relay_mode);
+    if (t->zero_rtt)
+        json_object_set_boolean_member(outbound, "zero_rtt_handshake", TRUE);
+    if (t->heartbeat) {
+        g_autofree char *heartbeat = g_strdup_printf("%us", t->heartbeat);
+        set_string(outbound, "heartbeat", heartbeat);
+    }
+    set_string(tls, "server_name", t->tls_sni ? t->tls_sni : profile->server);
+    if (t->tls_alpn) {
+        json_object_set_array_member(tls, "alpn", strings(t->tls_alpn));
+    } else {
+        JsonArray *h3 = json_array_new();
+        json_array_add_string_element(h3, "h3");
+        json_object_set_array_member(tls, "alpn", h3);
+    }
+    if (t->tls_insecure)
+        json_object_set_boolean_member(tls, "insecure", TRUE);
+    return finish(root, outbound, outbound, profile, target);
+}
+
 JsonNode *pnv_sb_load_template(const char *path, GError **error)
 {
     g_autoptr(JsonParser) parser = json_parser_new();

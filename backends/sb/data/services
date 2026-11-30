@@ -1,3 +1,4 @@
 # The service types of this package, one per line: its prerm brings their connections down on removal, and
 # test_80_packages makes a profile of each (8.12).
 org.freedesktop.NetworkManager.pnv.hysteria2
+org.freedesktop.NetworkManager.pnv.tuic

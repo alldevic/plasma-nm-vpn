@@ -1,0 +1,5 @@
+# TUIC UDP relay modes; the first is the default. stream is sing-box's udp_over_stream, which excludes
+# udp_relay_mode (design.md, "Decided for 0.2.0").
+native
+quic
+stream

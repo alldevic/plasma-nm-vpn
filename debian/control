@@ -27,8 +27,9 @@ Depends: plasma-nm-vpn-sb (>= ${pnv:Version}),
          plasma-nm-vpn-amneziawg (>= ${pnv:Version}),
          ${misc:Depends}
 Description: modern VPN protocols for NetworkManager and KDE Plasma (all cores)
- Installs the plugins for all supported cores: Hysteria2, VLESS XHTTP Reality
- and AmneziaWG, configured from the Plasma network settings.
+ Installs the plugins for all supported cores: Hysteria2 and TUIC v5 (sing-box),
+ VLESS XHTTP Reality (Xray) and AmneziaWG, configured from the Plasma network
+ settings.
 
 Package: plasma-nm-vpn-common
 Architecture: amd64
@@ -47,7 +48,7 @@ Depends: plasma-nm-vpn-common (= ${pnv:Version}),
 Description: sing-box VPN protocols for NetworkManager and KDE Plasma
  NetworkManager VPN plugins and Plasma editors for the protocols of the
  sing-box core (GPL-3.0-or-later; the core is shipped unchanged from its
- upstream release). Supported protocols: Hysteria2.
+ upstream release). Supported protocols: Hysteria2, TUIC v5.
 
 Package: plasma-nm-vpn-xray
 Architecture: amd64

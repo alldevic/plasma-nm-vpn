@@ -17,6 +17,7 @@ static const struct {
     Generator generate;
 } protocols[] = {
     {"hysteria2", PNV_SERVICE_HYSTERIA2, pnv_sb_hysteria2_config},
+    {"tuic", PNV_SERVICE_TUIC, pnv_sb_tuic_config},
 };
 
 static int protocol_of(const char *file)
@@ -34,16 +35,32 @@ static char *data_file(int protocol, const char *suffix)
 }
 
 /* "data key=value", "secret key=value" and "ip <server IP>" lines. */
+/* Every <protocol>-<name>.list of the package under the prefix <name>/, as the daemon merges them. */
+static PnvList *protocol_lists(int protocol)
+{
+    g_autoptr(GDir) dir = g_dir_open(data_dir, 0, NULL);
+    g_autofree char *start = g_strconcat(protocols[protocol].name, "-", NULL);
+    PnvList *lists = pnv_list_new();
+    const char *name;
+
+    while (dir && (name = g_dir_read_name(dir))) {
+        if (!g_str_has_prefix(name, start) || !g_str_has_suffix(name, ".list"))
+            continue;
+        g_autofree char *path = g_build_filename(data_dir, name, NULL);
+        g_autofree char *rest = g_strndup(name + strlen(start), strlen(name) - strlen(start) - strlen(".list"));
+        g_autofree char *prefix = g_strconcat(rest, "/", NULL);
+        g_assert_true(pnv_list_merge_file(lists, path, prefix, NULL));
+    }
+    return lists;
+}
+
 static PnvProfile *load_profile(int protocol, const char *path, char **ip, PnvProblem *problem)
 {
-    g_autofree char *allowlist_path = data_file(protocol, "-extra.list");
     g_autofree char *text = NULL;
     g_auto(GStrv) lines = NULL;
     g_autoptr(GHashTable) data = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     g_autoptr(GHashTable) secrets = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
-    g_autoptr(PnvList) allowed = pnv_list_new();
-
-    g_assert_true(pnv_list_merge_file(allowed, allowlist_path, "extra/", NULL));
+    g_autoptr(PnvList) allowed = protocol_lists(protocol);
 
     g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
     lines = g_strsplit(text, "\n", -1);
@@ -55,7 +72,6 @@ static PnvProfile *load_profile(int protocol, const char *path, char **ip, PnvPr
             g_hash_table_insert(**l == 'd' ? data : secrets, g_strndup(strchr(*l, ' ') + 1, eq - strchr(*l, ' ') - 1),
                                 g_strdup(eq + 1));
     }
-    g_assert_nonnull(allowed);
     return pnv_profile_parse(protocols[protocol].service, data, secrets, allowed, problem);
 }
 
@@ -148,6 +164,50 @@ static void test_rejected(void)
     g_assert_error(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED);
 }
 
+/* TUIC (8.13): the profile's own rules, and its profiles are schema 2 whatever they say. */
+static void test_tuic_rules(void)
+{
+    static const struct {
+        const char *key, *value;
+        gboolean secret;
+        PnvCode code;
+    } cases[] = {
+        {NULL, NULL, FALSE, PNV_OK},
+        {"congestion-control", "vegas", FALSE, PNV_E_BAD_ENUM},
+        {"udp-relay-mode", "fast", FALSE, PNV_E_BAD_ENUM},
+        {"heartbeat", "0", FALSE, PNV_E_OUT_OF_RANGE},
+        {"extra", "{\"tls\":{\"utls\":{\"enabled\":true}}}", FALSE, PNV_E_EXTRA_NOT_ALLOWED},
+        {"extra", "{\"detour\":\"direct\"}", FALSE, PNV_E_EXTRA_FORBIDDEN},
+        {"extra", "{\"bind_interface\":\"lo\"}", FALSE, PNV_E_EXTRA_NOT_ALLOWED},
+        {"uuid", "", TRUE, PNV_E_MISSING},
+        {"uuid", "not-a-uuid", TRUE, PNV_E_BAD_HEX},
+        {"ports", "443", FALSE, PNV_E_UNKNOWN_KEY},
+    };
+    g_autoptr(PnvList) lists = protocol_lists(1);
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+        g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+        g_auto(PnvProblem) problem = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+
+        g_hash_table_insert(data, "server", "198.51.100.1");
+        g_hash_table_insert(data, "port", "8443");
+        g_hash_table_insert(secrets, "uuid", "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
+        if (cases[i].key)
+            g_hash_table_insert(cases[i].secret ? secrets : data, (gpointer)cases[i].key, (gpointer)cases[i].value);
+        profile = pnv_profile_parse(PNV_SERVICE_TUIC, data, secrets, lists, &problem);
+        if (cases[i].code == PNV_OK ? !profile : profile || problem.code != cases[i].code)
+            g_error("tuic case %zu (%s): got %s", i, cases[i].key, profile ? "ok" : pnv_code_name(problem.code));
+        if (profile) {
+            g_assert_cmpuint(profile->schema, ==, 2);
+            g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_TUIC, data), ==, 2);
+            g_assert_cmpstr(profile->tuic.congestion_control, ==, "cubic");
+            g_assert_cmpstr(profile->tuic.udp_relay_mode, ==, "native");
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -157,5 +217,6 @@ int main(int argc, char **argv)
     golden_dir = argv[2];
     g_test_add_func("/sb/golden", test_golden);
     g_test_add_func("/sb/rejected", test_rejected);
+    g_test_add_func("/sb/tuic-rules", test_tuic_rules);
     return g_test_run();
 }

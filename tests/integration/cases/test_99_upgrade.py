@@ -173,8 +173,18 @@ def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
     assert MARK in sh(f"nft list chain inet plasma_nm_vpn guard-out-{old}")
 
 
-def test_new_service_type_right_after_the_upgrade():
-    pytest.skip("no service type new in this build yet: comes with TUIC (8.13)")
+def test_new_service_type_right_after_the_upgrade(names, release):
+    """TUIC (8.13) is a service type the published release lacks: NM picks up its .name as the package installs it,
+    and a TUIC profile connects at once, next to a session of the old daemon."""
+    names += ["pnv-u-old6", "pnv-u-tuic"]
+    old, daemon = connected_old("pnv-u-old6", server="198.51.100.1")
+    release()
+    uuid = make("tuic", "pnv-u-tuic")
+    sh("nmcli connection modify pnv-u-tuic ipv4.never-default yes")
+    since = cursor()
+    assert connect("pnv-u-tuic").returncode == 0 and succeeded(since, uuid)
+    assert isolated(uuid, core_pid(uuid))
+    assert daemon_of(old) == daemon and working()
 
 
 def test_nothing_of_the_old_release_after_reconnecting(names, release):

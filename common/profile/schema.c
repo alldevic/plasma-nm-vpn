@@ -129,6 +129,32 @@ static const PnvSecret vless_secrets[] = {
     {NULL},
 };
 
+/* TUIC (8.13): a protocol of schema 2, so every key is. */
+static const Field tuic_fields[] = {
+    {"port", T_PORT, AT(tuic.port), TRUE},
+    {"tls-sni", T_SNI, AT(tuic.tls_sni)},
+    {"tls-alpn", T_ALPN, AT(tuic.tls_alpn)},
+    {"tls-insecure", T_BOOL, AT(tuic.tls_insecure)},
+    {"congestion-control", T_ENUM_LIST, AT(tuic.congestion_control), .list = "congestion-control/"},
+    {"udp-relay-mode", T_ENUM_LIST, AT(tuic.udp_relay_mode), .list = "udp-relay-mode/"},
+    {"zero-rtt", T_BOOL, AT(tuic.zero_rtt)},
+    {"heartbeat", T_UINT, AT(tuic.heartbeat), FALSE, 1, 3600},
+    {"ipv6", T_BOOL, AT(ipv6)},
+    {NULL},
+};
+
+static const Field tuic_secret_fields[] = {
+    {"uuid", T_UUID, AT(tuic.uuid)},
+    {"password", T_SECRET, AT(tuic.password), FALSE, 1, 1024},
+    {NULL},
+};
+
+static const PnvSecret tuic_secrets[] = {
+    {"uuid", "User ID (UUID)", NULL, FALSE},
+    {"password", "Password", NULL, TRUE},
+    {NULL},
+};
+
 /* awg-<parameter> keys, checked against the list entry "awg/awg-<parameter> <config key> <type>". */
 static const Field awg_param = {NULL, T_AWG_PARAM, AT(amneziawg.params)};
 
@@ -139,12 +165,14 @@ typedef struct {
     const PnvSecret *secrets;
     const char *param_prefix; /* data keys with this prefix are allowlisted parameters */
     gboolean proxy;           /* a proxy core: its liveness check queries the first IPv4 DNS server */
+    guint since;              /* the schema that added the service type; 0: schema 1. Its profiles never have less. */
 } Protocol;
 
 static const Protocol protocols[] = {
     {PNV_SERVICE_HYSTERIA2, hysteria2_fields, hysteria2_secret_fields, hysteria2_secrets, NULL, TRUE},
     {PNV_SERVICE_AMNEZIAWG, amneziawg_fields, amneziawg_secret_fields, amneziawg_secrets, "awg-", FALSE},
     {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL, TRUE},
+    {PNV_SERVICE_TUIC, tuic_fields, tuic_secret_fields, tuic_secrets, NULL, TRUE, 2},
 };
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max)
@@ -438,6 +466,8 @@ static PnvProfile *profile_new(const char *service)
     profile->vless.tls_fingerprint = g_strdup("chrome");
     profile->vless.xhttp_mode = g_strdup("auto");
     profile->vless.xhttp_path = g_strdup("/");
+    profile->tuic.congestion_control = g_strdup("cubic");
+    profile->tuic.udp_relay_mode = g_strdup("native");
     return profile;
 }
 
@@ -483,6 +513,12 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->vless.xhttp_host);
     g_clear_pointer(&profile->vless.xhttp_extra, json_object_unref);
     wipe(profile->vless.uuid);
+    g_free(profile->tuic.tls_sni);
+    g_clear_pointer(&profile->tuic.tls_alpn, g_ptr_array_unref);
+    g_free(profile->tuic.congestion_control);
+    g_free(profile->tuic.udp_relay_mode);
+    wipe(profile->tuic.uuid);
+    wipe(profile->tuic.password);
     g_free(profile);
 }
 
@@ -555,6 +591,7 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
     }
     if (!check_schema(data, &schema, p))
         return NULL;
+    schema = MAX(schema, protocol->since);
     profile = profile_new(protocol->service);
     profile->schema = schema;
     data_keys = sorted_keys(data);
@@ -650,10 +687,11 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
     const Protocol *protocol = find_protocol(service);
     GHashTableIter iter;
     gpointer key, value;
-    guint needed = 1;
+    guint needed;
 
     if (!protocol)
         return PNV_SCHEMA_VERSION;
+    needed = MAX(1, protocol->since);
     g_hash_table_iter_init(&iter, data);
     while (g_hash_table_iter_next(&iter, &key, &value)) {
         const Field *f = find_in(common_fields, key);

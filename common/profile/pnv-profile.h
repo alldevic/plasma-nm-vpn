@@ -14,6 +14,7 @@ G_BEGIN_DECLS
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
 #define PNV_SERVICE_VLESS "org.freedesktop.NetworkManager.pnv.vless"
+#define PNV_SERVICE_TUIC "org.freedesktop.NetworkManager.pnv.tuic"
 
 /* Stable message codes: the daemon renders them for the journal, the editors through ki18n. Append only. */
 typedef enum {
@@ -187,6 +188,20 @@ typedef struct {
     char *uuid;
 } PnvVless;
 
+/* TUIC v5 (0.2.0, 8.13). */
+typedef struct {
+    guint16 port;
+    char *tls_sni;
+    GPtrArray *tls_alpn; /* NULL: h3 */
+    gboolean tls_insecure;
+    char *congestion_control; /* cubic, new_reno or bbr */
+    char *udp_relay_mode;     /* native, quic or stream (sing-box's udp_over_stream) */
+    gboolean zero_rtt;
+    guint heartbeat; /* seconds; 0: the core's default */
+    char *uuid;
+    char *password;
+} PnvTuic;
+
 typedef struct {
     const char *service;
     guint schema;
@@ -201,6 +216,7 @@ typedef struct {
     PnvHysteria2 hysteria2;
     PnvAmneziawg amneziawg;
     PnvVless vless;
+    PnvTuic tuic;
 } PnvProfile;
 
 /* The secrets of a service type, for need_secrets and the auth dialog. A secret with `when` is needed only if

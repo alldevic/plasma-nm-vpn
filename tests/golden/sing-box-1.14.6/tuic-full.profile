@@ -1,0 +1,14 @@
+data server=srv.stand.test
+data port=8443
+data tls-sni=sni.example.com
+data tls-alpn=h3,h3-29
+data tls-insecure=yes
+data congestion-control=bbr
+data udp-relay-mode=quic
+data zero-rtt=yes
+data heartbeat=10
+data mtu=1350
+data extra={"tls":{"disable_sni":true},"max_concurrent_streams":64,"idle_timeout":"30s"}
+secret uuid=2dd61d93-75d8-4da4-ac0e-6aece7eac365
+secret password=golden-password
+ip 198.51.100.1

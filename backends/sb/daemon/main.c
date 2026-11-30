@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* The daemon for the protocols of the sing-box core. */
+/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13). */
 #include <linux/capability.h>
 #include <string.h>
 
@@ -16,9 +16,12 @@ static const PnvCore singbox = {
 
 #define TEMPLATE_DIR PNV_SHARE_DIR "/sb"
 
-static gboolean hysteria2_connect(PnvSession *session, GError **error)
+typedef char *(*Generator)(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error);
+
+/* The template of the protocol, filled by its generator; the config never stays in memory after the start. */
+static gboolean start_core(PnvSession *session, const char *template_path, Generator generate, GError **error)
 {
-    g_autoptr(JsonNode) template = pnv_data_json(TEMPLATE_DIR "/hysteria2.json", error);
+    g_autoptr(JsonNode) template = pnv_data_json(template_path, error);
     PnvSbTarget target = {
         .tun = pnv_session_tun(session),
         .tun_cidr = pnv_session_tun_cidr(session),
@@ -27,13 +30,22 @@ static gboolean hysteria2_connect(PnvSession *session, GError **error)
         .parent = pnv_session_parent(session),
         .tun_cidr6 = pnv_session_tun6_cidr(session),
     };
-    g_autofree char *config = template ? pnv_sb_hysteria2_config(template, pnv_session_profile(session), &target, error)
-                                       : NULL;
+    g_autofree char *config = template ? generate(template, pnv_session_profile(session), &target, error) : NULL;
     gboolean ok = config && pnv_session_start_core(session, &singbox, config, error);
 
     if (config)
         explicit_bzero(config, strlen(config));
     return ok;
+}
+
+static gboolean hysteria2_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/hysteria2.json", pnv_sb_hysteria2_config, error);
+}
+
+static gboolean tuic_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/tuic.json", pnv_sb_tuic_config, error);
 }
 
 static const PnvProtocol hysteria2 = {
@@ -44,7 +56,18 @@ static const PnvProtocol hysteria2 = {
     .connect = hysteria2_connect,
 };
 
-static const PnvProtocol *const protocols[] = {&hysteria2, NULL};
+static const PnvProtocol tuic = {
+    .service = PNV_SERVICE_TUIC,
+    .name = "tuic",
+    .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/tuic-extra.list"},
+                                    {"congestion-control/", TEMPLATE_DIR "/tuic-congestion-control.list"},
+                                    {"udp-relay-mode/", TEMPLATE_DIR "/tuic-udp-relay-mode.list"},
+                                    {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/tuic.json", NULL},
+    .connect = tuic_connect,
+};
+
+static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, NULL};
 
 int main(int argc, char **argv)
 {

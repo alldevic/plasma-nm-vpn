@@ -33,6 +33,9 @@ def make(protocol, name, release=None, **fields):
     if protocol == "hysteria2":
         return hy2(name, data={k.replace("_", "-"): v for k, v in fields.items() if k != "dns"},
                    dns=fields["dns"], release=release)
+    if protocol == "tuic":
+        from test_35_tuic import tuic
+        return tuic(name, release=release, **fields)
     return (awg if protocol == "amneziawg" else vless)(name, release=release, **fields)
 
 

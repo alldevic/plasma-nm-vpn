@@ -126,9 +126,14 @@ def gone(uuid):
 RELEASE_SCHEMA = {"0.1.0": 1}
 
 
-def schema_needed(data):
+# Service types added in schema 2: their profiles never have less (8.13).
+SCHEMA2_SERVICES = ("org.freedesktop.NetworkManager.pnv.tuic",)
+
+
+def schema_needed(data, service=SERVICE):
     """The oldest schema that holds the data, as the editors write it (pnv_profile_schema_needed)."""
-    if "ipv6" in data or any(":" in data.get(k, "") for k in ("dns", "address", "allowed-ips")):
+    if service in SCHEMA2_SERVICES or "ipv6" in data or any(":" in data.get(k, "") for k in ("dns", "address",
+                                                                                             "allowed-ips")):
         return 2
     return 1
 
@@ -137,7 +142,7 @@ def keyfile(name, data, secrets=None, never_default=False, uuid=None, service=SE
     """A test .nmconnection (0600) in system-connections, loaded with nmcli; returns its UUID. release: the published
     release whose daemon must read the profile (the upgrade cases, 8.2)."""
     import uuid as uuidlib
-    schema = schema_needed(data)
+    schema = schema_needed(data, service)
     if release:
         assert schema <= RELEASE_SCHEMA[release], f"{name}: schema {schema} is too new for {release}"
     if schema > 1:
