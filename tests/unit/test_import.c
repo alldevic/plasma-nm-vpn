@@ -22,6 +22,11 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_VLESS, "tls-fingerprint/", "backends/xray/data/tls-fingerprint.list"},
         {PNV_SERVICE_VLESS, "xhttp-mode/", "backends/xray/data/xhttp-mode.list"},
         {PNV_SERVICE_AMNEZIAWG, "awg/", "backends/awg/data/amneziawg-params.list"},
+        {PNV_SERVICE_TUIC, "extra/", "backends/sb/data/tuic-extra.list"},
+        {PNV_SERVICE_TUIC, "congestion-control/", "backends/sb/data/tuic-congestion-control.list"},
+        {PNV_SERVICE_TUIC, "udp-relay-mode/", "backends/sb/data/tuic-udp-relay-mode.list"},
+        {PNV_SERVICE_ANYTLS, "extra/", "backends/sb/data/anytls-extra.list"},
+        {PNV_SERVICE_ANYTLS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -303,6 +308,80 @@ static void test_codes_named(void)
     }
 }
 
+#define TUIC_UUID "2dd61d93-75d8-4da4-ac0e-6aece7eac365"
+
+/* tuic:// as v2rayN, Throne and Hiddify write it (8.17). */
+static void test_tuic_links(void)
+{
+    g_autoptr(PnvImport) v2rayn = import_ok("tuic://" TUIC_UUID ":p%40ss@srv.example.com:443?congestion_control=bbr"
+                                            "&alpn=h3&sni=srv.example.com&allow_insecure=0#v2rayN");
+    g_autoptr(PnvImport) throne = import_ok("tuic://" TUIC_UUID ":pass@203.0.113.7:8443?udp_over_stream=1"
+                                            "&zero_rtt_handshake=1&heartbeat=10s&congestion_control=cubic"
+                                            "&max_concurrent_streams=64&foo=bar#throne");
+    g_autoptr(PnvImport) hiddify = import_ok("tuic://" TUIC_UUID "@[2001:db8::1]:8443?insecure=1&alpn=h3,spdy/3.1"
+                                             "&udp_relay_mode=quic");
+    g_autofree char *wt = warnings(throne);
+
+    g_assert_cmpstr(pnv_import_service("  tuic://x"), ==, PNV_SERVICE_TUIC);
+    g_assert_cmpstr(secret(v2rayn, "uuid"), ==, TUIC_UUID);
+    g_assert_cmpstr(secret(v2rayn, "password"), ==, "p@ss");
+    g_assert_cmpstr(data(v2rayn, "congestion-control"), ==, "bbr");
+    g_assert_cmpstr(data(v2rayn, "tls-insecure"), ==, "no");
+    g_assert_cmpstr(data(v2rayn, "port"), ==, "443");
+    g_assert_cmpstr(data(throne, "udp-relay-mode"), ==, "stream");
+    g_assert_cmpstr(data(throne, "zero-rtt"), ==, "yes");
+    g_assert_cmpstr(data(throne, "heartbeat"), ==, "10");
+    g_assert_cmpstr(data(throne, "extra"), ==, "{\"max_concurrent_streams\":64}");
+    g_assert_cmpstr(wt, ==, "to-extra:max_concurrent_streams:0 dropped:foo:0");
+    g_assert_cmpstr(data(hiddify, "server"), ==, "2001:db8::1");
+    g_assert_cmpstr(data(hiddify, "tls-insecure"), ==, "yes");
+    g_assert_cmpstr(data(hiddify, "tls-alpn"), ==, "h3,spdy/3.1");
+    g_assert_cmpstr(data(hiddify, "udp-relay-mode"), ==, "quic");
+    g_assert_null(secret(hiddify, "password"));
+    import_fails("tuic://sometoken@srv.example.com:443", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com:443?version=4", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com:443?udp_over_stream=1&udp_relay_mode=quic",
+                 PNV_E_IMPORT_BAD_LINK);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com:443?ech=AAA", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com", PNV_E_IMPORT_BAD_LINK);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com:443?congestion_control=vegas", PNV_E_BAD_ENUM);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com:443?sni=a%0Ab", PNV_E_CONTROL_CHAR);
+    import_fails("tuic://" TUIC_UUID ":p@srv.example.com:443?sni=a&sni=b", PNV_E_IMPORT_DUPLICATE);
+}
+
+/* anytls:// per anytls-go's scheme and as v2rayN and Throne write it (8.17). */
+static void test_anytls_links(void)
+{
+    g_autoptr(PnvImport) spec = import_ok("anytls://pass@203.0.113.7/?sni=srv.example.com&insecure=1#spec");
+    g_autoptr(PnvImport) ip_sni = import_ok("anytls://pass@srv.example.com:8443/?sni=203.0.113.7");
+    g_autoptr(PnvImport) v2rayn = import_ok("anytls://pass@srv.example.com:443?security=tls&type=tcp&fp=firefox"
+                                            "&alpn=h2,http/1.1&sni=srv.example.com#v2rayN");
+    g_autoptr(PnvImport) xray_fp = import_ok("anytls://pass@srv.example.com:443?fp=hellochrome_131");
+    g_autoptr(PnvImport) no_password = import_ok("anytls://srv.example.com:443");
+    g_autoptr(PnvImport) throne = import_ok("anytls://pass@srv.example.com:443?idle_session_check_interval=30s"
+                                            "&idle_session_timeout=60s&min_idle_session=2");
+    g_autofree char *wx = warnings(xray_fp);
+
+    g_assert_cmpstr(pnv_import_service("anytls://x"), ==, PNV_SERVICE_ANYTLS);
+    g_assert_null(secret(no_password, "password"));
+    g_assert_null(data(spec, "port")); /* 443, the scheme's default */
+    g_assert_cmpstr(data(spec, "tls-sni"), ==, "srv.example.com");
+    g_assert_cmpstr(data(spec, "tls-insecure"), ==, "yes");
+    g_assert_cmpstr(secret(spec, "password"), ==, "pass");
+    g_assert_null(data(ip_sni, "tls-sni"));
+    g_assert_cmpstr(data(ip_sni, "extra"), ==, "{\"tls\":{\"disable_sni\":true}}");
+    g_assert_cmpstr(data(v2rayn, "tls-fingerprint"), ==, "firefox");
+    g_assert_cmpstr(data(v2rayn, "tls-alpn"), ==, "h2,http/1.1");
+    g_assert_null(data(xray_fp, "tls-fingerprint"));
+    g_assert_cmpstr(wx, ==, "dropped:fp:0");
+    g_assert_cmpstr(data(throne, "extra"), ==,
+                    "{\"idle_session_check_interval\":\"30s\",\"idle_session_timeout\":\"60s\",\"min_idle_session\":2}");
+    import_fails("anytls://pass@srv.example.com:443?security=reality&pbk=abc&sid=01", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("anytls://pass@srv.example.com:443?pbk=abc", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("anytls://pass@srv.example.com:443?insecure=maybe", PNV_E_BAD_BOOL);
+    import_fails("anytls://pass@srv.example.com:99999", PNV_E_BAD_PORT);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -316,6 +395,8 @@ int main(int argc, char **argv)
     g_test_add_func("/import/bench-amneziawg", test_bench_amneziawg);
     g_test_add_func("/import/amneziawg-rules", test_amneziawg_rules);
     g_test_add_func("/import/vectors", test_vectors);
+    g_test_add_func("/import/tuic-links", test_tuic_links);
+    g_test_add_func("/import/anytls-links", test_anytls_links);
     g_test_add_func("/import/codes-named", test_codes_named);
     return g_test_run();
 }

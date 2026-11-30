@@ -128,6 +128,71 @@ static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warning
     return g_string_free(link, FALSE);
 }
 
+/* tuic://UUID:PASSWORD@host:port (8.17), the parameters v2rayN and Throne write; stream as udp_over_stream. */
+static char *export_tuic(GHashTable *data, GHashTable *secrets, GArray *warnings)
+{
+    static const char *const carried[] = {"server", "port", "tls-sni", "tls-alpn", "tls-insecure", "congestion-control",
+                                          "udp-relay-mode", "zero-rtt", "heartbeat", NULL};
+    const char *uuid = secret(data, secrets, "uuid", warnings);
+    const char *password = secret(data, secrets, "password", warnings);
+    const char *relay = get(data, "udp-relay-mode");
+    g_autofree char *server = host(get(data, "server") ? get(data, "server") : "");
+    GString *link = g_string_new("tuic://");
+    gboolean first = TRUE;
+
+    if (uuid) {
+        g_autofree char *id = escape(uuid);
+        g_string_append(link, id);
+        if (password) {
+            g_autofree char *pass = escape(password);
+            g_string_append_printf(link, ":%s", pass);
+        }
+        g_string_append_c(link, '@');
+    }
+    g_string_append_printf(link, "%s:%s", server, get(data, "port") ? get(data, "port") : "443");
+    param(link, &first, "sni", get(data, "tls-sni"));
+    param(link, &first, "alpn", get(data, "tls-alpn"));
+    param(link, &first, "congestion_control", get(data, "congestion-control"));
+    if (g_strcmp0(relay, "stream") == 0)
+        param(link, &first, "udp_over_stream", "1");
+    else
+        param(link, &first, "udp_relay_mode", relay);
+    if (g_strcmp0(get(data, "tls-insecure"), "yes") == 0)
+        param(link, &first, "allow_insecure", "1");
+    if (g_strcmp0(get(data, "zero-rtt"), "yes") == 0)
+        param(link, &first, "zero_rtt_handshake", "1");
+    if (get(data, "heartbeat")) {
+        g_autofree char *heartbeat = g_strconcat(get(data, "heartbeat"), "s", NULL);
+        param(link, &first, "heartbeat", heartbeat);
+    }
+    report_lost(data, carried, warnings);
+    return g_string_free(link, FALSE);
+}
+
+/* anytls://password@host:port/ (anytls-go docs/uri_scheme.md, 8.17), with v2rayN's alpn and fp. */
+static char *export_anytls(GHashTable *data, GHashTable *secrets, GArray *warnings)
+{
+    static const char *const carried[] = {"server", "port", "tls-sni", "tls-alpn", "tls-insecure", "tls-fingerprint",
+                                          NULL};
+    const char *password = secret(data, secrets, "password", warnings);
+    g_autofree char *server = host(get(data, "server") ? get(data, "server") : "");
+    GString *link = g_string_new("anytls://");
+    gboolean first = TRUE;
+
+    if (password) {
+        g_autofree char *pass = escape(password);
+        g_string_append_printf(link, "%s@", pass);
+    }
+    g_string_append_printf(link, "%s:%s/", server, get(data, "port") ? get(data, "port") : "443");
+    param(link, &first, "sni", get(data, "tls-sni"));
+    param(link, &first, "alpn", get(data, "tls-alpn"));
+    param(link, &first, "fp", get(data, "tls-fingerprint"));
+    if (g_strcmp0(get(data, "tls-insecure"), "yes") == 0)
+        param(link, &first, "insecure", "1");
+    report_lost(data, carried, warnings);
+    return g_string_free(link, FALSE);
+}
+
 /* The awg config key of an awg-<parameter>, from the allowlist. */
 static const char *awg_name(const PnvList *lists, const char *key)
 {
@@ -196,5 +261,9 @@ char *pnv_export(const char *service, GHashTable *data, GHashTable *secrets, con
         return export_vless(data, secrets, warnings);
     if (g_strcmp0(service, PNV_SERVICE_AMNEZIAWG) == 0)
         return export_amneziawg(data, secrets, lists, warnings);
+    if (g_strcmp0(service, PNV_SERVICE_TUIC) == 0)
+        return export_tuic(data, secrets, warnings);
+    if (g_strcmp0(service, PNV_SERVICE_ANYTLS) == 0)
+        return export_anytls(data, secrets, warnings);
     return NULL;
 }

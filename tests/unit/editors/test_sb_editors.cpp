@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTest>
 
@@ -214,14 +215,28 @@ private Q_SLOTS:
         QVERIFY(!shadowtls.findChild<QLabel *>(QStringLiteral("ssNote"))->text().isEmpty());
     }
 
-    // No link format yet (8.17), none ever for ShadowTLS: no import or export in the forms.
-    void noExport()
+    // TUIC and AnyTLS import and export their links (8.17); ShadowTLS has no link format, so no export.
+    void importAndExport()
     {
         TuicWidget tuic(profile(PNV_SERVICE_TUIC, {}), nullptr, DataDir);
         AnytlsWidget anytls(profile(PNV_SERVICE_ANYTLS, {}), nullptr, DataDir);
         ShadowtlsWidget shadowtls(profile(PNV_SERVICE_SHADOWTLS, {}), nullptr, DataDir);
-        for (const QWidget *w : std::initializer_list<const QWidget *>{&tuic, &anytls, &shadowtls})
-            QVERIFY(!w->findChild<QPushButton *>(QStringLiteral("exportButton")));
+        QVERIFY(tuic.findChild<QPushButton *>(QStringLiteral("exportButton")));
+        QVERIFY(anytls.findChild<QPushButton *>(QStringLiteral("exportButton")));
+        QVERIFY(!shadowtls.findChild<QPushButton *>(QStringLiteral("exportButton")));
+    }
+
+    // A link imported into the form fills it, and the form exports it back.
+    void tuicLinkRoundTrip()
+    {
+        TuicWidget tuic(profile(PNV_SERVICE_TUIC, {}), nullptr, DataDir);
+        const QString link = QStringLiteral("tuic://2dd61d93-75d8-4da4-ac0e-6aece7eac365:p@198.51.100.1:8443?"
+                                            "sni=srv.stand.test&congestion_control=bbr&udp_relay_mode=quic&allow_insecure=1");
+        tuic.findChild<QPlainTextEdit *>(QStringLiteral("importText"))->setPlainText(link);
+        tuic.findChild<QPushButton *>(QStringLiteral("importButton"))->click();
+        QVERIFY2(tuic.isValid(), qPrintable(problems(tuic)));
+        QCOMPARE(tuic.findChild<QComboBox *>(QStringLiteral("congestionControl"))->currentData().toString(), QStringLiteral("bbr"));
+        QCOMPARE(tuic.exportText(true), link);
     }
 
     void prompts()

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /* The import parsers (6.6), one target per format (FUZZ_PREFIX): the input follows the format's opening, so the
- * fuzzer spends its time inside the parser. Built three times by CMake. */
+ * fuzzer spends its time inside the parser. Built once per format by CMake. */
 #include <string.h>
 
 #include "pnv-profile.h"
@@ -9,10 +9,12 @@ int LLVMFuzzerTestOneInput(const guint8 *bytes, size_t size);
 
 /* Small lists in the shape of the cores' ones, so allowlisted parameters are reachable. */
 static const char *const lists[][2] = {
-    {"extra/", "udp_fragment\nnetwork\ntls\ntls.min_version\n"},
+    {"extra/", "udp_fragment\nnetwork\ntls\ntls.min_version\ntls.disable_sni\nmax_concurrent_streams\nmin_idle_session\n"},
     {"xhttp-extra/", "headers\nheaders.*\nxPaddingBytes\n"},
     {"tls-fingerprint/", "chrome\nfirefox\n"},
     {"xhttp-mode/", "auto\npacket-up\n"},
+    {"congestion-control/", "cubic\nbbr\n"},
+    {"udp-relay-mode/", "native\nquic\n"},
     {"awg/", "awg-jc Jc uint16\nawg-h1 H1 u32range\nawg-i1 I1 chain\nawg-randomtrailers RandomTrailers onoff\n"},
 };
 

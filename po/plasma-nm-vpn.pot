@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-30 12:46+0000\n"
+"POT-Creation-Date: 2026-11-30 12:55+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -177,12 +177,12 @@ msgid "Authentication"
 msgstr ""
 
 #: backends/sb/editor/anytlswidget.cpp:24
-#: backends/sb/editor/anytlswidget.cpp:33
+#: backends/sb/editor/anytlswidget.cpp:35
 #: backends/sb/editor/hysteria2widget.cpp:123
 #: backends/sb/editor/hysteria2widget.cpp:141
 #: backends/sb/editor/shadowtlswidget.cpp:82
 #: backends/sb/editor/shadowtlswidget.cpp:139
-#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:124
+#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:127
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Password:"
@@ -330,7 +330,7 @@ msgctxt "@label:textbox"
 msgid "Heartbeat:"
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/tuicwidget.cpp:124
+#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/tuicwidget.cpp:127
 #: backends/xray/editor/vlesswidget.cpp:198
 #: backends/xray/editor/vlesswidget.cpp:213
 #, kde-format
@@ -548,31 +548,31 @@ msgctxt "@item:inlistbox file filter"
 msgid "All files (*)"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:103
+#: common/widgets/importwidget.cpp:109
 #, kde-format
 msgctxt "@info"
 msgid "Cannot read %1: %2"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:120
+#: common/widgets/importwidget.cpp:126
 #, kde-format
 msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:135
+#: common/widgets/importwidget.cpp:141
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:155
+#: common/widgets/importwidget.cpp:161
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:157
+#: common/widgets/importwidget.cpp:163
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"
@@ -884,8 +884,8 @@ msgstr ""
 #: common/widgets/messages.cpp:55
 msgctxt "@info"
 msgid ""
-"This is not a hysteria2://, hy2:// or vless:// link nor an AmneziaWG "
-"configuration"
+"This is not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor "
+"an AmneziaWG configuration"
 msgstr ""
 
 #: common/widgets/messages.cpp:56

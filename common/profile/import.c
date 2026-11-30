@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Import (design.md, "plasma-nm user interface"): hysteria2:// and hy2:// per the official URI scheme, vless:// per
- * the XTLS standard (Xray-core #716), AmneziaWG .conf in the awg-quick format. The text is untrusted: every value
+ * the XTLS standard (Xray-core #716), tuic:// as the common clients write it (no spec), anytls:// per anytls-go's
+ * docs/uri_scheme.md (8.17), AmneziaWG .conf in the awg-quick format. The text is untrusted: every value
  * ends up checked by pnv_profile_parse(), and problems carry keys and positions, never values. */
 #include <arpa/inet.h>
 #include <string.h>
@@ -73,6 +74,10 @@ const char *pnv_import_service(const char *text)
         return PNV_SERVICE_HYSTERIA2;
     if (has_prefix_ci(text, "vless://"))
         return PNV_SERVICE_VLESS;
+    if (has_prefix_ci(text, "tuic://"))
+        return PNV_SERVICE_TUIC;
+    if (has_prefix_ci(text, "anytls://"))
+        return PNV_SERVICE_ANYTLS;
     for (const char *line = text; line; line = strchr(line, '\n')) {
         line = skip_space(line);
         if (has_prefix_ci(line, "[interface]"))
@@ -181,6 +186,15 @@ static gboolean parse_link(const char *rest, Link *l, PnvProblem *p)
     return TRUE;
 }
 
+/* A query value as JSON: a whole number as a number (the cores' counts and sizes), anything else as a string. */
+static void set_value(JsonObject *object, const char *name, const char *value)
+{
+    if (*value && strlen(value) <= 9 && strspn(value, "0123456789") == strlen(value))
+        json_object_set_int_member(object, name, g_ascii_strtoll(value, NULL, 10));
+    else
+        json_object_set_string_member(object, name, value);
+}
+
 /* A parameter the form has no field for: into extra if the core's allowlist names it, otherwise dropped. */
 static void unknown_param(PnvImport *import, const char *name, const char *value, const PnvList *lists,
                           JsonObject *extra)
@@ -188,7 +202,7 @@ static void unknown_param(PnvImport *import, const char *name, const char *value
     g_autofree char *entry = g_strconcat("extra/", name, NULL);
 
     if (lists && pnv_list_contains(lists, entry) && !strchr(name, '.')) {
-        json_object_set_string_member(extra, name, value);
+        set_value(extra, name, value);
         warn(import, PNV_W_TO_EXTRA, name, 0);
         return;
     }
@@ -308,6 +322,155 @@ static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProble
             warn(import, PNV_W_DROPPED, name, 0);
         else
             unknown_param(import, name, value, lists, extra);
+    }
+    put_extra(import, extra);
+    return g_steal_pointer(&import);
+}
+
+static gboolean is_uuid(const char *s)
+{
+    static const char shape[] = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
+
+    if (strlen(s) != sizeof shape - 1)
+        return FALSE;
+    for (gsize i = 0; shape[i]; i++)
+        if (shape[i] == '-' ? s[i] != '-' : !g_ascii_isxdigit(s[i]))
+            return FALSE;
+    return TRUE;
+}
+
+/* "10s" or "10" → "10"; NULL for anything else. */
+static char *seconds(const char *value)
+{
+    gsize digits = strspn(value, "0123456789");
+
+    if (!digits || digits > 9 || (value[digits] && !g_str_equal(value + digits, "s")))
+        return NULL;
+    return g_strndup(value, digits);
+}
+
+/* tuic://UUID:PASSWORD@host:port (8.17): TUIC v5 only; v4 links carry a token instead of a UUID. */
+static PnvImport *import_tuic(const char *text, const PnvList *lists, PnvProblem *p)
+{
+    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_TUIC);
+    g_autoptr(JsonObject) extra = json_object_new();
+    g_auto(Link) l = {0};
+    g_autofree char *uuid = NULL;
+    const char *password = NULL, *relay = NULL, *b;
+    gboolean stream = FALSE;
+
+    if (!parse_link(strstr(skip_space(text), "://") + 3, &l, p))
+        return NULL;
+    if (l.userinfo) {
+        const char *colon = strchr(l.userinfo, ':');
+        uuid = colon ? g_strndup(l.userinfo, colon - l.userinfo) : g_strdup(l.userinfo);
+        password = colon ? colon + 1 : NULL;
+    }
+    /* No userinfo: an export without its secrets. */
+    if (uuid && !is_uuid(uuid))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "tuic v4 (token)", 0, 0), NULL;
+    if (!l.port)
+        return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "port", 0, 0), NULL;
+    put(import->data, "server", l.host);
+    put(import->data, "port", l.port);
+    put(import->secrets, "uuid", uuid);
+    put(import->secrets, "password", password);
+    for (guint i = 0; i < l.order->len; i++) {
+        const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
+
+        if (g_str_equal(name, "sni")) {
+            put(import->data, "tls-sni", value);
+        } else if (g_str_equal(name, "alpn")) {
+            put(import->data, "tls-alpn", value);
+        } else if (g_str_equal(name, "congestion_control")) {
+            put(import->data, "congestion-control", value);
+        } else if (g_str_equal(name, "udp_relay_mode")) {
+            relay = value;
+        } else if (g_str_equal(name, "udp_over_stream")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, "udp_over_stream", NULL, 0, 0), NULL;
+            stream = g_str_equal(b, "yes");
+        } else if (g_str_equal(name, "allow_insecure") || g_str_equal(name, "insecure")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
+            put(import->data, "tls-insecure", b);
+        } else if (g_str_equal(name, "zero_rtt_handshake")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
+            put(import->data, "zero-rtt", b);
+        } else if (g_str_equal(name, "heartbeat")) {
+            g_autofree char *s = seconds(value);
+            if (s)
+                put(import->data, "heartbeat", s);
+            else
+                warn(import, PNV_W_DROPPED, name, 0);
+        } else if (g_str_equal(name, "version")) {
+            if (!g_str_equal(value, "5"))
+                return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "tuic v4 (token)", 0, 0), NULL;
+        } else if (g_str_equal(name, "ech")) {
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "ech", 0, 0), NULL;
+        } else {
+            unknown_param(import, name, value, lists, extra);
+        }
+    }
+    /* sing-box refuses udp_over_stream together with udp_relay_mode. */
+    if (stream && relay)
+        return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "udp_over_stream with udp_relay_mode", 0, 0), NULL;
+    put(import->data, "udp-relay-mode", stream ? "stream" : relay);
+    put_extra(import, extra);
+    return g_steal_pointer(&import);
+}
+
+/* anytls://[password@]host[:port]/?sni=&insecure= (anytls-go docs/uri_scheme.md, 8.17), with what v2rayN and Throne
+ * add. Reality is refused: not in 0.2.0. */
+static PnvImport *import_anytls(const char *text, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const idle[] = {"idle_session_check_interval", "idle_session_timeout", "min_idle_session", NULL};
+    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_ANYTLS);
+    g_autoptr(JsonObject) extra = json_object_new();
+    g_auto(Link) l = {0};
+    const char *b;
+
+    if (!parse_link(strstr(skip_space(text), "://") + 3, &l, p))
+        return NULL;
+    put(import->data, "server", l.host);
+    /* The scheme's default port, as the daemon's. */
+    put(import->data, "port", l.port);
+    put(import->secrets, "password", l.userinfo);
+    for (guint i = 0; i < l.order->len; i++) {
+        const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
+
+        if (g_str_equal(name, "sni")) {
+            /* An IP address there means no SNI (the scheme). */
+            if (g_hostname_is_ip_address(value)) {
+                g_autoptr(JsonObject) tls = json_object_new();
+                json_object_set_boolean_member(tls, "disable_sni", TRUE);
+                json_object_set_object_member(extra, "tls", g_steal_pointer(&tls));
+            } else {
+                put(import->data, "tls-sni", value);
+            }
+        } else if (g_str_equal(name, "insecure") || g_str_equal(name, "allowInsecure")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
+            put(import->data, "tls-insecure", b);
+        } else if (g_str_equal(name, "alpn")) {
+            put(import->data, "tls-alpn", value);
+        } else if (g_str_equal(name, "fp")) {
+            g_autofree char *entry = g_strconcat("tls-fingerprint/", value, NULL);
+            if (lists && pnv_list_contains(lists, entry))
+                put(import->data, "tls-fingerprint", value);
+            else
+                warn(import, PNV_W_DROPPED, name, 0);
+        } else if (g_str_equal(name, "pbk") || g_str_equal(name, "sid") || g_str_equal(name, "spx") ||
+                   (g_str_equal(name, "security") && g_ascii_strcasecmp(value, "reality") == 0)) {
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "anytls+reality", 0, 0), NULL;
+        } else if (g_str_equal(name, "security") || g_str_equal(name, "type")) {
+            /* tls and tcp, the only ones AnyTLS has. */
+        } else if (g_strv_contains(idle, name)) {
+            set_value(extra, name, value);
+        } else {
+            unknown_param(import, name, value, lists, extra);
+        }
     }
     put_extra(import, extra);
     return g_steal_pointer(&import);
@@ -573,6 +736,10 @@ PnvImport *pnv_import(const char *text, const PnvList *lists, PnvProblem *p)
         import = import_hysteria2(link, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_VLESS))
         import = import_vless(link, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_TUIC))
+        import = import_tuic(link, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_ANYTLS))
+        import = import_anytls(link, lists, p);
     else
         import = import_amneziawg(text, lists, p);
     if (!import)

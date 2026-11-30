@@ -92,6 +92,12 @@ private Q_SLOTS:
         QCOMPARE(calls, 0);
         QVERIFY(!pasted(w).isEmpty());
         QVERIFY2(w->message().contains(QLatin1String("VLESS XHTTP Reality")), qPrintable(w->message()));
+        // The new types (8.17).
+        paste(w, QStringLiteral("tuic://2dd61d93-75d8-4da4-ac0e-6aece7eac365:p@h.example:443"));
+        QVERIFY2(w->message().contains(QStringLiteral("“TUIC”")), qPrintable(w->message()));
+        paste(w, QStringLiteral("anytls://p@h.example"));
+        QVERIFY2(w->message().contains(QStringLiteral("“AnyTLS”")), qPrintable(w->message()));
+        QCOMPARE(calls, 0);
     }
 
     void errorsAreRenderedAndKeepTheText_data()

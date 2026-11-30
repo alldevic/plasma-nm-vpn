@@ -22,6 +22,11 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_VLESS, "tls-fingerprint/", "backends/xray/data/tls-fingerprint.list"},
         {PNV_SERVICE_VLESS, "xhttp-mode/", "backends/xray/data/xhttp-mode.list"},
         {PNV_SERVICE_AMNEZIAWG, "awg/", "backends/awg/data/amneziawg-params.list"},
+        {PNV_SERVICE_TUIC, "extra/", "backends/sb/data/tuic-extra.list"},
+        {PNV_SERVICE_TUIC, "congestion-control/", "backends/sb/data/tuic-congestion-control.list"},
+        {PNV_SERVICE_TUIC, "udp-relay-mode/", "backends/sb/data/tuic-udp-relay-mode.list"},
+        {PNV_SERVICE_ANYTLS, "extra/", "backends/sb/data/anytls-extra.list"},
+        {PNV_SERVICE_ANYTLS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -219,6 +224,57 @@ static void test_asked_secrets(void)
     g_assert_null(pnv_export("org.example.unknown", data, NULL, NULL, NULL));
 }
 
+static void test_tuic(void)
+{
+    static const char *const data[] = {"server", "2001:db8::1", "port", "8443", "tls-sni", "srv.example.com",
+                                       "tls-alpn", "h3", "tls-insecure", "yes", "congestion-control", "bbr",
+                                       "udp-relay-mode", "stream", "zero-rtt", "yes", "heartbeat", "10",
+                                       "kill-switch", "yes", "ipv6", "yes", "schema", "2", "password-flags", "0",
+                                       "uuid-flags", "0", NULL};
+    static const char *const quic[] = {"server", "srv.example.com", "port", "443", "udp-relay-mode", "quic",
+                                       "password-flags", "0", "uuid-flags", "0", NULL};
+    static const char *const secrets[] = {"uuid", "2dd61d93-75d8-4da4-ac0e-6aece7eac365", "password", "p@ss:w/rd",
+                                          NULL};
+    static const char *const carried[] = {"server", "port", "tls-sni", "tls-alpn", "tls-insecure", "congestion-control",
+                                          "udp-relay-mode", "zero-rtt", "heartbeat", NULL};
+    g_autofree char *text = NULL, *plain = NULL, *q = NULL;
+    g_autofree char *lost = round_trip(PNV_SERVICE_TUIC, data, secrets, TRUE, carried, &text);
+    g_autofree char *lost2 = round_trip(PNV_SERVICE_TUIC, data, secrets, FALSE, carried, &plain);
+    g_autofree char *lost3 = round_trip(PNV_SERVICE_TUIC, quic, secrets, TRUE, carried, &q);
+
+    g_assert_cmpstr(text, ==, "tuic://2dd61d93-75d8-4da4-ac0e-6aece7eac365:p%40ss%3Aw%2Frd@[2001:db8::1]:8443?"
+                              "sni=srv.example.com&alpn=h3&congestion_control=bbr&udp_over_stream=1&allow_insecure=1"
+                              "&zero_rtt_handshake=1&heartbeat=10s");
+    g_assert_cmpstr(plain, ==, "tuic://[2001:db8::1]:8443?sni=srv.example.com&alpn=h3&congestion_control=bbr"
+                               "&udp_over_stream=1&allow_insecure=1&zero_rtt_handshake=1&heartbeat=10s");
+    g_assert_cmpstr(lost, ==, "export-lost:ipv6 export-lost:kill-switch");
+    g_assert_cmpstr(lost2, ==, lost);
+    g_assert_cmpstr(q, ==, "tuic://2dd61d93-75d8-4da4-ac0e-6aece7eac365:p%40ss%3Aw%2Frd@srv.example.com:443?"
+                           "udp_relay_mode=quic");
+    g_assert_cmpstr(lost3, ==, "");
+}
+
+static void test_anytls(void)
+{
+    static const char *const data[] = {"server", "srv.example.com", "port", "8443", "tls-sni", "cover.example.com",
+                                       "tls-alpn", "h2,http/1.1", "tls-insecure", "yes", "tls-fingerprint", "firefox",
+                                       "extra", "{\"min_idle_session\":2}", "dns", "203.0.113.1", "schema", "2",
+                                       "password-flags", "0", NULL};
+    static const char *const secrets[] = {"password", "a&b=c#d", NULL};
+    static const char *const carried[] = {"server", "port", "tls-sni", "tls-alpn", "tls-insecure", "tls-fingerprint",
+                                          NULL};
+    g_autofree char *text = NULL, *plain = NULL;
+    g_autofree char *lost = round_trip(PNV_SERVICE_ANYTLS, data, secrets, TRUE, carried, &text);
+    g_autofree char *lost2 = round_trip(PNV_SERVICE_ANYTLS, data, secrets, FALSE, carried, &plain);
+
+    g_assert_cmpstr(text, ==, "anytls://a%26b%3Dc%23d@srv.example.com:8443/?sni=cover.example.com&alpn=h2%2Chttp%2F1.1"
+                              "&fp=firefox&insecure=1");
+    g_assert_cmpstr(plain, ==, "anytls://srv.example.com:8443/?sni=cover.example.com&alpn=h2%2Chttp%2F1.1"
+                               "&fp=firefox&insecure=1");
+    g_assert_cmpstr(lost, ==, "export-lost:dns export-lost:extra");
+    g_assert_cmpstr(lost2, ==, lost);
+}
+
 static void test_codes_named(void)
 {
     for (int c = PNV_CODES_EXPORT_FIRST; c <= PNV_CODES_EXPORT_LAST; c++)
@@ -236,6 +292,8 @@ int main(int argc, char **argv)
     g_test_add_func("/export/vless", test_vless);
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
+    g_test_add_func("/export/tuic", test_tuic);
+    g_test_add_func("/export/anytls", test_anytls);
     g_test_add_func("/export/codes-named", test_codes_named);
     return g_test_run();
 }

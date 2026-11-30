@@ -52,7 +52,7 @@ constexpr Message messages[] = {
     {PNV_E_BAD_ENCRYPTION, kli18nc("@info", "%1: must be none or a VLESS Encryption key"), "k"},
     {PNV_E_BAD_CHAIN, kli18nc("@info", "%1: a tag chain cannot hold the characters # = [ ] or control characters"), "k"},
     // The import parsers (6.6).
-    {PNV_E_IMPORT_FORMAT, kli18nc("@info", "This is not a hysteria2://, hy2:// or vless:// link nor an AmneziaWG configuration"), ""},
+    {PNV_E_IMPORT_FORMAT, kli18nc("@info", "This is not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor an AmneziaWG configuration"), ""},
     {PNV_E_IMPORT_TOO_LARGE, kli18nc("@info", "The text to import is larger than %1 bytes"), "x"},
     {PNV_E_IMPORT_UNSUPPORTED, kli18nc("@info", "%1 is not supported in this version"), "d"},
     {PNV_E_IMPORT_BAD_LINK, kli18nc("@info the part of a link: host, port, path…", "The link has a malformed %1"), "d"},

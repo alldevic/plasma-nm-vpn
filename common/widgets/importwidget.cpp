@@ -63,6 +63,12 @@ QString PnvImportWidget::entryName(const QString &service)
         return QStringLiteral("VLESS XHTTP Reality");
     if (service == QLatin1String(PNV_SERVICE_AMNEZIAWG))
         return QStringLiteral("AmneziaWG");
+    if (service == QLatin1String(PNV_SERVICE_TUIC))
+        return QStringLiteral("TUIC");
+    if (service == QLatin1String(PNV_SERVICE_ANYTLS))
+        return QStringLiteral("AnyTLS");
+    if (service == QLatin1String(PNV_SERVICE_SHADOWTLS))
+        return QStringLiteral("ShadowTLS");
     return service;
 }
 

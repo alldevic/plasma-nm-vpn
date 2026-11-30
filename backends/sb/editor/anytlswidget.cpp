@@ -25,6 +25,8 @@ AnytlsWidget::AnytlsWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidg
     addGroup(i18nc("@title:group", "TLS"), {new PnvTlsBlock(Service, dataDir + QStringLiteral("/tls-fingerprint.list"))});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/anytls-extra.list"))});
+    addImport({{"extra/", dataDir + QStringLiteral("/anytls-extra.list")},
+               {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")}});
     finish(setting);
 }
 

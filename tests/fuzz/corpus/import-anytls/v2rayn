@@ -1,0 +1,1 @@
+pass@srv.example.com:443?security=tls&type=tcp&fp=firefox&alpn=h2,http/1.1&sni=srv.example.com

@@ -58,7 +58,7 @@ typedef enum {
     PNV_E_BAD_ENCRYPTION,     /* key: neither none nor a VLESS Encryption key (6.4) */
     PNV_E_BAD_CHAIN,          /* key: a character an AmneziaWG tag chain cannot hold (6.4) */
     /* The import parsers (6.6): errors, then warnings. */
-    PNV_E_IMPORT_FORMAT,      /* not a hysteria2://, hy2:// or vless:// link nor an AmneziaWG .conf */
+    PNV_E_IMPORT_FORMAT,      /* not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor an AmneziaWG .conf */
     PNV_E_IMPORT_TOO_LARGE,   /* max: the limit in bytes */
     PNV_E_IMPORT_UNSUPPORTED, /* detail: the feature (gecko, ech, hysteria2+realm, pinSHA256) */
     PNV_E_IMPORT_BAD_LINK,    /* detail: the part of the link (scheme, host, port, path, query, encoding) */
@@ -303,7 +303,8 @@ gboolean pnv_parse_alpn(const char *key, const char *value, GPtrArray **out, Pnv
 gboolean pnv_parse_extra(const char *key, const char *value, const PnvList *allowed, const char *prefix, JsonObject **out,
                          PnvProblem *problem);
 
-/* Import (6.6): a hysteria2:// or hy2:// link, a vless:// link or an AmneziaWG .conf → the profile's fields. The
+/* Import (6.6, 8.17): a hysteria2://, hy2://, vless://, tuic:// or anytls:// link or an AmneziaWG .conf → the
+ * profile's fields. The
  * result passes the validators above; what does not fit is dropped with a warning, never silently. The link's
  * #fragment is ignored: plasma-nm names the connection from its own field. */
 #define PNV_IMPORT_MAX_SIZE (64 * 1024)
@@ -322,7 +323,8 @@ PnvImport *pnv_import(const char *text, const PnvList *lists, PnvProblem *proble
 void pnv_import_free(PnvImport *import);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvImport, pnv_import_free)
 
-/* Export (6.8): the profile as a hysteria2:// or vless:// link or an AmneziaWG .conf, which pnv_import() reads back.
+/* Export (6.8, 8.17): the profile as a hysteria2://, vless://, tuic:// or anytls:// link or an AmneziaWG .conf, which
+ * pnv_import() reads back.
  * secrets NULL: none are written. warnings (PnvProblem) names each set field the format does not carry and each
  * secret asked every time; flags keys and schema are the profile's own and not reported. lists: for the AmneziaWG
  * parameter names. */
