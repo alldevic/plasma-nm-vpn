@@ -15,7 +15,7 @@ int LLVMFuzzerTestOneInput(const guint8 *bytes, size_t size)
     g_autoptr(PnvList) allowed = pnv_list_new();
     const char *end = (const char *)bytes + size;
     static const char *const services[] = {PNV_SERVICE_HYSTERIA2, PNV_SERVICE_AMNEZIAWG, PNV_SERVICE_VLESS,
-                                           PNV_SERVICE_TUIC, PNV_SERVICE_ANYTLS};
+                                           PNV_SERVICE_TUIC, PNV_SERVICE_ANYTLS, PNV_SERVICE_SHADOWTLS};
 
     for (const char *r = (const char *)bytes; r < end;) {
         gsize n = strnlen(r, end - r);

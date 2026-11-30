@@ -29,11 +29,13 @@ wait_port() { # proto port
 }
 
 secrets() {
-  # Added in 0.2.0 (8.13, 8.14): appended to the secrets of a bench made before.
+  # Added in 0.2.0 (8.13–8.15): appended to the secrets of a bench made before.
   if [ -f "$sec/env" ]; then
     grep -q '^TUIC_UUID=' "$sec/env" ||
       printf 'TUIC_UUID=%s\nTUIC_PASSWORD=%s\n' "$("$bin/xray" uuid)" "$(openssl rand -hex 16)" >> "$sec/env"
     grep -q '^ANYTLS_PASSWORD=' "$sec/env" || printf 'ANYTLS_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> "$sec/env"
+    grep -q '^SHADOWTLS_PASSWORD=' "$sec/env" ||
+      printf 'SHADOWTLS_PASSWORD=%s\nSS_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -base64 16)" >> "$sec/env"
   fi
   [ -f "$sec/env" ] && return
   mkdir -p "$sec"
@@ -67,6 +69,8 @@ AWG_HPK=$("$bin/awg" genkey)
 TUIC_UUID=$("$bin/xray" uuid)
 TUIC_PASSWORD=$(openssl rand -hex 16)
 ANYTLS_PASSWORD=$(openssl rand -hex 16)
+SHADOWTLS_PASSWORD=$(openssl rand -hex 16)
+SS_PASSWORD=$(openssl rand -base64 16)
 EOF
 }
 
@@ -104,7 +108,12 @@ ContentPaddingAddition = 0-32"
      \"tls\": {\"enabled\": true, \"alpn\": [\"h3\"], \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"}},
     {\"type\": \"anytls\", \"listen\": \"$a\", \"listen_port\": 8444,
      \"users\": [{\"name\": \"pnv\", \"password\": \"$ANYTLS_PASSWORD\"}],
-     \"tls\": {\"enabled\": true, \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"}},"; done | sed '$ s/,$//')
+     \"tls\": {\"enabled\": true, \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"}},
+    {\"type\": \"shadowtls\", \"listen\": \"$a\", \"listen_port\": 8445, \"version\": 3,
+     \"users\": [{\"name\": \"pnv\", \"password\": \"$SHADOWTLS_PASSWORD\"}],
+     \"handshake\": {\"server\": \"127.0.0.1\", \"server_port\": 8443}, \"detour\": \"ss-in\"},"; done)
+    {"type": "shadowsocks", "tag": "ss-in", "listen": "127.0.0.1", "listen_port": 8446,
+     "method": "2022-blake3-aes-128-gcm", "password": "$SS_PASSWORD"}
   ],
   "outbounds": [{"type": "direct"}]
 }
@@ -330,6 +339,7 @@ servers() {
     wait_port udp 4443
     wait_port udp 8443
     wait_port tcp 8444
+    wait_port tcp 8445
     touch "$run/hy2.up"
   fi
   if [[ $what == vless || $what == all ]] && [ ! -f "$run/vless.up" ]; then

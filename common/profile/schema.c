@@ -176,6 +176,31 @@ static const PnvSecret anytls_secrets[] = {
     {NULL},
 };
 
+/* ShadowTLS (8.15): a protocol of schema 2. */
+static const Field shadowtls_fields[] = {
+    {"port", T_PORT, AT(shadowtls.port), TRUE},
+    {"shadowtls-version", T_UINT, AT(shadowtls.version), FALSE, 2, 3},
+    {"tls-sni", T_SNI, AT(shadowtls.tls_sni), TRUE},
+    {"tls-alpn", T_ALPN, AT(shadowtls.tls_alpn)},
+    {"tls-insecure", T_BOOL, AT(shadowtls.tls_insecure)},
+    {"tls-fingerprint", T_ENUM_LIST, AT(shadowtls.tls_fingerprint), .list = "tls-fingerprint/"},
+    {"ss-method", T_ENUM_LIST, AT(shadowtls.ss_method), .list = "ss-method/"},
+    {"ipv6", T_BOOL, AT(ipv6)},
+    {NULL},
+};
+
+static const Field shadowtls_secret_fields[] = {
+    {"password", T_SECRET, AT(shadowtls.password), FALSE, 1, 1024},
+    {"ss-password", T_SECRET, AT(shadowtls.ss_password), FALSE, 1, 1024},
+    {NULL},
+};
+
+static const PnvSecret shadowtls_secrets[] = {
+    {"password", "ShadowTLS password", NULL, FALSE},
+    {"ss-password", "Shadowsocks password", NULL, FALSE},
+    {NULL},
+};
+
 /* awg-<parameter> keys, checked against the list entry "awg/awg-<parameter> <config key> <type>". */
 static const Field awg_param = {NULL, T_AWG_PARAM, AT(amneziawg.params)};
 
@@ -187,7 +212,27 @@ typedef struct {
     const char *param_prefix; /* data keys with this prefix are allowlisted parameters */
     gboolean proxy;           /* a proxy core: its liveness check queries the first IPv4 DNS server */
     guint since;              /* the schema that added the service type; 0: schema 1. Its profiles never have less. */
+    /* Rules across fields, after the fields passed; NULL: none. */
+    gboolean (*check)(const PnvProfile *profile, const PnvList *lists, PnvProblem *problem);
 } Protocol;
+
+static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max);
+
+/* A Shadowsocks 2022 method takes a base64 key of the length its list entry gives (8.15); sing-box would refuse
+ * another length only when the core starts. */
+static gboolean shadowtls_check(const PnvProfile *profile, const PnvList *lists, PnvProblem *p)
+{
+    const PnvShadowtls *s = &profile->shadowtls;
+    g_autofree char *entry = g_strconcat("ss-method/", s->ss_method, NULL);
+    const char *const *fields = pnv_list_fields(lists, entry);
+    guint length;
+
+    if (!s->ss_password || !fields || !fields[0])
+        return TRUE;
+    if (!pnv_parse_uint("ss-password", fields[0], 1, 64, &length, NULL))
+        return fail(p, PNV_E_LIST_ENTRY, NULL, "ss-method", 0, 0);
+    return pnv_parse_base64("ss-password", s->ss_password, length, NULL, p);
+}
 
 static const Protocol protocols[] = {
     {PNV_SERVICE_HYSTERIA2, hysteria2_fields, hysteria2_secret_fields, hysteria2_secrets, NULL, TRUE},
@@ -195,6 +240,8 @@ static const Protocol protocols[] = {
     {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL, TRUE},
     {PNV_SERVICE_TUIC, tuic_fields, tuic_secret_fields, tuic_secrets, NULL, TRUE, 2},
     {PNV_SERVICE_ANYTLS, anytls_fields, anytls_secret_fields, anytls_secrets, NULL, TRUE, 2},
+    {PNV_SERVICE_SHADOWTLS, shadowtls_fields, shadowtls_secret_fields, shadowtls_secrets, NULL, TRUE, 2,
+     shadowtls_check},
 };
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max)
@@ -492,6 +539,9 @@ static PnvProfile *profile_new(const char *service)
     profile->tuic.udp_relay_mode = g_strdup("native");
     profile->anytls.port = 443;
     profile->anytls.tls_fingerprint = g_strdup("chrome");
+    profile->shadowtls.version = 3;
+    profile->shadowtls.tls_fingerprint = g_strdup("chrome");
+    profile->shadowtls.ss_method = g_strdup("2022-blake3-aes-128-gcm");
     return profile;
 }
 
@@ -547,6 +597,12 @@ void pnv_profile_free(PnvProfile *profile)
     g_clear_pointer(&profile->anytls.tls_alpn, g_ptr_array_unref);
     g_free(profile->anytls.tls_fingerprint);
     wipe(profile->anytls.password);
+    g_free(profile->shadowtls.tls_sni);
+    g_clear_pointer(&profile->shadowtls.tls_alpn, g_ptr_array_unref);
+    g_free(profile->shadowtls.tls_fingerprint);
+    g_free(profile->shadowtls.ss_method);
+    wipe(profile->shadowtls.password);
+    wipe(profile->shadowtls.ss_password);
     g_free(profile);
 }
 
@@ -660,7 +716,7 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
             return NULL;
     }
     if (!check_required(common_fields, profile, p) || !check_required(protocol->fields, profile, p) ||
-        !check_dns(protocol, profile, p))
+        !check_dns(protocol, profile, p) || (protocol->check && !protocol->check(profile, allowlist, p)))
         return NULL;
     for (const PnvSecret *s = protocol->secrets; s->key; s++) {
         const char *when = s->when && data ? g_hash_table_lookup(data, s->when) : NULL;

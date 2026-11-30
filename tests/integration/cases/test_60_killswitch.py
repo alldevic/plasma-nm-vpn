@@ -39,6 +39,9 @@ def make(protocol, name, release=None, **fields):
     if protocol == "anytls":
         from test_36_anytls import anytls
         return anytls(name, release=release, **fields)
+    if protocol == "shadowtls":
+        from test_37_shadowtls import shadowtls
+        return shadowtls(name, release=release, **fields)
     return (awg if protocol == "amneziawg" else vless)(name, release=release, **fields)
 
 

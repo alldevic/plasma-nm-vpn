@@ -19,6 +19,7 @@ static const struct {
     {"hysteria2", PNV_SERVICE_HYSTERIA2, pnv_sb_hysteria2_config},
     {"tuic", PNV_SERVICE_TUIC, pnv_sb_tuic_config},
     {"anytls", PNV_SERVICE_ANYTLS, pnv_sb_anytls_config},
+    {"shadowtls", PNV_SERVICE_SHADOWTLS, pnv_sb_shadowtls_config},
 };
 
 static int protocol_of(const char *file)
@@ -253,6 +254,51 @@ static void test_anytls_rules(void)
     }
 }
 
+/* ShadowTLS (8.15): a 2022 method takes a key of its length, the legacy methods are refused, the cover domain is
+ * required. */
+static void test_shadowtls_rules(void)
+{
+    static const struct {
+        const char *key, *value;
+        gboolean secret;
+        PnvCode code;
+    } cases[] = {
+        {NULL, NULL, FALSE, PNV_OK},
+        {"ss-password", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", TRUE, PNV_E_BAD_LENGTH},
+        {"ss-password", "not base64!", TRUE, PNV_E_BAD_BASE64},
+        {"ss-method", "aes-128-ctr", FALSE, PNV_E_BAD_ENUM},
+        {"ss-method", "none", FALSE, PNV_E_BAD_ENUM},
+        {"shadowtls-version", "1", FALSE, PNV_E_OUT_OF_RANGE},
+        {"tls-sni", "", FALSE, PNV_E_MISSING},
+        {"extra", "{\"connect_timeout\":\"5s\"}", FALSE, PNV_E_EXTRA_NOT_ALLOWED},
+        {"extra", "{\"detour\":\"direct\"}", FALSE, PNV_E_EXTRA_FORBIDDEN},
+        {"password", "", TRUE, PNV_E_MISSING},
+    };
+    g_autoptr(PnvList) lists = protocol_lists(3);
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+        g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+        g_auto(PnvProblem) problem = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+
+        g_hash_table_insert(data, "server", "198.51.100.1");
+        g_hash_table_insert(data, "port", "8445");
+        g_hash_table_insert(data, "tls-sni", "www.stand.test");
+        g_hash_table_insert(secrets, "password", "p");
+        g_hash_table_insert(secrets, "ss-password", "MDEyMzQ1Njc4OWFiY2RlZg==");
+        if (cases[i].key)
+            g_hash_table_insert(cases[i].secret ? secrets : data, (gpointer)cases[i].key, (gpointer)cases[i].value);
+        profile = pnv_profile_parse(PNV_SERVICE_SHADOWTLS, data, secrets, lists, &problem);
+        if (cases[i].code == PNV_OK ? !profile : profile || problem.code != cases[i].code)
+            g_error("shadowtls case %zu (%s): got %s", i, cases[i].key, profile ? "ok" : pnv_code_name(problem.code));
+        if (profile) {
+            g_assert_cmpuint(profile->shadowtls.version, ==, 3);
+            g_assert_cmpstr(profile->shadowtls.ss_method, ==, "2022-blake3-aes-128-gcm");
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -264,5 +310,6 @@ int main(int argc, char **argv)
     g_test_add_func("/sb/rejected", test_rejected);
     g_test_add_func("/sb/tuic-rules", test_tuic_rules);
     g_test_add_func("/sb/anytls-rules", test_anytls_rules);
+    g_test_add_func("/sb/shadowtls-rules", test_shadowtls_rules);
     return g_test_run();
 }

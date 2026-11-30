@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13), AnyTLS (8.14). */
+/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13), AnyTLS (8.14), ShadowTLS (8.15). */
 #include <linux/capability.h>
 #include <string.h>
 
@@ -53,6 +53,11 @@ static gboolean anytls_connect(PnvSession *session, GError **error)
     return start_core(session, TEMPLATE_DIR "/anytls.json", pnv_sb_anytls_config, error);
 }
 
+static gboolean shadowtls_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/shadowtls.json", pnv_sb_shadowtls_config, error);
+}
+
 static const PnvProtocol hysteria2 = {
     .service = PNV_SERVICE_HYSTERIA2,
     .name = "hysteria2",
@@ -82,7 +87,18 @@ static const PnvProtocol anytls = {
     .connect = anytls_connect,
 };
 
-static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, NULL};
+static const PnvProtocol shadowtls = {
+    .service = PNV_SERVICE_SHADOWTLS,
+    .name = "shadowtls",
+    .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/shadowtls-extra.list"},
+                                    {"tls-fingerprint/", TEMPLATE_DIR "/tls-fingerprint.list"},
+                                    {"ss-method/", TEMPLATE_DIR "/shadowtls-ss-method.list"},
+                                    {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/shadowtls.json", NULL},
+    .connect = shadowtls_connect,
+};
+
+static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, NULL};
 
 int main(int argc, char **argv)
 {

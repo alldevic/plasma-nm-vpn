@@ -104,14 +104,14 @@ static JsonNode *start(JsonNode *template, const PnvSbTarget *target, JsonObject
 }
 
 /* dial: the outbound that connects to the server (the proxy itself, or the one it detours through), bound to the
- * parent device; extra goes into the proxy outbound. */
-static char *finish(JsonNode *root, JsonObject *proxy, JsonObject *dial, const PnvProfile *profile,
+ * parent device; extra goes into the outbound the protocol names (the proxy's own, ShadowTLS's for ShadowTLS). */
+static char *finish(JsonNode *root, JsonObject *extra_into, JsonObject *dial, const PnvProfile *profile,
                     const PnvSbTarget *target)
 {
     if (target->parent)
         set_string(dial, "bind_interface", target->parent);
     if (profile->extra)
-        merge(proxy, profile->extra);
+        merge(extra_into, profile->extra);
     return json_to_string(root, TRUE);
 }
 
@@ -214,6 +214,40 @@ char *pnv_sb_anytls_config(JsonNode *template, const PnvProfile *profile, const 
     utls = json_object_new();
     json_object_set_boolean_member(utls, "enabled", TRUE);
     set_string(utls, "fingerprint", a->tls_fingerprint);
+    json_object_set_object_member(tls, "utls", utls);
+    return finish(root, outbound, outbound, profile, target);
+}
+
+/* ShadowTLS (8.15): the Shadowsocks outbound, tagged proxy, detours through the ShadowTLS one, which dials the server
+ * and takes extra; UDP over TCP is in the template, as UDP and the liveness check need it. */
+char *pnv_sb_shadowtls_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,
+                              GError **error)
+{
+    const PnvShadowtls *st = &profile->shadowtls;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *ss, *outbound, *tls, *utls;
+
+    if (!(root = start(template, target, &ss, error)))
+        return NULL;
+    if (!(outbound = outbound_tagged(root, "shadowtls"))) {
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the template has no outbound tagged shadowtls");
+        return NULL;
+    }
+    set_string(ss, "method", st->ss_method);
+    set_string(ss, "password", st->ss_password);
+    tls = object(outbound, "tls");
+    set_string(outbound, "server", target->server_ip);
+    json_object_set_int_member(outbound, "server_port", st->port);
+    json_object_set_int_member(outbound, "version", st->version);
+    set_string(outbound, "password", st->password);
+    set_string(tls, "server_name", st->tls_sni);
+    if (st->tls_alpn)
+        json_object_set_array_member(tls, "alpn", strings(st->tls_alpn));
+    if (st->tls_insecure)
+        json_object_set_boolean_member(tls, "insecure", TRUE);
+    utls = json_object_new();
+    json_object_set_boolean_member(utls, "enabled", TRUE);
+    set_string(utls, "fingerprint", st->tls_fingerprint);
     json_object_set_object_member(tls, "utls", utls);
     return finish(root, outbound, outbound, profile, target);
 }

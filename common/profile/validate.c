@@ -183,17 +183,22 @@ static int base64_value(char c)
 /* Standard alphabet, padded, canonical (unused bits zero), exactly `length` bytes. */
 gboolean pnv_parse_base64(const char *key, const char *value, gsize length, GBytes **out, PnvProblem *p)
 {
-    gsize len = strlen(value), want = (length + 2) / 3 * 4, pad = (3 - length % 3) % 3;
+    gsize len = strlen(value), want = (length + 2) / 3 * 4, pad = (3 - length % 3) % 3, end = len;
     g_autofree guchar *bytes = NULL;
     gsize n;
 
-    for (gsize i = 0; i < len; i++) {
-        gboolean padding = i >= want - pad && i < want;
-        if (padding ? value[i] != '=' : base64_value(value[i]) < 0)
+    /* Well-formed base64 of another length is a wrong length, not bad base64 (a 32-byte key for a 16-byte one). */
+    while (end > 0 && value[end - 1] == '=')
+        end--;
+    for (gsize i = 0; i < end; i++)
+        if (base64_value(value[i]) < 0)
             return fail(p, PNV_E_BAD_BASE64, key, i, 0, 0);
-    }
+    if (len - end > 2)
+        return fail(p, PNV_E_BAD_BASE64, key, end, 0, 0);
     if (len != want)
         return fail(p, PNV_E_BAD_LENGTH, key, -1, length, length);
+    if (len - end != pad)
+        return fail(p, PNV_E_BAD_BASE64, key, MIN(end, want - pad), 0, 0);
     bytes = g_base64_decode(value, &n);
     if (pad && (base64_value(value[want - pad - 1]) & (pad == 1 ? 0x3 : 0xf)))
         return fail(p, PNV_E_BAD_BASE64, key, want - pad - 1, 0, 0);

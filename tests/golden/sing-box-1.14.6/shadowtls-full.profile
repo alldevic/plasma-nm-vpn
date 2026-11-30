@@ -1,0 +1,12 @@
+data server=srv.stand.test
+data port=8445
+data shadowtls-version=2
+data tls-sni=www.stand.test
+data tls-alpn=h2,http/1.1
+data tls-insecure=yes
+data tls-fingerprint=safari
+data ss-method=chacha20-ietf-poly1305
+data extra={"tls":{"min_version":"1.3"}}
+secret password=golden-password
+secret ss-password=golden-ss-password
+ip 198.51.100.1

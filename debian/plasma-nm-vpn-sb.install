@@ -3,6 +3,7 @@ usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_hysteria2ui
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-hysteria2.name
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-tuic.name
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-anytls.name
+usr/lib/NetworkManager/VPN/plasma-nm-vpn-shadowtls.name
 usr/share/dbus-1/system.d/plasma-nm-vpn-sb.conf
 usr/share/plasma-nm-vpn/sb/
 usr/share/plasma-nm-vpn/0.*/sb/

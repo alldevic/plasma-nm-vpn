@@ -159,7 +159,9 @@ static void test_encodings(void)
         OK("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY="),
         NO("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY", PNV_E_BAD_LENGTH, -1),
         NO("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWZn", PNV_E_BAD_BASE64, 43),
-        NO("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY=YQ==", PNV_E_BAD_BASE64, 46),
+        NO("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY=YQ==", PNV_E_BAD_BASE64, 43),
+        /* Well-formed base64 of another length (8.15): a wrong length, whatever the padding. */
+        NO("MDEyMzQ1Njc4OWFiY2RlZg==", PNV_E_BAD_LENGTH, -1),
         NO("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWZ=", PNV_E_BAD_BASE64, 42),
         NO("YWJjZGVmZ2hpamtsbW5vcHFy-3R1dnd4eXphYmNkZWY=", PNV_E_BAD_BASE64, 24),
         NO("", PNV_E_BAD_LENGTH, -1),
