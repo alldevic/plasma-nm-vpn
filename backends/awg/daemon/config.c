@@ -46,6 +46,6 @@ char *pnv_awg_config(const PnvProfile *profile, const char *server_ip, gboolean 
         cidrs6(out, a->allowed_ips6, a->allowed_ips->len > 0);
     g_string_append_c(out, '\n');
     if (a->keepalive)
-        g_string_append_printf(out, "PersistentKeepalive = %u\n", a->keepalive);
+        g_string_append_printf(out, "PersistentKeepalive = %s\n", a->keepalive);
     return g_string_free(out, FALSE);
 }

@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QStandardItemModel>
 #include <QTemporaryDir>
@@ -253,6 +254,34 @@ private Q_SLOTS:
         // preshared-key is not required, the header protection key is stored.
         QCOMPARE(fields.size(), 1);
         QCOMPARE(fields[0]->objectName(), QStringLiteral("private-key"));
+    }
+
+    // The vpn:// fixtures (8.18) fill a new form, which then saves as schema 2 with the keepalive range kept.
+    void vpnLinks_data()
+    {
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<QString>("keepalive");
+        QTest::newRow("awg 1.5") << "awg-1.5.txt" << "25";
+        QTest::newRow("awg 2") << "awg-2.txt" << "25";
+        QTest::newRow("awg 3.1") << "awg-3.1.txt" << "25-35";
+        QTest::newRow("json") << "awg-json.txt" << "25";
+        QTest::newRow("ipv6 server") << "awg-ipv6.txt" << "25";
+    }
+
+    void vpnLinks()
+    {
+        QFETCH(QString, file);
+        QFETCH(QString, keepalive);
+        QFile link(QStringLiteral(PNV_SOURCE_DIR "/tests/unit/data/import/amnezia/") + file);
+        QVERIFY(link.open(QIODevice::ReadOnly));
+        AwgWidget widget(profile({}), nullptr, DataDir);
+        widget.findChild<QPlainTextEdit *>(QStringLiteral("importText"))->setPlainText(QString::fromUtf8(link.readAll()));
+        widget.findChild<QPushButton *>(QStringLiteral("importButton"))->click();
+        QVERIFY2(widget.isValid(), qPrintable(problems(widget)));
+        const NetworkManager::VpnSetting vpn = saved(widget);
+        QCOMPARE(vpn.data().value(QStringLiteral("keepalive")), keepalive);
+        QCOMPARE(vpn.data().value(QStringLiteral("schema")), QStringLiteral("2"));
+        QVERIFY(vpn.secrets().contains(QStringLiteral("private-key")));
     }
 };
 

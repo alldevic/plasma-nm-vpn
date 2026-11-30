@@ -134,7 +134,7 @@ AwgPeerBlock::AwgPeerBlock(QWidget *parent)
 {
     m_peerKey->setPlaceholderText(i18nc("@info:placeholder", "Base64"));
     m_allowedIps->setPlaceholderText(i18nc("@info:placeholder", "0.0.0.0/0, ::/0 for all traffic, or subnets"));
-    m_keepalive->setPlaceholderText(i18nc("@info:placeholder", "Seconds; off when empty"));
+    m_keepalive->setPlaceholderText(i18nc("@info:placeholder", "Seconds or a range such as 25-35; off when empty"));
     auto *form = new QFormLayout(this);
     for (const auto &[text, edit] : {std::pair{i18nc("@label:textbox", "Public key:"), m_peerKey},
                                      std::pair{i18nc("@label:textbox", "Allowed IPs:"), m_allowedIps},

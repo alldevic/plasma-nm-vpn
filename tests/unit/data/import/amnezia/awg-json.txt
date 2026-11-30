@@ -1,0 +1,34 @@
+{
+    "containers": [
+        {
+            "awg": {
+                "H1": "1180224171",
+                "H2": "2081460574",
+                "H3": "1546382315",
+                "H4": "1873923482",
+                "I1": "<b 0xf6ab3267fa><c><b 0xf6ab><t><r 10><wt 10>",
+                "I2": "",
+                "I3": "",
+                "I4": "",
+                "I5": "",
+                "Jc": "4",
+                "Jmax": "50",
+                "Jmin": "10",
+                "S1": "52",
+                "S2": "37",
+                "last_config": "{\"H1\":\"1180224171\",\"H2\":\"2081460574\",\"H3\":\"1546382315\",\"H4\":\"1873923482\",\"I1\":\"<b 0xf6ab3267fa><c><b 0xf6ab><t><r 10><wt 10>\",\"Jc\":\"4\",\"Jmax\":\"50\",\"Jmin\":\"10\",\"S1\":\"52\",\"S2\":\"37\",\"allowed_ips\":[\"0.0.0.0/0\",\"::/0\"],\"clientId\":\"gWhOGhX2MA7Lryn2UzEQvh6bqOL+KyD9gGG80JhkcnU=\",\"client_ip\":\"10.8.1.2\",\"client_priv_key\":\"lI/mA/YdwDa1xZbcCf484/PTDckPAkyF88gtssyrZ50=\",\"client_pub_key\":\"gWhOGhX2MA7Lryn2UzEQvh6bqOL+KyD9gGG80JhkcnU=\",\"config\":\"[Interface]\\nAddress = 10.8.1.2/32\\nDNS = $PRIMARY_DNS, $SECONDARY_DNS\\nPrivateKey = lI/mA/YdwDa1xZbcCf484/PTDckPAkyF88gtssyrZ50=\\nJc = 4\\nJmin = 10\\nJmax = 50\\nS1 = 52\\nS2 = 37\\nH1 = 1180224171\\nH2 = 2081460574\\nH3 = 1546382315\\nH4 = 1873923482\\nI1 = <b 0xf6ab3267fa><c><b 0xf6ab><t><r 10><wt 10>\\n\\n[Peer]\\nPublicKey = s+rNM0M7MbUlI1EDLJs+ei56p3ONXezfDdbGJoCFPAY=\\nPresharedKey = Iz7fpYyEhHcS6RFXJTOQfcRnccKvAizqB2a0ItRPMeU=\\nAllowedIPs = 0.0.0.0/0, ::/0\\nEndpoint = 203.0.113.10:41234\\nPersistentKeepalive = 25\\n\",\"hostName\":\"203.0.113.10\",\"mtu\":\"1376\",\"persistent_keep_alive\":\"25\",\"port\":41234,\"psk_key\":\"Iz7fpYyEhHcS6RFXJTOQfcRnccKvAizqB2a0ItRPMeU=\",\"server_pub_key\":\"s+rNM0M7MbUlI1EDLJs+ei56p3ONXezfDdbGJoCFPAY=\"}",
+                "port": "41234",
+                "protocol_version": "1.5",
+                "subnet_address": "10.8.1.0",
+                "transport_proto": "udp"
+            },
+            "container": "amnezia-awg"
+        }
+    ],
+    "defaultContainer": "amnezia-awg",
+    "description": "Fixture server",
+    "dns1": "1.1.1.1",
+    "dns2": "1.0.0.1",
+    "format_version": 1,
+    "hostName": "203.0.113.10"
+}

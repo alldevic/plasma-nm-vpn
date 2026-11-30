@@ -22,6 +22,7 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_VLESS, "tls-fingerprint/", "backends/xray/data/tls-fingerprint.list"},
         {PNV_SERVICE_VLESS, "xhttp-mode/", "backends/xray/data/xhttp-mode.list"},
         {PNV_SERVICE_AMNEZIAWG, "awg/", "backends/awg/data/amneziawg-params.list"},
+        {PNV_IMPORT_AMNEZIA, "awg/", "backends/awg/data/amneziawg-params.list"},
         {PNV_SERVICE_TUIC, "extra/", "backends/sb/data/tuic-extra.list"},
         {PNV_SERVICE_TUIC, "congestion-control/", "backends/sb/data/tuic-congestion-control.list"},
         {PNV_SERVICE_TUIC, "udp-relay-mode/", "backends/sb/data/tuic-udp-relay-mode.list"},
@@ -40,14 +41,14 @@ static PnvList *lists_for(const char *service)
 static gboolean in_groups(PnvCode code)
 {
     return (code >= PNV_CODES_VALIDATOR_FIRST && code <= PNV_CODES_PARSER_LAST) ||
-           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_VALIDATOR2_LAST);
+           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_PARSER2_LAST);
 }
 
 static PnvImport *import(const char *text, PnvProblem *p)
 {
     const char *service = pnv_import_service(text);
     g_autoptr(PnvList) lists = lists_for(service ? service : PNV_SERVICE_HYSTERIA2);
-    PnvImport *result = pnv_import(text, lists, p);
+    PnvImport *result = pnv_import(text, NULL, lists, p);
 
     if (!result)
         g_assert_true(in_groups(p->code));
@@ -299,7 +300,7 @@ static void test_vectors(void)
 
 static void test_codes_named(void)
 {
-    for (int c = PNV_CODES_PARSER_FIRST; c <= PNV_CODES_PARSER_LAST; c++) {
+    for (int c = PNV_CODES_PARSER_FIRST; c <= PNV_CODES_LAST; c = c == PNV_CODES_PARSER_LAST ? PNV_CODES_PARSER2_FIRST : c + 1) {
         g_autofree char *text = NULL;
         PnvProblem p = {c, (char *)"key", (char *)"detail", 1, 0, 2};
         g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
@@ -382,6 +383,134 @@ static void test_anytls_links(void)
     import_fails("anytls://pass@srv.example.com:99999", PNV_E_BAD_PORT);
 }
 
+/* vpn:// (8.18): the fixtures of tests/tools/amnezia_link.py, which follows amnezia-client's export code. */
+static PnvImport *amnezia_ok(const char *name)
+{
+    g_autofree char *file = g_build_filename("amnezia", name, NULL);
+    g_autofree char *text = read_data(file);
+    return import_ok(text);
+}
+
+static void amnezia_fails(const char *name, PnvCode code)
+{
+    g_autofree char *file = g_build_filename("amnezia", name, NULL);
+    g_autofree char *text = read_data(file);
+    import_fails(text, code);
+}
+
+#define AMNEZIA_CLIENT "lI/mA/YdwDa1xZbcCf484/PTDckPAkyF88gtssyrZ50="
+#define AMNEZIA_SERVER "s+rNM0M7MbUlI1EDLJs+ei56p3ONXezfDdbGJoCFPAY="
+#define AMNEZIA_PSK "Iz7fpYyEhHcS6RFXJTOQfcRnccKvAizqB2a0ItRPMeU="
+#define AMNEZIA_HPK "6z6sC7aJ8rLzDgm5I3yMFx/hpp5LIyl8WOW3MfkC7pc="
+
+static void test_amnezia_awg(void)
+{
+    g_autoptr(PnvImport) v31 = amnezia_ok("awg-3.1.txt");
+    g_autoptr(PnvImport) v15 = amnezia_ok("awg-1.5.txt");
+    g_autoptr(PnvImport) v2 = amnezia_ok("awg-2.txt");
+    g_autoptr(PnvImport) plain = amnezia_ok("awg-uncompressed.txt");
+    g_autoptr(PnvImport) json = amnezia_ok("awg-json.txt");
+    g_autoptr(PnvImport) six = amnezia_ok("awg-ipv6.txt");
+    g_autofree char *w = warnings(v31);
+
+    g_assert_cmpstr(pnv_import_service(" vpn://x"), ==, PNV_IMPORT_AMNEZIA);
+    g_assert_cmpstr(pnv_import_service("{\"containers\": []}"), ==, PNV_IMPORT_AMNEZIA);
+    g_assert_null(pnv_import_service("{\"outbounds\": []}"));
+    g_assert_cmpstr(v31->service, ==, PNV_SERVICE_AMNEZIAWG);
+    g_assert_cmpstr(w, ==, "");
+    g_assert_cmpstr(data(v31, "server"), ==, "203.0.113.10");
+    g_assert_cmpstr(data(v31, "port"), ==, "41234");
+    g_assert_cmpstr(data(v31, "address"), ==, "10.8.1.2/32");
+    /* From dns1 and dns2: the config text keeps $PRIMARY_DNS. */
+    g_assert_cmpstr(data(v31, "dns"), ==, "1.1.1.1, 1.0.0.1");
+    g_assert_cmpstr(data(v31, "mtu"), ==, "1376");
+    g_assert_cmpstr(data(v31, "allowed-ips"), ==, "0.0.0.0/0, ::/0");
+    g_assert_cmpstr(data(v31, "peer-public-key"), ==, AMNEZIA_SERVER);
+    g_assert_cmpstr(data(v31, "keepalive"), ==, "25-35");
+    g_assert_cmpstr(data(v31, "schema"), ==, "2");
+    g_assert_cmpstr(data(v31, "awg-rekeyaftertime"), ==, "100-120");
+    g_assert_cmpstr(data(v31, "awg-disablecookies"), ==, "on");
+    g_assert_cmpstr(data(v31, "awg-s4"), ==, "12");
+    g_assert_cmpstr(secret(v31, "private-key"), ==, AMNEZIA_CLIENT);
+    g_assert_cmpstr(secret(v31, "preshared-key"), ==, AMNEZIA_PSK);
+    g_assert_cmpstr(secret(v31, "awg-headerprotectionkey"), ==, AMNEZIA_HPK);
+    g_assert_cmpstr(data(v15, "keepalive"), ==, "25");
+    g_assert_cmpstr(data(v15, "awg-i1"), ==, "<b 0xf6ab3267fa><c><b 0xf6ab><t><r 10><wt 10>");
+    g_assert_cmpstr(data(v15, "awg-h4"), ==, "1873923482");
+    g_assert_cmpstr(data(v2, "awg-h1"), ==, "100000-100100");
+    g_assert_cmpstr(data(v2, "awg-s3"), ==, "20");
+    g_assert_null(data(v2, "awg-i1"));
+    g_assert_cmpstr(data(plain, "awg-h1"), ==, "100000-100100");
+    g_assert_cmpstr(data(json, "awg-i1"), ==, data(v15, "awg-i1"));
+    g_assert_cmpstr(data(six, "server"), ==, "2001:db8::10");
+    g_assert_cmpstr(data(six, "dns"), ==, "2001:db8::53, 1.1.1.1");
+}
+
+static void test_amnezia_containers(void)
+{
+    g_autofree char *both = read_data("amnezia/awg-and-xray.txt");
+    g_autoptr(PnvList) lists = lists_for(PNV_IMPORT_AMNEZIA);
+    g_auto(PnvProblem) p = {0};
+    /* defaultContainer is the Xray one, which 0.2.0 takes in 8.19: the AmneziaWG one is imported with a note. */
+    g_autoptr(PnvImport) any = amnezia_ok("awg-and-xray.txt");
+    g_autoptr(PnvImport) awg = pnv_import(both, PNV_SERVICE_AMNEZIAWG, lists, NULL);
+    g_autoptr(PnvImport) vless = pnv_import(both, PNV_SERVICE_VLESS, lists, &p);
+    g_autofree char *w = warnings(any);
+    /* Only the config text, as a third-party .conf could leave it; DNS from dns1. */
+    g_autoptr(PnvImport) text = import_ok(
+        "{\"dns1\": \"9.9.9.9\", \"containers\": [{\"container\": \"amnezia-awg\", \"awg\": {\"last_config\": "
+        "\"{\\\"config\\\": \\\"[Interface]\\\\nAddress = 10.8.1.2/32\\\\nDNS = $PRIMARY_DNS, $SECONDARY_DNS\\\\n"
+        "PrivateKey = " KEY_A "\\\\n[Peer]\\\\nPublicKey = " KEY_B "\\\\nAllowedIPs = 0.0.0.0/0\\\\n"
+        "Endpoint = h.example:51820\\\\n\\\"}\"}}]}");
+
+    g_assert_cmpstr(any->service, ==, PNV_SERVICE_AMNEZIAWG);
+    g_assert_cmpstr(w, ==, "container-skipped::0");
+    g_assert_nonnull(awg);
+    g_assert_null(vless);
+    g_assert_cmpint(p.code, ==, PNV_E_IMPORT_OTHER_SERVICE);
+    g_assert_cmpstr(p.detail, ==, PNV_SERVICE_AMNEZIAWG);
+    g_assert_cmpstr(data(text, "dns"), ==, "9.9.9.9");
+    g_assert_cmpstr(data(text, "server"), ==, "h.example");
+    amnezia_fails("xray-only.txt", PNV_E_IMPORT_NO_CONTAINER);
+    amnezia_fails("unsupported.txt", PNV_E_IMPORT_NO_CONTAINER);
+}
+
+static void test_amnezia_refused(void)
+{
+    g_autofree char *nul = g_strconcat("vpn://", "AAAAAHsA", NULL); /* uncompressed "\0\0\0\0{\0" */
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvImport) none = NULL;
+    g_autofree char *names = read_data("amnezia/unsupported.txt");
+
+    amnezia_fails("format-version-2.txt", PNV_E_IMPORT_FORMAT_VERSION);
+    amnezia_fails("bomb.txt", PNV_E_IMPORT_TOO_LARGE);
+    amnezia_fails("truncated.txt", PNV_E_IMPORT_BAD_LINK);
+    amnezia_fails("deep.txt", PNV_E_JSON_TOO_DEEP);
+    amnezia_fails("deep-last-config.txt", PNV_E_JSON_TOO_DEEP);
+    import_fails("vpn://", PNV_E_IMPORT_BAD_LINK);
+    import_fails("vpn://abc!", PNV_E_IMPORT_BAD_LINK);
+    import_fails("vpn://a", PNV_E_IMPORT_BAD_LINK);
+    import_fails("vpn://aGVsbG8", PNV_E_BAD_JSON);  /* "hello" */
+    import_fails("vpn://WzFd", PNV_E_JSON_NOT_OBJECT); /* "[1]" */
+    import_fails(nul, PNV_E_CONTROL_CHAR);
+    /* zlib's header, then garbage. */
+    import_fails("vpn://AAAAEHjaAAAAAAAAAA", PNV_E_IMPORT_BAD_LINK);
+    import_fails("{\"containers\": [], \"format_version\": \"1\"}", PNV_E_BAD_NUMBER);
+    import_fails("{\"containers\": \"x\"}", PNV_E_IMPORT_NO_CONTAINER);
+    /* A value that would add a .conf line or cut one short is refused, not cut. */
+    import_fails("{\"containers\": [{\"container\": \"amnezia-awg\", \"awg\": {\"last_config\": \"{\\\"client_ip\\\": "
+                 "\\\"10.8.1.2\\\\nPostUp = x\\\", \\\"client_priv_key\\\": \\\"" KEY_A "\\\"}\"}}]}",
+                 PNV_E_CONTROL_CHAR);
+    import_fails("{\"containers\": [{\"container\": \"amnezia-awg\", \"awg\": {\"last_config\": \"{\\\"client_ip\\\": "
+                 "\\\"10.8.1.2 # x\\\", \\\"client_priv_key\\\": \\\"" KEY_A "\\\"}\"}}]}",
+                 PNV_E_IMPORT_BAD_LINK);
+    import_fails("{\"containers\": [{\"container\": \"amnezia-awg\", \"awg\": {\"last_config\": 1}}]}",
+                 PNV_E_JSON_NOT_OBJECT);
+    none = pnv_import(names, NULL, NULL, &p);
+    g_assert_null(none);
+    g_assert_cmpstr(p.detail, ==, "amnezia-openvpn, amnezia-wireguard");
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -396,6 +525,9 @@ int main(int argc, char **argv)
     g_test_add_func("/import/amneziawg-rules", test_amneziawg_rules);
     g_test_add_func("/import/vectors", test_vectors);
     g_test_add_func("/import/tuic-links", test_tuic_links);
+    g_test_add_func("/import/amnezia-awg", test_amnezia_awg);
+    g_test_add_func("/import/amnezia-containers", test_amnezia_containers);
+    g_test_add_func("/import/amnezia-refused", test_amnezia_refused);
     g_test_add_func("/import/anytls-links", test_anytls_links);
     g_test_add_func("/import/codes-named", test_codes_named);
     return g_test_run();

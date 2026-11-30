@@ -75,7 +75,7 @@ static char *round_trip(const char *service, const char *const *data_pairs, cons
     g_array_set_clear_func(warnings, clear_warning);
     text = pnv_export(service, data, with_secrets ? secrets : NULL, lists, warnings);
     g_assert_nonnull(text);
-    back = pnv_import(text, lists, &p);
+    back = pnv_import(text, NULL, lists, &p);
     if (!back)
         g_error("re-import of %s failed: %s (%s)", text, pnv_code_name(p.code), p.key ? p.key : "");
     g_assert_cmpstr(back->service, ==, service);

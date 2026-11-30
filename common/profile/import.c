@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 /* Import (design.md, "plasma-nm user interface"): hysteria2:// and hy2:// per the official URI scheme, vless:// per
  * the XTLS standard (Xray-core #716), tuic:// as the common clients write it (no spec), anytls:// per anytls-go's
- * docs/uri_scheme.md (8.17), AmneziaWG .conf in the awg-quick format. The text is untrusted: every value
+ * docs/uri_scheme.md (8.17), AmneziaWG .conf in the awg-quick format, AmneziaVPN's vpn:// (vpnlink.c, 8.18). The
+ * text is untrusted: every value
  * ends up checked by pnv_profile_parse(), and problems carry keys and positions, never values. */
 #include <arpa/inet.h>
 #include <string.h>
 
-#include "pnv-profile.h"
+#include "private.h"
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 position, gint64 max)
 {
@@ -78,6 +79,8 @@ const char *pnv_import_service(const char *text)
         return PNV_SERVICE_TUIC;
     if (has_prefix_ci(text, "anytls://"))
         return PNV_SERVICE_ANYTLS;
+    if (has_prefix_ci(text, PNV_IMPORT_AMNEZIA) || (*text == '{' && strstr(text, "\"containers\"")))
+        return PNV_IMPORT_AMNEZIA;
     for (const char *line = text; line; line = strchr(line, '\n')) {
         line = skip_space(line);
         if (has_prefix_ci(line, "[interface]"))
@@ -614,7 +617,7 @@ static char *awg_key(const PnvList *lists, const char *name)
     return NULL;
 }
 
-static PnvImport *import_amneziawg(const char *text, const PnvList *lists, PnvProblem *p)
+PnvImport *pnv_import_conf(const char *text, const PnvList *lists, PnvProblem *p)
 {
     static const char *const wg_quick[] = {"PreUp", "PostUp", "PreDown", "PostDown", "SaveConfig", "Table"};
     g_autoptr(PnvImport) import = import_new(PNV_SERVICE_AMNEZIAWG);
@@ -716,7 +719,7 @@ static PnvImport *import_amneziawg(const char *text, const PnvList *lists, PnvPr
     return g_steal_pointer(&import);
 }
 
-PnvImport *pnv_import(const char *text, const PnvList *lists, PnvProblem *p)
+PnvImport *pnv_import(const char *text, const char *prefer, const PnvList *lists, PnvProblem *p)
 {
     const char *service;
     g_autoptr(PnvImport) import = NULL;
@@ -740,14 +743,17 @@ PnvImport *pnv_import(const char *text, const PnvList *lists, PnvProblem *p)
         import = import_tuic(link, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_ANYTLS))
         import = import_anytls(link, lists, p);
+    else if (g_str_equal(service, PNV_IMPORT_AMNEZIA))
+        import = pnv_import_amnezia(link, prefer, lists, p);
     else
-        import = import_amneziawg(text, lists, p);
+        import = pnv_import_conf(text, lists, p);
     if (!import)
         return NULL;
     /* Everything through the same validators as the editors and the daemon; the secrets may be missing (an export
      * without them). */
     secrets = g_hash_table_ref(import->secrets);
     /* Checked against the schema the editor will save it with: IPv6 entries need schema 2. */
+    service = import->service;
     if (pnv_profile_schema_needed(service, import->data) > 1) {
         g_autofree char *schema = g_strdup_printf("%u", pnv_profile_schema_needed(service, import->data));
         put(import->data, "schema", schema);

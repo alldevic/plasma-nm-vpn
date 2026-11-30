@@ -52,7 +52,7 @@ constexpr Message messages[] = {
     {PNV_E_BAD_ENCRYPTION, kli18nc("@info", "%1: must be none or a VLESS Encryption key"), "k"},
     {PNV_E_BAD_CHAIN, kli18nc("@info", "%1: a tag chain cannot hold the characters # = [ ] or control characters"), "k"},
     // The import parsers (6.6).
-    {PNV_E_IMPORT_FORMAT, kli18nc("@info", "This is not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor an AmneziaWG configuration"), ""},
+    {PNV_E_IMPORT_FORMAT, kli18nc("@info", "This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG configuration"), ""},
     {PNV_E_IMPORT_TOO_LARGE, kli18nc("@info", "The text to import is larger than %1 bytes"), "x"},
     {PNV_E_IMPORT_UNSUPPORTED, kli18nc("@info", "%1 is not supported in this version"), "d"},
     {PNV_E_IMPORT_BAD_LINK, kli18nc("@info the part of a link: host, port, path…", "The link has a malformed %1"), "d"},
@@ -70,6 +70,11 @@ constexpr Message messages[] = {
     {PNV_W_EXPORT_LOST, kli18nc("@info", "%1 is not carried by this format and is left out"), "k"},
     {PNV_W_EXPORT_NO_SECRET, kli18nc("@info", "%1 is asked for every time, so it is not in the export"), "k"},
     {PNV_E_DNS_NO_IP4, kli18nc("@info", "%1: add at least one IPv4 server, the connection check needs one"), "k"},
+    // AmneziaVPN's vpn:// (8.18).
+    {PNV_E_IMPORT_FORMAT_VERSION, kli18nc("@info", "The AmneziaVPN configuration is from a newer version of AmneziaVPN (format %1 is the newest known)"), "x"},
+    {PNV_E_IMPORT_NO_CONTAINER, kli18nc("@info %1: AmneziaVPN container names", "The link has no protocol this version supports (it has: %1)"), "d"},
+    {PNV_E_IMPORT_OTHER_SERVICE, kli18nc("@info", "The link is for another VPN type (%1)"), "d"},
+    {PNV_W_CONTAINER_SKIPPED, kli18nc("@info %1: an AmneziaVPN container name", "The link's %1 was not imported"), "d"},
 };
 
 const Message *find(PnvCode code)

@@ -136,6 +136,8 @@ def schema_needed(data, service=SERVICE):
     if service in SCHEMA2_SERVICES or "ipv6" in data or any(":" in data.get(k, "") for k in ("dns", "address",
                                                                                              "allowed-ips")):
         return 2
+    if "-" in data.get("keepalive", ""):
+        return 2
     return 1
 
 

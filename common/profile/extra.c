@@ -3,7 +3,7 @@
  * core version; detour and file paths are refused even if a list names them. */
 #include <string.h>
 
-#include "pnv-profile.h"
+#include "private.h"
 
 #define EXTRA_MAX_SIZE 8192
 #define EXTRA_MAX_DEPTH 8
@@ -98,8 +98,7 @@ static gboolean check_node(const Check *c, JsonNode *node, const char *path, Pnv
     return extra_fail(p, PNV_E_EXTRA_BAD_VALUE, key, path, 0);
 }
 
-/* The deepest nesting of objects and arrays, counted on the text: json-glib recurses while parsing. */
-static gint nesting(const char *text)
+gint pnv_json_nesting(const char *text)
 {
     gint depth = 0, max = 0;
     gboolean in_string = FALSE;
@@ -131,7 +130,7 @@ gboolean pnv_parse_extra(const char *key, const char *value, const PnvList *allo
 
     if (!pnv_check_string(key, value, EXTRA_MAX_SIZE, p))
         return FALSE;
-    if (nesting(value) > EXTRA_MAX_DEPTH)
+    if (pnv_json_nesting(value) > EXTRA_MAX_DEPTH)
         return extra_fail(p, PNV_E_JSON_TOO_DEEP, key, NULL, EXTRA_MAX_DEPTH);
     parser = json_parser_new();
     if (!json_parser_load_from_data(parser, value, -1, NULL))

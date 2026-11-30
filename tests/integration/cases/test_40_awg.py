@@ -71,6 +71,15 @@ def test_first_handshake_without_keepalive_is_nudged(names):
     assert wait_for(lambda: "first handshake after" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=15)
 
 
+def test_keepalive_range(names):
+    """AmneziaVPN's AWG 3.1 servers give a keepalive range (8.18): amneziawg-go gets it as it is."""
+    names.append("pnv-a-range")
+    uuid = awg("pnv-a-range", keepalive="25-35")
+    assert connect("pnv-a-range").returncode == 0
+    assert wait_for(lambda: handshake(uuid) > 0, timeout=20)
+    assert sh(f"{AWG} show {tun(uuid)} persistent-keepalive").split()[-1] == "25-35"
+
+
 def test_wrong_peer_key_logs_no_handshake(names):
     names.append("pnv-a-wrong")
     since = cursor()

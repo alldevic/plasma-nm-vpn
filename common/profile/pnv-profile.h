@@ -58,7 +58,7 @@ typedef enum {
     PNV_E_BAD_ENCRYPTION,     /* key: neither none nor a VLESS Encryption key (6.4) */
     PNV_E_BAD_CHAIN,          /* key: a character an AmneziaWG tag chain cannot hold (6.4) */
     /* The import parsers (6.6): errors, then warnings. */
-    PNV_E_IMPORT_FORMAT,      /* not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor an AmneziaWG .conf */
+    PNV_E_IMPORT_FORMAT,      /* not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG .conf */
     PNV_E_IMPORT_TOO_LARGE,   /* max: the limit in bytes */
     PNV_E_IMPORT_UNSUPPORTED, /* detail: the feature (gecko, ech, hysteria2+realm, pinSHA256) */
     PNV_E_IMPORT_BAD_LINK,    /* detail: the part of the link (scheme, host, port, path, query, encoding) */
@@ -78,6 +78,11 @@ typedef enum {
     PNV_W_EXPORT_NO_SECRET,   /* key: a secret asked every time, so not in the profile to export */
     /* The validators, added in 0.2.0. */
     PNV_E_DNS_NO_IP4,         /* key: a proxy profile's DNS servers include no IPv4 one, which the liveness check needs */
+    /* The import parsers, added in 0.2.0: AmneziaVPN's vpn:// (8.18). */
+    PNV_E_IMPORT_FORMAT_VERSION, /* max: the newest format_version known */
+    PNV_E_IMPORT_NO_CONTAINER,   /* detail: the link's containers, none of them supported, comma-separated */
+    PNV_E_IMPORT_OTHER_SERVICE,  /* detail: the service type of the link's only usable container */
+    PNV_W_CONTAINER_SKIPPED,     /* detail: a container of the link that was not imported */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -90,7 +95,9 @@ typedef enum {
 #define PNV_CODES_EXPORT_LAST PNV_W_EXPORT_NO_SECRET
 #define PNV_CODES_VALIDATOR2_FIRST PNV_E_DNS_NO_IP4
 #define PNV_CODES_VALIDATOR2_LAST PNV_E_DNS_NO_IP4
-#define PNV_CODES_LAST PNV_CODES_VALIDATOR2_LAST
+#define PNV_CODES_PARSER2_FIRST PNV_E_IMPORT_FORMAT_VERSION
+#define PNV_CODES_PARSER2_LAST PNV_W_CONTAINER_SKIPPED
+#define PNV_CODES_LAST PNV_CODES_PARSER2_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
 typedef struct {
@@ -167,7 +174,7 @@ typedef struct {
     char *peer_public_key;
     GArray *allowed_ips;  /* PnvCidr4, normalized; empty when there are only IPv6 entries */
     GArray *allowed_ips6; /* PnvCidr6, normalized (schema 2); NULL: none */
-    guint keepalive;     /* 0: off */
+    char *keepalive;     /* seconds or a range "N-M" (schema 2); NULL: off */
     GPtrArray *params;   /* PnvAwgParam, in key order */
     char *private_key;
     char *preshared_key;
@@ -303,11 +310,13 @@ gboolean pnv_parse_alpn(const char *key, const char *value, GPtrArray **out, Pnv
 gboolean pnv_parse_extra(const char *key, const char *value, const PnvList *allowed, const char *prefix, JsonObject **out,
                          PnvProblem *problem);
 
-/* Import (6.6, 8.17): a hysteria2://, hy2://, vless://, tuic:// or anytls:// link or an AmneziaWG .conf → the
- * profile's fields. The
- * result passes the validators above; what does not fit is dropped with a warning, never silently. The link's
- * #fragment is ignored: plasma-nm names the connection from its own field. */
+/* Import (6.6, 8.17, 8.18): a hysteria2://, hy2://, vless://, tuic:// or anytls:// link, an AmneziaWG .conf or
+ * AmneziaVPN's vpn:// (or its JSON pasted as is) → the profile's fields. The result passes the validators above;
+ * what does not fit is dropped with a warning, never silently. The link's #fragment is ignored: plasma-nm names the
+ * connection from its own field. */
 #define PNV_IMPORT_MAX_SIZE (64 * 1024)
+/* pnv_import_service() for vpn://: the service comes from the container pnv_import() picks. */
+#define PNV_IMPORT_AMNEZIA "vpn://"
 
 typedef struct {
     const char *service; /* PNV_SERVICE_* */
@@ -316,10 +325,12 @@ typedef struct {
     GArray *warnings;    /* PnvProblem, in input order */
 } PnvImport;
 
-/* The service a text imports as, by its form alone; NULL if it is none of the formats. */
+/* The service a text imports as, by its form alone, or PNV_IMPORT_AMNEZIA; NULL if it is none of the formats. */
 const char *pnv_import_service(const char *text);
-/* lists: the target service's lists merged under their prefixes, as its daemon loads them. */
-PnvImport *pnv_import(const char *text, const PnvList *lists, PnvProblem *problem);
+/* prefer: the open editor's service, or NULL. A vpn:// container of that service is taken first; a link whose
+ * only usable container is of another service fails with PNV_E_IMPORT_OTHER_SERVICE. lists: the target service's
+ * lists merged under their prefixes, as its daemon loads them. */
+PnvImport *pnv_import(const char *text, const char *prefer, const PnvList *lists, PnvProblem *problem);
 void pnv_import_free(PnvImport *import);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvImport, pnv_import_free)
 

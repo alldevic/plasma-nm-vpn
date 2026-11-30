@@ -10,6 +10,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <cstring>
+
 #include "messages.h"
 
 PnvImportWidget::PnvImportWidget(const QString &service, const QList<ListFile> &lists, Apply apply, QWidget *parent)
@@ -120,13 +122,16 @@ bool PnvImportWidget::import(const QByteArray &text, bool fromPasteField)
         show(KMessageWidget::Error, pnvProblemMessage(problem));
         return false;
     }
-    const char *service = pnv_import_service(text.constData());
-    if (service && m_service != QLatin1String(service)) {
+    const auto otherService = [this](const char *service) {
         show(KMessageWidget::Error,
              i18nc("@info", "This is a %1 connection: add it as “%1” in the list of VPN types.",
                    entryName(QLatin1String(service))));
         return false;
-    }
+    };
+    // vpn:// names its service once a container is picked.
+    const char *service = pnv_import_service(text.constData());
+    if (service && m_service != QLatin1String(service) && strcmp(service, PNV_IMPORT_AMNEZIA) != 0)
+        return otherService(service);
     g_autoptr(PnvList) lists = pnv_list_new();
     for (const ListFile &file : std::as_const(m_lists)) {
         g_auto(PnvProblem) problem = {};
@@ -136,7 +141,9 @@ bool PnvImportWidget::import(const QByteArray &text, bool fromPasteField)
         }
     }
     g_auto(PnvProblem) problem = {};
-    g_autoptr(PnvImport) result = pnv_import(text.constData(), lists, &problem);
+    g_autoptr(PnvImport) result = pnv_import(text.constData(), m_service.toUtf8().constData(), lists, &problem);
+    if (!result && problem.code == PNV_E_IMPORT_OTHER_SERVICE)
+        return otherService(problem.detail);
     if (!result) {
         show(KMessageWidget::Error, i18nc("@info", "Nothing was imported:"), {pnvProblemMessage(problem)});
         return false;

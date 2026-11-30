@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-30 12:55+0000\n"
+"POT-Creation-Date: 2026-11-30 13:19+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -52,8 +52,8 @@ msgstr "0.0.0.0/0, ::/0 для всего трафика или подсети"
 #: backends/awg/editor/awgwidget.cpp:137
 #, kde-format
 msgctxt "@info:placeholder"
-msgid "Seconds; off when empty"
-msgstr "Секунды; пусто — выключено"
+msgid "Seconds or a range such as 25-35; off when empty"
+msgstr "Секунды или диапазон, например 25-35; пусто — выключено"
 
 #: backends/awg/editor/awgwidget.cpp:139
 #: backends/xray/editor/vlesswidget.cpp:103
@@ -528,61 +528,61 @@ msgctxt "@info"
 msgid "Cannot write %1: %2"
 msgstr "Не удалось записать %1: %2"
 
-#: common/widgets/importwidget.cpp:24
+#: common/widgets/importwidget.cpp:26
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Paste a link or a configuration here"
 msgstr "Вставьте сюда ссылку или конфигурацию"
 
-#: common/widgets/importwidget.cpp:27
+#: common/widgets/importwidget.cpp:29
 #, kde-format
 msgctxt "@action:button"
 msgid "Import"
 msgstr "Импортировать"
 
-#: common/widgets/importwidget.cpp:30
+#: common/widgets/importwidget.cpp:32
 #, kde-format
 msgctxt "@action:button"
 msgid "Open File…"
 msgstr "Открыть файл…"
 
-#: common/widgets/importwidget.cpp:51
+#: common/widgets/importwidget.cpp:53
 #, kde-format
 msgctxt "@title:window"
 msgid "Open a Link or Configuration"
 msgstr "Открыть ссылку или конфигурацию"
 
-#: common/widgets/importwidget.cpp:52
+#: common/widgets/importwidget.cpp:54
 #, kde-format
 msgctxt "@item:inlistbox file filter"
 msgid "All files (*)"
 msgstr "Все файлы (*)"
 
-#: common/widgets/importwidget.cpp:109
+#: common/widgets/importwidget.cpp:111
 #, kde-format
 msgctxt "@info"
 msgid "Cannot read %1: %2"
 msgstr "Не удалось прочитать %1: %2"
 
-#: common/widgets/importwidget.cpp:126
+#: common/widgets/importwidget.cpp:127
 #, kde-format
 msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr "Это соединение %1: добавьте его как «%1» в списке типов VPN."
 
-#: common/widgets/importwidget.cpp:141
+#: common/widgets/importwidget.cpp:148
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr "Ничего не импортировано:"
 
-#: common/widgets/importwidget.cpp:161
+#: common/widgets/importwidget.cpp:168
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr "Импортировано. Проверьте поля перед сохранением."
 
-#: common/widgets/importwidget.cpp:163
+#: common/widgets/importwidget.cpp:170
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"
@@ -895,11 +895,11 @@ msgstr ""
 #: common/widgets/messages.cpp:55
 msgctxt "@info"
 msgid ""
-"This is not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor "
-"an AmneziaWG configuration"
+"This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// "
+"link nor an AmneziaWG configuration"
 msgstr ""
-"Это не ссылка hysteria2://, hy2://, vless://, tuic:// или anytls:// и не "
-"конфигурация AmneziaWG"
+"Это не ссылка hysteria2://, hy2://, vless://, tuic://, anytls:// или vpn:// и "
+"не конфигурация AmneziaWG"
 
 #: common/widgets/messages.cpp:56
 #, kde-format
@@ -999,6 +999,34 @@ msgctxt "@info"
 msgid "%1: add at least one IPv4 server, the connection check needs one"
 msgstr ""
 "%1: добавьте хотя бы один IPv4-сервер, он нужен для проверки соединения"
+
+#: common/widgets/messages.cpp:74
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The AmneziaVPN configuration is from a newer version of AmneziaVPN (format "
+"%1 is the newest known)"
+msgstr ""
+"Конфигурация AmneziaVPN из более новой версии AmneziaVPN (известен формат не "
+"новее %1)"
+
+#: common/widgets/messages.cpp:75
+#, kde-format
+msgctxt "@info %1: AmneziaVPN container names"
+msgid "The link has no protocol this version supports (it has: %1)"
+msgstr "В ссылке нет протокола, который поддерживает эта версия (в ней: %1)"
+
+#: common/widgets/messages.cpp:76
+#, kde-format
+msgctxt "@info"
+msgid "The link is for another VPN type (%1)"
+msgstr "Ссылка для другого типа VPN (%1)"
+
+#: common/widgets/messages.cpp:77
+#, kde-format
+msgctxt "@info %1: an AmneziaVPN container name"
+msgid "The link's %1 was not imported"
+msgstr "%1 из ссылки не импортирован"
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format

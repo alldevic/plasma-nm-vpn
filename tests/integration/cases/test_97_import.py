@@ -3,6 +3,7 @@
 # refused. The confirmation before replacing a filled-in form is a unit test (it is a dialog).
 import os
 import re
+import sys
 
 import pytest
 
@@ -12,6 +13,9 @@ from helpers import wait_for
 from test_32_network import bench_secrets
 from test_40_awg import CLIENT, handshake
 from test_60_killswitch import names  # noqa: F401
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
+import amnezia_link  # noqa: E402
 
 pytestmark = [pytest.mark.test_build, pytest.mark.usefixtures("form_available")]
 
@@ -99,6 +103,38 @@ def test_conf_warnings_are_listed(names, conf):
         assert dropped in message, message
     # The IPv6 address is kept since 0.2.0 (8.8).
     assert "IPv6" not in message, message
+
+
+def bench_vpn_link():
+    """The bench's AmneziaWG client as AmneziaVPN would export it (8.18): the fields in last_config, DNS in dns1."""
+    kv = dict(re.findall(r"^(\w+)\s*=\s*(.+?)\s*$", open(CLIENT).read(), re.M))
+    host, port = kv["Endpoint"].rsplit(":", 1)
+    params = {k: v for k, v in kv.items() if k in amnezia_link.ORDER}
+    container = amnezia_link.awg_container("3.1", host=host, port=int(port), client_ip="100.64.0.2",
+                                           private=kv["PrivateKey"], server=kv["PublicKey"],
+                                           psk=kv.get("PresharedKey", ""), params=params,
+                                           keepalive=kv["PersistentKeepalive"])
+    return amnezia_link.vpn_link(amnezia_link.server(container, host=host, dns=("203.0.113.1", None)))
+
+
+def test_vpn_link_connects(names):
+    names.append("pnv-i-vpn")
+    out = imported(AWG, "pnv-i-vpn", [f"importText={bench_vpn_link()}", "click=importButton"],
+                   "private-key:option=all", "awg-headerprotectionkey:option=all")
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-i-vpn", "vpn.data")
+    assert data["address"] == "100.64.0.2/32" and data["dns"] == "203.0.113.1", data
+    assert data["allowed-ips"] == "0.0.0.0/0, ::/0" and data["schema"] == "2", data
+    assert up("pnv-i-vpn").returncode == 0
+    assert wait_for(lambda: handshake(out["uuid"]) > 0, timeout=20)
+    works("pnv-i-vpn")
+
+
+def test_vpn_link_in_another_editor_names_the_type(names):
+    names.append("pnv-i-vpn2")
+    out = imported(HY2, "pnv-i-vpn2", [f"importText={bench_vpn_link()}", "click=importButton"])
+    assert "add it as “AmneziaWG”" in out.get("import", ""), out
+    assert not out["valid"]
 
 
 @pytest.mark.parametrize("case", ["peers", "gecko", "other-protocol"])

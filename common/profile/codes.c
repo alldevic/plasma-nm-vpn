@@ -42,7 +42,7 @@ static const struct {
     [PNV_E_BAD_PATH] = {"bad-path", "%K is not a path that starts with / and has no spaces"},
     [PNV_E_BAD_ENCRYPTION] = {"bad-encryption", "%K is neither none nor a VLESS Encryption key"},
     [PNV_E_BAD_CHAIN] = {"bad-chain", "%K has a character a tag chain cannot hold"},
-    [PNV_E_IMPORT_FORMAT] = {"import-format", "not a hysteria2://, hy2://, vless://, tuic:// or anytls:// link nor an AmneziaWG .conf"},
+    [PNV_E_IMPORT_FORMAT] = {"import-format", "not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG .conf"},
     [PNV_E_IMPORT_TOO_LARGE] = {"import-too-large", "the text to import is larger than %X bytes"},
     [PNV_E_IMPORT_UNSUPPORTED] = {"import-unsupported", "%D is not supported in this version"},
     [PNV_E_IMPORT_BAD_LINK] = {"import-bad-link", "the link has a malformed %D"},
@@ -59,6 +59,10 @@ static const struct {
     [PNV_W_EXPORT_LOST] = {"export-lost", "%K is not carried by the format and was left out"},
     [PNV_W_EXPORT_NO_SECRET] = {"export-no-secret", "%K is asked every time, so it is not in the export"},
     [PNV_E_DNS_NO_IP4] = {"dns-no-ip4", "%K has no IPv4 server, which the connection check needs"},
+    [PNV_E_IMPORT_FORMAT_VERSION] = {"import-format-version", "the AmneziaVPN configuration is of a newer format than %X"},
+    [PNV_E_IMPORT_NO_CONTAINER] = {"import-no-container", "the link has no supported container (it has: %D)"},
+    [PNV_E_IMPORT_OTHER_SERVICE] = {"import-other-service", "the link is for service type %D"},
+    [PNV_W_CONTAINER_SKIPPED] = {"container-skipped", "container %D of the link was not imported"},
 };
 
 const char *pnv_code_name(PnvCode code)

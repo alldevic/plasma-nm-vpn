@@ -28,6 +28,7 @@ typedef enum {
     T_URL_PATH,
     T_VLESS_ENCRYPTION,
     T_UUID,
+    T_KEEPALIVE,
 } FieldType;
 
 typedef struct {
@@ -85,7 +86,7 @@ static const Field amneziawg_fields[] = {
     {"address", T_CIDR_LIST, AT(amneziawg.address), TRUE, 1, 8, .offset6 = AT(amneziawg.address6)},
     {"peer-public-key", T_KEY32, AT(amneziawg.peer_public_key), TRUE},
     {"allowed-ips", T_CIDR_LIST, AT(amneziawg.allowed_ips), TRUE, 0, 64, .offset6 = AT(amneziawg.allowed_ips6)},
-    {"keepalive", T_UINT, AT(amneziawg.keepalive), FALSE, 0, 65535},
+    {"keepalive", T_KEEPALIVE, AT(amneziawg.keepalive)},
     {NULL},
 };
 
@@ -390,6 +391,15 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
     switch (f->type) {
     case T_UINT:
         return pnv_parse_uint(key, value, f->min, f->max, at, p);
+    case T_KEEPALIVE: {
+        /* Seconds, 0 for off; a range (AmneziaWG 3.1, picked anew by amneziawg-go) needs schema 2 (8.18). */
+        guint n;
+        if (profile->schema < 2 ? !pnv_parse_uint(key, value, 0, 65535, &n, p) : !parse_range(key, value, 65535, p))
+            return FALSE;
+        g_free(*(char **)at);
+        *(char **)at = g_str_equal(value, "0") ? NULL : g_strdup(value);
+        return TRUE;
+    }
     case T_BOOL:
         return pnv_parse_bool(key, value, at, p);
     case T_HOST:
@@ -573,6 +583,7 @@ void pnv_profile_free(PnvProfile *profile)
     g_clear_pointer(&profile->amneziawg.allowed_ips, g_array_unref);
     g_clear_pointer(&profile->amneziawg.allowed_ips6, g_array_unref);
     g_clear_pointer(&profile->amneziawg.params, g_ptr_array_unref);
+    g_free(profile->amneziawg.keepalive);
     wipe(profile->amneziawg.private_key);
     wipe(profile->amneziawg.preshared_key);
     wipe(profile->amneziawg.header_protection_key);
@@ -786,6 +797,8 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
             continue;
         needed = MAX(needed, f->since);
         if ((f->type == T_IP_LIST || f->type == T_CIDR_LIST) && strchr(value, ':'))
+            needed = MAX(needed, 2);
+        if (f->type == T_KEEPALIVE && strchr(value, '-'))
             needed = MAX(needed, 2);
     }
     return needed;

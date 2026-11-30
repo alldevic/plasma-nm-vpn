@@ -166,6 +166,42 @@ static void test_ipv6_rules(void)
     }
 }
 
+/* A keepalive range, as AmneziaVPN's AWG 3.1 servers write it, needs schema 2 (8.18); 0 is off. */
+static void test_keepalive(void)
+{
+    static const struct {
+        const char *schema, *value, *kept;
+        PnvCode code;
+    } cases[] = {
+        {"1", "25", "25", PNV_OK},       {"1", "0", NULL, PNV_OK},          {"1", "25-35", NULL, PNV_E_BAD_NUMBER},
+        {"2", "25-35", "25-35", PNV_OK}, {"2", "25", "25", PNV_OK},         {"2", "35-25", NULL, PNV_E_BAD_PORT_RANGE},
+        {"2", "1-2-3", NULL, PNV_E_BAD_NUMBER}, {"2", "65536", NULL, PNV_E_OUT_OF_RANGE},
+    };
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+        g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+
+        g_hash_table_insert(data, "schema", (gpointer)cases[i].schema);
+        g_hash_table_insert(data, "server", "198.51.100.1");
+        g_hash_table_insert(data, "port", "51820");
+        g_hash_table_insert(data, "address", "100.64.0.2/24");
+        g_hash_table_insert(data, "peer-public-key", KEY_A);
+        g_hash_table_insert(data, "allowed-ips", "0.0.0.0/0");
+        g_hash_table_insert(data, "keepalive", (gpointer)cases[i].value);
+        g_hash_table_insert(secrets, "private-key", KEY_B);
+        profile = pnv_profile_parse(PNV_SERVICE_AMNEZIAWG, data, secrets, NULL, &p);
+        if (cases[i].code == PNV_OK ? !profile : profile || p.code != cases[i].code)
+            g_error("keepalive case %zu: got %s", i, profile ? "ok" : pnv_code_name(p.code));
+        if (profile)
+            g_assert_cmpstr(profile->amneziawg.keepalive, ==, cases[i].kept);
+        if (cases[i].code == PNV_OK)
+            g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, data), ==,
+                             strchr(cases[i].value, '-') ? 2 : 1);
+    }
+}
+
 static void test_without_allowlist(void)
 {
     g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
@@ -195,6 +231,7 @@ int main(int argc, char **argv)
     g_test_add_func("/awg/ipv6-skipped", test_ipv6_skipped);
     g_test_add_func("/awg/ipv6-kept", test_ipv6_kept);
     g_test_add_func("/awg/ipv6-rules", test_ipv6_rules);
+    g_test_add_func("/awg/keepalive", test_keepalive);
     g_test_add_func("/awg/without-allowlist", test_without_allowlist);
     g_test_add_func("/awg/secrets", test_secrets);
     return g_test_run();
