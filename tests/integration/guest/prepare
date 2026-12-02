@@ -7,6 +7,9 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 cores=$(readlink -f "$1")
 
+# apt's daily jobs take the dpkg lock in the middle of the package cases (seen once in CI, 8.20).
+systemctl stop apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service 2>/dev/null || true
+
 getent passwd plasma-nm-vpn >/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin plasma-nm-vpn
 install -d -o root -g plasma-nm-vpn -m 1770 /run/amneziawg
 install -D -m 0755 -t /opt/pnv-proto/bin "$cores"/bin/*
