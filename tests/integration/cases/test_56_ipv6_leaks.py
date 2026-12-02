@@ -45,7 +45,7 @@ def tries():
                    capture_output=True)
 
 
-@pytest.mark.parametrize("protocol", PROTOCOLS)
+@pytest.mark.parametrize("protocol", PROTOCOLS + ["tuic", "anytls", "shadowtls"])
 def test_nothing_leaks_with_ipv6(names, protocol):
     names.append("pnv-l6-leak")
     up(protocol, "pnv-l6-leak", kill_switch="no")

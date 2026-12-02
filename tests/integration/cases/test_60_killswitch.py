@@ -15,6 +15,9 @@ from test_50_xray import vless
 pytestmark = pytest.mark.test_build
 
 PROTOCOLS = ["hysteria2", "amneziawg", "vless"]
+# The other sing-box protocols get the block itself too (0.2.0 acceptance, 8.22); the rest of the suite stays once
+# per core (design.md, "Testing").
+SB_MORE = ["tuic", "anytls", "shadowtls"]
 SERVERS = ("198.51.100.1", "2001:db8:100::1")
 # Direct traffic that a block allows: DHCP, DHCPv6, ND, MLD and local networks (unique local ones too, 8.7); and
 # the core's own to the server.
@@ -118,8 +121,8 @@ def test_core_crash_after_success_recovers(names, protocol):
     assert kill_switch(uuid) and not entry(uuid)
 
 
-@pytest.mark.parametrize("protocol", PROTOCOLS)
-@pytest.mark.parametrize("allow_lan", ["yes", "no"])
+@pytest.mark.parametrize("protocol,allow_lan", [(p, a) for p in PROTOCOLS for a in ("yes", "no")] +
+                         [(p, "yes") for p in SB_MORE])
 def test_daemon_crash_after_success_blocks(names, protocol, allow_lan):
     names.append("pnv-k-crash")
     uuid = make(protocol, "pnv-k-crash", allow_lan=allow_lan)
