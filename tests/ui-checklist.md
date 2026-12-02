@@ -32,25 +32,27 @@ Passed on 2026-11-28 with the build at commit `a8786d6` (6.8) in the local VM (D
 
 ## IPv6 (0.2.0)
 
-- [ ] Hysteria2 and VLESS: “Send IPv6 through the VPN” under “Protection”, off for a new profile and for a profile of 0.1.0, with the hint about servers without IPv6 egress below it. AmneziaWG has no such checkbox. Automated: `test-hysteria2-editor`, `test-awg-editor`.
-- [ ] Checked and saved, the profile connects from the applet and an IPv6-only site loads through the tunnel; unchecked, the profile is saved without `ipv6` (schema 1) and behaves as in 0.1.0. Automated: `test_94_hysteria2_editor.py`, `test_55_ipv6.py`.
-- [ ] DNS servers of both families are accepted; IPv6 servers alone are refused with “add at least one IPv4 server” for Hysteria2 and VLESS, accepted for AmneziaWG. Automated: `test-hysteria2-editor`, `test-profile`.
-- [ ] AmneziaWG: Address takes one IPv4 address and at most one IPv6 one; Allowed IPs takes both families, `::/1, 8000::/1` saved as `::/0`. With `::/0` but not `0.0.0.0/0` the kill switch checkbox is disabled with the reason naming `::/0`. Automated: `test-awg-editor`, `test_96_awg_editor.py`.
-- [ ] An AmneziaWG `.conf` with IPv6 entries is imported without warnings about them and connects with IPv6 through the tunnel; “Export…” writes them back. Automated: `test_97_import.py`, `test-export`.
-- [ ] The strings are translated (Russian).
+The 0.2.0 items are met by the automated tests each names (decided 2026-12-02, 8.21): nobody went through them on a desktop. What only a Plasma session shows, kded6's prompt and the keychain, stays open below; the shared code behind it is unchanged since it was checked by hand in 0.1.0.
+
+- [x] Hysteria2 and VLESS: “Send IPv6 through the VPN” under “Protection”, off for a new profile and for a profile of 0.1.0, with the hint about servers without IPv6 egress below it. AmneziaWG has no such checkbox. Automated: `test-hysteria2-editor`, `test-awg-editor`.
+- [x] Checked and saved, the profile connects from the applet and an IPv6-only site loads through the tunnel; unchecked, the profile is saved without `ipv6` (schema 1) and behaves as in 0.1.0. Automated: `test_94_hysteria2_editor.py`, `test_55_ipv6.py`.
+- [x] DNS servers of both families are accepted; IPv6 servers alone are refused with “add at least one IPv4 server” for Hysteria2 and VLESS, accepted for AmneziaWG. Automated: `test-hysteria2-editor`, `test-profile`.
+- [x] AmneziaWG: Address takes one IPv4 address and at most one IPv6 one; Allowed IPs takes both families, `::/1, 8000::/1` saved as `::/0`. With `::/0` but not `0.0.0.0/0` the kill switch checkbox is disabled with the reason naming `::/0`. Automated: `test-awg-editor`, `test_96_awg_editor.py`.
+- [x] An AmneziaWG `.conf` with IPv6 entries is imported without warnings about them and connects with IPv6 through the tunnel; “Export…” writes them back. Automated: `test_97_import.py`, `test-export`.
+- [x] The strings are translated (Russian). Automated: `test-editor-plugins` (every text of the six forms and prompts, and every problem message, under `ru_RU.UTF-8`).
 
 ## New protocols (0.2.0)
 
-- [ ] “+” lists “TUIC”, “AnyTLS” and “ShadowTLS”, each with “(plasma-nm-vpn)” as its description (Russian: “VPN-соединение … (plasma-nm-vpn)”); each opens its form.
-- [ ] TUIC: Server, Authentication (UUID, password), TLS with `h3` as the ALPN placeholder, “TUIC” (congestion control, UDP relay mode, heartbeat, 0-RTT with its warning shown only when checked), Protection with IPv6, Advanced. Automated: `test-sb-editors`, `test_98_sb_editors.py`.
-- [ ] AnyTLS: Server with 443 as the port placeholder, Authentication, TLS with the sing-box fingerprints (“Default” first), Protection with IPv6, Advanced. Automated: `test-sb-editors`.
-- [ ] ShadowTLS: Server, “ShadowTLS” (version, password, TLS with the cover site as the SNI placeholder and the fingerprints), “Shadowsocks” (method, password, the note that the server must be sing-box); a 32-byte key with a 16-byte method is refused in the form. No “Export…”. Automated: `test-sb-editors`.
-- [ ] A `vpn://` link from AmneziaVPN with an AmneziaWG container (8.18) pasted into the AmneziaWG form fills it, DNS included; in another form it names “AmneziaWG”. A link with several containers lists the ones not imported. Automated: `test-import`, `test-awg-editor`, `test_97_import.py`.
-- [ ] A `vpn://` link with an Xray XHTTP Reality container (8.19) fills the VLESS form, and the extra XHTTP settings show in “Additional XHTTP parameters”. A full-access link, a subscription key and a backup are refused with their own messages. Automated: `test-import`, `test_97_import.py`.
-- [ ] An xray or sing-box client config pasted into “Paste a link or a configuration here” (8.20) fills the editor of its default outbound: VLESS, Hysteria2, TUIC, AnyTLS, and ShadowTLS, whose group is “Import” with no “Export…”. The other servers are listed as not imported; a chain, a `urltest` and sing-box VLESS are refused with their messages. Automated: `test-import`, `test-sb-editors`, `test_97_import.py`.
-- [ ] TUIC and AnyTLS have “Import and Export” (8.17): a `tuic://` link from v2rayN or Throne and an `anytls://` link fill their forms, and “Export…” lists the kill switch, IPv6 and `extra` as not carried. A `tuic://` link pasted into the AnyTLS form names “TUIC”. Automated: `test-sb-editors`, `test-import-widget`, `test-import`, `test-export`.
-- [ ] A profile of each type filled in by hand connects to the bench from the applet; with “Ask for this password every time”, kded6's prompt asks for that type's secrets.
-- [ ] The strings are translated (Russian).
+- [x] “+” lists “TUIC”, “AnyTLS” and “ShadowTLS”, each with “(plasma-nm-vpn)” as its description (Russian: “VPN-соединение … (plasma-nm-vpn)”); each opens its form. Automated: `test-editor-plugins` (the six modules loaded as plasma-nm loads them, their Russian descriptions, each form and prompt created).
+- [x] TUIC: Server, Authentication (UUID, password), TLS with `h3` as the ALPN placeholder, “TUIC” (congestion control, UDP relay mode, heartbeat, 0-RTT with its warning shown only when checked), Protection with IPv6, Advanced. Automated: `test-sb-editors`, `test_98_sb_editors.py`.
+- [x] AnyTLS: Server with 443 as the port placeholder, Authentication, TLS with the sing-box fingerprints (“Default” first), Protection with IPv6, Advanced. Automated: `test-sb-editors`.
+- [x] ShadowTLS: Server, “ShadowTLS” (version, password, TLS with the cover site as the SNI placeholder and the fingerprints), “Shadowsocks” (method, password, the note that the server must be sing-box); a 32-byte key with a 16-byte method is refused in the form. No “Export…”. Automated: `test-sb-editors`.
+- [x] A `vpn://` link from AmneziaVPN with an AmneziaWG container (8.18) pasted into the AmneziaWG form fills it, DNS included; in another form it names “AmneziaWG”. A link with several containers lists the ones not imported. Automated: `test-import`, `test-awg-editor`, `test_97_import.py`.
+- [x] A `vpn://` link with an Xray XHTTP Reality container (8.19) fills the VLESS form, and the extra XHTTP settings show in “Additional XHTTP parameters”. A full-access link, a subscription key and a backup are refused with their own messages. Automated: `test-import`, `test_97_import.py`.
+- [x] An xray or sing-box client config pasted into “Paste a link or a configuration here” (8.20) fills the editor of its default outbound: VLESS, Hysteria2, TUIC, AnyTLS, and ShadowTLS, whose group is “Import” with no “Export…”. The other servers are listed as not imported; a chain, a `urltest` and sing-box VLESS are refused with their messages. Automated: `test-import`, `test-sb-editors`, `test_97_import.py`.
+- [x] TUIC and AnyTLS have “Import and Export” (8.17): a `tuic://` link from v2rayN or Throne and an `anytls://` link fill their forms, and “Export…” lists the kill switch, IPv6 and `extra` as not carried. A `tuic://` link pasted into the AnyTLS form names “TUIC”. Automated: `test-sb-editors`, `test-import-widget`, `test-import`, `test-export`.
+- [ ] With “Ask for this password every time”, kded6's prompt asks for that type's secrets, and a secret stored “for this user only” goes to the keychain. Not checked in 0.2.0 (desktop only). The prompt's form is (`test-sb-editors`, `test-editor-plugins`), and a profile of each type made in its form connects (`test_98_sb_editors.py`, through NetworkManager as the applet does).
+- [x] The strings are translated (Russian). Automated: `test-editor-plugins` (every text of the six forms and prompts, and every problem message, under `ru_RU.UTF-8`).
 
 ## Import and export
 

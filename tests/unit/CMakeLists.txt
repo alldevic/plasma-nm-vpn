@@ -105,4 +105,34 @@ if(BUILD_EDITORS)
     target_link_libraries(test-awg-editor PRIVATE pnv-awg-editor Qt6::Test)
     add_test(NAME awg-editor COMMAND test-awg-editor)
     set_tests_properties(awg-editor PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
+    # The six plugins as plasma-nm loads them, in Russian (8.21): the catalog compiled here from po/ru, and the
+    # ru_RU.UTF-8 locale built here too (gettext ignores LANGUAGE in the C locale), so no system setup is needed.
+    find_program(PNV_MSGFMT msgfmt REQUIRED)
+    find_program(PNV_LOCALEDEF localedef REQUIRED)
+    find_file(PNV_RU_LOCALE ru_RU PATHS /usr/share/i18n/locales NO_DEFAULT_PATH REQUIRED)
+    set(locale ${CMAKE_CURRENT_BINARY_DIR}/locale)
+    set(locpath ${CMAKE_CURRENT_BINARY_DIR}/locpath)
+    add_custom_command(OUTPUT ${locale}/ru/LC_MESSAGES/plasma-nm-vpn.mo
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${locale}/ru/LC_MESSAGES
+        COMMAND ${PNV_MSGFMT} -o ${locale}/ru/LC_MESSAGES/plasma-nm-vpn.mo ${PROJECT_SOURCE_DIR}/po/ru/plasma-nm-vpn.po
+        DEPENDS ${PROJECT_SOURCE_DIR}/po/ru/plasma-nm-vpn.po)
+    add_custom_command(OUTPUT ${locpath}/ru_RU.UTF-8/LC_MESSAGES/SYS_LC_MESSAGES
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${locpath}
+        COMMAND ${PNV_LOCALEDEF} -i ru_RU -f UTF-8 ${locpath}/ru_RU.UTF-8)
+    add_custom_target(test-catalog-ru DEPENDS ${locale}/ru/LC_MESSAGES/plasma-nm-vpn.mo
+                                              ${locpath}/ru_RU.UTF-8/LC_MESSAGES/SYS_LC_MESSAGES)
+    set(modules plasmanetworkmanagement_pnv_hysteria2ui plasmanetworkmanagement_pnv_tuicui
+        plasmanetworkmanagement_pnv_anytlsui plasmanetworkmanagement_pnv_shadowtlsui plasmanetworkmanagement_pnv_vlessui
+        plasmanetworkmanagement_pnv_amneziawgui)
+    add_executable(test-editor-plugins editors/test_editor_plugins.cpp)
+    add_dependencies(test-editor-plugins test-catalog-ru ${modules})
+    target_compile_definitions(test-editor-plugins PRIVATE PNV_LOCALE_DIR="${locale}" PNV_LOCPATH="${locpath}")
+    target_link_libraries(test-editor-plugins PRIVATE pnv-editor-common Qt6::Test)
+    set(module_files)
+    foreach(m ${modules})
+        list(APPEND module_files $<TARGET_FILE:${m}>)
+    endforeach()
+    add_test(NAME editor-plugins COMMAND test-editor-plugins ${module_files})
+    set_tests_properties(editor-plugins PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endif()
