@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
-project(plasma-nm-vpn VERSION 0.2.0 LANGUAGES C CXX)
-# The full version, as debian/changelog has it (0.2.0~dev, or a CI stamp): logged by the daemons and checked by
+project(plasma-nm-vpn VERSION 0.3.0 LANGUAGES C CXX)
+# The full version, as debian/changelog has it (0.3.0~dev, or a CI stamp): logged by the daemons and checked by
 # them against plasma-nm-vpn-common's (common/daemon/data.c), so the test build must carry the packages' version.
 file(STRINGS debian/changelog pnv_changelog LIMIT_COUNT 1)
 string(REGEX MATCH "\\(([^)]+)\\)" pnv_changelog "${pnv_changelog}")

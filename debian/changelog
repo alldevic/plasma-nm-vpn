@@ -1,3 +1,10 @@
+plasma-nm-vpn (0.3.0~dev) UNRELEASED; urgency=medium
+
+  * Development of 0.3.0.
+  * sing-box 1.14.7.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Wed, 02 Dec 2026 18:00:00 +0000
+
 plasma-nm-vpn (0.2.0) unstable; urgency=medium
 
   * TUIC, AnyTLS and ShadowTLS in plasma-nm-vpn-sb.

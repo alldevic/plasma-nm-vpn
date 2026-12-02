@@ -32,6 +32,12 @@ def version():
     return sh("dpkg-query -W -f='${Version}' plasma-nm-vpn-common")
 
 
+def version_of_old():
+    """The published release's version, from its package file."""
+    deb = glob.glob(f"{OLD_DEBS}/plasma-nm-vpn-common_*.deb")[0]
+    return sh(f"dpkg-deb -f {deb} Version").strip()
+
+
 @pytest.fixture
 def release():
     """The published release installed; returns the upgrade to the build under test."""
@@ -145,6 +151,7 @@ def test_old_and_new_sessions_side_by_side(names, release):
     through, and the old xray starts through the new TUN helper."""
     names += ["pnv-u-old", "pnv-u-new"]
     old, daemon = connected_old("pnv-u-old", server="198.51.100.1")
+    old_version = version()
     release()
     new = make("vless", "pnv-u-new")
     sh("nmcli connection modify pnv-u-new ipv4.never-default yes")
@@ -155,7 +162,11 @@ def test_old_and_new_sessions_side_by_side(names, release):
     assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
     assert daemon_of(old) == daemon and working()
     assert sh("nmcli -g GENERAL.STATE connection show pnv-u-new").strip() == "activated"
-    assert sh(f"stat -c %U /proc/{core_pid(old)}").strip() == "plasma-nm-vpn"
+    # 0.1.0 runs its cores as the shared user plasma-nm-vpn; from 0.2.0 each core has its own (8.10).
+    if old_version == "0.1.0":
+        assert sh(f"stat -c %U /proc/{core_pid(old)}").strip() == "plasma-nm-vpn"
+    else:
+        assert isolated(old, core_pid(old))
     assert isolated(new, core_pid(new))
 
 
@@ -176,6 +187,8 @@ def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
 def test_new_service_type_right_after_the_upgrade(names, release):
     """TUIC (8.13) is a service type the published release lacks: NM picks up its .name as the package installs it,
     and a TUIC profile connects at once, next to a session of the old daemon."""
+    if version_of_old() != "0.1.0":
+        pytest.skip("the build under test adds no service type over this release")
     names += ["pnv-u-old6", "pnv-u-tuic"]
     old, daemon = connected_old("pnv-u-old6", server="198.51.100.1")
     release()

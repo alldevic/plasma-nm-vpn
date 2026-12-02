@@ -67,14 +67,20 @@ jobs:
         with:
           subject-path: out/*.deb
 
-  # The upgrade from the previous release, on exactly these packages; nothing is signed if it fails.
+  # The upgrade from the previous release, and from each older one an upgrade is supported from (9.2), on exactly
+  # these packages; nothing is signed if one fails.
   upgrade:
     needs: build
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['', v0.1.0]
     uses: ./.github/workflows/upgrade.yml
     with:
       debs-artifact: build
+      from: ${{ matrix.from }}
 
   sign:
     needs: [attest, upgrade]
