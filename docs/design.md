@@ -47,7 +47,7 @@ The six protocols come down to three cores, and WireGuard needs no work: it is a
 | 06 | AnyTLS              | sing-box           | 0.2.0  | UDP always as UDP over TCP inside the session                              |
 | 07 | ShadowTLS           | sing-box           | 0.2.0  | v3 over Shadowsocks: a chain of two outbounds; no common link format       |
 
-According to the sing-box changelog (pinned version 1.14.6), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
+According to the sing-box changelog (pinned version 1.14.7), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
 
 Details decided for 0.2.0 (stage 8):
 

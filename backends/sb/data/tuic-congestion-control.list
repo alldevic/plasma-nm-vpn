@@ -1,4 +1,4 @@
-# TUIC congestion control algorithms of sing-box 1.14.6 (each checked with sing-box check); the first is the
+# TUIC congestion control algorithms of sing-box 1.14.7 (each checked with sing-box check); the first is the
 # default.
 cubic
 new_reno

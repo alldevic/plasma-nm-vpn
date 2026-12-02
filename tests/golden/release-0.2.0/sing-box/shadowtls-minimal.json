@@ -1,0 +1,52 @@
+{
+  "log" : {
+    "level" : "info",
+    "timestamp" : false
+  },
+  "inbounds" : [
+    {
+      "type" : "tun",
+      "tag" : "tun-in",
+      "interface_name" : "pnv-5ca1ab1e",
+      "address" : [
+        "198.18.0.1/30"
+      ],
+      "auto_route" : false,
+      "stack" : "system",
+      "mtu" : 1400
+    }
+  ],
+  "outbounds" : [
+    {
+      "type" : "shadowsocks",
+      "tag" : "proxy",
+      "method" : "2022-blake3-aes-128-gcm",
+      "password" : "MDEyMzQ1Njc4OWFiY2RlZg==",
+      "detour" : "shadowtls",
+      "udp_over_tcp" : {
+        "enabled" : true,
+        "version" : 2
+      }
+    },
+    {
+      "type" : "shadowtls",
+      "tag" : "shadowtls",
+      "server" : "198.51.100.1",
+      "version" : 3,
+      "password" : "golden-password",
+      "tls" : {
+        "enabled" : true,
+        "server_name" : "www.stand.test",
+        "utls" : {
+          "enabled" : true,
+          "fingerprint" : "chrome"
+        }
+      },
+      "server_port" : 8445,
+      "bind_interface" : "eth0"
+    }
+  ],
+  "route" : {
+    "final" : "proxy"
+  }
+}

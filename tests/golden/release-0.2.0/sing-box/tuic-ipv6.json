@@ -1,0 +1,43 @@
+{
+  "log" : {
+    "level" : "info",
+    "timestamp" : false
+  },
+  "inbounds" : [
+    {
+      "type" : "tun",
+      "tag" : "tun-in",
+      "interface_name" : "pnv-5ca1ab1e",
+      "address" : [
+        "198.18.0.1/30",
+        "fd12:3456:789a:1::1/64"
+      ],
+      "auto_route" : false,
+      "stack" : "system",
+      "mtu" : 1400
+    }
+  ],
+  "outbounds" : [
+    {
+      "type" : "tuic",
+      "tag" : "proxy",
+      "server" : "2001:db8:100::1",
+      "uuid" : "2dd61d93-75d8-4da4-ac0e-6aece7eac365",
+      "tls" : {
+        "enabled" : true,
+        "server_name" : "2001:db8:100::1",
+        "alpn" : [
+          "h3"
+        ]
+      },
+      "server_port" : 8443,
+      "password" : "golden-password",
+      "congestion_control" : "cubic",
+      "udp_relay_mode" : "native",
+      "bind_interface" : "eth0"
+    }
+  ],
+  "route" : {
+    "final" : "proxy"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "log" : {
+    "level" : "info",
+    "timestamp" : false
+  },
+  "inbounds" : [
+    {
+      "type" : "tun",
+      "tag" : "tun-in",
+      "interface_name" : "pnv-5ca1ab1e",
+      "address" : [
+        "198.18.0.1/30"
+      ],
+      "auto_route" : false,
+      "stack" : "system",
+      "mtu" : 1350
+    }
+  ],
+  "outbounds" : [
+    {
+      "type" : "tuic",
+      "tag" : "proxy",
+      "server" : "198.51.100.1",
+      "uuid" : "2dd61d93-75d8-4da4-ac0e-6aece7eac365",
+      "tls" : {
+        "enabled" : true,
+        "server_name" : "sni.example.com",
+        "alpn" : [
+          "h3",
+          "h3-29"
+        ],
+        "insecure" : true,
+        "disable_sni" : true
+      },
+      "server_port" : 8443,
+      "password" : "golden-password",
+      "congestion_control" : "bbr",
+      "udp_relay_mode" : "quic",
+      "zero_rtt_handshake" : true,
+      "heartbeat" : "10s",
+      "bind_interface" : "eth0",
+      "idle_timeout" : "30s",
+      "max_concurrent_streams" : 64
+    }
+  ],
+  "route" : {
+    "final" : "proxy"
+  }
+}

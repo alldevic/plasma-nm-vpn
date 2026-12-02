@@ -19,7 +19,7 @@ add_test(NAME server COMMAND test-server)
 add_executable(test-sb-config test_sb_config.c)
 target_link_libraries(test-sb-config PRIVATE pnv-sb-config)
 add_test(NAME sb-config COMMAND test-sb-config ${PROJECT_SOURCE_DIR}/backends/sb/data
-         ${PROJECT_SOURCE_DIR}/tests/golden/sing-box-1.14.6)
+         ${PROJECT_SOURCE_DIR}/tests/golden/sing-box-1.14.7)
 
 add_executable(test-awg-profile test_awg_profile.c)
 target_link_libraries(test-awg-profile PRIVATE pnv-profile)

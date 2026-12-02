@@ -1,4 +1,4 @@
-# uTLS fingerprints sing-box 1.14.6 accepts (common/tls/utls_client.go); the first is the default. Every entry is
+# uTLS fingerprints sing-box 1.14.7 accepts (common/tls/utls_client.go); the first is the default. Every entry is
 # checked with the pinned sing-box by scripts/check-golden. For AnyTLS and ShadowTLS (8.12).
 chrome
 firefox
