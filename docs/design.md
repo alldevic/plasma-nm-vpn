@@ -1,12 +1,12 @@
 # Modern VPN protocols in NetworkManager and KDE: design and plan
 
-22 November 2026 · Nikolay · revised 26 November 2026
+22 November 2026 · Nikolay · revised 2 December 2026
 
 ## Goals and requirements
 
 We need a set of NetworkManager plugins so that hysteria2, VLESS XHTTP Reality, AmneziaWG, TUIC, AnyTLS and ShadowTLS can be configured and enabled from the standard KDE interface (plasma-nm) without third-party applications. There is no such support out of the box: VPNs in NM are connected through plugins, each of which consists of a D-Bus daemon and a UI plugin for plasma-nm.
 
-- **Open-source project:** the source code is on GitHub, and third-party users install it on their own machines. No telemetry and no network requests other than the connection to the VPN server, the liveness check through the tunnel (see “Core supervision and cleanup”) and (from phase 2) updates of subscriptions the user has added themselves.
+- **Open-source project:** the source code is on GitHub, and third-party users install it on their own machines. No telemetry and no network requests other than the connection to the VPN server, the liveness check through the tunnel (see “Core supervision and cleanup”) and, from 0.3.0, updates of subscriptions the user has added themselves and of the rule lists of a routing preset the user has chosen (both through the tunnel when one is up).
 - **Platform:** Debian forky (testing) and KDE Plasma 6; sid is supported along the way: the build from forky also works with the newer Qt and plasma-nm from sid. Other distributions are out of scope; only the packaging depends on Debian. Architecture: amd64 only; arm64 is not supported until there is something to test it on.
 - **Minimum new dependencies:** only our packages are installed on users' machines (they also contain the tunnel core binaries); system libraries come from a standard Debian installation with KDE.
 - **Everything through the UI:** no manual config editing; links and configs are imported with a button.
@@ -30,7 +30,8 @@ The project is installed by third-party users on their own machines, so the assu
 - **MVP:** AmneziaWG, Hysteria2, VLESS XHTTP Reality; IP-based routing via NM; import of links and `.conf`; DNS and IPv6 leak protection; kill switch.
 - **Phase 2:** TUIC, AnyTLS, ShadowTLS (each as a separate entry in the “Add VPN” list); rule-based routing; IPv6 inside the tunnel; subscriptions with background updates; the AmneziaWG kernel module as an alternative to amneziawg-go; import of client JSON configs and `vpn://` from AmneziaVPN.
   - **Version 0.2.0** (stage 8 of [plan.md](plan.md)): IPv6 inside the tunnel, per-core isolation (see “Architecture”, item “Core launch”), TUIC, AnyTLS, ShadowTLS, import of `vpn://` and client JSON configs.
-  - **Later** (stage 9): rule-based routing, subscriptions, the AmneziaWG kernel module. Each waits on its question in “Open questions and risks”.
+  - **Version 0.3.0** (stage 9): rule-based routing, subscriptions with background updates, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module.
+  - **Later** (stage 10): the AmneziaWG kernel module, system-wide subscriptions, more protocols for subscriptions, age-encrypted subscriptions, domain rules for AmneziaWG, per-app routing, an automatic server choice for subscriptions.
 
 ## Protocols and backends
 
@@ -505,12 +506,37 @@ Verify on a prototype (stage 8):
 
 Decided for 0.2.0: the protocol details are in “Protocols and backends”, the import formats (`vpn://`, client JSON) in “plasma-nm user interface”.
 
-Decide before stage 9:
+Verify on a prototype (stage 9):
 
-- [ ] Whether the daemon probes the server's IPv6 egress when `ipv6` is `yes`: a DNS query over IPv6 through the tunnel before `Config`, IPv6 off for the session if it gets no answer. Not in 0.2.0, which relies on the opt-in and its hint (8.4): it adds up to the probe's timeout to `Connect` and needs UDP through the protocol.
-- [ ] Where to get rule-sets for the rule-based mode and how to update them. To be decided when implementing the mode. Options: ship them in the package and update them with releases; have the core download them through the tunnel (another exception to the network requests requirement); only the user's own rules.
-- [ ] The design of subscriptions, to be decided during implementation. Who updates them in the background (a user systemd timer or a kded module), and with what privileges it modifies NM profiles. Where secrets go: writing to KWallet from the background is awkward. Which route the request takes: through the tunnel if it is up, otherwise directly, and a direct request to the subscription address is visible to the censor.
-- [ ] How the AmneziaWG kernel module is supported. It is not in Debian, so it would come as DKMS (amneziawg-linux-kernel-module), which breaks on new forky kernels; open: whether it is a separate optional package, how the daemon picks the module or amneziawg-go (per profile or automatically when the module loads), and how the interface fits the daemon-owned TUN and the unprivileged core unit, since the module needs neither.
+- [ ] The desktop checks (9.3): Plasma in the VM driven by scripts as a local release check.
+- [ ] Routing in sing-box (9.5): direct traffic, the exemption split, the generator invariants, fetches by source, the rule-set format, the IPv6 probe's send path.
+- [ ] Routing in xray (9.6), without capabilities.
+- [ ] Routing for AmneziaWG (9.7): the nft set and mark, the exemption in older chains, the fetch bound to the TUN.
+- [ ] Subscriptions (9.8): the updater, user-owned connections and their lifecycle, the fetch path, the libraries, the marker.
+- [ ] The AmneziaWG kernel module (9.23), for stage 10.
+
+Decided for 0.3.0 (2026-12-02, after research and two rounds of three independent reviews the same day; the prototypes of stage 9 confirm or reshape each; the plan is stage 9 of plan.md):
+
+- **Upgrades** to 0.3.0 are supported from 0.2.0 and from 0.1.0: the 0.1.0 exemption and `compat/0.1.0` stay for one more release, and the upgrade job runs from both (9.2).
+- **The server's IPv6 egress** is probed at connect when `ipv6` is `yes` (9.9): a DNS query over IPv6 through the tunnel before `Config`, to the profile's IPv6 DNS server or, without one, to the IPv6 addresses of the default resolvers' operators (Cloudflare, Quad9); two attempts, the last result reused while fresh; without an answer the session is IPv4-only, with the reason shown. Its send path before `Config` is proved in 9.5.
+- **VLESS over TCP with Reality and Vision** joins XHTTP in the VLESS profile (9.10): it is the main protocol of the panels subscriptions come from.
+- **Rule-based routing** (9.5–9.7, 9.11–9.15):
+  - Modes per profile, named by outcome: all traffic through the VPN (as now), all except Russian sites (the `.ru`, `.su` and `.рф` suffixes are part of the mode itself: public suffixes never come from a list), only blocked sites. Modes apply only to default-route sessions. The user keeps named lists of domains and subnets; the editor (and the subscription updater) expands them into each profile that uses them, a size-capped `vpn.data` key validated like any other: the root daemon never opens a user's files. A subscription gives its profiles default settings chosen when it is added.
+  - **All DNS goes through the tunnel in every mode**: only connections go direct. The generators hijack or proxy ports 53 and 853 and sniffed DNS before any direct rule, never resolve by answer, never override a connection's destination, and use only remote DNS servers through the proxy; checked by a JSON-walking test as well as golden files. IPv6 of direct traffic is decided in 9.4.
+  - Leak protection is backed by nft, not only by the generators: in each profile's chains the cores' exemption is split for that profile's own core, by a per-profile set `cores-<uuid>` beside the shared `cores` (to its server passes; to ports 53 and 853 is rejected; its IPv6 in a session without IPv6 is rejected; then it passes), while other cores keep the blanket return. The last cores rule stays literally the `pnv-cores-2` return, so that a running 0.2.0 daemon adds nothing at the head of the chain.
+  - The lists: runetfreedom's text lists (domains and CIDRs), third-party data (GPL; geoip possibly from MaxMind) fetched at run time, never in our repository or packages. Two sandboxed units handle them: a fetcher with network access, and a checker and compiler without it, which runs a strict parser (domains, suffixes of two labels or more that are not public suffixes, CIDRs) within caps shipped in the package on count and address coverage, above and below, with freshness from the publication date that never goes backwards, and then writes our own rule-sets (format chosen in 9.5), xray rules and AmneziaWG sets in our own CIDR format, with a manifest. Root only copies and renames, never parses list sources; the daemon checks the manifest and parses the AmneziaWG sets itself before writing nft elements. The list publisher is in the threat model: a valid but hostile or rolled-back list must not send traffic direct.
+  - Fetches of lists and subscriptions go through a tunnel of ours whenever one is up, including in the split modes and with a never-default session; directly only when none is up, never as a fallback. A fetch is identified by its source, not its destination: for the proxy cores a loopback inbound of the core with credentials per session, routed only to the proxy (so redirects stay on it); for AmneziaWG a socket bound to the TUN. One helper does every fetch (`pnv-fetch`: HTTPS only, redirects followed by hand, the connected address checked at every hop). A mode with no usable list connects as the full tunnel, fetches the list through it and then applies it; it never refuses to connect.
+  - The proxy cores route themselves: direct outbounds are bound to the parent device (xray holds no capability, so it cannot set a mark); a mark and an `ip rule` only where binding is not enough. xray applies new lists at the next reconnect, never restarting a live session. A kill switch block keeps direct traffic blocked.
+  - AmneziaWG takes IP lists only, by policy routing (`AllowedIPs` `0.0.0.0/0`, an nft set and a mark), with a shared exemption for the direct mark inserted after the DNS rejects into other profiles' chains, older releases' included.
+  - Degraded states (routing fell back to the full tunnel, IPv6 turned off, a list too old) reach the user by one mechanism decided in 9.4.
+- **Subscriptions** (9.8, 9.16–9.20):
+  - User-owned connections (`connection.permissions=user:<name>`, polkit `settings.modify.own`), updated only while the user is logged in, by an updater that starts from the hypothesis of running inside the Plasma session as its own process, never in kded6 (which hosts plasma-nm's secret agent), with provider data parsed in a restricted helper (9.8). System-wide subscriptions moved to stage 10 for the attack surface of a system updater. Managed in a System Settings module, where the user picks which servers become connections (about ten at the first add; new servers are not added by themselves); the profiles are edited in the usual editors, marked “Managed by” with “Detach”.
+  - Formats: share links (base64 or plain), sing-box and xray JSON (outbounds only), Clash/Mihomo YAML (`proxies:` only); the de-facto headers. Refused with the reason: age-encrypted bodies (stage 10: no C library in Debian), Happ's `crypt` and `happ://` links (their keys are Happ's own). A provider's routing rules are not used, and the module says so.
+  - Trust: the provider and anyone who can tamper with its responses are adversaries. HTTPS only; redirects never to loopback or private addresses, custom headers never sent to another origin; URL-changing headers shown, never followed; provider text shown as plain text; every server passes the import validators; DNS, routes, rules, scripts and paths are never taken; the leak keys (kill switch, allow-lan, IPv6, never-default, AllowedIPs `0.0.0.0/0`) come from the subscription's defaults and the user; `tls-insecure`, pinned certificates and Reality keys are never relaxed or changed silently by an update; new connections have autoconnect off; the updater manages only the connections in its own state.
+  - HWID (`x-hwid`, `x-device-os`) is opt-in per subscription, a random ID per subscription kept across reinstalls. The subscription URL is a secret: a 0600 state file, never logged, never on the connections, which carry only an opaque marker (its key and schema in 9.8 and 9.12).
+  - Merging: never wiped on a failed or empty fetch; servers matched by protocol, host, port and credential, then by remark; updated in place; the user's changes kept; deleted servers stay deleted.
+- **The AmneziaWG kernel module** (9.23) is a prototype only; amneziawg-go stays the default. Found on 2026-12-02: it has every AWG 3.1 parameter as a netlink attribute, but an advisory with possible privilege escalation fixed only in `v3.1.20261113-02`, an open handshake failure with amneziawg-go servers using HeaderProtectionKey (#222), builds that break on distribution kernels for weeks, no Debian package, and Secure Boot needs a MOK enrolled by hand. Go for stage 10 only if it builds on forky's 7.3 kernel with headers alone, #222 and #227 are fixed upstream, and it gives a measured gain; we would use an installed module of a minimum version, never ship one.
+- **The desktop checks** (9.3, 9.22): a prototype decides whether Plasma in the VM can be driven by scripts (AT-SPI or QEMU input and screenshots) as a local release check; only 9.22 depends on it.
 
 Risks:
 
@@ -538,4 +564,5 @@ Stages and milestones (each no longer than 2 days) are laid out in [plan.md](pla
 6. plasma-nm editors, kill switch banner, import and export.
 7. MVP release.
 8. Version 0.2.0: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, `vpn://` and client JSON import.
-9. Later: rule-based routing, subscriptions, the AmneziaWG kernel module.
+9. Version 0.3.0: rule-based routing, subscriptions, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module.
+10. Later: the AmneziaWG kernel module, system-wide subscriptions, more protocols for subscriptions, age, domain rules for AmneziaWG, per-app routing, an automatic server choice.
