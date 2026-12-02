@@ -1,0 +1,14 @@
+#!/bin/bash
+# setup: prepare the VM (a `clean`-based snapshot with Plasma and our packages) for driven desktop checks.
+# sddm logs pnv in to Plasma (Wayland) on boot; Qt exposes its widgets to AT-SPI from the session's start;
+# pnv may activate connections from ssh (a root activation reaches only root's secret agents, never kded6).
+# Run as pnv over proto/vm/ssh, then reboot the VM.
+set -euo pipefail
+sudo apt-get install -y python3-pyatspi at-spi2-core gir1.2-atspi-2.0
+sudo mkdir -p /etc/sddm.conf.d
+printf '[Autologin]\nUser=pnv\nSession=plasma\n' | sudo tee /etc/sddm.conf.d/zz-autologin.conf >/dev/null
+mkdir -p ~/.config/environment.d
+echo QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 > ~/.config/environment.d/pnv-a11y.conf
+echo 'polkit.addRule(function(a, s) {
+    if (a.id.indexOf("org.freedesktop.NetworkManager.") == 0 && s.user == "pnv") return polkit.Result.YES;
+});' | sudo tee /etc/polkit-1/rules.d/49-pnv-test.rules >/dev/null

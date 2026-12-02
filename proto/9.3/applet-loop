@@ -1,0 +1,24 @@
+#!/bin/bash
+# applet-loop PROFILE [N]: N rounds from the host with AT-SPI plus QEMU keys. AT-SPI opens the Networks applet
+# and focuses PROFILE's Connect, QEMU presses Enter, AT-SPI types a fresh secret into kded6's prompt; nmcli and
+# the core's config read it back. PROFILE asks for its password every time; the wallet must be unlocked.
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+vm=$here/../vm/ssh name=$1 n=${2:-10} ok=0
+E='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus;'
+scp -q -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+  "$here/ui.py" "$here/fill.py" pnv@127.0.0.1:
+uuid=$($vm "nmcli -g connection.uuid connection show $name")
+for i in $(seq "$n"); do
+  pw=ap-$i-$RANDOM t0=$(date +%s%N)
+  $vm "$E sudo nmcli -w 10 connection down uuid $uuid >/dev/null 2>&1
+    python3 ui.py plasmashell 'open:Networks:Scan Wi-Fi QR Code' focus:$name/Connect" 2>/dev/null
+  virsh send-key pnv-forky KEY_ENTER >/dev/null
+  r=$($vm "$E python3 fill.py $pw >/dev/null &&
+    for _ in \$(seq 40); do [ \"\$(nmcli -g GENERAL.STATE connection show uuid $uuid)\" = activated ] && break; sleep 0.25; done
+    sudo grep -q '\"$pw\"' /run/plasma-nm-vpn/$uuid/config.json && echo ok; true" 2>/dev/null)
+  [ "$r" = ok ] && ok=$((ok + 1))
+  echo "$i ${r:-FAIL} $(( ($(date +%s%N) - t0) / 1000000 )) ms"
+done
+$vm "sudo nmcli -w 10 connection down uuid $uuid" >/dev/null 2>&1
+echo "$ok/$n"
