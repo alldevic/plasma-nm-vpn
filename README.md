@@ -61,7 +61,8 @@ with “The profile is from a newer version of plasma-nm-vpn”; the others keep
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in the VPN tab →
+**AnyTLS**, **ShadowTLS**, **VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in its tab,
+**VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (vless)** or **VPN (amneziawg)** →
 **Save**. Connect from the network applet.
 
 **ShadowTLS** needs a server running sing-box: UDP (DNS included) goes over Shadowsocks' UDP over TCP, which other

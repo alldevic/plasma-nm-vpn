@@ -61,8 +61,9 @@ sudo rm /var/lib/apt/lists/partial/*plasma-nm-vpn*
 ## Создание профиля
 
 Параметры системы → Wi-Fi и сеть (или сетевой апплет → Настроить) → **+** → выберите **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **VLESS XHTTP Reality** или **AmneziaWG** в разделе «VPN-соединения» → заполните вкладку
-VPN → **Сохранить**. Подключайтесь из сетевого апплета.
+**AnyTLS**, **ShadowTLS**, **VLESS XHTTP Reality** или **AmneziaWG** в разделе «VPN-соединения» → заполните его
+вкладку, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (vless)** или
+**VPN (amneziawg)** → **Сохранить**. Подключайтесь из сетевого апплета.
 
 **ShadowTLS** требует сервера на sing-box: UDP (включая DNS) идёт через UDP поверх TCP у Shadowsocks, которого у
 других серверов Shadowsocks нет. С другим сервером подключение не проходит проверку и сдаётся.
