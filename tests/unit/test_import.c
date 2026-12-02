@@ -695,6 +695,17 @@ static void test_client_refused(void)
     client_fails("sb-shadowtls-vmess.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
     client_fails("sb-shadowsocks.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
     client_fails("sb-tuic.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_OTHER_SERVICE);
+    /* Found by fuzz-import-amnezia (8.19): a member named "" overran the path split. */
+    {
+        g_autoptr(PnvImport) empty = import_ok(
+            "{\"outbounds\": [{\"protocol\": \"vless\", \"settings\": {\"address\": \"203.0.113.10\", \"port\": 443}, "
+            "\"streamSettings\": {\"network\": \"xhttp\", \"security\": \"reality\", \"realitySettings\": "
+            "{\"serverName\": \"www.example.com\", \"publicKey\": \"Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw\", \"\": 1}, "
+            "\"xhttpSettings\": {\"\": 1, \"a..b\": 2}, \"sockopt\": {\"\": 3}}}]}");
+        g_autofree char *w = warnings(empty);
+        g_assert_cmpstr(w, ==, "dropped:streamSettings.realitySettings.:0 dropped::0 dropped:a..b:0 "
+                               "dropped:streamSettings.sockopt.:0");
+    }
     import_fails("{\"outbounds\": []}", PNV_E_MISSING);
     import_fails("{\"outbounds\": [{\"type\": \"direct\"}]}", PNV_E_MISSING);
     import_fails("{\"outbounds\": [{\"type\": \"hysteria2\", \"tag\": \"a\"}], \"route\": {\"final\": \"b\"}}", PNV_E_MISSING);

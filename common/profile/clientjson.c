@@ -126,6 +126,11 @@ static void to_extra(PnvImport *import, JsonObject *extra, const char *key, cons
     g_autoptr(JsonNode) node = NULL;
     g_autofree char *text = NULL;
 
+    /* A member named "" (or with an empty part) has no allowlist entry, and no path to set. */
+    if (!*path || *path == '.' || g_str_has_suffix(path, ".") || strstr(path, "..")) {
+        warn(import, PNV_W_DROPPED, path, NULL);
+        return;
+    }
     set_path(one, path, value);
     node = json_node_init_object(json_node_alloc(), one);
     text = json_to_string(node, FALSE);
