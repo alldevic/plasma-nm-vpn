@@ -2,15 +2,19 @@
 
 [Русская версия](README.ru.md)
 
-NetworkManager VPN plugins and KDE Plasma editors for three censorship-resistant protocols, with a kill switch:
+NetworkManager VPN plugins and KDE Plasma editors for six censorship-resistant protocols, with a kill switch and IPv6
+through the tunnel:
 
 | Protocol | Package | Core |
 |----------|---------|------|
 | Hysteria2 (Salamander obfuscation, port hopping) | `plasma-nm-vpn-sb` | sing-box |
+| TUIC v5 | `plasma-nm-vpn-sb` | sing-box |
+| AnyTLS | `plasma-nm-vpn-sb` | sing-box |
+| ShadowTLS v3 with Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
 | VLESS XHTTP Reality (with VLESS Encryption) | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go and awg |
 
-`plasma-nm-vpn` installs all three; `plasma-nm-vpn-common` holds what they share. Profiles are created and connected
+`plasma-nm-vpn` installs all three packages; `plasma-nm-vpn-common` holds what they share. Profiles are created and connected
 from Plasma's network settings and applet, like any other VPN.
 
 **Platform:** Debian forky (testing) with KDE Plasma 6, amd64. Debian sid works too. Other distributions and
@@ -49,11 +53,19 @@ System Settings and Plasma's secret agent (kded6) keep the editors they loaded. 
 missing from the settings and the password prompt may not appear. Connections that are up keep running through an
 update.
 
+**From 0.1.0 to 0.2.0**, log out and back in *before you edit a profile*: an editor of 0.1.0 that is still loaded does
+not know the new settings and drops them when it saves. Profiles of 0.1.0 work unchanged. If you go back to 0.1.0, it
+refuses the profiles that use something new (IPv6, the new protocols, an AmneziaWG keepalive range such as `25-35`)
+with “The profile is from a newer version of plasma-nm-vpn”; the others keep working.
+
 ## Creating a profile
 
-System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**,
-**VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in the **VPN (hysteria2)**, **VPN (vless)**
-or **VPN (amneziawg)** tab → **Save**. Connect from the network applet.
+System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
+**AnyTLS**, **ShadowTLS**, **VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in the VPN tab →
+**Save**. Connect from the network applet.
+
+**ShadowTLS** needs a server running sing-box: UDP (DNS included) goes over Shadowsocks' UDP over TCP, which other
+Shadowsocks servers do not offer. With another server the connection does not pass its check and gives up.
 
 The form checks every field as you type and explains what is wrong under the field's group; **Save** stays disabled
 until the form is valid.
@@ -73,23 +85,46 @@ right after you save a new profile. This is a plasma-nm bug, fixed upstream in 6
 `systemctl --user restart plasma-kded6`; the stored password is not lost.
 
 **DNS:** set the DNS servers of your VPN provider in **Protection**. If the field is empty and all traffic goes
-through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used.
+through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy profile needs at least one IPv4 DNS server.
+
+### IPv6
+
+- Hysteria2, TUIC, AnyTLS, ShadowTLS and VLESS: check **Send IPv6 through the VPN** in **Protection**. The server must
+  have IPv6 connectivity itself; without it, IPv6 sites fail while IPv4 works. Unchecked, IPv6 is blocked while all
+  traffic goes through the VPN, so it cannot go around the tunnel.
+- AmneziaWG: IPv6 goes through the tunnel when the profile has an IPv6 **Address** and `::/0` (or IPv6 subnets) in
+  **Allowed IPs**. `::/0` without an IPv6 address carries no IPv6, which is how AmneziaVPN configs usually come.
+- Profiles imported in 0.1.0 lost their IPv6 entries on import. Import the link or file again to get them.
 
 ### Import and export
 
-Every editor has an **Import and Export** group at the top:
+Every editor has an **Import and Export** group at the top (ShadowTLS: **Import** only):
 
-- Paste a `hysteria2://` or `hy2://` link, a `vless://` link or an AmneziaWG `.conf` into the field and press
-  **Import**, or press **Open File…**. The form is filled in. Anything the form has no field for is listed: dropped,
-  or carried into **Additional parameters** where the core supports it. Check the fields, set the DNS if you want,
-  and save. A link for another protocol tells you which VPN type to add instead.
+- Paste into the field and press **Import**, or press **Open File…**:
+  - links: `hysteria2://` or `hy2://`, `tuic://`, `anytls://`, `vless://`;
+  - an AmneziaWG `.conf`;
+  - a `vpn://` key from AmneziaVPN (“Share” → connection) with an AmneziaWG or an Xray (XHTTP with Reality)
+    protocol;
+  - an xray or sing-box client configuration (JSON). This is the only way to import ShadowTLS, which has no link
+    format.
+
+  The form is filled in. Anything the form has no field for is listed: dropped, or carried into **Additional
+  parameters** where the core supports it. Check the fields, set the DNS if you want, and save. A link or
+  configuration for another protocol tells you which VPN type to add instead. From a configuration with several
+  servers, the one it uses by default is imported and the others are listed.
 - **Export…** gives the profile back as a link or a `.conf`, to copy or to save to a file. Secrets are left out unless
   you check **Include secrets**. A file with secrets is readable by you only. A link copied with its secrets may stay
   in the clipboard history. Fields the format cannot carry (the kill switch, for example) are listed.
 
-Not supported: Hysteria2 links with `obfs=gecko`, `pinSHA256` or `ech`, `hysteria2+realm://`; `vless://` links with
-another transport than XHTTP or another security than Reality; AmneziaWG files with more than one `[Peer]`. Import
-says so.
+Not supported, and import says so:
+
+- Hysteria2 links with `obfs=gecko`, `pinSHA256` or `ech`, `hysteria2+realm://`; TUIC v4 links; AnyTLS with Reality;
+  `vless://` links and Xray protocols with another transport than XHTTP or another security than Reality; AmneziaWG
+  files with more than one `[Peer]`.
+- From AmneziaVPN: keys with full access to a server (share a connection instead), subscription keys of Amnezia's own
+  service, backups.
+- In configurations: sing-box VLESS (sing-box has no XHTTP), a server picked automatically among several (`urltest`),
+  a chain through another proxy or a fragmenting outbound (`dialerProxy`, `detour`).
 
 Use the field in our editors, not Plasma's **Import VPN connection…**. Plasma's import works with files only, and it
 gives a `.conf` to WireGuard or OpenVPN. An AmneziaWG `.conf` fails there (“NetworkManager is missing support for
@@ -105,8 +140,8 @@ cannot be restored, the block stays until you clear it.
 - It applies only when all traffic goes through the VPN. With “Use only for resources on this connection” in the
   IPv4 tab, it is ignored (the journal says so). In AmneziaWG it is unavailable unless **Allowed IPs** contain
   `0.0.0.0/0`.
-- **Allow the local network while blocked** (on by default) keeps your LAN (192.168.x.x, 10.x.x.x and so on)
-  reachable during a block. DNS to LAN addresses is blocked anyway, so a blocked machine does not ask the router for
+- **Allow the local network while blocked** (on by default) keeps your LAN (192.168.x.x, 10.x.x.x, IPv6 link-local
+  and unique local addresses and so on) reachable during a block. DNS to LAN addresses is blocked anyway, so a blocked machine does not ask the router for
   names.
 - Disconnecting yourself, or deleting the profile, always removes the block.
 
@@ -134,6 +169,9 @@ first, then connect, so that the new address is looked up.
 
 Secrets never appear in these logs.
 
+Each core runs in its own sandbox as a user of its own (`pnv-` and 8 hex digits of the profile's UUID), so one
+connection's core cannot read another's configuration or secrets.
+
 ## Network access
 
 The plugins connect to the VPN server and nothing else. Over the tunnel they check that it works, once a minute, with
@@ -144,7 +182,7 @@ No telemetry, no update checks.
 
 `sudo apt remove plasma-nm-vpn-sb` (or another core package) first disconnects that protocol's connections.
 Removing `plasma-nm-vpn-common` also removes the kill switch firewall rules and any block left. The system user
-`plasma-nm-vpn`, which the cores run as, stays after `purge`. Profiles stay in NetworkManager until you delete them.
+`plasma-nm-vpn` (0.1.0's cores ran as it; AmneziaWG cores share its group) stays after `purge`. Profiles stay in NetworkManager until you delete them.
 
 ## Licenses
 
