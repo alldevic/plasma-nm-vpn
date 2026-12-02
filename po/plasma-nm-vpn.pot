@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-30 13:29+0000\n"
+"POT-Creation-Date: 2026-12-02 08:25+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -286,13 +286,13 @@ msgctxt "@info:placeholder"
 msgid "The cover site, for example www.example.com"
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:150
+#: backends/sb/editor/shadowtlswidget.cpp:155
 #, kde-format
 msgctxt "@label:textbox"
 msgid "ShadowTLS password:"
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:151
+#: backends/sb/editor/shadowtlswidget.cpp:156
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Shadowsocks password:"
@@ -446,19 +446,25 @@ msgctxt "@title:group"
 msgid "Import and Export"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:123
+#: common/editor/pnv-editor.cpp:117
+#, kde-format
+msgctxt "@title:group"
+msgid "Import"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:171
+#: common/editor/pnv-editor.cpp:173
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:172
+#: common/editor/pnv-editor.cpp:174
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
@@ -560,19 +566,19 @@ msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:148
+#: common/widgets/importwidget.cpp:149
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:168
+#: common/widgets/importwidget.cpp:169
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:170
+#: common/widgets/importwidget.cpp:171
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"
@@ -885,7 +891,7 @@ msgstr ""
 msgctxt "@info"
 msgid ""
 "This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// "
-"link nor an AmneziaWG configuration"
+"link nor an AmneziaWG, xray or sing-box configuration"
 msgstr ""
 
 #: common/widgets/messages.cpp:56
@@ -1028,6 +1034,26 @@ msgctxt "@info"
 msgid ""
 "This is an AmneziaVPN backup or a list of servers: import one connection "
 "link instead"
+msgstr ""
+
+#: common/widgets/messages.cpp:82
+#, kde-format
+msgctxt "@info %1: an outbound's tag"
+msgid "The connection goes on through %1: a chain of servers is not supported"
+msgstr ""
+
+#: common/widgets/messages.cpp:83
+#, kde-format
+msgctxt "@info %1: an outbound's tag"
+msgid ""
+"%1 picks the server itself among several: import a configuration with one "
+"server"
+msgstr ""
+
+#: common/widgets/messages.cpp:84
+#, kde-format
+msgctxt "@info %1: an outbound's tag"
+msgid "%1 was not imported, only the server the configuration uses by default"
 msgstr ""
 
 #: common/widgets/serverblock.cpp:16

@@ -89,6 +89,8 @@ const char *pnv_import_service(const char *text)
         for (guint i = 0; i < G_N_ELEMENTS(amnezia_keys); i++)
             if (strstr(text, amnezia_keys[i]))
                 return PNV_IMPORT_AMNEZIA;
+    if (*text == '{' && strstr(text, "\"outbounds\""))
+        return PNV_IMPORT_JSON;
     for (const char *line = text; line; line = strchr(line, '\n')) {
         line = skip_space(line);
         if (has_prefix_ci(line, "[interface]"))
@@ -753,6 +755,8 @@ PnvImport *pnv_import(const char *text, const char *prefer, const PnvList *lists
         import = import_anytls(link, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_AMNEZIA))
         import = pnv_import_amnezia(link, prefer, lists, p);
+    else if (g_str_equal(service, PNV_IMPORT_JSON))
+        import = pnv_import_client_json(link, prefer, lists, p);
     else
         import = pnv_import_conf(text, lists, p);
     if (!import)

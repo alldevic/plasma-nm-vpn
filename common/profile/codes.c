@@ -42,7 +42,7 @@ static const struct {
     [PNV_E_BAD_PATH] = {"bad-path", "%K is not a path that starts with / and has no spaces"},
     [PNV_E_BAD_ENCRYPTION] = {"bad-encryption", "%K is neither none nor a VLESS Encryption key"},
     [PNV_E_BAD_CHAIN] = {"bad-chain", "%K has a character a tag chain cannot hold"},
-    [PNV_E_IMPORT_FORMAT] = {"import-format", "not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG .conf"},
+    [PNV_E_IMPORT_FORMAT] = {"import-format", "not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG, xray or sing-box configuration"},
     [PNV_E_IMPORT_TOO_LARGE] = {"import-too-large", "the text to import is larger than %X bytes"},
     [PNV_E_IMPORT_UNSUPPORTED] = {"import-unsupported", "%D is not supported in this version"},
     [PNV_E_IMPORT_BAD_LINK] = {"import-bad-link", "the link has a malformed %D"},
@@ -66,6 +66,9 @@ static const struct {
     [PNV_E_IMPORT_FULL_ACCESS] = {"import-full-access", "the link gives full access to an AmneziaVPN server, not a connection"},
     [PNV_E_IMPORT_API_KEY] = {"import-api-key", "the link is an AmneziaVPN subscription key"},
     [PNV_E_IMPORT_BACKUP] = {"import-backup", "the text is an AmneziaVPN backup or a list of servers"},
+    [PNV_E_IMPORT_CHAIN] = {"import-chain", "the outbound goes on through %D, a chain longer than a profile holds"},
+    [PNV_E_IMPORT_SEVERAL] = {"import-several", "%D picks among several servers"},
+    [PNV_W_OUTBOUND_SKIPPED] = {"outbound-skipped", "outbound %D of the configuration was not imported"},
 };
 
 const char *pnv_code_name(PnvCode code)

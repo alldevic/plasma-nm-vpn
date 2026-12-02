@@ -49,8 +49,9 @@ protected:
     PnvAuthBlock *authBlock(const QString &label, const QString &key, PasswordField *field);
     // The storage written for a secret; editors override it where another field decides.
     virtual PasswordField::PasswordOption secretOption(const QString &key, const PasswordField *field) const;
-    // "Paste link or config" and "Open File…" (6.7), with the lists the editor's daemon loads.
-    void addImport(const QList<PnvImportWidget::ListFile> &lists);
+    // "Paste link or config" and "Open File…" (6.7), with the lists the editor's daemon loads; "Export…" (6.8) for a
+    // protocol with a link format.
+    void addImport(const QList<PnvImportWidget::ListFile> &lists, bool withExport = true);
     // Called at the end of the subclass constructor, once the fields exist.
     void finish(const NetworkManager::VpnSetting::Ptr &setting);
 

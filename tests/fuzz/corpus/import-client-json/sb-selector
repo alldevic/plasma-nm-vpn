@@ -1,0 +1,123 @@
+
+  "log": {
+    "level": "info"
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "udp",
+        "tag": "cf",
+        "server": "1.1.1.1"
+      },
+      {
+        "type": "https",
+        "tag": "g",
+        "server": "dns.google"
+      },
+      {
+        "tag": "old",
+        "address": "tcp://9.9.9.9"
+      }
+    ]
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "172.19.0.1/30"
+      ],
+      "auto_route": true
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "select",
+      "outbounds": [
+        "hy2",
+        "tuic",
+        "anytls"
+      ],
+      "default": "tuic"
+    },
+    {
+      "type": "hysteria2",
+      "tag": "hy2",
+      "server": "203.0.113.10",
+      "server_ports": [
+        "20000:20100",
+        "443:443"
+      ],
+      "hop_interval": "30s",
+      "up_mbps": 50,
+      "down_mbps": 200,
+      "obfs": {
+        "type": "salamander",
+        "password": "obfs-pass"
+      },
+      "password": "hy2-pass",
+      "tls": {
+        "enabled": true,
+        "server_name": "srv.example.com",
+        "alpn": [
+          "h3"
+        ],
+        "min_version": "1.3",
+        "insecure": true
+      },
+      "brutal_debug": true
+    },
+    {
+      "type": "tuic",
+      "tag": "tuic",
+      "server": "203.0.113.10",
+      "server_port": 8443,
+      "uuid": "2dd61d93-75d8-4da4-ac0e-6aece7eac365",
+      "password": "tuic-pass",
+      "congestion_control": "bbr",
+      "udp_over_stream": true,
+      "zero_rtt_handshake": false,
+      "heartbeat": "10s",
+      "tls": {
+        "enabled": true,
+        "server_name": "srv.example.com",
+        "alpn": [
+          "h3"
+        ]
+      },
+      "max_concurrent_streams": 64
+    },
+    {
+      "type": "anytls",
+      "tag": "anytls",
+      "server": "203.0.113.10",
+      "server_port": 443,
+      "password": "anytls-pass",
+      "idle_session_check_interval": "30s",
+      "min_idle_session": 2,
+      "tls": {
+        "enabled": true,
+        "server_name": "srv.example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "disable_sni": false
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "action": "sniff"
+      }
+    ],
+    "final": "select",
+    "auto_detect_interface": true
+  }
+}

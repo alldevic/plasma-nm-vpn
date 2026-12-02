@@ -1,0 +1,661 @@
+/* SPDX-License-Identifier: MIT */
+/* Client configs of xray and sing-box pasted as they are (8.20; design.md, "plasma-nm user interface"), and the
+ * JSON reading that vpn:// shares (8.18, 8.19). The outbound is the one the default route takes: xray's first
+ * outbound, sing-box's route.final or its first outbound, a selector's default. A chain longer than the profile
+ * holds (dialerProxy, detour) is refused, as is a server picked by the core (urltest). Fields without a profile
+ * key go through the protocol's extra allowlist one by one, or are listed as dropped. */
+#include <string.h>
+
+#include <json-glib/json-glib.h>
+
+#include "private.h"
+
+#define MAX_DEPTH 16
+/* Following detours and selectors: a profile holds one outbound, two for ShadowTLS. */
+#define MAX_HOPS 8
+
+static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 position, gint64 max)
+{
+    if (p) {
+        pnv_problem_clear(p);
+        *p = (PnvProblem){code, g_strdup(key), g_strdup(detail), position, 0, max};
+    }
+    return FALSE;
+}
+
+static void warn(PnvImport *import, PnvCode code, const char *key, const char *detail)
+{
+    PnvProblem w = {code, g_strdup(key), g_strdup(detail), 0, 0, 0};
+    g_array_append_val(import->warnings, w);
+}
+
+JsonParser *pnv_json_parse(const char *key, const char *text, gsize size, PnvCode array_code, JsonObject **out,
+                           PnvProblem *p)
+{
+    g_autoptr(JsonParser) parser = NULL;
+    const char *end;
+    JsonNode *root;
+
+    if ((end = memchr(text, '\0', size)))
+        return fail(p, PNV_E_CONTROL_CHAR, key, NULL, end - text, 0), NULL;
+    if (!g_utf8_validate_len(text, size, &end))
+        return fail(p, PNV_E_NOT_UTF8, key, NULL, end - text, 0), NULL;
+    for (gsize i = 0; i < size; i++)
+        if ((guchar)text[i] < 0x20 && !strchr("\t\n\r", text[i]))
+            return fail(p, PNV_E_CONTROL_CHAR, key, NULL, i, 0), NULL;
+    if (pnv_json_nesting(text) > MAX_DEPTH)
+        return fail(p, PNV_E_JSON_TOO_DEEP, key, NULL, 0, MAX_DEPTH), NULL;
+    parser = json_parser_new();
+    if (!json_parser_load_from_data(parser, text, size, NULL))
+        return fail(p, PNV_E_BAD_JSON, key, NULL, 0, 0), NULL;
+    root = json_parser_get_root(parser);
+    if (root && JSON_NODE_HOLDS_ARRAY(root))
+        return fail(p, array_code, array_code == PNV_E_JSON_NOT_OBJECT ? key : NULL, NULL, 0, 0), NULL;
+    if (!root || !JSON_NODE_HOLDS_OBJECT(root))
+        return fail(p, PNV_E_JSON_NOT_OBJECT, key, NULL, 0, 0), NULL;
+    *out = json_node_get_object(root);
+    return g_steal_pointer(&parser);
+}
+
+char *pnv_json_scalar(JsonObject *o, const char *name)
+{
+    JsonNode *n = o ? json_object_get_member(o, name) : NULL;
+
+    if (!n || !JSON_NODE_HOLDS_VALUE(n))
+        return NULL;
+    if (json_node_get_value_type(n) == G_TYPE_STRING)
+        return *json_node_get_string(n) ? g_strdup(json_node_get_string(n)) : NULL;
+    if (json_node_get_value_type(n) == G_TYPE_INT64)
+        return g_strdup_printf("%" G_GINT64_FORMAT, json_node_get_int(n));
+    return NULL;
+}
+
+JsonObject *pnv_json_object(JsonObject *o, const char *name)
+{
+    JsonNode *n = o ? json_object_get_member(o, name) : NULL;
+    return n && JSON_NODE_HOLDS_OBJECT(n) ? json_node_get_object(n) : NULL;
+}
+
+static JsonArray *array(JsonObject *o, const char *name)
+{
+    JsonNode *n = o ? json_object_get_member(o, name) : NULL;
+    return n && JSON_NODE_HOLDS_ARRAY(n) ? json_node_get_array(n) : NULL;
+}
+
+static JsonObject *element(JsonArray *a, guint i)
+{
+    JsonNode *e = a && i < json_array_get_length(a) ? json_array_get_element(a, i) : NULL;
+    return e && JSON_NODE_HOLDS_OBJECT(e) ? json_node_get_object(e) : NULL;
+}
+
+static gboolean is_true(JsonObject *o, const char *name)
+{
+    JsonNode *n = o ? json_object_get_member(o, name) : NULL;
+    return n && JSON_NODE_HOLDS_VALUE(n) && json_node_get_value_type(n) == G_TYPE_BOOLEAN && json_node_get_boolean(n);
+}
+
+/* Takes value. */
+static void put(GHashTable *table, const char *key, char *value)
+{
+    if (value && *value)
+        g_hash_table_replace(table, g_strdup(key), value);
+    else
+        g_free(value);
+}
+
+static void set_path(JsonObject *root, const char *path, JsonNode *value)
+{
+    g_auto(GStrv) parts = g_strsplit(path, ".", -1);
+    guint last = g_strv_length(parts) - 1;
+    JsonObject *o = root;
+
+    for (guint i = 0; i < last; i++) {
+        if (!pnv_json_object(o, parts[i]))
+            json_object_set_object_member(o, parts[i], json_object_new());
+        o = pnv_json_object(o, parts[i]);
+    }
+    json_object_set_member(o, parts[last], json_node_copy(value));
+}
+
+/* value at path goes into extra when the allowlist (prefix) takes it on its own, so that one unknown member does
+ * not fail the whole import; otherwise it is dropped with a warning. */
+static void to_extra(PnvImport *import, JsonObject *extra, const char *key, const char *prefix, const char *path,
+                     JsonNode *value, const PnvList *lists)
+{
+    g_autoptr(JsonObject) one = json_object_new();
+    g_autoptr(JsonNode) node = NULL;
+    g_autofree char *text = NULL;
+
+    set_path(one, path, value);
+    node = json_node_init_object(json_node_alloc(), one);
+    text = json_to_string(node, FALSE);
+    if (lists && pnv_parse_extra(key, text, lists, prefix, NULL, NULL))
+        set_path(extra, path, value);
+    else
+        warn(import, PNV_W_DROPPED, path, NULL);
+}
+
+/* Every member of o not in known goes to extra under path (NULL: top level). */
+static void rest_to_extra(PnvImport *import, JsonObject *extra, JsonObject *o, const char *path,
+                          const char *const *known, const PnvList *lists)
+{
+    JsonObjectIter it;
+    const char *name;
+    JsonNode *node;
+
+    if (!o)
+        return;
+    json_object_iter_init_ordered(&it, o);
+    while (json_object_iter_next_ordered(&it, &name, &node)) {
+        g_autofree char *full = path ? g_strconcat(path, ".", name, NULL) : g_strdup(name);
+        if (!g_strv_contains(known, name))
+            to_extra(import, extra, "extra", "extra/", full, node, lists);
+    }
+}
+
+static void put_json(PnvImport *import, const char *key, JsonObject *o)
+{
+    g_autoptr(JsonNode) node = NULL;
+
+    if (!json_object_get_size(o))
+        return;
+    node = json_node_init_object(json_node_alloc(), o);
+    put(import->data, key, json_to_string(node, FALSE));
+}
+
+static void put_fingerprint(PnvImport *import, char *fingerprint, const char *name, const PnvList *lists)
+{
+    g_autofree char *owned = fingerprint, *entry = NULL;
+
+    if (!owned)
+        return;
+    entry = g_strconcat("tls-fingerprint/", owned, NULL);
+    if (lists && pnv_list_contains(lists, entry))
+        put(import->data, "tls-fingerprint", g_steal_pointer(&owned));
+    else
+        warn(import, PNV_W_DROPPED, name, NULL);
+}
+
+/* "30s", "2m" or a number of seconds; NULL otherwise. */
+static char *seconds(JsonObject *o, const char *name)
+{
+    g_autofree char *value = pnv_json_scalar(o, name);
+    gsize digits = value ? strspn(value, "0123456789") : 0;
+    guint64 n;
+
+    if (!digits || digits > 6 || (value[digits] && !g_str_equal(value + digits, "s") && !g_str_equal(value + digits, "m")))
+        return NULL;
+    n = g_ascii_strtoull(value, NULL, 10) * (value[digits] == 'm' ? 60 : 1);
+    return g_strdup_printf("%" G_GUINT64_FORMAT, n);
+}
+
+/* The DNS servers that are IP addresses: xray's strings or {"address"}, sing-box's {"server"} (1.12) or
+ * {"address"} with or without udp:// or tcp://. Others (DoH, names, fakeip) are dropped with one warning. */
+static void take_dns(PnvImport *import, JsonObject *root)
+{
+    JsonArray *servers = array(pnv_json_object(root, "dns"), "servers");
+    g_autoptr(GPtrArray) kept = g_ptr_array_new_with_free_func(g_free);
+    guint dropped = 0;
+
+    for (guint i = 0; servers && i < json_array_get_length(servers); i++) {
+        JsonNode *e = json_array_get_element(servers, i);
+        JsonObject *o = JSON_NODE_HOLDS_OBJECT(e) ? json_node_get_object(e) : NULL;
+        g_autofree char *value = NULL;
+        const char *address;
+
+        if (o && !(value = pnv_json_scalar(o, "server")))
+            value = pnv_json_scalar(o, "address");
+        else if (JSON_NODE_HOLDS_VALUE(e) && json_node_get_value_type(e) == G_TYPE_STRING)
+            value = g_strdup(json_node_get_string(e));
+        address = value && (g_str_has_prefix(value, "udp://") || g_str_has_prefix(value, "tcp://")) ? value + 6 : value;
+        if (address && g_hostname_is_ip_address(address))
+            g_ptr_array_add(kept, g_strdup(address));
+        else
+            dropped++;
+    }
+    if (dropped)
+        warn(import, PNV_W_DROPPED, "dns", NULL);
+    g_ptr_array_add(kept, NULL);
+    put(import->data, "dns", g_strjoinv(", ", (char **)kept->pdata));
+}
+
+/* ---- xray ---- */
+
+static gboolean xray_proxy(JsonObject *o)
+{
+    g_autofree char *protocol = pnv_json_scalar(o, "protocol");
+    return protocol && !g_strv_contains((const char *const[]){"freedom", "blackhole", "dns", "loopback", NULL}, protocol);
+}
+
+static char *name_of(JsonObject *o, const char *kind)
+{
+    char *tag = pnv_json_scalar(o, "tag");
+    return tag ? tag : pnv_json_scalar(o, kind);
+}
+
+/* The VLESS outbound (xray-core's infra/conf): vnext[0].users[0] or the flat settings of newer Xray; XHTTP with
+ * Reality only. */
+static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const outbound_known[] = {"protocol", "settings", "streamSettings", "mux", "tag", NULL};
+    static const char *const stream_known[] = {"network", "security", "realitySettings", "xhttpSettings", "sockopt",
+                                               NULL};
+    static const char *const reality_known[] = {"serverName", "publicKey", "shortId", "spiderX", "fingerprint", NULL};
+    static const char *const xhttp_known[] = {"host", "path", "mode", "extra", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
+    g_autoptr(JsonObject) extra = json_object_new(), xhttp_extra = json_object_new();
+    g_autofree char *network = NULL, *security = NULL;
+    JsonObject *settings, *server, *user, *stream, *reality, *xhttp;
+    JsonObjectIter it;
+    const char *name;
+    JsonNode *node;
+
+    settings = pnv_json_object(out, "settings");
+    server = element(array(settings, "vnext"), 0);
+    server = server ? server : settings;
+    user = server == settings ? settings : element(array(server, "users"), 0);
+    stream = pnv_json_object(out, "streamSettings");
+    network = pnv_json_scalar(stream, "network");
+    security = pnv_json_scalar(stream, "security");
+    if (g_strcmp0(network, "xhttp") != 0)
+        return fail(p, PNV_E_IMPORT_NOT_REALITY, "network", NULL, 0, 0), NULL;
+    if (g_strcmp0(security, "reality") != 0)
+        return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
+
+    put(import->data, "server", pnv_json_scalar(server, "address"));
+    put(import->data, "port", pnv_json_scalar(server, "port"));
+    put(import->secrets, "uuid", pnv_json_scalar(user, "id"));
+    put(import->data, "encryption", pnv_json_scalar(user, "encryption"));
+    /* Vision is for raw TCP; AmneziaVPN sets it only there. */
+    if (user && json_object_has_member(user, "flow"))
+        warn(import, PNV_W_DROPPED, "flow", NULL);
+
+    reality = pnv_json_object(stream, "realitySettings");
+    put(import->data, "tls-sni", pnv_json_scalar(reality, "serverName"));
+    put(import->data, "reality-pbk", pnv_json_scalar(reality, "publicKey"));
+    put(import->data, "reality-sid", pnv_json_scalar(reality, "shortId"));
+    put(import->data, "reality-spx", pnv_json_scalar(reality, "spiderX"));
+    put_fingerprint(import, pnv_json_scalar(reality, "fingerprint"), "fingerprint", lists);
+    rest_to_extra(import, extra, reality, "streamSettings.realitySettings", reality_known, lists);
+
+    xhttp = pnv_json_object(stream, "xhttpSettings");
+    put(import->data, "xhttp-host", pnv_json_scalar(xhttp, "host"));
+    put(import->data, "xhttp-path", pnv_json_scalar(xhttp, "path"));
+    put(import->data, "xhttp-mode", pnv_json_scalar(xhttp, "mode"));
+    /* xhttpSettings.extra holds the same settings. */
+    for (JsonObject *o = xhttp, *next = pnv_json_object(xhttp, "extra"); o; o = next, next = NULL) {
+        json_object_iter_init_ordered(&it, o);
+        while (json_object_iter_next_ordered(&it, &name, &node))
+            if (!g_strv_contains(xhttp_known, name))
+                to_extra(import, xhttp_extra, "xhttp-extra", "xhttp-extra/", name, node, lists);
+    }
+
+    rest_to_extra(import, extra, pnv_json_object(out, "mux"), "mux", (const char *const[]){NULL}, lists);
+    rest_to_extra(import, extra, pnv_json_object(stream, "sockopt"), "streamSettings.sockopt",
+                  (const char *const[]){NULL}, lists);
+    json_object_iter_init_ordered(&it, out);
+    while (json_object_iter_next_ordered(&it, &name, &node))
+        if (!g_strv_contains(outbound_known, name))
+            warn(import, PNV_W_DROPPED, name, NULL);
+    if (stream) {
+        json_object_iter_init_ordered(&it, stream);
+        while (json_object_iter_next_ordered(&it, &name, &node))
+            if (!g_strv_contains(stream_known, name))
+                warn(import, PNV_W_DROPPED, name, NULL);
+    }
+    put_json(import, "extra", extra);
+    put_json(import, "xhttp-extra", xhttp_extra);
+    return g_steal_pointer(&import);
+}
+
+PnvImport *pnv_import_xray(JsonObject *root, const char *prefer, const PnvList *lists, PnvProblem *p)
+{
+    JsonArray *outbounds = array(root, "outbounds");
+    guint length = outbounds ? json_array_get_length(outbounds) : 0;
+    JsonObject *out = element(outbounds, 0), *stream;
+    g_autofree char *protocol = NULL, *chain = NULL;
+    PnvImport *import;
+
+    /* xray's default route is its first outbound; a direct or blocking one first means the proxy is elsewhere. */
+    for (guint i = 0; out && !xray_proxy(out) && i < length; i++)
+        out = element(outbounds, i);
+    if (!out || !xray_proxy(out))
+        return fail(p, PNV_E_MISSING, "outbounds", NULL, 0, 0), NULL;
+    protocol = pnv_json_scalar(out, "protocol");
+    if (!g_str_equal(protocol, "vless")) {
+        g_autofree char *what = g_strconcat("xray ", protocol, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    if (prefer && !g_str_equal(prefer, PNV_SERVICE_VLESS))
+        return fail(p, PNV_E_IMPORT_OTHER_SERVICE, NULL, PNV_SERVICE_VLESS, 0, 0), NULL;
+    stream = pnv_json_object(out, "streamSettings");
+    chain = pnv_json_scalar(pnv_json_object(stream, "sockopt"), "dialerProxy");
+    if (!chain)
+        chain = pnv_json_scalar(pnv_json_object(out, "proxySettings"), "tag");
+    if (chain)
+        return fail(p, PNV_E_IMPORT_CHAIN, NULL, chain, 0, 0), NULL;
+    if (!(import = xray_vless(out, lists, p)))
+        return NULL;
+    for (guint i = 0; i < length; i++) {
+        JsonObject *o = element(outbounds, i);
+        if (o && o != out && xray_proxy(o)) {
+            g_autofree char *name = name_of(o, "protocol");
+            warn(import, PNV_W_OUTBOUND_SKIPPED, NULL, name);
+        }
+    }
+    take_dns(import, root);
+    return import;
+}
+
+/* ---- sing-box ---- */
+
+static const char *const sb_not_proxy[] = {"direct", "block", "dns", "selector", "urltest", NULL};
+
+static JsonObject *sb_tagged(JsonArray *outbounds, const char *tag)
+{
+    for (guint i = 0; tag && outbounds && i < json_array_get_length(outbounds); i++) {
+        JsonObject *o = element(outbounds, i);
+        g_autofree char *t = pnv_json_scalar(o, "tag");
+        if (g_strcmp0(t, tag) == 0)
+            return o;
+    }
+    return NULL;
+}
+
+static gboolean sb_is(JsonObject *o, const char *type)
+{
+    g_autofree char *t = pnv_json_scalar(o, "type");
+    return g_strcmp0(t, type) == 0;
+}
+
+static gboolean sb_proxy(JsonObject *o)
+{
+    g_autofree char *t = pnv_json_scalar(o, "type");
+    return t && !g_strv_contains(sb_not_proxy, t) && !g_str_equal(t, "shadowtls");
+}
+
+/* The outbound the default route ends in: route.final or the first outbound, through selectors (their default or
+ * first member). urltest lets the core pick the server, so it is refused unless it has one member. */
+static JsonObject *sb_default(JsonObject *root, JsonArray *outbounds, PnvProblem *p)
+{
+    g_autofree char *final = pnv_json_scalar(pnv_json_object(root, "route"), "final");
+    JsonObject *o = final ? sb_tagged(outbounds, final) : element(outbounds, 0);
+
+    if (final && !o)
+        return fail(p, PNV_E_MISSING, final, NULL, 0, 0), NULL;
+    for (guint hop = 0; o && (sb_is(o, "selector") || sb_is(o, "urltest")); hop++) {
+        JsonArray *members = array(o, "outbounds");
+        g_autofree char *tag = pnv_json_scalar(o, "tag");
+        g_autofree char *next = sb_is(o, "selector") ? pnv_json_scalar(o, "default") : NULL;
+
+        if (hop >= MAX_HOPS)
+            return fail(p, PNV_E_IMPORT_CHAIN, NULL, tag, 0, 0), NULL;
+        if (sb_is(o, "urltest") && members && json_array_get_length(members) > 1)
+            return fail(p, PNV_E_IMPORT_SEVERAL, NULL, tag, 0, 0), NULL;
+        if (!next && members && json_array_get_length(members))
+            next = g_strdup(json_array_get_string_element(members, 0));
+        if (!(o = sb_tagged(outbounds, next)))
+            return fail(p, PNV_E_MISSING, next ? next : tag, NULL, 0, 0), NULL;
+    }
+    /* A direct default with the proxy behind rules: the first proxy outbound. */
+    for (guint i = 0; o && !sb_proxy(o) && i < json_array_get_length(outbounds); i++)
+        o = element(outbounds, i);
+    if (!o || !sb_proxy(o))
+        return fail(p, PNV_E_MISSING, "outbounds", NULL, 0, 0), NULL;
+    return o;
+}
+
+/* tls: server_name, alpn, insecure, and the uTLS fingerprint where the profile has one; the rest through extra. */
+static void sb_tls(PnvImport *import, JsonObject *extra, JsonObject *tls, gboolean utls, const PnvList *lists)
+{
+    static const char *const known[] = {"enabled", "server_name", "alpn", "insecure", "utls", NULL};
+    g_autofree char *sni = pnv_json_scalar(tls, "server_name");
+    JsonArray *alpn = array(tls, "alpn");
+
+    if (!tls)
+        return;
+    /* TLS sends no SNI for an address. */
+    if (sni && g_hostname_is_ip_address(sni))
+        warn(import, PNV_W_DROPPED, "tls.server_name", NULL);
+    else
+        put(import->data, "tls-sni", g_steal_pointer(&sni));
+    if (alpn) {
+        g_autoptr(GString) s = g_string_new(NULL);
+        for (guint i = 0; i < json_array_get_length(alpn); i++) {
+            JsonNode *e = json_array_get_element(alpn, i);
+            if (JSON_NODE_HOLDS_VALUE(e) && json_node_get_value_type(e) == G_TYPE_STRING)
+                g_string_append_printf(s, "%s%s", s->len ? "," : "", json_node_get_string(e));
+        }
+        put(import->data, "tls-alpn", g_strdup(s->str));
+    } else {
+        put(import->data, "tls-alpn", pnv_json_scalar(tls, "alpn"));
+    }
+    if (is_true(tls, "insecure"))
+        put(import->data, "tls-insecure", g_strdup("yes"));
+    if (pnv_json_object(tls, "utls")) {
+        if (utls && is_true(pnv_json_object(tls, "utls"), "enabled"))
+            put_fingerprint(import, pnv_json_scalar(pnv_json_object(tls, "utls"), "fingerprint"), "tls.utls", lists);
+        else if (!utls)
+            warn(import, PNV_W_DROPPED, "tls.utls", NULL);
+    }
+    rest_to_extra(import, extra, tls, "tls", known, lists);
+}
+
+static void sb_server(PnvImport *import, JsonObject *o)
+{
+    put(import->data, "server", pnv_json_scalar(o, "server"));
+    put(import->data, "port", pnv_json_scalar(o, "server_port"));
+}
+
+static PnvImport *sb_hysteria2(JsonObject *o, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const known[] = {"type", "tag", "server", "server_port", "server_ports", "hop_interval",
+                                        "password", "up_mbps", "down_mbps", "obfs", "tls", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_HYSTERIA2);
+    g_autoptr(JsonObject) extra = json_object_new();
+    JsonArray *ranges = array(o, "server_ports");
+    JsonObject *obfs = pnv_json_object(o, "obfs");
+
+    put(import->data, "server", pnv_json_scalar(o, "server"));
+    if (ranges) {
+        g_autoptr(GString) s = g_string_new(NULL);
+        for (guint i = 0; i < json_array_get_length(ranges); i++) {
+            JsonNode *e = json_array_get_element(ranges, i);
+            g_auto(GStrv) ends = NULL;
+            if (!JSON_NODE_HOLDS_VALUE(e) || json_node_get_value_type(e) != G_TYPE_STRING)
+                return fail(p, PNV_E_BAD_PORTS, "server_ports", NULL, i, 0), NULL;
+            /* sing-box writes a:b; a:a is one port. */
+            ends = g_strsplit(json_node_get_string(e), ":", 2);
+            g_string_append_printf(s, "%s%s", s->len ? "," : "", ends[0]);
+            if (ends[0] && ends[1] && !g_str_equal(ends[0], ends[1]))
+                g_string_append_printf(s, "-%s", ends[1]);
+        }
+        put(import->data, "ports", g_strdup(s->str));
+    } else {
+        put(import->data, "ports", pnv_json_scalar(o, "server_port"));
+    }
+    if (json_object_has_member(o, "hop_interval")) {
+        char *interval = seconds(o, "hop_interval");
+        if (interval)
+            put(import->data, "hop-interval", interval);
+        else
+            warn(import, PNV_W_DROPPED, "hop_interval", NULL);
+    }
+    put(import->secrets, "password", pnv_json_scalar(o, "password"));
+    put(import->data, "up-mbps", pnv_json_scalar(o, "up_mbps"));
+    put(import->data, "down-mbps", pnv_json_scalar(o, "down_mbps"));
+    if (obfs) {
+        g_autofree char *type = pnv_json_scalar(obfs, "type");
+        if (g_strcmp0(type, "salamander") != 0)
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, type ? type : "obfs", 0, 0), NULL;
+        put(import->data, "obfs", g_steal_pointer(&type));
+        put(import->secrets, "obfs-password", pnv_json_scalar(obfs, "password"));
+    }
+    sb_tls(import, extra, pnv_json_object(o, "tls"), FALSE, lists);
+    rest_to_extra(import, extra, o, NULL, known, lists);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
+static PnvImport *sb_tuic(JsonObject *o, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const known[] = {"type", "tag", "server", "server_port", "uuid", "password",
+                                        "congestion_control", "udp_relay_mode", "udp_over_stream",
+                                        "zero_rtt_handshake", "heartbeat", "tls", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_TUIC);
+    g_autoptr(JsonObject) extra = json_object_new();
+    g_autofree char *relay = pnv_json_scalar(o, "udp_relay_mode");
+
+    sb_server(import, o);
+    put(import->secrets, "uuid", pnv_json_scalar(o, "uuid"));
+    put(import->secrets, "password", pnv_json_scalar(o, "password"));
+    put(import->data, "congestion-control", pnv_json_scalar(o, "congestion_control"));
+    if (is_true(o, "udp_over_stream")) {
+        /* sing-box refuses both. */
+        if (relay)
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "udp_over_stream with udp_relay_mode", 0, 0), NULL;
+        relay = g_strdup("stream");
+    }
+    put(import->data, "udp-relay-mode", g_steal_pointer(&relay));
+    if (is_true(o, "zero_rtt_handshake"))
+        put(import->data, "zero-rtt", g_strdup("yes"));
+    if (json_object_has_member(o, "heartbeat")) {
+        char *heartbeat = seconds(o, "heartbeat");
+        if (heartbeat)
+            put(import->data, "heartbeat", heartbeat);
+        else
+            warn(import, PNV_W_DROPPED, "heartbeat", NULL);
+    }
+    sb_tls(import, extra, pnv_json_object(o, "tls"), FALSE, lists);
+    rest_to_extra(import, extra, o, NULL, known, lists);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
+static PnvImport *sb_anytls(JsonObject *o, const PnvList *lists)
+{
+    static const char *const known[] = {"type", "tag", "server", "server_port", "password", "tls", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_ANYTLS);
+    g_autoptr(JsonObject) extra = json_object_new();
+
+    sb_server(import, o);
+    put(import->secrets, "password", pnv_json_scalar(o, "password"));
+    sb_tls(import, extra, pnv_json_object(o, "tls"), TRUE, lists);
+    rest_to_extra(import, extra, o, NULL, known, lists);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
+/* The pair the daemon writes (8.15): Shadowsocks, detouring through ShadowTLS, which dials the server. */
+static PnvImport *sb_shadowtls(JsonObject *ss, JsonObject *stls, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const ss_known[] = {"type", "tag", "detour", "method", "password", "udp_over_tcp", NULL};
+    static const char *const known[] = {"type", "tag", "server", "server_port", "version", "password", "tls", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_SHADOWTLS);
+    g_autoptr(JsonObject) extra = json_object_new();
+    JsonObjectIter it;
+    const char *name;
+    JsonNode *node;
+
+    if (json_object_has_member(ss, "plugin"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "shadowsocks plugin", 0, 0), NULL;
+    put(import->data, "ss-method", pnv_json_scalar(ss, "method"));
+    put(import->secrets, "ss-password", pnv_json_scalar(ss, "password"));
+    json_object_iter_init_ordered(&it, ss);
+    while (json_object_iter_next_ordered(&it, &name, &node))
+        if (!g_strv_contains(ss_known, name))
+            warn(import, PNV_W_DROPPED, name, NULL);
+    sb_server(import, stls);
+    put(import->data, "shadowtls-version", pnv_json_scalar(stls, "version"));
+    put(import->secrets, "password", pnv_json_scalar(stls, "password"));
+    sb_tls(import, extra, pnv_json_object(stls, "tls"), TRUE, lists);
+    rest_to_extra(import, extra, stls, NULL, known, lists);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
+static PnvImport *import_singbox(JsonObject *root, const char *prefer, const PnvList *lists, PnvProblem *p)
+{
+    static const struct {
+        const char *type, *service;
+    } types[] = {{"hysteria2", PNV_SERVICE_HYSTERIA2},
+                 {"tuic", PNV_SERVICE_TUIC},
+                 {"anytls", PNV_SERVICE_ANYTLS},
+                 {"shadowsocks", PNV_SERVICE_SHADOWTLS}};
+    JsonArray *outbounds = array(root, "outbounds");
+    JsonObject *o = sb_default(root, outbounds, p), *via = NULL;
+    g_autofree char *type = NULL, *tag = NULL, *detour = NULL;
+    const char *service = NULL;
+    PnvImport *import;
+
+    if (!o)
+        return NULL;
+    type = pnv_json_scalar(o, "type");
+    tag = pnv_json_scalar(o, "tag");
+    detour = pnv_json_scalar(o, "detour");
+    via = detour ? sb_tagged(outbounds, detour) : NULL;
+    if (detour && !via)
+        return fail(p, PNV_E_MISSING, detour, NULL, 0, 0), NULL;
+    for (guint i = 0; i < G_N_ELEMENTS(types); i++)
+        if (g_str_equal(type, types[i].type))
+            service = types[i].service;
+    /* Upstream sing-box has no XHTTP, which is all the VLESS profile carries. */
+    if (g_str_equal(type, "vless"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "sing-box vless (no XHTTP)", 0, 0), NULL;
+    if (via && sb_is(via, "shadowtls") && !g_str_equal(type, "shadowsocks")) {
+        g_autofree char *what = g_strconcat("shadowtls with ", type, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    if (g_str_equal(type, "shadowsocks") && !(via && sb_is(via, "shadowtls")))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "shadowsocks without shadowtls", 0, 0), NULL;
+    if (!service) {
+        g_autofree char *what = g_strconcat("sing-box ", type, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    /* One outbound per profile, two for ShadowTLS: any further detour is a chain the profile cannot hold. */
+    if (via && !sb_is(via, "shadowtls"))
+        return fail(p, PNV_E_IMPORT_CHAIN, NULL, detour, 0, 0), NULL;
+    if (via && json_object_has_member(via, "detour")) {
+        g_autofree char *next = pnv_json_scalar(via, "detour");
+        return fail(p, PNV_E_IMPORT_CHAIN, NULL, next ? next : detour, 0, 0), NULL;
+    }
+    if (prefer && !g_str_equal(prefer, service))
+        return fail(p, PNV_E_IMPORT_OTHER_SERVICE, NULL, service, 0, 0), NULL;
+    if (g_str_equal(service, PNV_SERVICE_HYSTERIA2))
+        import = sb_hysteria2(o, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_TUIC))
+        import = sb_tuic(o, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_ANYTLS))
+        import = sb_anytls(o, lists);
+    else
+        import = sb_shadowtls(o, via, lists, p);
+    if (!import)
+        return NULL;
+    for (guint i = 0; i < json_array_get_length(outbounds); i++) {
+        JsonObject *other = element(outbounds, i);
+        if (other && other != o && sb_proxy(other)) {
+            g_autofree char *name = name_of(other, "type");
+            warn(import, PNV_W_OUTBOUND_SKIPPED, NULL, name);
+        }
+    }
+    take_dns(import, root);
+    return import;
+}
+
+PnvImport *pnv_import_client_json(const char *text, const char *prefer, const PnvList *lists, PnvProblem *p)
+{
+    g_autoptr(JsonParser) parser = NULL;
+    JsonObject *root, *first;
+
+    while (g_ascii_isspace(*text))
+        text++;
+    if (!(parser = pnv_json_parse("json", text, strlen(text), PNV_E_JSON_NOT_OBJECT, &root, p)))
+        return NULL;
+    first = element(array(root, "outbounds"), 0);
+    if (!first)
+        return fail(p, PNV_E_MISSING, "outbounds", NULL, 0, 0), NULL;
+    /* xray names an outbound's protocol "protocol", sing-box "type". */
+    if (json_object_has_member(first, "protocol"))
+        return pnv_import_xray(root, prefer, lists, p);
+    return import_singbox(root, prefer, lists, p);
+}

@@ -33,6 +33,9 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_TUIC, "udp-relay-mode/", "backends/sb/data/tuic-udp-relay-mode.list"},
         {PNV_SERVICE_ANYTLS, "extra/", "backends/sb/data/anytls-extra.list"},
         {PNV_SERVICE_ANYTLS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
+        {PNV_SERVICE_SHADOWTLS, "extra/", "backends/sb/data/shadowtls-extra.list"},
+        {PNV_SERVICE_SHADOWTLS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
+        {PNV_SERVICE_SHADOWTLS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -420,7 +423,7 @@ static void test_amnezia_awg(void)
 
     g_assert_cmpstr(pnv_import_service(" vpn://x"), ==, PNV_IMPORT_AMNEZIA);
     g_assert_cmpstr(pnv_import_service("{\"containers\": []}"), ==, PNV_IMPORT_AMNEZIA);
-    g_assert_null(pnv_import_service("{\"outbounds\": []}"));
+    g_assert_cmpstr(pnv_import_service("{\"outbounds\": []}"), ==, PNV_IMPORT_JSON);
     g_assert_cmpstr(v31->service, ==, PNV_SERVICE_AMNEZIAWG);
     g_assert_cmpstr(w, ==, "");
     g_assert_cmpstr(data(v31, "server"), ==, "203.0.113.10");
@@ -579,6 +582,126 @@ static void test_amnezia_access(void)
     import_fails("{\"userName\": \"root\", \"containers\": []}", PNV_E_IMPORT_FULL_ACCESS);
 }
 
+/* Client JSON (8.20): the fixtures in data/import/client, each imported with its editor's service and lists. */
+static PnvImport *client(const char *name, const char *service, PnvProblem *p)
+{
+    g_autofree char *file = g_build_filename("client", name, NULL);
+    g_autofree char *text = read_data(file);
+    g_autoptr(PnvList) lists = lists_for(service);
+    PnvImport *result = pnv_import(text, service, lists, p);
+
+    if (!result)
+        g_assert_true(in_groups(p->code));
+    return result;
+}
+
+static PnvImport *client_ok(const char *name, const char *service)
+{
+    g_auto(PnvProblem) p = {0};
+    PnvImport *result = client(name, service, &p);
+    if (!result)
+        g_error("%s: %s (%s %s)", name, pnv_code_name(p.code), p.key ? p.key : "", p.detail ? p.detail : "");
+    return result;
+}
+
+static void client_fails(const char *name, const char *service, PnvCode code)
+{
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvImport) result = client(name, service, &p);
+    if (result || p.code != code)
+        g_error("%s: expected %s, got %s", name, pnv_code_name(code), result ? "ok" : pnv_code_name(p.code));
+}
+
+static void test_client_xray(void)
+{
+    g_autoptr(PnvImport) x = client_ok("xray-reality-xhttp.json", PNV_SERVICE_VLESS);
+    g_autoptr(PnvImport) first = client_ok("xray-direct-first.json", PNV_SERVICE_VLESS);
+    g_autofree char *wx = warnings(x), *wf = warnings(first);
+
+    g_assert_cmpstr(x->service, ==, PNV_SERVICE_VLESS);
+    g_assert_cmpstr(data(x, "server"), ==, "203.0.113.10");
+    g_assert_cmpstr(data(x, "port"), ==, "443");
+    g_assert_cmpstr(secret(x, "uuid"), ==, TUIC_UUID);
+    g_assert_cmpstr(data(x, "tls-sni"), ==, "www.example.com");
+    g_assert_cmpstr(data(x, "tls-fingerprint"), ==, "chrome");
+    g_assert_cmpstr(data(x, "reality-spx"), ==, "/");
+    g_assert_cmpstr(data(x, "xhttp-path"), ==, "/xhttp");
+    g_assert_cmpstr(data(x, "xhttp-extra"), ==, "{\"xPaddingBytes\":\"100-1000\",\"noGRPCHeader\":true}");
+    /* DoH is not an address the profile can hold. */
+    g_assert_cmpstr(data(x, "dns"), ==, "1.1.1.1, 8.8.8.8");
+    g_assert_cmpstr(wx, ==, "dropped:dns:0");
+    /* freedom first: the proxy is the first VLESS outbound; the other one is listed. */
+    g_assert_cmpstr(data(first, "server"), ==, "203.0.113.10");
+    g_assert_cmpstr(wf, ==, "outbound-skipped::0 dropped:dns:0");
+    client_fails("xray-dialer-proxy.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_CHAIN);
+    client_fails("xray-vmess.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
+    client_fails("xray-vision.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_NOT_REALITY);
+    client_fails("xray-reality-xhttp.json", PNV_SERVICE_TUIC, PNV_E_IMPORT_OTHER_SERVICE);
+}
+
+static void test_client_singbox(void)
+{
+    g_autoptr(PnvImport) hy2 = client_ok("sb-hysteria2.json", PNV_SERVICE_HYSTERIA2);
+    g_autoptr(PnvImport) tuic = client_ok("sb-tuic.json", PNV_SERVICE_TUIC);
+    g_autoptr(PnvImport) anytls = client_ok("sb-anytls.json", PNV_SERVICE_ANYTLS);
+    g_autoptr(PnvImport) stls = client_ok("sb-shadowtls.json", PNV_SERVICE_SHADOWTLS);
+    g_autoptr(PnvImport) selected = client_ok("sb-selector.json", PNV_SERVICE_TUIC);
+    g_autofree char *wh = warnings(hy2), *ws = warnings(selected), *wst = warnings(stls);
+
+    g_assert_cmpstr(data(hy2, "ports"), ==, "20000-20100,443");
+    g_assert_cmpstr(data(hy2, "hop-interval"), ==, "30");
+    g_assert_cmpstr(data(hy2, "up-mbps"), ==, "50");
+    g_assert_cmpstr(data(hy2, "obfs"), ==, "salamander");
+    g_assert_cmpstr(secret(hy2, "obfs-password"), ==, "obfs-pass");
+    g_assert_cmpstr(secret(hy2, "password"), ==, "hy2-pass");
+    g_assert_cmpstr(data(hy2, "tls-sni"), ==, "srv.example.com");
+    g_assert_cmpstr(data(hy2, "tls-alpn"), ==, "h3");
+    g_assert_cmpstr(data(hy2, "tls-insecure"), ==, "yes");
+    g_assert_cmpstr(data(hy2, "extra"), ==, "{\"tls\":{\"min_version\":\"1.3\"}}");
+    g_assert_cmpstr(data(hy2, "dns"), ==, "1.1.1.1, 9.9.9.9");
+    g_assert_cmpstr(wh, ==, "dropped:brutal_debug:0 dropped:dns:0");
+    g_assert_cmpstr(data(tuic, "port"), ==, "8443");
+    g_assert_cmpstr(secret(tuic, "uuid"), ==, TUIC_UUID);
+    g_assert_cmpstr(data(tuic, "udp-relay-mode"), ==, "stream");
+    g_assert_cmpstr(data(tuic, "heartbeat"), ==, "10");
+    g_assert_null(data(tuic, "zero-rtt"));
+    g_assert_cmpstr(data(tuic, "extra"), ==, "{\"max_concurrent_streams\":64}");
+    g_assert_cmpstr(data(anytls, "tls-fingerprint"), ==, "firefox");
+    g_assert_cmpstr(data(anytls, "extra"), ==,
+                    "{\"tls\":{\"disable_sni\":false},\"idle_session_check_interval\":\"30s\",\"min_idle_session\":2}");
+    g_assert_cmpstr(stls->service, ==, PNV_SERVICE_SHADOWTLS);
+    g_assert_cmpstr(data(stls, "ss-method"), ==, "2022-blake3-aes-128-gcm");
+    g_assert_cmpstr(secret(stls, "ss-password"), ==, "AAECAwQFBgcICQoLDA0ODw==");
+    g_assert_cmpstr(secret(stls, "password"), ==, "stls-pass");
+    g_assert_cmpstr(data(stls, "shadowtls-version"), ==, "3");
+    g_assert_cmpstr(data(stls, "tls-sni"), ==, "www.microsoft.com");
+    g_assert_cmpstr(data(stls, "tls-fingerprint"), ==, "chrome");
+    g_assert_cmpstr(wst, ==, "dropped:dns:0");
+    /* The selector's default; the other servers are listed. */
+    g_assert_cmpstr(selected->service, ==, PNV_SERVICE_TUIC);
+    g_assert_cmpstr(ws, ==, "outbound-skipped::0 outbound-skipped::0 dropped:dns:0");
+}
+
+static void test_client_refused(void)
+{
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvImport) none = client("sb-chain.json", PNV_SERVICE_HYSTERIA2, &p);
+
+    g_assert_cmpstr(p.detail, ==, "tuic");
+    client_fails("sb-urltest.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_SEVERAL);
+    client_fails("sb-vless.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
+    client_fails("sb-chain.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
+    client_fails("sb-cycle.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
+    client_fails("sb-shadowtls-vmess.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
+    client_fails("sb-shadowsocks.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
+    client_fails("sb-tuic.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_OTHER_SERVICE);
+    import_fails("{\"outbounds\": []}", PNV_E_MISSING);
+    import_fails("{\"outbounds\": [{\"type\": \"direct\"}]}", PNV_E_MISSING);
+    import_fails("{\"outbounds\": [{\"type\": \"hysteria2\", \"tag\": \"a\"}], \"route\": {\"final\": \"b\"}}", PNV_E_MISSING);
+    import_fails("{\"outbounds\": [{\"type\": \"selector\", \"tag\": \"s\", \"outbounds\": [\"x\"]}]}", PNV_E_MISSING);
+    import_fails("{\"outbounds\": [{\"type\": \"hysteria2\", \"server_ports\": [1]}]}", PNV_E_BAD_PORTS);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -598,6 +721,9 @@ int main(int argc, char **argv)
     g_test_add_func("/import/amnezia-refused", test_amnezia_refused);
     g_test_add_func("/import/amnezia-xray", test_amnezia_xray);
     g_test_add_func("/import/amnezia-access", test_amnezia_access);
+    g_test_add_func("/import/client-xray", test_client_xray);
+    g_test_add_func("/import/client-singbox", test_client_singbox);
+    g_test_add_func("/import/client-refused", test_client_refused);
     g_test_add_func("/import/anytls-links", test_anytls_links);
     g_test_add_func("/import/codes-named", test_codes_named);
     return g_test_run();

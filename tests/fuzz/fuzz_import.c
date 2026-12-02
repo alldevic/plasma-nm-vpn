@@ -19,7 +19,8 @@ static const char *const lists[][2] = {
                "streamSettings.realitySettings.mldsa65Verify\n"},
     {"xhttp-extra/", "xmux\nxmux.maxConcurrency\nuplinkChunkSize\n"},
     {"congestion-control/", "cubic\nbbr\n"},
-    {"udp-relay-mode/", "native\nquic\n"},
+    {"udp-relay-mode/", "native\nquic\nstream\n"},
+    {"ss-method/", "2022-blake3-aes-128-gcm 16\naes-128-gcm\n"},
     {"awg/", "awg-jc Jc uint16\nawg-h1 H1 u32range\nawg-i1 I1 chain\nawg-randomtrailers RandomTrailers onoff\n"},
 };
 

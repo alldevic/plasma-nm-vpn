@@ -142,6 +142,11 @@ ShadowtlsWidget::ShadowtlsWidget(const NetworkManager::VpnSetting::Ptr &setting,
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"),
              {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowtls-extra.list"))});
+    // No link format: sing-box client JSON only (8.20).
+    addImport({{"extra/", dataDir + QStringLiteral("/shadowtls-extra.list")},
+               {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")},
+               {"ss-method/", dataDir + QStringLiteral("/shadowtls-ss-method.list")}},
+              false);
     finish(setting);
 }
 

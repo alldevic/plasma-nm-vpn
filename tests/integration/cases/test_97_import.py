@@ -172,6 +172,62 @@ def test_full_access_link_is_refused_and_not_logged(names):
     assert sh("nmcli -g NAME connection show", check=False).count("pnv-i-full") == 0
 
 
+PNV = "org.freedesktop.NetworkManager.pnv."
+
+
+def client_json(protocol):
+    """A client config for the bench (8.20), as a user would paste it: sing-box with a TUN inbound, a direct
+    outbound and route.final, or xray with a socks inbound and a freedom outbound."""
+    s = bench_secrets()
+    tls = {"enabled": True, "server_name": "srv.stand.test", "insecure": True}
+    outbound = {
+        "hysteria2": {"type": "hysteria2", "server": "srv.stand.test", "server_port": 443, "password": s["HY2_PASSWORD"],
+                      "obfs": {"type": "salamander", "password": s["HY2_OBFS"]}, "tls": {**tls, "alpn": ["h3"]}},
+        "tuic": {"type": "tuic", "server": "198.51.100.1", "server_port": 8443, "uuid": s["TUIC_UUID"],
+                 "password": s["TUIC_PASSWORD"], "congestion_control": "bbr", "tls": {**tls, "alpn": ["h3"]}},
+        "anytls": {"type": "anytls", "server": "198.51.100.1", "server_port": 8444, "password": s["ANYTLS_PASSWORD"],
+                   "tls": {**tls, "utls": {"enabled": True, "fingerprint": "firefox"}}},
+        "shadowtls": {"type": "shadowsocks", "method": "2022-blake3-aes-128-gcm", "password": s["SS_PASSWORD"],
+                      "detour": "stls"},
+    }.get(protocol)
+    if protocol == "vless":
+        container = amnezia_link.xray_container(host="198.51.100.1", port=443, uuid=s["VLESS_UUID"],
+                                                pbk=s["REALITY_PUBLIC"], sid=s["VLESS_SHORT_ID"], sni="www.stand.test",
+                                                path=s["VLESS_PATH"], fingerprint="chrome")
+        config = json.loads(container["xray"]["last_config"])
+        config["outbounds"].append({"tag": "direct", "protocol": "freedom"})
+        config["dns"] = {"servers": ["203.0.113.1"]}
+        return json.dumps(config, indent=2)
+    outbounds = [{**outbound, "tag": "proxy"}, {"type": "direct", "tag": "direct"}]
+    if protocol == "shadowtls":
+        outbounds.append({"type": "shadowtls", "tag": "stls", "server": "198.51.100.1", "server_port": 8445, "version": 3,
+                          "password": s["SHADOWTLS_PASSWORD"], "tls": {**tls, "server_name": "www.stand.test"}})
+    return json.dumps({"dns": {"servers": [{"type": "udp", "tag": "bench", "server": "203.0.113.1"}]},
+                       "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30"], "auto_route": True}],
+                       "outbounds": outbounds, "route": {"final": "proxy"}}, indent=2)
+
+
+@pytest.mark.parametrize("protocol", ["vless", "hysteria2", "tuic", "anytls", "shadowtls"])
+def test_client_json_connects(names, protocol):
+    names.append("pnv-i-json")
+    secrets = {"vless": ["uuid"], "hysteria2": ["password", "obfs-password"], "tuic": ["uuid", "password"],
+               "anytls": ["password"], "shadowtls": ["password", "ss-password"]}[protocol]
+    out = imported(PNV + protocol, "pnv-i-json", [f"importText={client_json(protocol)}", "click=importButton"],
+                   *(f"{k}:option=all" for k in secrets))
+    assert out["valid"] and "error" not in out, out
+    assert show("pnv-i-json", "vpn.data")["dns"] == "203.0.113.1"
+    assert set(show("pnv-i-json", "vpn.secrets")) == set(secrets)
+    assert up("pnv-i-json").returncode == 0
+    works("pnv-i-json")
+
+
+def test_client_json_in_another_editor_names_the_type(names):
+    names.append("pnv-i-json2")
+    out = imported(PNV + "anytls", "pnv-i-json2", [f"importText={client_json('tuic')}", "click=importButton"])
+    assert "add it as “TUIC”" in out.get("import", ""), out
+    assert not out["valid"]
+
+
 @pytest.mark.parametrize("case", ["peers", "gecko", "other-protocol"])
 def test_refused_imports_leave_the_form(names, conf, case):
     names.append("pnv-i-ref")

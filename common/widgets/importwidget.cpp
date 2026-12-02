@@ -128,9 +128,10 @@ bool PnvImportWidget::import(const QByteArray &text, bool fromPasteField)
                    entryName(QLatin1String(service))));
         return false;
     };
-    // vpn:// names its service once a container is picked.
+    // vpn:// and client JSON name their service once a container or an outbound is picked.
     const char *service = pnv_import_service(text.constData());
-    if (service && m_service != QLatin1String(service) && strcmp(service, PNV_IMPORT_AMNEZIA) != 0)
+    if (service && m_service != QLatin1String(service) && strcmp(service, PNV_IMPORT_AMNEZIA) != 0 &&
+        strcmp(service, PNV_IMPORT_JSON) != 0)
         return otherService(service);
     g_autoptr(PnvList) lists = pnv_list_new();
     for (const ListFile &file : std::as_const(m_lists)) {

@@ -224,6 +224,19 @@ private Q_SLOTS:
         QVERIFY(tuic.findChild<QPushButton *>(QStringLiteral("exportButton")));
         QVERIFY(anytls.findChild<QPushButton *>(QStringLiteral("exportButton")));
         QVERIFY(!shadowtls.findChild<QPushButton *>(QStringLiteral("exportButton")));
+        QVERIFY(shadowtls.findChild<QPushButton *>(QStringLiteral("importButton")));
+    }
+
+    // ShadowTLS's only import: a sing-box client config (8.20), the pair of outbounds as one profile.
+    void shadowtlsFromJson()
+    {
+        QFile config(QStringLiteral(PNV_SOURCE_DIR "/tests/unit/data/import/client/sb-shadowtls.json"));
+        QVERIFY(config.open(QIODevice::ReadOnly));
+        ShadowtlsWidget shadowtls(profile(PNV_SERVICE_SHADOWTLS, {}), nullptr, DataDir);
+        shadowtls.findChild<QPlainTextEdit *>(QStringLiteral("importText"))->setPlainText(QString::fromUtf8(config.readAll()));
+        shadowtls.findChild<QPushButton *>(QStringLiteral("importButton"))->click();
+        QVERIFY2(shadowtls.isValid(), qPrintable(problems(shadowtls)));
+        QCOMPARE(shadowtls.findChild<QLineEdit *>(QStringLiteral("server"))->text(), QStringLiteral("203.0.113.10"));
     }
 
     // A link imported into the form fills it, and the form exports it back.

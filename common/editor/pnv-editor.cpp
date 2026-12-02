@@ -111,14 +111,18 @@ PasswordField::PasswordOption PnvEditorWidget::secretOption(const QString &, con
     return field->passwordOption();
 }
 
-void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists)
+void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists, bool withExport)
 {
     m_lists = lists;
-    auto *box = new QGroupBox(i18nc("@title:group", "Import and Export"));
+    auto *box = new QGroupBox(withExport ? i18nc("@title:group", "Import and Export") : i18nc("@title:group", "Import"));
     auto *layout = new QVBoxLayout(box);
     layout->addWidget(new PnvImportWidget(m_service, lists, [this](const NMStringMap &data, const NMStringMap &secrets) {
         return applyImport(data, secrets);
     }));
+    // Under the kill switch banner, above the groups.
+    m_content->insertWidget(1, box);
+    if (!withExport)
+        return;
     auto *exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")),
                                          i18nc("@action:button", "Export…"), box);
     exportButton->setObjectName(QStringLiteral("exportButton"));
@@ -129,8 +133,6 @@ void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists)
         PnvExportDialog dialog(m_service, vpn.data(), vpn.secrets(), m_lists, this);
         dialog.exec();
     });
-    // Under the kill switch banner, above the groups.
-    m_content->insertWidget(1, box);
 }
 
 QString PnvEditorWidget::exportText(bool withSecrets) const

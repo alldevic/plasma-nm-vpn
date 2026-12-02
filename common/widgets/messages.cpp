@@ -52,7 +52,7 @@ constexpr Message messages[] = {
     {PNV_E_BAD_ENCRYPTION, kli18nc("@info", "%1: must be none or a VLESS Encryption key"), "k"},
     {PNV_E_BAD_CHAIN, kli18nc("@info", "%1: a tag chain cannot hold the characters # = [ ] or control characters"), "k"},
     // The import parsers (6.6).
-    {PNV_E_IMPORT_FORMAT, kli18nc("@info", "This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG configuration"), ""},
+    {PNV_E_IMPORT_FORMAT, kli18nc("@info", "This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG, xray or sing-box configuration"), ""},
     {PNV_E_IMPORT_TOO_LARGE, kli18nc("@info", "The text to import is larger than %1 bytes"), "x"},
     {PNV_E_IMPORT_UNSUPPORTED, kli18nc("@info", "%1 is not supported in this version"), "d"},
     {PNV_E_IMPORT_BAD_LINK, kli18nc("@info the part of a link: host, port, path…", "The link has a malformed %1"), "d"},
@@ -78,6 +78,10 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_FULL_ACCESS, kli18nc("@info", "This link gives full access to an AmneziaVPN server. In AmneziaVPN, share a connection to the server instead and import that link"), ""},
     {PNV_E_IMPORT_API_KEY, kli18nc("@info", "This is an AmneziaVPN subscription key, which works only through Amnezia's own service"), ""},
     {PNV_E_IMPORT_BACKUP, kli18nc("@info", "This is an AmneziaVPN backup or a list of servers: import one connection link instead"), ""},
+    // Client JSON (8.20).
+    {PNV_E_IMPORT_CHAIN, kli18nc("@info %1: an outbound's tag", "The connection goes on through %1: a chain of servers is not supported"), "d"},
+    {PNV_E_IMPORT_SEVERAL, kli18nc("@info %1: an outbound's tag", "%1 picks the server itself among several: import a configuration with one server"), "d"},
+    {PNV_W_OUTBOUND_SKIPPED, kli18nc("@info %1: an outbound's tag", "%1 was not imported, only the server the configuration uses by default"), "d"},
 };
 
 const Message *find(PnvCode code)
