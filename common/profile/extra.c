@@ -112,7 +112,9 @@ gint pnv_json_nesting(const char *text)
         } else if (*c == '"') {
             in_string = TRUE;
         } else if (*c == '{' || *c == '[') {
-            max = MAX(max, ++depth);
+            /* Not inside MAX(), which evaluates its arguments twice. */
+            depth++;
+            max = MAX(max, depth);
         } else if (*c == '}' || *c == ']') {
             depth--;
         }

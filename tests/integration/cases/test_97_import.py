@@ -9,7 +9,9 @@ import pytest
 
 from conftest import sh
 from editors import works6, form, form_available, show, up, works  # noqa: F401
-from helpers import wait_for
+import json
+
+from helpers import cursor, journal, wait_for
 from test_32_network import bench_secrets
 from test_40_awg import CLIENT, handshake
 from test_60_killswitch import names  # noqa: F401
@@ -135,6 +137,39 @@ def test_vpn_link_in_another_editor_names_the_type(names):
     out = imported(HY2, "pnv-i-vpn2", [f"importText={bench_vpn_link()}", "click=importButton"])
     assert "add it as “AmneziaWG”" in out.get("import", ""), out
     assert not out["valid"]
+
+
+def bench_xray_link():
+    """The bench's VLESS XHTTP Reality server as an AmneziaVPN Xray container would carry it (8.19)."""
+    s = bench_secrets()
+    container = amnezia_link.xray_container(host="198.51.100.1", port=443, uuid=s["VLESS_UUID"],
+                                            pbk=s["REALITY_PUBLIC"], sid=s["VLESS_SHORT_ID"], sni="www.stand.test",
+                                            path=s["VLESS_PATH"], fingerprint="chrome")
+    return amnezia_link.vpn_link(amnezia_link.server(container, host="198.51.100.1", dns=("203.0.113.1", None)))
+
+
+def test_vpn_xray_link_connects(names):
+    names.append("pnv-i-vpnx")
+    out = imported(VLESS, "pnv-i-vpnx", [f"importText={bench_xray_link()}", "click=importButton"], "uuid:option=all")
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-i-vpnx", "vpn.data")
+    assert data["xhttp-path"] == bench_secrets()["VLESS_PATH"] and "xPaddingBytes" in data["xhttp-extra"], data
+    assert set(show("pnv-i-vpnx", "vpn.secrets")) == {"uuid"}
+    assert up("pnv-i-vpnx").returncode == 0
+    works("pnv-i-vpnx")
+
+
+def test_full_access_link_is_refused_and_not_logged(names):
+    names.append("pnv-i-full")
+    since = cursor()
+    link = amnezia_link.vpn_link(amnezia_link.server(*amnezia_link.full_access(), userName="root",
+                                                     password="pnv-made-up-ssh-password", port=22))
+    out = imported(AWG, "pnv-i-full", [f"importText={link}", "click=importButton"])
+    assert "full access" in out.get("import", ""), out
+    assert not out["valid"]
+    assert "pnv-made-up-ssh-password" not in json.dumps(out)
+    assert "pnv-made-up-ssh-password" not in journal(since)
+    assert sh("nmcli -g NAME connection show", check=False).count("pnv-i-full") == 0
 
 
 @pytest.mark.parametrize("case", ["peers", "gecko", "other-protocol"])

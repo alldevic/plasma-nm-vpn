@@ -86,5 +86,7 @@ def test_disconnect_is_synchronous(since, passwd):
     sh(f"nmcli connection down {name}")
     nmcli.wait(timeout=90)
     assert wait_for(lambda: not sh(f"ps -p {pid} -o pid=", check=False).strip(), timeout=30)
-    log = journal(since)
+    # Only this session's lines: the previous case's daemon may still be logging its own exit after the cursor.
+    uuid = sh(f"nmcli -g connection.uuid connection show {name}").strip()
+    log = "\n".join(line for line in journal(since).splitlines() if f"[{uuid}]" in line)
     assert log.index("test hook: slow cleanup step done") < log.index("Disconnect done") < log.rindex("] exit")

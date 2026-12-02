@@ -22,7 +22,12 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_VLESS, "tls-fingerprint/", "backends/xray/data/tls-fingerprint.list"},
         {PNV_SERVICE_VLESS, "xhttp-mode/", "backends/xray/data/xhttp-mode.list"},
         {PNV_SERVICE_AMNEZIAWG, "awg/", "backends/awg/data/amneziawg-params.list"},
+        /* vpn://: both services it may become; an editor passes its own lists only. */
         {PNV_IMPORT_AMNEZIA, "awg/", "backends/awg/data/amneziawg-params.list"},
+        {PNV_IMPORT_AMNEZIA, "extra/", "backends/xray/data/vless-extra.list"},
+        {PNV_IMPORT_AMNEZIA, "xhttp-extra/", "backends/xray/data/xhttp-extra.list"},
+        {PNV_IMPORT_AMNEZIA, "tls-fingerprint/", "backends/xray/data/tls-fingerprint.list"},
+        {PNV_IMPORT_AMNEZIA, "xhttp-mode/", "backends/xray/data/xhttp-mode.list"},
         {PNV_SERVICE_TUIC, "extra/", "backends/sb/data/tuic-extra.list"},
         {PNV_SERVICE_TUIC, "congestion-control/", "backends/sb/data/tuic-congestion-control.list"},
         {PNV_SERVICE_TUIC, "udp-relay-mode/", "backends/sb/data/tuic-udp-relay-mode.list"},
@@ -451,10 +456,12 @@ static void test_amnezia_containers(void)
     g_autofree char *both = read_data("amnezia/awg-and-xray.txt");
     g_autoptr(PnvList) lists = lists_for(PNV_IMPORT_AMNEZIA);
     g_auto(PnvProblem) p = {0};
-    /* defaultContainer is the Xray one, which 0.2.0 takes in 8.19: the AmneziaWG one is imported with a note. */
+    /* defaultContainer is the Xray one; the AmneziaWG editor takes its own, with a note on the other. */
     g_autoptr(PnvImport) any = amnezia_ok("awg-and-xray.txt");
     g_autoptr(PnvImport) awg = pnv_import(both, PNV_SERVICE_AMNEZIAWG, lists, NULL);
-    g_autoptr(PnvImport) vless = pnv_import(both, PNV_SERVICE_VLESS, lists, &p);
+    g_autoptr(PnvImport) vless = pnv_import(both, PNV_SERVICE_VLESS, lists, NULL);
+    g_autoptr(PnvImport) hy2 = pnv_import(both, PNV_SERVICE_HYSTERIA2, lists, &p);
+    g_autofree char *wa = warnings(awg);
     g_autofree char *w = warnings(any);
     /* Only the config text, as a third-party .conf could leave it; DNS from dns1. */
     g_autoptr(PnvImport) text = import_ok(
@@ -463,15 +470,16 @@ static void test_amnezia_containers(void)
         "PrivateKey = " KEY_A "\\\\n[Peer]\\\\nPublicKey = " KEY_B "\\\\nAllowedIPs = 0.0.0.0/0\\\\n"
         "Endpoint = h.example:51820\\\\n\\\"}\"}}]}");
 
-    g_assert_cmpstr(any->service, ==, PNV_SERVICE_AMNEZIAWG);
-    g_assert_cmpstr(w, ==, "container-skipped::0");
-    g_assert_nonnull(awg);
-    g_assert_null(vless);
+    g_assert_cmpstr(any->service, ==, PNV_SERVICE_VLESS);
+    g_assert_cmpstr(strrchr(w, ' ') ? strrchr(w, ' ') + 1 : w, ==, "container-skipped::0");
+    g_assert_cmpstr(awg->service, ==, PNV_SERVICE_AMNEZIAWG);
+    g_assert_cmpstr(wa, ==, "container-skipped::0");
+    g_assert_cmpstr(vless->service, ==, PNV_SERVICE_VLESS);
+    g_assert_null(hy2);
     g_assert_cmpint(p.code, ==, PNV_E_IMPORT_OTHER_SERVICE);
-    g_assert_cmpstr(p.detail, ==, PNV_SERVICE_AMNEZIAWG);
+    g_assert_cmpstr(p.detail, ==, PNV_SERVICE_VLESS);
     g_assert_cmpstr(data(text, "dns"), ==, "9.9.9.9");
     g_assert_cmpstr(data(text, "server"), ==, "h.example");
-    amnezia_fails("xray-only.txt", PNV_E_IMPORT_NO_CONTAINER);
     amnezia_fails("unsupported.txt", PNV_E_IMPORT_NO_CONTAINER);
 }
 
@@ -491,7 +499,8 @@ static void test_amnezia_refused(void)
     import_fails("vpn://abc!", PNV_E_IMPORT_BAD_LINK);
     import_fails("vpn://a", PNV_E_IMPORT_BAD_LINK);
     import_fails("vpn://aGVsbG8", PNV_E_BAD_JSON);  /* "hello" */
-    import_fails("vpn://WzFd", PNV_E_JSON_NOT_OBJECT); /* "[1]" */
+    import_fails("vpn://WzFd", PNV_E_IMPORT_BACKUP);    /* "[1]": several servers */
+    import_fails("vpn://Ingi", PNV_E_JSON_NOT_OBJECT);  /* "\"x\"" */
     import_fails(nul, PNV_E_CONTROL_CHAR);
     /* zlib's header, then garbage. */
     import_fails("vpn://AAAAEHjaAAAAAAAAAA", PNV_E_IMPORT_BAD_LINK);
@@ -511,6 +520,65 @@ static void test_amnezia_refused(void)
     g_assert_cmpstr(p.detail, ==, "amnezia-openvpn, amnezia-wireguard");
 }
 
+#define AMNEZIA_PBK "ewLQhFr5mxm1W_UpCo-3eK3PTsKeRDCSOWPbzKHEl_Y"
+
+/* 8.19: amnezia-xray, XHTTP with Reality only; what is not in the form goes through the allowlists or is dropped. */
+static void test_amnezia_xray(void)
+{
+    g_autoptr(PnvImport) x = amnezia_ok("xray.txt");
+    g_autoptr(PnvImport) flat = amnezia_ok("xray-flat.txt");
+    g_autoptr(PnvImport) legacy = amnezia_ok("xray-legacy.txt");
+    g_autofree char *w = warnings(x);
+
+    g_assert_cmpstr(x->service, ==, PNV_SERVICE_VLESS);
+    g_assert_cmpstr(data(x, "server"), ==, "203.0.113.10");
+    g_assert_cmpstr(data(x, "port"), ==, "443");
+    g_assert_cmpstr(secret(x, "uuid"), ==, TUIC_UUID);
+    g_assert_cmpstr(data(x, "encryption"), ==, "none");
+    g_assert_cmpstr(data(x, "tls-sni"), ==, "www.example.com");
+    g_assert_cmpstr(data(x, "reality-pbk"), ==, AMNEZIA_PBK);
+    g_assert_cmpstr(data(x, "reality-sid"), ==, "6ba85179e30d4fc2");
+    g_assert_null(data(x, "reality-spx"));
+    g_assert_cmpstr(data(x, "tls-fingerprint"), ==, "firefox");
+    g_assert_cmpstr(data(x, "xhttp-host"), ==, "www.example.com");
+    g_assert_cmpstr(data(x, "xhttp-path"), ==, "/xhttp");
+    g_assert_cmpstr(data(x, "xhttp-mode"), ==, "auto");
+    g_assert_cmpstr(data(x, "dns"), ==, "1.1.1.1, 1.0.0.1");
+    g_assert_nonnull(strstr(data(x, "xhttp-extra"), "\"xPaddingBytes\":\"100-1000\""));
+    g_assert_nonnull(strstr(data(x, "xhttp-extra"), "\"hMaxReusableSecs\":\"1800-3000\""));
+    g_assert_null(strstr(data(x, "xhttp-extra"), "scStreamUpServerSecs"));
+    /* A server-side setting. */
+    g_assert_cmpstr(w, ==, "dropped:scStreamUpServerSecs:0");
+    g_assert_null(data(x, "extra"));
+    g_assert_cmpstr(data(flat, "server"), ==, "203.0.113.10");
+    g_assert_cmpstr(secret(flat, "uuid"), ==, TUIC_UUID);
+    g_assert_cmpstr(data(legacy, "reality-pbk"), ==, AMNEZIA_PBK);
+    amnezia_fails("xray-tcp.txt", PNV_E_IMPORT_NOT_REALITY);
+}
+
+/* 8.19: what would hand over a server, or needs Amnezia's gateway, is refused by name. */
+static void test_amnezia_access(void)
+{
+    g_autofree char *full = read_data("amnezia/full-access.txt");
+    g_autoptr(PnvList) lists = lists_for(PNV_IMPORT_AMNEZIA);
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvImport) none = pnv_import(full, NULL, lists, &p);
+    g_autofree char *text = pnv_problem_describe(&p);
+
+    g_assert_null(none);
+    g_assert_cmpint(p.code, ==, PNV_E_IMPORT_FULL_ACCESS);
+    g_assert_null(p.key);
+    g_assert_null(p.detail);
+    g_assert_null(strstr(text, "made-up"));
+    g_assert_null(strstr(text, "root"));
+    amnezia_fails("full-access-no-client.txt", PNV_E_IMPORT_FULL_ACCESS);
+    amnezia_fails("api-key.txt", PNV_E_IMPORT_API_KEY);
+    amnezia_fails("backup.txt", PNV_E_IMPORT_BACKUP);
+    amnezia_fails("servers.txt", PNV_E_IMPORT_BACKUP);
+    import_fails("{\"api_key\": \"x\"}", PNV_E_IMPORT_API_KEY);
+    import_fails("{\"userName\": \"root\", \"containers\": []}", PNV_E_IMPORT_FULL_ACCESS);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -528,6 +596,8 @@ int main(int argc, char **argv)
     g_test_add_func("/import/amnezia-awg", test_amnezia_awg);
     g_test_add_func("/import/amnezia-containers", test_amnezia_containers);
     g_test_add_func("/import/amnezia-refused", test_amnezia_refused);
+    g_test_add_func("/import/amnezia-xray", test_amnezia_xray);
+    g_test_add_func("/import/amnezia-access", test_amnezia_access);
     g_test_add_func("/import/anytls-links", test_anytls_links);
     g_test_add_func("/import/codes-named", test_codes_named);
     return g_test_run();

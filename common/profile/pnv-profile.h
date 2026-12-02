@@ -83,6 +83,9 @@ typedef enum {
     PNV_E_IMPORT_NO_CONTAINER,   /* detail: the link's containers, none of them supported, comma-separated */
     PNV_E_IMPORT_OTHER_SERVICE,  /* detail: the service type of the link's only usable container */
     PNV_W_CONTAINER_SKIPPED,     /* detail: a container of the link that was not imported */
+    PNV_E_IMPORT_FULL_ACCESS,    /* a link with the server's credentials, or no client config (8.19) */
+    PNV_E_IMPORT_API_KEY,        /* an AmneziaVPN subscription key, usable only through Amnezia's gateway (8.19) */
+    PNV_E_IMPORT_BACKUP,         /* an AmneziaVPN backup or a list of servers (8.19) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -96,7 +99,7 @@ typedef enum {
 #define PNV_CODES_VALIDATOR2_FIRST PNV_E_DNS_NO_IP4
 #define PNV_CODES_VALIDATOR2_LAST PNV_E_DNS_NO_IP4
 #define PNV_CODES_PARSER2_FIRST PNV_E_IMPORT_FORMAT_VERSION
-#define PNV_CODES_PARSER2_LAST PNV_W_CONTAINER_SKIPPED
+#define PNV_CODES_PARSER2_LAST PNV_E_IMPORT_BACKUP
 #define PNV_CODES_LAST PNV_CODES_PARSER2_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */

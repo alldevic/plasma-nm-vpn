@@ -362,6 +362,8 @@ static void test_extra(void)
     g_autoptr(PnvList) allowed = extra_list();
     g_autofree char *open = g_strnfill(9, '['), *close = g_strnfill(9, ']'), *a8200 = g_strnfill(8200, 'a');
     g_autofree char *deep = g_strconcat(open, close, NULL);
+    /* The limit itself, 8 levels, passes the depth check (a counting bug made it about half until 8.19). */
+    g_autofree char *limit = g_strconcat(open + 1, close + 1, NULL);
     g_autofree char *big = g_strdup_printf("{\"up_mbps\":\"%s\"}", a8200);
     const struct {
         const char *json;
@@ -386,6 +388,7 @@ static void test_extra(void)
         {"{", PNV_E_BAD_JSON},
         {"{\"up_mbps\":1,}", PNV_E_BAD_JSON},
         {deep, PNV_E_JSON_TOO_DEEP},
+        {limit, PNV_E_JSON_NOT_OBJECT},
         {big, PNV_E_TOO_LONG},
     };
     g_auto(PnvProblem) none = {0};

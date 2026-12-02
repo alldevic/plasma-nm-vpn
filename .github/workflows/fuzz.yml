@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [profile, extra, import-hysteria2, import-vless, import-amneziawg, import-tuic, import-anytls]
+        target: [profile, extra, import-hysteria2, import-vless, import-amneziawg, import-tuic, import-anytls, import-amnezia]
     steps:
       - name: Install tools
         run: |

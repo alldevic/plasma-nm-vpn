@@ -63,6 +63,9 @@ static const struct {
     [PNV_E_IMPORT_NO_CONTAINER] = {"import-no-container", "the link has no supported container (it has: %D)"},
     [PNV_E_IMPORT_OTHER_SERVICE] = {"import-other-service", "the link is for service type %D"},
     [PNV_W_CONTAINER_SKIPPED] = {"container-skipped", "container %D of the link was not imported"},
+    [PNV_E_IMPORT_FULL_ACCESS] = {"import-full-access", "the link gives full access to an AmneziaVPN server, not a connection"},
+    [PNV_E_IMPORT_API_KEY] = {"import-api-key", "the link is an AmneziaVPN subscription key"},
+    [PNV_E_IMPORT_BACKUP] = {"import-backup", "the text is an AmneziaVPN backup or a list of servers"},
 };
 
 const char *pnv_code_name(PnvCode code)

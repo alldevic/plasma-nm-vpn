@@ -1,0 +1,23 @@
+{
+    "containers": [
+        {
+            "container": "amnezia-xray",
+            "xray": {
+                "last_config": "{\"config\":\"{\\\"inbounds\\\":[{\\\"listen\\\":\\\"127.0.0.1\\\",\\\"port\\\":10808,\\\"protocol\\\":\\\"socks\\\",\\\"settings\\\":{\\\"udp\\\":true}}],\\\"log\\\":{\\\"loglevel\\\":\\\"error\\\"},\\\"outbounds\\\":[{\\\"protocol\\\":\\\"vless\\\",\\\"settings\\\":{\\\"vnext\\\":[{\\\"address\\\":\\\"203.0.113.10\\\",\\\"port\\\":443,\\\"users\\\":[{\\\"encryption\\\":\\\"none\\\",\\\"id\\\":\\\"2dd61d93-75d8-4da4-ac0e-6aece7eac365\\\"}]}]},\\\"streamSettings\\\":{\\\"network\\\":\\\"xhttp\\\",\\\"realitySettings\\\":{\\\"fingerprint\\\":\\\"firefox\\\",\\\"publicKey\\\":\\\"ewLQhFr5mxm1W_UpCo-3eK3PTsKeRDCSOWPbzKHEl_Y\\\",\\\"serverName\\\":\\\"www.example.com\\\",\\\"shortId\\\":\\\"6ba85179e30d4fc2\\\",\\\"spiderX\\\":\\\"\\\"},\\\"security\\\":\\\"reality\\\",\\\"xhttpSettings\\\":{\\\"host\\\":\\\"www.example.com\\\",\\\"mode\\\":\\\"auto\\\",\\\"noGRPCHeader\\\":false,\\\"noSSEHeader\\\":false,\\\"path\\\":\\\"/xhttp\\\",\\\"scMaxBufferedPosts\\\":30,\\\"scMaxEachPostBytes\\\":\\\"1000000\\\",\\\"scMinPostsIntervalMs\\\":\\\"30\\\",\\\"scStreamUpServerSecs\\\":\\\"20-80\\\",\\\"seqPlacement\\\":\\\"path\\\",\\\"sessionIDPlacement\\\":\\\"path\\\",\\\"uplinkChunkSize\\\":0,\\\"uplinkDataPlacement\\\":\\\"body\\\",\\\"uplinkHTTPMethod\\\":\\\"POST\\\",\\\"xPaddingBytes\\\":\\\"100-1000\\\",\\\"xmux\\\":{\\\"cMaxReuseTimes\\\":0,\\\"hKeepAlivePeriod\\\":0,\\\"hMaxRequestTimes\\\":\\\"600-900\\\",\\\"hMaxReusableSecs\\\":\\\"1800-3000\\\",\\\"maxConcurrency\\\":\\\"16-32\\\",\\\"maxConnections\\\":0}}}}]}\",\"local_port\":\"10808\",\"clientId\":\"2dd61d93-75d8-4da4-ac0e-6aece7eac365\"}",
+                "port": "443",
+                "transport_proto": "tcp",
+                "xray_fingerprint": "firefox",
+                "xray_security": "reality",
+                "xray_settings_version": 2,
+                "xray_sni": "www.example.com",
+                "xray_transport": "xhttp"
+            }
+        }
+    ],
+    "defaultContainer": "amnezia-xray",
+    "description": "Fixture server",
+    "dns1": "1.1.1.1",
+    "dns2": "1.0.0.1",
+    "format_version": 1,
+    "hostName": "203.0.113.10"
+}

@@ -75,6 +75,9 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_NO_CONTAINER, kli18nc("@info %1: AmneziaVPN container names", "The link has no protocol this version supports (it has: %1)"), "d"},
     {PNV_E_IMPORT_OTHER_SERVICE, kli18nc("@info", "The link is for another VPN type (%1)"), "d"},
     {PNV_W_CONTAINER_SKIPPED, kli18nc("@info %1: an AmneziaVPN container name", "The link's %1 was not imported"), "d"},
+    {PNV_E_IMPORT_FULL_ACCESS, kli18nc("@info", "This link gives full access to an AmneziaVPN server. In AmneziaVPN, share a connection to the server instead and import that link"), ""},
+    {PNV_E_IMPORT_API_KEY, kli18nc("@info", "This is an AmneziaVPN subscription key, which works only through Amnezia's own service"), ""},
+    {PNV_E_IMPORT_BACKUP, kli18nc("@info", "This is an AmneziaVPN backup or a list of servers: import one connection link instead"), ""},
 };
 
 const Message *find(PnvCode code)

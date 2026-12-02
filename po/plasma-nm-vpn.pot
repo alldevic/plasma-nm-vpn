@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-30 13:19+0000\n"
+"POT-Creation-Date: 2026-11-30 13:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1007,6 +1007,27 @@ msgstr ""
 #, kde-format
 msgctxt "@info %1: an AmneziaVPN container name"
 msgid "The link's %1 was not imported"
+msgstr ""
+
+#: common/widgets/messages.cpp:78
+msgctxt "@info"
+msgid ""
+"This link gives full access to an AmneziaVPN server. In AmneziaVPN, share a "
+"connection to the server instead and import that link"
+msgstr ""
+
+#: common/widgets/messages.cpp:79
+msgctxt "@info"
+msgid ""
+"This is an AmneziaVPN subscription key, which works only through Amnezia's "
+"own service"
+msgstr ""
+
+#: common/widgets/messages.cpp:80
+msgctxt "@info"
+msgid ""
+"This is an AmneziaVPN backup or a list of servers: import one connection "
+"link instead"
 msgstr ""
 
 #: common/widgets/serverblock.cpp:16

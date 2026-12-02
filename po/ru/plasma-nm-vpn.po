@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-11-30 13:19+0000\n"
+"POT-Creation-Date: 2026-11-30 13:29+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -898,8 +898,8 @@ msgid ""
 "This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// "
 "link nor an AmneziaWG configuration"
 msgstr ""
-"Это не ссылка hysteria2://, hy2://, vless://, tuic://, anytls:// или vpn:// и "
-"не конфигурация AmneziaWG"
+"Это не ссылка hysteria2://, hy2://, vless://, tuic://, anytls:// или vpn:// "
+"и не конфигурация AmneziaWG"
 
 #: common/widgets/messages.cpp:56
 #, kde-format
@@ -1027,6 +1027,33 @@ msgstr "Ссылка для другого типа VPN (%1)"
 msgctxt "@info %1: an AmneziaVPN container name"
 msgid "The link's %1 was not imported"
 msgstr "%1 из ссылки не импортирован"
+
+#: common/widgets/messages.cpp:78
+msgctxt "@info"
+msgid ""
+"This link gives full access to an AmneziaVPN server. In AmneziaVPN, share a "
+"connection to the server instead and import that link"
+msgstr ""
+"Эта ссылка даёт полный доступ к серверу AmneziaVPN. Поделитесь в AmneziaVPN "
+"подключением к серверу и импортируйте ту ссылку"
+
+#: common/widgets/messages.cpp:79
+msgctxt "@info"
+msgid ""
+"This is an AmneziaVPN subscription key, which works only through Amnezia's "
+"own service"
+msgstr ""
+"Это ключ подписки AmneziaVPN, он работает только через собственный сервис "
+"Amnezia"
+
+#: common/widgets/messages.cpp:80
+msgctxt "@info"
+msgid ""
+"This is an AmneziaVPN backup or a list of servers: import one connection "
+"link instead"
+msgstr ""
+"Это резервная копия AmneziaVPN или список серверов: импортируйте ссылку на "
+"одно подключение"
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format

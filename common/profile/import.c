@@ -29,7 +29,7 @@ static void clear_warning(gpointer w)
     pnv_problem_clear(w);
 }
 
-static PnvImport *import_new(const char *service)
+PnvImport *pnv_import_new(const char *service)
 {
     PnvImport *import = g_new0(PnvImport, 1);
     import->service = service;
@@ -68,6 +68,9 @@ static const char *skip_space(const char *text)
     return text;
 }
 
+static const char *const amnezia_keys[] = {"\"containers\"", "\"api_key\"", "\"auth_data\"", "\"config_version\"",
+                                           "\"Servers/serversList\"", "\"userName\""};
+
 const char *pnv_import_service(const char *text)
 {
     text = skip_space(text);
@@ -79,8 +82,13 @@ const char *pnv_import_service(const char *text)
         return PNV_SERVICE_TUIC;
     if (has_prefix_ci(text, "anytls://"))
         return PNV_SERVICE_ANYTLS;
-    if (has_prefix_ci(text, PNV_IMPORT_AMNEZIA) || (*text == '{' && strstr(text, "\"containers\"")))
+    if (has_prefix_ci(text, PNV_IMPORT_AMNEZIA))
         return PNV_IMPORT_AMNEZIA;
+    /* AmneziaVPN's JSON pasted as it is, including what 8.19 refuses by name. */
+    if (*text == '{')
+        for (guint i = 0; i < G_N_ELEMENTS(amnezia_keys); i++)
+            if (strstr(text, amnezia_keys[i]))
+                return PNV_IMPORT_AMNEZIA;
     for (const char *line = text; line; line = strchr(line, '\n')) {
         line = skip_space(line);
         if (has_prefix_ci(line, "[interface]"))
@@ -237,7 +245,7 @@ static gboolean link_bool(const char *value, const char **out)
 
 static PnvImport *import_hysteria2(const char *text, const PnvList *lists, PnvProblem *p)
 {
-    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_HYSTERIA2);
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_HYSTERIA2);
     g_autoptr(JsonObject) extra = json_object_new();
     g_auto(Link) l = {0};
     const char *rest;
@@ -289,7 +297,7 @@ static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProble
                   {"spx", "reality-spx"},       {"fp", "tls-fingerprint"}, {"sni", "tls-sni"},
                   {"path", "xhttp-path"},       {"host", "xhttp-host"},   {"mode", "xhttp-mode"},
                   {"extra", "xhttp-extra"}};
-    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_VLESS);
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
     g_autoptr(JsonObject) extra = json_object_new();
     g_auto(Link) l = {0};
     const char *type, *security;
@@ -355,7 +363,7 @@ static char *seconds(const char *value)
 /* tuic://UUID:PASSWORD@host:port (8.17): TUIC v5 only; v4 links carry a token instead of a UUID. */
 static PnvImport *import_tuic(const char *text, const PnvList *lists, PnvProblem *p)
 {
-    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_TUIC);
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_TUIC);
     g_autoptr(JsonObject) extra = json_object_new();
     g_auto(Link) l = {0};
     g_autofree char *uuid = NULL;
@@ -429,7 +437,7 @@ static PnvImport *import_tuic(const char *text, const PnvList *lists, PnvProblem
 static PnvImport *import_anytls(const char *text, const PnvList *lists, PnvProblem *p)
 {
     static const char *const idle[] = {"idle_session_check_interval", "idle_session_timeout", "min_idle_session", NULL};
-    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_ANYTLS);
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_ANYTLS);
     g_autoptr(JsonObject) extra = json_object_new();
     g_auto(Link) l = {0};
     const char *b;
@@ -620,7 +628,7 @@ static char *awg_key(const PnvList *lists, const char *name)
 PnvImport *pnv_import_conf(const char *text, const PnvList *lists, PnvProblem *p)
 {
     static const char *const wg_quick[] = {"PreUp", "PostUp", "PreDown", "PostDown", "SaveConfig", "Table"};
-    g_autoptr(PnvImport) import = import_new(PNV_SERVICE_AMNEZIAWG);
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_AMNEZIAWG);
     g_auto(GStrv) lines = g_strsplit(text, "\n", -1);
     g_autoptr(GHashTable) seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     g_auto(Lists) repeated = {0};
