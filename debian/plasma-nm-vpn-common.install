@@ -13,6 +13,7 @@ usr/lib/plasma-nm-vpn/plasma-nm-vpn-fetch
 usr/lib/plasma-nm-vpn/plasma-nm-vpn-updater
 etc/xdg/autostart/plasma-nm-vpn-updater.desktop
 usr/share/knotifications6/plasma-nm-vpn.notifyrc
+usr/share/dbus-1/services/io.github.alldevic.PlasmaNmVpn.service
 usr/share/plasma-nm-vpn/0.*/lists.conf
 usr/lib/systemd/system/plasma-nm-vpn-lists.service
 usr/lib/systemd/system/plasma-nm-vpn-lists-fetch.service
@@ -20,3 +21,4 @@ usr/lib/systemd/system/plasma-nm-vpn-lists-check.service
 usr/lib/systemd/system/plasma-nm-vpn-lists.timer
 usr/lib/systemd/system/plasma-nm-vpn-fetch.socket
 usr/lib/systemd/system/plasma-nm-vpn-fetch@.service
+usr/lib/*/qt6/plugins/plasma/kcms/systemsettings_qwidgets/kcm_pnv_subscriptions.so

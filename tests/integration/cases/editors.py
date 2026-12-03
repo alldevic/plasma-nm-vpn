@@ -14,10 +14,10 @@ from conftest import TEST_BUILD_DIR, sh
 from helpers import fetch
 
 
-def driver():
-    found = [os.environ.get("PNV_EDITOR_FORM", ""),
-             *glob.glob(f"{TEST_BUILD_DIR or '/nonexistent'}/usr/lib/*/plasma-nm-vpn/test/pnv-editor-form"),
-             *glob.glob("/usr/lib/*/plasma-nm-vpn/test/pnv-editor-form")]
+def driver(name="pnv-editor-form"):
+    found = [os.environ.get("PNV_EDITOR_FORM", "") if name == "pnv-editor-form" else "",
+             *glob.glob(f"{TEST_BUILD_DIR or '/nonexistent'}/usr/lib/*/plasma-nm-vpn/test/{name}"),
+             *glob.glob(f"/usr/lib/*/plasma-nm-vpn/test/{name}")]
     return next((f for f in found if f and os.path.exists(f)), None)
 
 

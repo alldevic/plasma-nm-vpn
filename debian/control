@@ -19,6 +19,7 @@ Build-Depends: debhelper-compat (= 14),
                libkf6i18n-dev,
                libkf6networkmanagerqt-dev,
                libkf6notifications-dev,
+               libkf6kcmutils-dev,
                plasma-nm
 Standards-Version: 4.7.2
 Homepage: https://github.com/alldevic/plasma-nm-vpn

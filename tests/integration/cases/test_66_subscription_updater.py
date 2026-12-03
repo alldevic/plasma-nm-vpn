@@ -23,7 +23,7 @@ SESSION = r"""
 import json, subprocess, sys, time
 updater = subprocess.Popen([sys.argv[1]])
 time.sleep(1.5)
-SIGNATURES = {"Add": "ssb", "Remove": "s", "Update": "s", "List": "", "Servers": "s", "ImportResponse": "ss",
+SIGNATURES = {"Add": "ssb", "Remove": "sb", "Update": "s", "List": "", "Servers": "s", "ImportResponse": "ss",
               "SetHwid": "sb", "ResetHwid": "s", "SetAgent": "ss"}
 def call(method, *args):
     sig = SIGNATURES[method]

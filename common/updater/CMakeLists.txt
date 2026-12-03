@@ -16,3 +16,5 @@ target_link_libraries(plasma-nm-vpn-updater PRIVATE pnv-updater-core Qt6::DBus K
 install(TARGETS plasma-nm-vpn-updater DESTINATION lib/plasma-nm-vpn)
 install(FILES plasma-nm-vpn.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
 install(FILES plasma-nm-vpn-updater.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
+# Started on demand too: the module (9.20) reaches it before the session's autostart has, or after it quit.
+install(FILES io.github.alldevic.PlasmaNmVpn.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})

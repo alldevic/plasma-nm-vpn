@@ -22,7 +22,8 @@ public:
 public Q_SLOTS:
     // A new subscription by its https:// URL; its id, and its first fetch starts. agent: a preset name.
     Q_SCRIPTABLE QString Add(const QString &url, const QString &agent, bool hwid);
-    Q_SCRIPTABLE void Remove(const QString &id);
+    // withConnections: the connections it made go too; otherwise they stay as plain ones.
+    Q_SCRIPTABLE void Remove(const QString &id, bool withConnections);
     Q_SCRIPTABLE void Update(const QString &id);
     // Every subscription without its URL: JSON, for the module.
     Q_SCRIPTABLE QString List();

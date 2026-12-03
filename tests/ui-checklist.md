@@ -103,3 +103,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 - In a 1280-pixel window, the editor page scrolls sideways. This is plasma-nm's own layout: every tab, the stock ones included, is centred between 600 and 800 pixels (`wrapWithPreferredWidth` in plasma-nm 6.7), and the System Settings panel is narrower. Resolved in 7.2 on our side: the editor asks plasma-nm for its content's width (up to 800 pixels), so the dialog shows the form without scrolling sideways.
 - The banner's buttons share one row, and a bare UUID (a block of a deleted profile) or a long name made it wider than the tab, even in a maximized window. Resolved in 7.2: the name on a button is shortened in the middle; the list above keeps it whole.
+
+## Subscriptions (0.3.0)
+
+- [x] System Settings lists “VPN Subscriptions” under “Network”, found by “subscription” and “подписка”. Automated: `systemsettings --list` in the VM (9.20 Results).
+- [x] An address added in the module becomes a subscription whose state shows its title, traffic, expiry, last update, announcement, links with their domain, and the provider's other address as not followed; its servers are listed, ten checked, the skipped one with its reason, “12 of 13 servers usable”. Checking servers and applying “New connections” changes the connections in `nmcli`; removing with the connections removes them. A `happ://` link is refused with its sentence. Automated: `test_68_subscriptions_kcm.py`.
+- [x] An `https://` address pasted into an editor's import field imports nothing and offers “Open VPN Subscriptions”. Automated: `test_68_subscriptions_kcm.py`.
+- [x] The strings are translated (Russian). Checked with `msgfmt --statistics` (all translated).
+- [ ] Accessibility, on the desktop: the subscription list, the address field, Add and Remove…, the groups and the server list are reached with Tab in order; servers are checked with Space; the lists have accessible names (“Subscriptions”, “Your lists for new connections”, “Servers of the subscription”) that a screen reader announces; every field has a label. Open for 9.22.
+- [ ] On the desktop: “Open VPN Subscriptions” in an editor opens System Settings on the module with the address filled in; the Remove… question names the subscription and offers both choices. Open for 9.22.

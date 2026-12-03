@@ -9,6 +9,7 @@
 #include "pnv_widgets_export.h"
 
 class KMessageWidget;
+class QAction;
 class QPlainTextEdit;
 
 // "Paste link or config" and "Open File…" (6.7) for an editor: the 6.6 parsers with the editor's lists, the
@@ -45,4 +46,5 @@ private:
     Apply m_apply;
     QPlainTextEdit *m_paste;
     KMessageWidget *m_message;
+    QAction *m_subscriptions;
 };

@@ -162,6 +162,17 @@ lets them read the entries it holds.
 Import does not take over a provider's routing rules from a configuration and says so; **Export…** lists the mode as
 not carried.
 
+## Subscriptions
+
+**System Settings → VPN Subscriptions** takes a provider's subscription address (`https://` only) and makes
+connections of its servers, for you alone: the first ten at the first add, then those you check. It fetches the
+subscription again as the provider asks (daily without that), through a VPN of this computer whenever one is up,
+directly only when none is. The provider's changes reach the connections; yours (name, DNS, mode, kill switch and the
+rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows the
+traffic left, the expiry, each skipped server with the reason, and **New connections**, the settings the connections
+get. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
+subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
+
 ## Kill switch
 
 **Block traffic outside the VPN (kill switch)** in **Protection** keeps traffic from leaving past the tunnel when it

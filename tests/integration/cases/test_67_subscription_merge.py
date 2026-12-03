@@ -21,7 +21,7 @@ RULE = "/etc/polkit-1/rules.d/90-pnv-test-own.rules"
 DYN = "/run/pnv-stand/panel-dyn"
 URL = "https://panel.stand.test/sub/dyn"
 SIGNATURES = {"Add": "ssb", "Update": "s", "List": "", "Servers": "s", "SetDefaults": "ss", "SetChosen": "ss",
-              "ManagedBy": "sss", "Detach": "sss", "Remove": "s"}
+              "ManagedBy": "sss", "Detach": "sss", "Remove": "sb"}
 SESSION = r"""
 import json, os, subprocess, sys, time
 updater = subprocess.Popen([sys.argv[1]])

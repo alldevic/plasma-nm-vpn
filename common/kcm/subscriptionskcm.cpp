@@ -1,0 +1,496 @@
+// SPDX-License-Identifier: MIT
+#include "subscriptionskcm.h"
+
+#include <KLocalizedString>
+#include <KMessageBox>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDateTime>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QLocale>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QTreeWidget>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include "pnv-profile.h"
+#include "routinglists.h"
+
+static const QString Service = QStringLiteral("io.github.alldevic.PlasmaNmVpn");
+
+// One call to the updater; its reply's first value, or the error text in *error.
+static QVariant call(const QString &method, const QVariantList &args = {}, QString *error = nullptr)
+{
+    QDBusMessage m = QDBusMessage::createMethodCall(Service, QStringLiteral("/Subscriptions"),
+                                                    QStringLiteral("io.github.alldevic.PlasmaNmVpn.Subscriptions"), method);
+    m.setArguments(args);
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(m, QDBus::Block, 15000);
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        if (error)
+            *error = reply.errorMessage();
+        return {};
+    }
+    return reply.arguments().value(0);
+}
+
+static QLabel *plain(const QString &name, QWidget *parent)
+{
+    auto *label = new QLabel(parent);
+    label->setObjectName(name);
+    label->setTextFormat(Qt::PlainText); // provider text is never rich text (9.20)
+    label->setWordWrap(true);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    return label;
+}
+
+static QString protocolName(const QString &service)
+{
+    static const QHash<QString, QString> names{{QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral("Hysteria2")},
+                                               {QStringLiteral(PNV_SERVICE_VLESS), QStringLiteral("VLESS")},
+                                               {QStringLiteral(PNV_SERVICE_AMNEZIAWG), QStringLiteral("AmneziaWG")},
+                                               {QStringLiteral(PNV_SERVICE_TUIC), QStringLiteral("TUIC")},
+                                               {QStringLiteral(PNV_SERVICE_ANYTLS), QStringLiteral("AnyTLS")},
+                                               {QStringLiteral(PNV_SERVICE_SHADOWTLS), QStringLiteral("ShadowTLS")},
+                                               {QStringLiteral(PNV_SERVICE_TROJAN), QStringLiteral("Trojan")},
+                                               {QStringLiteral(PNV_SERVICE_SHADOWSOCKS), QStringLiteral("Shadowsocks")}};
+    return names.value(service, service);
+}
+
+static QString size(qint64 bytes)
+{
+    return QLocale().formattedDataSize(bytes);
+}
+
+// A provider's link as its domain, then the address itself: never a clickable rich-text link (9.20).
+static QString link(const QString &label, const QString &url)
+{
+    return url.isEmpty() ? QString() : i18nc("@info a provider's link: what, its domain, the address", "%1: %2 (%3)", label, QUrl(url).host(), url);
+}
+
+PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData &data, const QVariantList &args)
+    : KCModule(parent, data)
+{
+    setButtons(KCModule::NoAdditionalButton);
+    QWidget *w = widget();
+    auto *layout = new QHBoxLayout(w);
+
+    // The subscriptions, and adding one.
+    auto *left = new QVBoxLayout;
+    m_list = new QListWidget(w);
+    m_list->setObjectName(QStringLiteral("subscriptions"));
+    m_list->setAccessibleName(i18nc("@info accessible name", "Subscriptions"));
+    m_url = new QLineEdit(w);
+    m_url->setObjectName(QStringLiteral("url"));
+    m_url->setPlaceholderText(i18nc("@info:placeholder", "https:// address of a subscription"));
+    if (const QString url = args.value(0).toString(); url.startsWith(QLatin1String("https://")))
+        m_url->setText(url);
+    auto *addButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:button", "Add"), w);
+    addButton->setObjectName(QStringLiteral("add"));
+    auto *removeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:button", "Remove…"), w);
+    removeButton->setObjectName(QStringLiteral("remove"));
+    m_problem = plain(QStringLiteral("problem"), w);
+    left->addWidget(m_list);
+    left->addWidget(m_url);
+    auto *buttons = new QHBoxLayout;
+    buttons->addWidget(addButton);
+    buttons->addWidget(removeButton);
+    left->addLayout(buttons);
+    left->addWidget(m_problem);
+    layout->addLayout(left, 1);
+
+    // The selected one.
+    auto *scroll = new QScrollArea(w);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    m_details = new QWidget(scroll);
+    scroll->setWidget(m_details);
+    layout->addWidget(scroll, 2);
+    auto *details = new QVBoxLayout(m_details);
+
+    auto *state = new QGroupBox(i18nc("@title:group", "State"), m_details);
+    auto *stateForm = new QFormLayout(state);
+    m_title = plain(QStringLiteral("title"), state);
+    m_usage = plain(QStringLiteral("usage"), state);
+    m_expiry = plain(QStringLiteral("expiry"), state);
+    m_lastUpdate = plain(QStringLiteral("lastUpdate"), state);
+    m_result = plain(QStringLiteral("result"), state);
+    m_announce = plain(QStringLiteral("announce"), state);
+    m_links = plain(QStringLiteral("links"), state);
+    m_other = plain(QStringLiteral("otherUrls"), state);
+    m_routingNote = plain(QStringLiteral("routingNote"), state);
+    stateForm->addRow(i18nc("@label", "Title:"), m_title);
+    stateForm->addRow(i18nc("@label", "Traffic:"), m_usage);
+    stateForm->addRow(i18nc("@label", "Expires:"), m_expiry);
+    stateForm->addRow(i18nc("@label", "Last update:"), m_lastUpdate);
+    stateForm->addRow(m_result);
+    stateForm->addRow(m_announce);
+    stateForm->addRow(m_links);
+    stateForm->addRow(m_other);
+    stateForm->addRow(m_routingNote);
+    auto *updateButton = new QPushButton(QIcon::fromTheme(QStringLiteral("view-refresh")), i18nc("@action:button", "Update Now"), state);
+    updateButton->setObjectName(QStringLiteral("update"));
+    auto *pasteButton = new QPushButton(i18nc("@action:button", "Paste a Saved Response…"), state);
+    pasteButton->setObjectName(QStringLiteral("paste"));
+    auto *stateButtons = new QHBoxLayout;
+    stateButtons->addWidget(updateButton);
+    stateButtons->addWidget(pasteButton);
+    stateForm->addRow(stateButtons);
+    details->addWidget(state);
+
+    auto *fetch = new QGroupBox(i18nc("@title:group", "Fetching"), m_details);
+    auto *fetchForm = new QFormLayout(fetch);
+    m_agent = new QComboBox(fetch);
+    m_agent->setObjectName(QStringLiteral("agent"));
+    m_agent->addItem(i18nc("@item:inlistbox subscription format", "Share links"), QStringLiteral("plasma-nm-vpn"));
+    m_agent->addItem(i18nc("@item:inlistbox subscription format", "sing-box configuration"), QStringLiteral("sing-box"));
+    m_agent->addItem(i18nc("@item:inlistbox subscription format", "Mihomo (Clash) configuration"), QStringLiteral("clash.meta"));
+    m_hwid = new QCheckBox(i18nc("@option:check", "Send a device ID (HWID)"), fetch);
+    m_hwid->setObjectName(QStringLiteral("hwid"));
+    auto *resetHwid = new QPushButton(i18nc("@action:button", "Reset Device ID"), fetch);
+    resetHwid->setObjectName(QStringLiteral("resetHwid"));
+    fetchForm->addRow(i18nc("@label:listbox", "Ask for:"), m_agent);
+    fetchForm->addRow(m_hwid);
+    fetchForm->addRow(resetHwid);
+    auto *fetchNote = new QLabel(i18nc("@info", "Subscriptions are fetched through a VPN of this computer whenever one is "
+                                                "up, directly only when none is."),
+                                 fetch);
+    fetchNote->setWordWrap(true);
+    fetchForm->addRow(fetchNote);
+    details->addWidget(fetch);
+
+    auto *defaults = new QGroupBox(i18nc("@title:group", "New connections"), m_details);
+    auto *defaultsForm = new QFormLayout(defaults);
+    m_routing = new QComboBox(defaults);
+    m_routing->setObjectName(QStringLiteral("routing"));
+    m_routing->addItem(i18nc("@item:inlistbox routing mode", "All traffic through the VPN"), QString());
+    m_routing->addItem(i18nc("@item:inlistbox routing mode", "All except Russian sites"), QStringLiteral("except-ru"));
+    m_routing->addItem(i18nc("@item:inlistbox routing mode", "Only blocked sites"), QStringLiteral("blocked"));
+    m_lists = new QListWidget(defaults);
+    m_lists->setObjectName(QStringLiteral("lists"));
+    m_lists->setAccessibleName(i18nc("@info accessible name", "Your lists for new connections"));
+    m_lists->setMaximumHeight(100);
+    m_killSwitch = new QCheckBox(i18nc("@option:check", "Block traffic outside the VPN (kill switch)"), defaults);
+    m_killSwitch->setObjectName(QStringLiteral("killSwitch"));
+    m_allowLan = new QCheckBox(i18nc("@option:check", "Allow the local network while blocked"), defaults);
+    m_allowLan->setObjectName(QStringLiteral("allowLan"));
+    m_ipv6 = new QCheckBox(i18nc("@option:check", "Send IPv6 through the VPN"), defaults);
+    m_ipv6->setObjectName(QStringLiteral("ipv6"));
+    m_dns = new QLineEdit(defaults);
+    m_dns->setObjectName(QStringLiteral("dns"));
+    m_dns->setPlaceholderText(i18nc("@info:placeholder", "1.1.1.1 and 9.9.9.9 when empty"));
+    auto *saveDefaults = new QPushButton(i18nc("@action:button", "Apply to the Connections"), defaults);
+    saveDefaults->setObjectName(QStringLiteral("saveDefaults"));
+    defaultsForm->addRow(i18nc("@label:listbox", "Mode:"), m_routing);
+    defaultsForm->addRow(i18nc("@label:listbox", "Your lists:"), m_lists);
+    defaultsForm->addRow(m_killSwitch);
+    defaultsForm->addRow(m_allowLan);
+    defaultsForm->addRow(m_ipv6);
+    defaultsForm->addRow(i18nc("@label:textbox", "DNS servers:"), m_dns);
+    auto *defaultsNote = new QLabel(i18nc("@info", "Applied to new connections and to those you have not changed."), defaults);
+    defaultsNote->setWordWrap(true);
+    defaultsForm->addRow(defaultsNote);
+    defaultsForm->addRow(saveDefaults);
+    details->addWidget(defaults);
+
+    auto *servers = new QGroupBox(i18nc("@title:group", "Servers"), m_details);
+    auto *serversLayout = new QVBoxLayout(servers);
+    m_filter = new QLineEdit(servers);
+    m_filter->setObjectName(QStringLiteral("filter"));
+    m_filter->setPlaceholderText(i18nc("@info:placeholder", "Filter by name or protocol"));
+    m_filter->setClearButtonEnabled(true);
+    m_servers = new QTreeWidget(servers);
+    m_servers->setObjectName(QStringLiteral("servers"));
+    m_servers->setAccessibleName(i18nc("@info accessible name", "Servers of the subscription"));
+    m_servers->setHeaderLabels({i18nc("@title:column", "Server"), i18nc("@title:column", "Protocol"),
+                                i18nc("@title:column", "State")});
+    m_servers->setRootIsDecorated(false);
+    m_servers->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_usable = plain(QStringLiteral("usable"), servers);
+    m_notices = plain(QStringLiteral("notices"), servers);
+    auto *apply = new QPushButton(i18nc("@action:button", "Use the Checked Servers"), servers);
+    apply->setObjectName(QStringLiteral("applyServers"));
+    serversLayout->addWidget(m_filter);
+    serversLayout->addWidget(m_servers);
+    serversLayout->addWidget(m_usable);
+    serversLayout->addWidget(m_notices);
+    serversLayout->addWidget(apply);
+    details->addWidget(servers);
+    details->addStretch();
+
+    connect(addButton, &QPushButton::clicked, this, &PnvSubscriptionsKcm::add);
+    connect(m_url, &QLineEdit::returnPressed, this, &PnvSubscriptionsKcm::add);
+    connect(removeButton, &QPushButton::clicked, this, [this] {
+        if (current().isEmpty())
+            return;
+        const auto answer = KMessageBox::questionTwoActionsCancel(
+            widget(), i18nc("@info", "Remove the subscription “%1”?", m_selected.value(QStringLiteral("title")).toString()),
+            i18nc("@title:window", "Remove Subscription"),
+            KGuiItem(i18nc("@action:button", "Remove With Its Connections"), QStringLiteral("edit-delete")),
+            KGuiItem(i18nc("@action:button", "Keep the Connections"), QStringLiteral("list-remove")));
+        if (answer != KMessageBox::Cancel)
+            removeSubscription(answer == KMessageBox::PrimaryAction);
+    });
+    connect(updateButton, &QPushButton::clicked, this, [this] {
+        call(QStringLiteral("Update"), {current()});
+    });
+    connect(pasteButton, &QPushButton::clicked, this, [this] {
+        bool ok = false;
+        const QString body = QInputDialog::getMultiLineText(widget(), i18nc("@title:window", "Saved Response"),
+                                                            i18nc("@label", "The subscription's response as you saved it:"), {}, &ok);
+        if (ok)
+            importResponse(body);
+    });
+    connect(m_agent, &QComboBox::currentIndexChanged, this, [this] {
+        if (!m_filling)
+            call(QStringLiteral("SetAgent"), {current(), m_agent->currentData().toString()});
+    });
+    connect(m_hwid, &QCheckBox::toggled, this, [this](bool on) {
+        if (!m_filling)
+            call(QStringLiteral("SetHwid"), {current(), on});
+    });
+    connect(resetHwid, &QPushButton::clicked, this, [this] {
+        call(QStringLiteral("ResetHwid"), {current()});
+    });
+    connect(saveDefaults, &QPushButton::clicked, this, &PnvSubscriptionsKcm::saveDefaults);
+    connect(apply, &QPushButton::clicked, this, &PnvSubscriptionsKcm::applyServers);
+    connect(m_filter, &QLineEdit::textChanged, this, &PnvSubscriptionsKcm::filter);
+    connect(m_list, &QListWidget::currentRowChanged, this, &PnvSubscriptionsKcm::showDetails);
+    QDBusConnection::sessionBus().connect(Service, QStringLiteral("/Subscriptions"), QStringLiteral("io.github.alldevic.PlasmaNmVpn.Subscriptions"),
+                                          QStringLiteral("Changed"), this, SLOT(refresh()));
+}
+
+void PnvSubscriptionsKcm::load()
+{
+    refresh();
+}
+
+QString PnvSubscriptionsKcm::current() const
+{
+    return m_selected.value(QStringLiteral("id")).toString();
+}
+
+void PnvSubscriptionsKcm::refresh()
+{
+    const QString selected = current();
+    QString error;
+    const QJsonArray list = QJsonDocument::fromJson(call(QStringLiteral("List"), {}, &error).toString().toUtf8()).array();
+    const QSignalBlocker block(m_list);
+    m_list->clear();
+    int row = list.isEmpty() ? -1 : 0;
+    for (int i = 0; i < list.size(); i++) {
+        const QJsonObject s = list[i].toObject();
+        const QString title = s.value(QStringLiteral("title")).toString();
+        auto *item = new QListWidgetItem(title.isEmpty() ? s.value(QStringLiteral("host")).toString() : title, m_list);
+        item->setData(Qt::UserRole, QJsonDocument(s).toJson(QJsonDocument::Compact));
+        if (!s.value(QStringLiteral("last-error")).toString().isEmpty())
+            item->setIcon(QIcon::fromTheme(QStringLiteral("dialog-warning")));
+        if (s.value(QStringLiteral("id")).toString() == selected)
+            row = i;
+    }
+    if (!error.isEmpty())
+        m_problem->setText(i18nc("@info", "The subscription service does not answer: %1", error));
+    m_list->setCurrentRow(row);
+    showDetails();
+}
+
+void PnvSubscriptionsKcm::showDetails()
+{
+    QListWidgetItem *item = m_list->currentItem();
+    m_selected = item ? QJsonDocument::fromJson(item->data(Qt::UserRole).toByteArray()).object() : QJsonObject();
+    m_details->setEnabled(item);
+    if (!item)
+        return;
+    const QJsonObject &s = m_selected;
+    m_filling = true;
+    m_title->setText(s.value(QStringLiteral("title")).toString().isEmpty() ? s.value(QStringLiteral("host")).toString()
+                                                                           : s.value(QStringLiteral("title")).toString());
+    const qint64 used = s.value(QStringLiteral("upload")).toInteger() + s.value(QStringLiteral("download")).toInteger();
+    const qint64 total = s.value(QStringLiteral("total")).toInteger();
+    m_usage->setText(total > 0 ? i18nc("@info traffic", "%1 used of %2, %3 left", size(used), size(total), size(qMax<qint64>(0, total - used)))
+                               : used > 0 ? i18nc("@info traffic", "%1 used, no limit given", size(used))
+                                          : i18nc("@info traffic", "Not given"));
+    const qint64 expire = s.value(QStringLiteral("expire")).toInteger();
+    m_expiry->setText(expire > 0 ? QLocale().toString(QDateTime::fromSecsSinceEpoch(expire), QLocale::LongFormat)
+                                 : i18nc("@info expiry", "Not given"));
+    const qint64 last = s.value(QStringLiteral("last-fetch")).toInteger();
+    m_lastUpdate->setText(last > 0 ? QLocale().toString(QDateTime::fromSecsSinceEpoch(last), QLocale::ShortFormat)
+                                   : i18nc("@info", "Not yet"));
+    const QString lastError = s.value(QStringLiteral("last-error")).toString();
+    m_result->setText(lastError.isEmpty() ? (last > 0 ? i18nc("@info", "Updated.") : QString()) : lastError);
+    m_announce->setText(s.value(QStringLiteral("announce")).toString());
+    m_announce->setVisible(!m_announce->text().isEmpty());
+    QStringList links;
+    for (const QString &l : {link(i18nc("@info", "Support"), s.value(QStringLiteral("support")).toString()),
+                             link(i18nc("@info", "Web page"), s.value(QStringLiteral("web-page")).toString())})
+        if (!l.isEmpty())
+            links << l;
+    m_links->setText(links.join(QLatin1Char('\n')));
+    m_links->setVisible(!links.isEmpty());
+    QStringList other;
+    for (const QJsonValue &v : s.value(QStringLiteral("other-urls")).toArray())
+        other << v.toString();
+    m_other->setText(other.isEmpty() ? QString()
+                                     : i18nc("@info", "The provider names another address for this subscription, which is "
+                                                      "not followed: %1. Add it yourself if you trust it.",
+                                             other.join(QStringLiteral(", "))));
+    m_other->setVisible(!other.isEmpty());
+    m_routingNote->setText(s.value(QStringLiteral("routing-ignored")).toBool()
+                               ? i18nc("@info", "The provider's routing rules are not used: choose the mode under “New connections”.")
+                               : QString());
+    m_routingNote->setVisible(!m_routingNote->text().isEmpty());
+    m_agent->setCurrentIndex(qMax(0, m_agent->findData(s.value(QStringLiteral("agent")).toString())));
+    m_hwid->setChecked(s.value(QStringLiteral("hwid")).toBool());
+
+    // The defaults: the state keeps them; the user's lists to choose from.
+    const QJsonObject d = s.value(QStringLiteral("defaults")).toObject();
+    m_routing->setCurrentIndex(qMax(0, m_routing->findData(d.value(QStringLiteral("routing")).toString())));
+    QStringList checked;
+    for (const QJsonValue &v : d.value(QStringLiteral("lists")).toArray())
+        checked << v.toString();
+    m_lists->clear();
+    for (const PnvRoutingList &l : PnvRoutingLists::load()) {
+        auto *li = new QListWidgetItem(l.name, m_lists);
+        li->setData(Qt::UserRole, l.name);
+        li->setFlags(li->flags() | Qt::ItemIsUserCheckable);
+        li->setCheckState(checked.contains(l.name) ? Qt::Checked : Qt::Unchecked);
+    }
+    m_killSwitch->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
+    m_allowLan->setChecked(d.value(QStringLiteral("allow-lan")).toBool(true));
+    m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
+    m_dns->setText(d.value(QStringLiteral("dns")).toString());
+
+    // The servers: chosen, new, and the skipped ones with why.
+    const QJsonObject servers = QJsonDocument::fromJson(call(QStringLiteral("Servers"), {current()}).toString().toUtf8()).object();
+    m_servers->clear();
+    const QJsonArray usable = servers.value(QStringLiteral("servers")).toArray(), skipped = servers.value(QStringLiteral("skipped")).toArray();
+    for (const QJsonValue &v : usable) {
+        const QJsonObject o = v.toObject();
+        auto *row = new QTreeWidgetItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
+                                                    protocolName(o.value(QStringLiteral("service")).toString()),
+                                                    o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
+                                                    : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
+                                                                                                  : QString()});
+        row->setData(0, Qt::UserRole, o.value(QStringLiteral("identity")).toString());
+        row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
+        row->setCheckState(0, o.value(QStringLiteral("chosen")).toBool() ? Qt::Checked : Qt::Unchecked);
+    }
+    static const QHash<QString, QString> reasons{
+        {QStringLiteral("protocol"), i18nc("@item skipped server", "protocol not supported")},
+        {QStringLiteral("unsupported"), i18nc("@item skipped server", "not supported")},
+        {QStringLiteral("not-installed"), i18nc("@item skipped server", "its package is not installed")},
+        {QStringLiteral("not-default"), i18nc("@item skipped server", "carries only some subnets")},
+        {QStringLiteral("happ"), i18nc("@item skipped server", "Happ's own encrypted link")},
+        {QStringLiteral("limit"), i18nc("@item skipped server", "over the limit of 500 servers")}};
+    for (const QJsonValue &v : skipped) {
+        const QJsonObject o = v.toObject();
+        const QString what = o.value(QStringLiteral("what")).toString();
+        auto *row = new QTreeWidgetItem(m_servers, {o.value(QStringLiteral("remark")).toString(), what,
+                                                    i18nc("@item skipped server and why", "Skipped: %1",
+                                                          reasons.value(o.value(QStringLiteral("reason")).toString()))});
+        row->setFlags(Qt::NoItemFlags);
+    }
+    m_usable->setText(i18nc("@info", "%1 of %2 servers usable", usable.size(), usable.size() + skipped.size()));
+    const QJsonArray notices = servers.value(QStringLiteral("notices")).toArray();
+    m_notices->setText(notices.isEmpty() ? QString()
+                                         : i18ncp("@info", "An update was held back for %1 connection: a relaxed TLS check, a changed key or fewer routes. Check the connection's settings with the provider.",
+                                                  "Updates were held back for %1 connections: a relaxed TLS check, a changed key or fewer routes. Check the connections' settings with the provider.",
+                                                  notices.size()));
+    m_notices->setVisible(!notices.isEmpty());
+    filter();
+    m_filling = false;
+}
+
+void PnvSubscriptionsKcm::add()
+{
+    QString error;
+    const QString id = call(QStringLiteral("Add"), {m_url->text().trimmed(), QStringLiteral("plasma-nm-vpn"), false}, &error).toString();
+    m_problem->setText(error);
+    if (id.isEmpty())
+        return;
+    m_url->clear();
+    m_selected = QJsonObject{{QStringLiteral("id"), id}};
+    refresh();
+}
+
+void PnvSubscriptionsKcm::removeSubscription(bool withConnections)
+{
+    call(QStringLiteral("Remove"), {current(), withConnections});
+    m_selected = {};
+    refresh();
+}
+
+bool PnvSubscriptionsKcm::importResponse(const QString &body)
+{
+    QString error;
+    call(QStringLiteral("ImportResponse"), {current(), body}, &error);
+    m_problem->setText(error);
+    refresh();
+    return error.isEmpty();
+}
+
+void PnvSubscriptionsKcm::saveDefaults()
+{
+    QJsonArray lists;
+    for (int i = 0; i < m_lists->count(); i++)
+        if (m_lists->item(i)->checkState() == Qt::Checked)
+            lists.append(m_lists->item(i)->data(Qt::UserRole).toString());
+    const QJsonObject d{{QStringLiteral("routing"), m_routing->currentData().toString()},
+                        {QStringLiteral("lists"), lists},
+                        {QStringLiteral("kill-switch"), m_killSwitch->isChecked()},
+                        {QStringLiteral("allow-lan"), m_allowLan->isChecked()},
+                        {QStringLiteral("ipv6"), m_ipv6->isChecked()},
+                        {QStringLiteral("dns"), m_dns->text().trimmed()}};
+    QString error;
+    call(QStringLiteral("SetDefaults"), {current(), QString::fromUtf8(QJsonDocument(d).toJson(QJsonDocument::Compact))}, &error);
+    m_problem->setText(error);
+}
+
+void PnvSubscriptionsKcm::applyServers()
+{
+    QJsonArray chosen;
+    for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
+        QTreeWidgetItem *row = m_servers->topLevelItem(i);
+        if ((row->flags() & Qt::ItemIsUserCheckable) && row->checkState(0) == Qt::Checked)
+            chosen.append(row->data(0, Qt::UserRole).toString());
+    }
+    call(QStringLiteral("SetChosen"), {current(), QString::fromUtf8(QJsonDocument(chosen).toJson(QJsonDocument::Compact))});
+}
+
+void PnvSubscriptionsKcm::filter()
+{
+    const QString text = m_filter->text().trimmed();
+    for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
+        QTreeWidgetItem *row = m_servers->topLevelItem(i);
+        row->setHidden(!text.isEmpty() && !row->text(0).contains(text, Qt::CaseInsensitive)
+                       && !row->text(1).contains(text, Qt::CaseInsensitive));
+    }
+}
+
+QString PnvSubscriptionsKcm::state()
+{
+    QJsonObject out;
+    for (QLabel *l : widget()->findChildren<QLabel *>())
+        if (!l->objectName().isEmpty() && !l->text().isEmpty())
+            out.insert(l->objectName(), l->text());
+    QJsonArray rows;
+    for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
+        QTreeWidgetItem *row = m_servers->topLevelItem(i);
+        rows.append(QJsonArray{row->text(0), row->text(1), row->text(2),
+                               (row->flags() & Qt::ItemIsUserCheckable) && row->checkState(0) == Qt::Checked});
+    }
+    out.insert(QStringLiteral("servers"), rows);
+    out.insert(QStringLiteral("subscriptions"), m_list->count());
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}

@@ -6,8 +6,11 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QAction>
 #include <QPlainTextEdit>
+#include <QProcess>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QVBoxLayout>
 
 #include <cstring>
@@ -35,6 +38,11 @@ PnvImportWidget::PnvImportWidget(const QString &service, const QList<ListFile> &
     m_message->setCloseButtonVisible(true);
     m_message->setWordWrap(true);
     m_message->hide();
+    m_subscriptions = new QAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:button", "Open VPN Subscriptions"), this);
+    connect(m_subscriptions, &QAction::triggered, this, [this] {
+        QProcess::startDetached(QStringLiteral("systemsettings"),
+                                {QStringLiteral("kcm_pnv_subscriptions"), QStringLiteral("--args"), m_paste->toPlainText().trimmed()});
+    });
 
     auto *buttons = new QHBoxLayout;
     buttons->addWidget(importButton);
@@ -92,6 +100,7 @@ void PnvImportWidget::show(int type, const QString &title, const QStringList &it
             text += QStringLiteral("<li>%1</li>").arg(item.toHtmlEscaped());
         text += QStringLiteral("</ul>");
     }
+    m_message->removeAction(m_subscriptions);
     m_message->setMessageType(KMessageWidget::MessageType(type));
     m_message->setText(text);
     m_message->setVisible(true);
@@ -99,6 +108,15 @@ void PnvImportWidget::show(int type, const QString &title, const QStringList &it
 
 bool PnvImportWidget::importText(const QString &text)
 {
+    // A subscription's address is not a connection: the subscriptions module makes connections of it (9.20).
+    const QString line = text.trimmed();
+    if (line.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) && !line.contains(QRegularExpression(QStringLiteral("\\s")))) {
+        show(KMessageWidget::Information,
+             i18nc("@info", "This is the address of a subscription: add it in System Settings → VPN Subscriptions, which "
+                            "makes connections of its servers and keeps them up to date."));
+        m_message->addAction(m_subscriptions);
+        return false;
+    }
     return import(text.toUtf8(), true);
 }
 

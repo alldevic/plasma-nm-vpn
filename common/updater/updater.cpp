@@ -70,8 +70,12 @@ QString PnvUpdater::Add(const QString &url, const QString &agent, bool hwid)
     return id;
 }
 
-void PnvUpdater::Remove(const QString &id)
+void PnvUpdater::Remove(const QString &id, bool withConnections)
 {
+    const PnvSubscriptionState *s = m_store.find(id);
+    if (s && withConnections)
+        for (auto it = s->managed.begin(); it != s->managed.end(); ++it)
+            m_nm.remove(it.value().toObject().value(QStringLiteral("uuid")).toString());
     if (m_store.remove(id)) {
         save();
         Q_EMIT Changed(id);
@@ -171,6 +175,7 @@ QString PnvUpdater::List()
                                 {QStringLiteral("web-page"), s.webPage},
                                 {QStringLiteral("other-urls"), QJsonArray::fromStringList(s.otherUrls)},
                                 {QStringLiteral("routing-ignored"), s.routingIgnored},
+                                {QStringLiteral("defaults"), s.defaults},
                                 {QStringLiteral("servers"), s.servers.size()},
                                 {QStringLiteral("skipped"), s.skipped.size()}});
     return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));

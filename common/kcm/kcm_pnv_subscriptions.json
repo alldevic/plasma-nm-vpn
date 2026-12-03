@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Servers from your VPN providers' subscriptions, kept up to date",
+        "Description[ru]": "Серверы из подписок ваших VPN-провайдеров, с обновлением",
+        "Icon": "network-vpn",
+        "Name": "VPN Subscriptions",
+        "Name[ru]": "VPN-подписки"
+    },
+    "X-KDE-Keywords": "VPN,subscription,provider,servers,Marzban,Remnawave,3x-ui,Hiddify,Mihomo,Clash,sing-box,Xray,VLESS,Hysteria2,Trojan,Shadowsocks,HWID",
+    "X-KDE-Keywords[ru]": "VPN,подписка,подписки,провайдер,серверы,ключ подписки,Marzban,Remnawave,3x-ui,Hiddify,Mihomo,Clash,sing-box,Xray,VLESS,Hysteria2,Trojan,Shadowsocks,HWID",
+    "X-KDE-System-Settings-Parent-Category": "network",
+    "X-KDE-Weight": 70
+}
