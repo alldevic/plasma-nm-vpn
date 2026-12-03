@@ -231,7 +231,8 @@ net() {
   ns ip link add inet0 type dummy
   # The IPv6 probe's default targets (9.9), Cloudflare's and Quad9's resolvers, live here too.
   # 203.0.113.10: lists.stand.test, the rule lists' source (9.11).
-  for a in 203.0.113.1/32 203.0.113.10/32 1.1.1.1/32 2001:db8:113::1/128 2606:4700:4700::1111/128 2620:fe::fe/128; do
+  # 203.0.113.11, .12: the subscription panel (9.18), through a tunnel.
+  for a in 203.0.113.1/32 203.0.113.10/32 203.0.113.11/32 203.0.113.12/32 1.1.1.1/32 2001:db8:113::1/128 2606:4700:4700::1111/128 2620:fe::fe/128; do
     ns ip addr add $a dev inet0 $([[ $a == *:* ]] && echo nodad)
   done
   ns ip link set inet0 up
@@ -239,6 +240,9 @@ net() {
   ns ip route add default dev inet0
   ns ip -6 route add default dev inet0
   ns ip addr add 192.0.2.1/24 dev stand-srv
+  # The subscription panel on the ISP side too (9.18): reachable directly.
+  ns ip addr add 192.0.2.10/24 dev stand-srv
+  ns ip addr add 192.0.2.11/24 dev stand-srv
   ns ip addr add 192.168.77.1/24 dev stand-srv
   ns ip addr add 2001:db8:1::1/64 dev stand-srv nodad
   # A LAN on unique local addresses, as home routers hand out (allow-lan, 8.7).
@@ -271,12 +275,14 @@ EOF
   start dns-isp "${dns[@]}" --listen-address=192.0.2.1,2001:db8:1::1 \
     --auth-server=ns.isp.test,192.0.2.1 --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
     $(for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test; do printf -- '--host-record=%s,5.255.255.99 ' $n; done) \
-    --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1
+    --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
+    --host-record=panel.stand.test,192.0.2.10 --host-record=other.panel.stand.test,192.0.2.11
   start dns-inet "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1,2606:4700:4700::1111,2620:fe::fe \
     --auth-server=ns.stand.test,203.0.113.1 --auth-zone=. --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
     $(for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test; do printf -- '--host-record=%s,5.255.255.77,2a02:6b8::77 ' $n; done) \
     --host-record=blocked.stand.test,203.0.113.1,2001:db8:113::1 \
     --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=lists.stand.test,203.0.113.10 \
+    --host-record=panel.stand.test,203.0.113.11 --host-record=other.panel.stand.test,203.0.113.12 \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1
 
   mkdir -p "$run/www-inet" "$run/www-lan"
@@ -284,6 +290,11 @@ EOF
   echo "pnv stand: lan" > "$run/www-lan/index.html"
   start http-inet4 python3 -m http.server -b 203.0.113.1 -d "$run/www-inet" 80
   start lists-mirror "$here/lists-mirror" "$run"
+  # The subscription panel (9.18), with a certificate of the bench's CA, which the guest trusts.
+  start panel "$here/panel" "$run" "$sec"
+  for _ in $(seq 50); do [ -f "$run/bench-ca.crt" ] && ns ss -Hltn 'sport = :443' | grep -q 192.0.2.10 && break; sleep 0.2; done
+  cp "$run/bench-ca.crt" /usr/local/share/ca-certificates/pnv-bench.crt
+  update-ca-certificates >/dev/null 2>&1
   # The Russian sites (9.12): reachable directly as well as through the server; in the mirror's RU list.
   ns ip link add ru0 type dummy
   ns ip addr add 5.255.255.77/32 dev ru0

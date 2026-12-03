@@ -49,6 +49,35 @@ gboolean pnv_fetch_address_allowed(const char *ip)
     return (a6[0] & 0xe0) == 0x20;
 }
 
+gboolean pnv_fetch_route(char **proxy, char **interface)
+{
+    g_autoptr(GDir) dir = g_dir_open("/run/plasma-nm-vpn", 0, NULL);
+    g_autofree char *tun = NULL;
+    const char *uuid;
+
+    *proxy = *interface = NULL;
+    while (dir && (uuid = g_dir_read_name(dir))) {
+        g_autofree char *path = g_build_filename("/run/plasma-nm-vpn", uuid, "state", NULL);
+        g_autoptr(GKeyFile) state = g_key_file_new();
+        g_autofree char *port = NULL, *password = NULL;
+
+        if (strlen(uuid) != 36 || !g_key_file_load_from_file(state, path, G_KEY_FILE_NONE, NULL) ||
+            !g_key_file_get_boolean(state, "session", "succeeded", NULL))
+            continue;
+        port = g_key_file_get_string(state, "session", "fetch-port", NULL);
+        password = g_key_file_get_string(state, "session", "fetch-password", NULL);
+        if (port && password && strspn(password, "0123456789abcdef") == strlen(password) &&
+            strspn(port, "0123456789") == strlen(port)) {
+            *proxy = g_strdup_printf("socks5h://pnv:%s@127.0.0.1:%s", password, port);
+            return TRUE;
+        }
+        if (!tun)
+            tun = g_strdup_printf("pnv-%.8s", uuid);
+    }
+    *interface = g_steal_pointer(&tun);
+    return *interface != NULL;
+}
+
 typedef struct {
     FILE *out;
     gsize size, max;
@@ -80,16 +109,74 @@ static gboolean host_allowed(const char *url)
     return !g_hostname_is_ip_address(host) || pnv_fetch_address_allowed(host);
 }
 
+/* scheme://host:port, as the headers' origin. */
+static char *origin(const char *url)
+{
+    g_autoptr(GUri) uri = g_uri_parse(url, G_URI_FLAGS_NONE, NULL);
+    return uri ? g_strdup_printf("%s://%s:%d", g_uri_get_scheme(uri), g_uri_get_host(uri),
+                                 g_uri_get_port(uri) > 0 ? g_uri_get_port(uri) : 443)
+               : NULL;
+}
+
+typedef struct {
+    const char *const *keep;
+    GHashTable *headers;
+} Keep;
+
+/* A response header line: kept when its name is asked for, the last one of a name winning. */
+static size_t header_line(char *data, size_t size, size_t n, void *user)
+{
+    Keep *k = user;
+    g_autofree char *line = g_strndup(data, size * n);
+    char *colon = strchr(line, ':');
+
+    if (!k->keep || !colon)
+        return size * n;
+    *colon = '\0';
+    {
+        g_autofree char *name = g_ascii_strdown(g_strstrip(line), -1);
+        for (const char *const *want = k->keep; *want; want++) {
+            gsize len = strlen(*want);
+            gboolean prefix = len && (*want)[len - 1] == '*';
+            if (prefix ? strncmp(name, *want, len - 1) == 0 : g_str_equal(name, *want)) {
+                g_hash_table_replace(k->headers, g_steal_pointer(&name), g_strdup(g_strstrip(colon + 1)));
+                break;
+            }
+        }
+    }
+    return size * n;
+}
+
 gboolean pnv_fetch(const char *url, const PnvFetchPath *path, gsize max, const char *out_path, GError **error)
 {
-    g_autofree char *current = g_strdup(url), *tmp = g_strconcat(out_path, ".part", NULL);
+    PnvFetchResult result = {0};
+    gboolean ok = pnv_fetch_with(url, NULL, NULL, path, max, out_path, &result, error);
+
+    if (result.headers)
+        g_hash_table_unref(result.headers);
+    if (ok && result.status != 200) {
+        unlink(out_path);
+        return fail(error, "HTTP status %ld", result.status);
+    }
+    return ok;
+}
+
+gboolean pnv_fetch_with(const char *url, const char *const *headers, const char *const *keep, const PnvFetchPath *path,
+                        gsize max, const char *out_path, PnvFetchResult *result, GError **error)
+{
+    g_autofree char *current = g_strdup(url), *tmp = g_strconcat(out_path, ".part", NULL), *first = origin(url);
     CURL *curl = curl_easy_init();
     gboolean ok = FALSE;
 
+    result->status = 0;
+    result->headers = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     if (!curl)
         return fail(error, "no curl handle");
     for (guint hop = 0; hop <= MAX_HOPS; hop++) {
         Sink s = {.max = max};
+        Keep k = {keep, result->headers};
+        struct curl_slist *list = NULL;
+        g_autofree char *here = origin(current);
         long status = 0;
         char *location = NULL, *ip = NULL;
         CURLcode rc;
@@ -115,6 +202,18 @@ gboolean pnv_fetch(const char *url, const PnvFetchPath *path, gsize max, const c
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, sink);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &s);
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        g_hash_table_remove_all(result->headers);
+        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, header_line);
+        curl_easy_setopt(curl, CURLOPT_HEADERDATA, &k);
+        /* The caller's headers (an HWID, a User-Agent with a token) only to the origin it named. */
+        for (const char *const *h = headers; h && h[0] && h[1] && g_strcmp0(here, first) == 0; h += 2) {
+            g_autofree char *line = g_strdup_printf("%s: %s", h[0], h[1]);
+            if (g_ascii_strcasecmp(h[0], "user-agent") == 0)
+                curl_easy_setopt(curl, CURLOPT_USERAGENT, h[1]);
+            else
+                list = curl_slist_append(list, line);
+        }
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, list);
         if (path->ca_file)
             curl_easy_setopt(curl, CURLOPT_CAINFO, path->ca_file);
         if (path->proxy) {
@@ -127,6 +226,7 @@ gboolean pnv_fetch(const char *url, const PnvFetchPath *path, gsize max, const c
         }
         rc = curl_easy_perform(curl);
         fclose(s.out);
+        curl_slist_free_all(list);
         if (rc != CURLE_OK) {
             if (s.too_large || rc == CURLE_FILESIZE_EXCEEDED)
                 fail(error, "larger than %zu bytes", max);
@@ -150,10 +250,7 @@ gboolean pnv_fetch(const char *url, const PnvFetchPath *path, gsize max, const c
             current = g_strdup(location);
             continue;
         }
-        if (status != 200) {
-            fail(error, "HTTP status %ld", status);
-            break;
-        }
+        result->status = status;
         ok = g_rename(tmp, out_path) == 0 || fail(error, "%s: %s", out_path, g_strerror(errno));
         break;
     }

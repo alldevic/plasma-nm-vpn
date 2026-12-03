@@ -61,27 +61,11 @@ static GStrv needed_lists(void)
 /* The fetch path of a session that is up: a proxy core's fetch inbound, or an AmneziaWG TUN. */
 static char *pick_route(void)
 {
-    g_autoptr(GDir) dir = g_dir_open(RUN_DIR, 0, NULL);
-    g_autofree char *tun = NULL;
-    const char *uuid;
+    g_autofree char *proxy = NULL, *interface = NULL;
 
-    while (dir && (uuid = g_dir_read_name(dir))) {
-        g_autofree char *path = g_build_filename(RUN_DIR, uuid, "state", NULL);
-        g_autoptr(GKeyFile) state = g_key_file_new();
-        g_autofree char *port = NULL, *password = NULL;
-
-        if (strlen(uuid) != 36 || !g_key_file_load_from_file(state, path, G_KEY_FILE_NONE, NULL) ||
-            !g_key_file_get_boolean(state, "session", "succeeded", NULL))
-            continue;
-        port = g_key_file_get_string(state, "session", "fetch-port", NULL);
-        password = g_key_file_get_string(state, "session", "fetch-password", NULL);
-        if (port && password && strspn(password, "0123456789abcdef") == strlen(password) &&
-            strspn(port, "0123456789") == strlen(port))
-            return g_strdup_printf("proxy=socks5h://" "pnv:%s@127.0.0.1:%s\n", password, port);
-        if (!tun)
-            tun = g_strdup_printf("interface=pnv-%.8s\n", uuid);
-    }
-    return g_steal_pointer(&tun);
+    if (!pnv_fetch_route(&proxy, &interface))
+        return NULL;
+    return proxy ? g_strdup_printf("proxy=%s\n", proxy) : g_strdup_printf("interface=%s\n", interface);
 }
 
 static gboolean systemctl_start(const char *unit, GError **error)

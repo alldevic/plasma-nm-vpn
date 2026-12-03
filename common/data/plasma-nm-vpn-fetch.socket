@@ -1,0 +1,14 @@
+# The subscriptions' fetches (9.8, 9.18): any local user's updater asks for one HTTPS URL; the service picks the way
+# out. Socket-activated, one service instance per connection.
+[Unit]
+Description=plasma-nm-vpn subscription fetches
+
+[Socket]
+ListenStream=/run/plasma-nm-vpn-fetch.sock
+SocketMode=0666
+Accept=yes
+MaxConnections=16
+MaxConnectionsPerSource=4
+
+[Install]
+WantedBy=sockets.target

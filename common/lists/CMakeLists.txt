@@ -8,14 +8,19 @@ add_library(pnv-lists STATIC parse.c check.c)
 target_link_libraries(pnv-lists PUBLIC pnv-lists-store)
 add_library(pnv-fetch STATIC fetch.c)
 target_compile_definitions(pnv-fetch PRIVATE PNV_VERSION="${PNV_VERSION}")
-target_link_libraries(pnv-fetch PUBLIC pnv-lists-store PkgConfig::LIBCURL)
+target_link_libraries(pnv-fetch PUBLIC pnv-lists PkgConfig::LIBCURL)
 
 add_executable(plasma-nm-vpn-lists main.c)
 target_link_libraries(plasma-nm-vpn-lists PRIVATE pnv-lists pnv-fetch)
-install(TARGETS plasma-nm-vpn-lists DESTINATION lib/plasma-nm-vpn)
+# The subscriptions' fetches (9.18), socket-activated.
+add_executable(plasma-nm-vpn-fetch fetchd.c)
+target_link_libraries(plasma-nm-vpn-fetch PRIVATE pnv-fetch)
+install(TARGETS plasma-nm-vpn-lists plasma-nm-vpn-fetch DESTINATION lib/plasma-nm-vpn)
 install(FILES ${PROJECT_SOURCE_DIR}/common/data/lists.conf DESTINATION ${PNV_SHARE})
 install(FILES ${PROJECT_SOURCE_DIR}/common/data/plasma-nm-vpn-lists.service
               ${PROJECT_SOURCE_DIR}/common/data/plasma-nm-vpn-lists-fetch.service
               ${PROJECT_SOURCE_DIR}/common/data/plasma-nm-vpn-lists-check.service
               ${PROJECT_SOURCE_DIR}/common/data/plasma-nm-vpn-lists.timer
+              ${PROJECT_SOURCE_DIR}/common/data/plasma-nm-vpn-fetch.socket
+              ${PROJECT_SOURCE_DIR}/common/data/plasma-nm-vpn-fetch@.service
         DESTINATION lib/systemd/system)

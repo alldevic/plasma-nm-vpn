@@ -1,0 +1,29 @@
+# One subscription fetch (9.18). Root only to read the sessions' run directories (0700), where the fetch inbounds'
+# credentials are; no capability, and the rest of the system read-only.
+[Unit]
+Description=plasma-nm-vpn subscription fetch
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-fetch
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=128M
+RuntimeMaxSec=120

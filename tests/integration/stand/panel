@@ -1,0 +1,116 @@
+#!/usr/bin/python3 -I
+"""panel RUN_DIR SECRETS: the bench's subscription panel (9.18), HTTPS with a certificate of the bench's CA, which
+stand-up makes the guest trust. It listens on panel.stand.test (203.0.113.11, the bench internet: through a tunnel
+only) and 192.0.2.10 (on the ISP side: directly), and as other.panel.stand.test (203.0.113.12, 192.0.2.11) for
+redirects to another origin. Paths:
+  /sub/<token>      the bench's servers as links (base64), sing-box JSON or Mihomo YAML by the User-Agent, with the
+                    subscription headers; token "hwid" answers 404 without an x-hwid header, as panels with a device
+                    limit do
+  /echo             the request's headers as JSON
+  /to-other         a redirect to other.panel.stand.test/echo
+  /to-private       a redirect to https://127.0.0.1/
+  /big              six megabytes
+Each request is logged with the client address it came from."""
+import base64, http.server, json, os, ssl, subprocess, sys, threading
+
+run, secrets_dir = sys.argv[1], sys.argv[2]
+env = dict(l.split("=", 1) for l in open(os.path.join(secrets_dir, "env")).read().split("\n") if "=" in l)
+
+
+def links():
+    s = env
+    return [
+        f"hy2://{s['HY2_PASSWORD']}@198.51.100.1:443?obfs=salamander&obfs-password={s['HY2_OBFS']}&sni=srv.stand.test"
+        "&insecure=1#Bench%20Hysteria2",
+        f"vless://{s['VLESS_UUID']}@198.51.100.1:8447?type=tcp&security=reality&flow=xtls-rprx-vision"
+        f"&sni=www.stand.test&fp=chrome&pbk={s['REALITY_PUBLIC']}&sid={s['VLESS_SHORT_ID']}#Bench%20Vision",
+        f"trojan://{s['TROJAN_PASSWORD']}@198.51.100.1:8449?security=tls&type=tcp&sni=srv.stand.test&allowInsecure=1"
+        "#Bench%20Trojan",
+        "ss://" + base64.urlsafe_b64encode(f"chacha20-ietf-poly1305:{s['SS_AEAD_PASSWORD']}".encode()).decode().rstrip("=")
+        + "@198.51.100.1:8454#Bench%20SS",
+        "vmess://e30=",
+    ]
+
+
+def body(agent):
+    agent = agent.lower()
+    if "clash" in agent or "mihomo" in agent:
+        s = env
+        return ("proxies:\n"
+                f"  - {{name: Bench Trojan, type: trojan, server: 198.51.100.1, port: 8449, password: {s['TROJAN_PASSWORD']},"
+                " sni: srv.stand.test, skip-cert-verify: true}\n"
+                "rules:\n  - MATCH,DIRECT\n").encode()
+    if "sing-box" in agent:
+        s = env
+        return json.dumps({"outbounds": [
+            {"type": "trojan", "tag": "Bench Trojan", "server": "198.51.100.1", "server_port": 8449,
+             "password": s["TROJAN_PASSWORD"], "tls": {"enabled": True, "server_name": "srv.stand.test", "insecure": True}},
+            {"type": "direct", "tag": "direct"}]}).encode()
+    return base64.b64encode(("\n".join(links()) + "\n").encode())
+
+
+HEADERS = [("subscription-userinfo", "upload=1024; download=2048; total=10737418240; expire=1893456000"),
+           ("profile-update-interval", "6"), ("profile-title", "base64:" + base64.b64encode("Стенд".encode()).decode()),
+           ("profile-web-page-url", "https://panel.stand.test/"), ("support-url", "https://t.me/bench_support"),
+           ("announce", "base64:" + base64.b64encode("Работы 10.12".encode()).decode()),
+           ("profile-update-url", "https://elsewhere.example/sub/x")]
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def send(self, code, data=b"", headers=()):
+        self.send_response(code)
+        for k, v in headers:
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/echo":
+            return self.send(200, json.dumps({k.lower(): v for k, v in self.headers.items()}).encode())
+        if path == "/to-other":
+            return self.send(302, headers=[("Location", "https://other.panel.stand.test/echo")])
+        if path == "/to-private":
+            return self.send(302, headers=[("Location", "https://127.0.0.1/")])
+        if path == "/big":
+            return self.send(200, b"a" * (6 * 1024 * 1024))
+        if path.startswith("/sub/"):
+            token = path[5:]
+            if token == "hwid" and not self.headers.get("x-hwid"):
+                return self.send(404, b"Not Found", [("x-hwid-active", "true"), ("x-hwid-not-supported", "true")])
+            extra = [("x-hwid-active", "true"), ("x-hwid-limit", "false")] if token == "hwid" else []
+            return self.send(200, body(self.headers.get("user-agent", "")), HEADERS + extra)
+        self.send(404)
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write(f"panel: from {self.client_address[0]}: " + fmt % args + "\n")
+        sys.stderr.flush()
+
+
+ca_crt, ca_key = os.path.join(run, "bench-ca.crt"), os.path.join(run, "bench-ca.key")
+crt, key = os.path.join(run, "panel.crt"), os.path.join(run, "panel.key")
+if not os.path.exists(crt):
+    names = "DNS:panel.stand.test,DNS:other.panel.stand.test"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                    "-days", "3650", "-subj", "/CN=pnv bench CA", "-addext", "basicConstraints=critical,CA:TRUE",
+                    "-addext", "keyUsage=critical,keyCertSign", "-keyout", ca_key, "-out", ca_crt],
+                   check=True, capture_output=True)
+    csr = subprocess.run(["openssl", "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                          "-nodes", "-subj", "/CN=panel.stand.test", "-keyout", key], check=True,
+                         capture_output=True).stdout
+    ext = os.path.join(run, "panel.ext")
+    open(ext, "w").write(f"subjectAltName={names}\nextendedKeyUsage=serverAuth\n")
+    subprocess.run(["openssl", "x509", "-req", "-CA", ca_crt, "-CAkey", ca_key, "-CAcreateserial", "-days", "3650",
+                    "-extfile", ext, "-out", crt], input=csr, check=True, capture_output=True)
+    os.chmod(ca_crt, 0o644)
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.load_cert_chain(crt, key)
+servers = []
+for address in ("203.0.113.11", "203.0.113.12", "192.0.2.10", "192.0.2.11"):
+    server = http.server.ThreadingHTTPServer((address, 443), Handler)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    servers.append(server)
+for server in servers[1:]:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+servers[0].serve_forever()
