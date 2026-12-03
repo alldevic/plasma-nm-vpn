@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 11:49+0000\n"
+"POT-Creation-Date: 2026-12-03 12:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -568,31 +568,31 @@ msgctxt "@title:group"
 msgid "Reality"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:117
+#: common/editor/pnv-editor.cpp:119
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:117
+#: common/editor/pnv-editor.cpp:119
 #, kde-format
 msgctxt "@title:group"
 msgid "Import"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:127
+#: common/editor/pnv-editor.cpp:129
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:173
+#: common/editor/pnv-editor.cpp:175
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:174
+#: common/editor/pnv-editor.cpp:176
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
@@ -698,31 +698,31 @@ msgid ""
 "the VPN."
 msgstr ""
 
-#: common/updater/updater.cpp:113
+#: common/updater/updater.cpp:114
 #, kde-format
 msgctxt "@info"
 msgid "The panel's answer is not a subscription: %1"
 msgstr ""
 
-#: common/updater/updater.cpp:122
+#: common/updater/updater.cpp:124
 #, kde-format
 msgctxt "@title"
 msgid "Subscription not updated"
 msgstr ""
 
-#: common/updater/updater.cpp:123
+#: common/updater/updater.cpp:125
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2"
 msgstr ""
 
-#: common/updater/updater.cpp:138
+#: common/updater/updater.cpp:140
 #, kde-format
 msgctxt "@title"
 msgid "Subscription expiring"
 msgstr ""
 
-#: common/updater/updater.cpp:139
+#: common/updater/updater.cpp:141
 #, kde-format
 msgctxt "@info"
 msgid "%1 expires on %2."
@@ -924,6 +924,21 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: %1 could not be started."
+msgstr ""
+
+#: common/widgets/managedbanner.cpp:29
+#, kde-format
+msgctxt "@action:button"
+msgid "Detach"
+msgstr ""
+
+#: common/widgets/managedbanner.cpp:53
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Managed by the subscription “%1”: its updates change the server's address, "
+"port, credentials and TLS settings. Your name, mode, lists, protection and "
+"DNS stay as you set them."
 msgstr ""
 
 #: common/widgets/messages.cpp:18

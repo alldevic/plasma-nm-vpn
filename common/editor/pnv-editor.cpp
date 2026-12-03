@@ -14,6 +14,7 @@
 
 #include "exportdialog.h"
 #include "killswitchbanner.h"
+#include "managedbanner.h"
 #include "pnv-profile.h"
 #include "pnv-secrets.h"
 
@@ -60,6 +61,7 @@ PnvEditorWidget::PnvEditorWidget(const QString &service, const NetworkManager::V
     outer->addWidget(m_scroll);
     m_content = new QVBoxLayout(content);
     m_content->addWidget(new PnvKillSwitchBanner(content));
+    m_content->addWidget(m_managed = new PnvManagedBanner(content));
 }
 
 // plasma-nm sizes the tab by this hint, between 600 and 800 pixels; a scroll area's own hint stops short of its content.
@@ -119,8 +121,8 @@ void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists, b
     layout->addWidget(new PnvImportWidget(m_service, lists, [this](const NMStringMap &data, const NMStringMap &secrets) {
         return applyImport(data, secrets);
     }));
-    // Under the kill switch banner, above the groups.
-    m_content->insertWidget(1, box);
+    // Under the kill switch and subscription banners, above the groups.
+    m_content->insertWidget(2, box);
     if (!withExport)
         return;
     auto *exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")),
@@ -205,6 +207,7 @@ void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
     for (const auto &[key, field] : std::as_const(m_secrets))
         pnvLoadSecretOption({key, field}, data);
     loadSecrets(setting);
+    m_managed->check(m_service, data);
 }
 
 void PnvEditorWidget::loadSecrets(const NetworkManager::Setting::Ptr &setting)

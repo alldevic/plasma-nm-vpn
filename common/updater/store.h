@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 
@@ -27,6 +28,13 @@ struct PnvSubscriptionState {
     bool routingIgnored = false;
     // The last servers ([{identity, remark, service, data, secrets}]) and the skipped ones ([{reason, what, remark}]).
     QJsonArray servers, skipped;
+    // The merge (9.19): the defaults of new connections ({routing, lists, kill-switch, allow-lan, ipv6, dns}); the
+    // servers the user chose; per chosen server its connection ({uuid, written, missing, remark, service}); the ones
+    // the user deleted or detached, kept so; those new since the user last chose; every one seen; what an update held
+    // back ([{uuid, key}]).
+    QJsonObject defaults, managed;
+    QStringList chosen, tombstones, fresh, known;
+    QJsonArray notices;
 };
 
 class PnvSubscriptionStore

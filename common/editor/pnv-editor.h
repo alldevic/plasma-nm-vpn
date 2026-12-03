@@ -12,6 +12,7 @@
 #include "passwordfield.h"
 #include "settingwidget.h"
 
+class PnvManagedBanner;
 class QComboBox;
 class QLabel;
 class QScrollArea;
@@ -72,6 +73,7 @@ private:
     bool filled() const;
 
     QScrollArea *m_scroll;
+    PnvManagedBanner *m_managed;
     QVBoxLayout *m_content;
     QList<PnvBlock *> m_blocks;
     QList<QPair<QString, PasswordField *>> m_secrets;

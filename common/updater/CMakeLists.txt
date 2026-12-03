@@ -1,12 +1,16 @@
 # The updater (9.8, 9.18): the user's subscriptions and the notifier of degraded states, autostarted in the Plasma
 # session. Its core is a static library, which the unit tests link.
-add_library(pnv-updater-core STATIC store.cpp fetchclient.cpp explain.cpp parse.cpp)
+# The user's lists (9.15) are expanded into the defaults: their code, built here without the widgets library.
+add_library(pnv-updater-core STATIC store.cpp fetchclient.cpp explain.cpp parse.cpp merge.cpp
+    ${PROJECT_SOURCE_DIR}/common/widgets/routinglists.cpp)
 target_compile_definitions(pnv-updater-core PRIVATE TRANSLATION_DOMAIN="plasma-nm-vpn" PNV_VERSION="${PNV_VERSION}"
-    PUBLIC QT_NO_KEYWORDS)
-target_include_directories(pnv-updater-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(pnv-updater-core PUBLIC Qt6::Core Qt6::Network KF6::I18n pnv-profile)
+    PNV_WIDGETS_STATIC_DEFINE PUBLIC QT_NO_KEYWORDS)
+target_include_directories(pnv-updater-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/common/widgets
+    ${PROJECT_BINARY_DIR}/common/widgets)
+target_link_libraries(pnv-updater-core PUBLIC Qt6::Core Qt6::Network KF6::I18n KF6::NetworkManagerQt pnv-profile)
+add_dependencies(pnv-updater-core pnv-widgets)
 
-add_executable(plasma-nm-vpn-updater main.cpp updater.cpp notifier.cpp)
+add_executable(plasma-nm-vpn-updater main.cpp updater.cpp notifier.cpp nmconnections.cpp)
 target_compile_definitions(plasma-nm-vpn-updater PRIVATE TRANSLATION_DOMAIN="plasma-nm-vpn")
 target_link_libraries(plasma-nm-vpn-updater PRIVATE pnv-updater-core Qt6::DBus KF6::Notifications KF6::NetworkManagerQt)
 install(TARGETS plasma-nm-vpn-updater DESTINATION lib/plasma-nm-vpn)

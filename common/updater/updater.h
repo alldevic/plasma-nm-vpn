@@ -9,6 +9,7 @@
 #include <QTimer>
 
 #include "fetchclient.h"
+#include "nmconnections.h"
 #include "store.h"
 
 class PnvUpdater : public QObject, protected QDBusContext
@@ -32,6 +33,15 @@ public Q_SLOTS:
     Q_SCRIPTABLE void SetHwid(const QString &id, bool on);
     Q_SCRIPTABLE void ResetHwid(const QString &id);
     Q_SCRIPTABLE void SetAgent(const QString &id, const QString &agent);
+    // The servers that become connections (9.19), by identity (a JSON array); applied at once from the last fetch.
+    Q_SCRIPTABLE void SetChosen(const QString &id, const QString &identities);
+    // The defaults of new connections and of those the user has not changed: {routing, lists, kill-switch,
+    // allow-lan, ipv6, dns} as JSON.
+    Q_SCRIPTABLE void SetDefaults(const QString &id, const QString &defaults);
+    // For the editors, which see only the vpn setting: the subscription managing a connection to this server, as
+    // JSON {id, title}, or empty; and Detach, which leaves the connection as a plain one, never managed again.
+    Q_SCRIPTABLE QString ManagedBy(const QString &service, const QString &server, const QString &port);
+    Q_SCRIPTABLE void Detach(const QString &service, const QString &server, const QString &port);
 
 Q_SIGNALS:
     Q_SCRIPTABLE void Changed(const QString &id);
@@ -43,7 +53,12 @@ private:
     void tick();
     void save();
 
+    void merge(PnvSubscriptionState &s, bool first);
+    // The subscription and identity managing a connection to this server.
+    bool managing(const QString &service, const QString &server, const QString &port, QString *id, QString *identity);
+
     PnvSubscriptionStore m_store;
+    PnvNmConnections m_nm;
     QTimer m_timer;
     QSet<QString> m_running;
 };

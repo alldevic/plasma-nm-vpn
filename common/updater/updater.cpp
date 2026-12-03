@@ -9,6 +9,7 @@
 #include <QUrl>
 
 #include "explain.h"
+#include "merge.h"
 #include "parse.h"
 
 // Retried after a failure within this, and notified once this many have failed in a row.
@@ -115,6 +116,7 @@ void PnvUpdater::fetched(const QString &id, bool first, const PnvFetchAnswer &an
         s->lastSuccess = s->lastFetch;
         s->failures = 0;
         s->lastError.clear();
+        merge(*s, first);
     } else {
         // Never wiped on a failed fetch: the servers stay as they were (9.19).
         s->lastError = error;
@@ -182,10 +184,16 @@ QString PnvUpdater::Servers(const QString &id)
     QJsonArray servers;
     for (const QJsonValue &v : s->servers) {
         QJsonObject o = v.toObject();
+        const QString identity = o.value(QStringLiteral("identity")).toString();
         o.remove(QStringLiteral("secrets"));
+        o.insert(QStringLiteral("chosen"), s->chosen.contains(identity));
+        o.insert(QStringLiteral("new"), s->fresh.contains(identity));
+        o.insert(QStringLiteral("uuid"), s->managed.value(identity).toObject().value(QStringLiteral("uuid")));
         servers.append(o);
     }
-    return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("servers"), servers}, {QStringLiteral("skipped"), s->skipped}})
+    return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("servers"), servers},
+                                                       {QStringLiteral("skipped"), s->skipped},
+                                                       {QStringLiteral("notices"), s->notices}})
                                  .toJson(QJsonDocument::Compact));
 }
 
@@ -234,6 +242,85 @@ void PnvUpdater::SetAgent(const QString &id, const QString &agent)
         return;
     }
     s->agent = agent;
+    save();
+    Q_EMIT Changed(id);
+}
+
+void PnvUpdater::merge(PnvSubscriptionState &s, bool first)
+{
+    pnvMerge(s, m_nm, first);
+}
+
+void PnvUpdater::SetChosen(const QString &id, const QString &identities)
+{
+    PnvSubscriptionState *s = subscription(id);
+    if (!s)
+        return;
+    QStringList chosen;
+    for (const QJsonValue &v : QJsonDocument::fromJson(identities.toUtf8()).array())
+        chosen.append(v.toString());
+    // Unpicked: its connection goes. Picked again after a delete: the user's choice now.
+    for (const QString &old : std::as_const(s->chosen))
+        if (!chosen.contains(old) && s->managed.contains(old)) {
+            m_nm.remove(s->managed.value(old).toObject().value(QStringLiteral("uuid")).toString());
+            s->managed.remove(old);
+        }
+    for (const QString &c : std::as_const(chosen))
+        s->tombstones.removeAll(c);
+    s->chosen = chosen;
+    s->fresh.clear();
+    merge(*s, false);
+    save();
+    Q_EMIT Changed(id);
+}
+
+void PnvUpdater::SetDefaults(const QString &id, const QString &defaults)
+{
+    PnvSubscriptionState *s = subscription(id);
+    if (!s)
+        return;
+    s->defaults = QJsonDocument::fromJson(defaults.toUtf8()).object();
+    merge(*s, false);
+    save();
+    Q_EMIT Changed(id);
+}
+
+bool PnvUpdater::managing(const QString &service, const QString &server, const QString &port, QString *id, QString *identity)
+{
+    for (const PnvSubscriptionState &s : m_store.all())
+        for (auto it = s.managed.begin(); it != s.managed.end(); ++it) {
+            const QJsonObject m = it.value().toObject(), w = m.value(QStringLiteral("written")).toObject();
+            const QString p = w.value(QStringLiteral("port")).toString(w.value(QStringLiteral("ports")).toString());
+            if (m.value(QStringLiteral("service")).toString() == service && w.value(QStringLiteral("server")).toString() == server
+                && (port.isEmpty() || p == port)) {
+                *id = s.id;
+                *identity = it.key();
+                return true;
+            }
+        }
+    return false;
+}
+
+QString PnvUpdater::ManagedBy(const QString &service, const QString &server, const QString &port)
+{
+    QString id, identity;
+    if (!managing(service, server, port, &id, &identity))
+        return {};
+    const PnvSubscriptionState *s = m_store.find(id);
+    return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("id"), id},
+                                                       {QStringLiteral("title"), s->title.isEmpty() ? QUrl(s->url).host() : s->title}})
+                                 .toJson(QJsonDocument::Compact));
+}
+
+void PnvUpdater::Detach(const QString &service, const QString &server, const QString &port)
+{
+    QString id, identity;
+    if (!managing(service, server, port, &id, &identity))
+        return;
+    PnvSubscriptionState *s = m_store.find(id);
+    s->managed.remove(identity);
+    s->chosen.removeAll(identity);
+    s->tombstones.append(identity);
     save();
     Q_EMIT Changed(id);
 }

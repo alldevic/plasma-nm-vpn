@@ -61,7 +61,14 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
             {QStringLiteral("update-hours"), s.updateHours},
             {QStringLiteral("routing-ignored"), s.routingIgnored},
             {QStringLiteral("servers"), s.servers},
-            {QStringLiteral("skipped"), s.skipped}};
+            {QStringLiteral("skipped"), s.skipped},
+            {QStringLiteral("defaults"), s.defaults},
+            {QStringLiteral("managed"), s.managed},
+            {QStringLiteral("chosen"), QJsonArray::fromStringList(s.chosen)},
+            {QStringLiteral("tombstones"), QJsonArray::fromStringList(s.tombstones)},
+            {QStringLiteral("fresh"), QJsonArray::fromStringList(s.fresh)},
+            {QStringLiteral("known"), QJsonArray::fromStringList(s.known)},
+            {QStringLiteral("notices"), s.notices}};
 }
 
 static PnvSubscriptionState fromJson(const QJsonObject &o)
@@ -91,6 +98,19 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     s.routingIgnored = o.value(QStringLiteral("routing-ignored")).toBool();
     s.servers = o.value(QStringLiteral("servers")).toArray();
     s.skipped = o.value(QStringLiteral("skipped")).toArray();
+    s.defaults = o.value(QStringLiteral("defaults")).toObject();
+    s.managed = o.value(QStringLiteral("managed")).toObject();
+    const auto list = [&o](const char *key) {
+        QStringList out;
+        for (const QJsonValue &v : o.value(QLatin1String(key)).toArray())
+            out.append(v.toString());
+        return out;
+    };
+    s.chosen = list("chosen");
+    s.tombstones = list("tombstones");
+    s.fresh = list("fresh");
+    s.known = list("known");
+    s.notices = o.value(QStringLiteral("notices")).toArray();
     if (s.hwidId.isEmpty())
         s.hwidId = PnvSubscriptionStore::newHwid();
     return s;

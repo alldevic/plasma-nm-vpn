@@ -10,6 +10,8 @@ redirects to another origin. Paths:
   /to-other         a redirect to other.panel.stand.test/echo
   /to-private       a redirect to https://127.0.0.1/
   /big              six megabytes
+  /sub/dyn          RUN_DIR/panel-dyn as it is (the merge cases' servers, 9.19), base64; with the headers, its expiry
+                    from RUN_DIR/panel-dyn-expire when there is one
 Each request is logged with the client address it came from."""
 import base64, http.server, json, os, ssl, subprocess, sys, threading
 
@@ -75,6 +77,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(302, headers=[("Location", "https://127.0.0.1/")])
         if path == "/big":
             return self.send(200, b"a" * (6 * 1024 * 1024))
+        if path == "/sub/dyn":
+            servers = open(os.path.join(run, "panel-dyn"), "rb").read()
+            expire = os.path.join(run, "panel-dyn-expire")
+            headers = [(k, v) for k, v in HEADERS if k != "subscription-userinfo"]
+            if os.path.exists(expire):
+                headers.append(("subscription-userinfo", f"upload=0; download=0; total=0; expire={open(expire).read().strip()}"))
+            return self.send(200, base64.b64encode(servers), headers)
         if path.startswith("/sub/"):
             token = path[5:]
             if token == "hwid" and not self.headers.get("x-hwid"):

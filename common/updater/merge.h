@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// The subscription's servers into the connections the user chose (9.19). Only connections whose UUIDs are in the
+// subscription's own state are touched; a value the user changed is kept, told apart from the provider's by a record
+// of what was last written; a relaxed TLS check or a changed key is held back and shown, never applied silently.
+#pragma once
+
+#include <QJsonObject>
+#include <QString>
+
+#include <NetworkManagerQt/GenericTypes>
+
+#include <optional>
+
+struct PnvSubscriptionState;
+
+// NetworkManager as the merge sees it, so that it can be tested without one.
+class PnvConnections
+{
+public:
+    struct Connection {
+        QString name;
+        NMStringMap data, secrets;
+        bool active = false;
+    };
+    virtual ~PnvConnections() = default;
+    virtual std::optional<Connection> find(const QString &uuid) = 0;
+    // A new user-owned connection, autoconnect off; its UUID, empty on failure (error says why).
+    virtual QString create(const QString &service, const QString &name, const NMStringMap &data, const NMStringMap &secrets,
+                           QString *error) = 0;
+    virtual bool update(const QString &uuid, const QString &name, const NMStringMap &data, const NMStringMap &secrets,
+                        QString *error) = 0;
+    virtual void remove(const QString &uuid) = 0;
+};
+
+// A server missing from this many fetches in a row is removed, never while its connection is up.
+constexpr int PnvMissingBeforeRemoval = 3;
+// The servers picked at a subscription's first fetch.
+constexpr int PnvFirstPick = 10;
+
+// After a fetch that gave servers. first: the subscription's first fetch, which picks the first ones.
+void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first);
+// The subscription's defaults as vpn.data keys (the mode, the user's lists expanded, the protection keys, DNS).
+NMStringMap pnvDefaultsData(const QJsonObject &defaults, const QString &service);

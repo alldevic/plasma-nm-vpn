@@ -15,6 +15,7 @@
 #include <NetworkManagerQt/VpnSetting>
 #include <KMessageWidget>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QComboBox>
@@ -165,9 +166,17 @@ int main(int argc, char **argv)
                     {QStringLiteral("uuid"), settings->uuid()}};
     if (const auto *import = form->findChild<PnvImportWidget *>(); import && !import->message().isEmpty())
         out.insert(QStringLiteral("import"), import->message());
-    // The kill switch banner (6.2), when the form shows it.
+    // The kill switch banner (6.2), when the form shows it; the subscription's (9.19) once the updater answered.
     if (const auto *banner = form->findChild<KMessageWidget *>(); banner && banner->isVisibleTo(form))
         out.insert(QStringLiteral("banner"), banner->text());
+    if (auto *managed = form->findChild<KMessageWidget *>(QStringLiteral("managedBy"))) {
+        QElapsedTimer waited;
+        waited.start();
+        while (!managed->isVisibleTo(form) && waited.elapsed() < 3000)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+        if (managed->isVisibleTo(form))
+            out.insert(QStringLiteral("managed"), managed->text());
+    }
     if (form->isValid()) {
         // ConnectionEditorBase::setting(): the widget's map goes through ConnectionSettings::fromMap.
         NMVariantMapMap map = settings->toMap();

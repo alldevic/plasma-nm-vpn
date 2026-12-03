@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 11:49+0000\n"
+"POT-Creation-Date: 2026-12-03 12:01+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -577,31 +577,31 @@ msgctxt "@title:group"
 msgid "Reality"
 msgstr "Reality"
 
-#: common/editor/pnv-editor.cpp:117
+#: common/editor/pnv-editor.cpp:119
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr "Импорт и экспорт"
 
-#: common/editor/pnv-editor.cpp:117
+#: common/editor/pnv-editor.cpp:119
 #, kde-format
 msgctxt "@title:group"
 msgid "Import"
 msgstr "Импорт"
 
-#: common/editor/pnv-editor.cpp:127
+#: common/editor/pnv-editor.cpp:129
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr "Экспорт…"
 
-#: common/editor/pnv-editor.cpp:173
+#: common/editor/pnv-editor.cpp:175
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr "Заменить поля?"
 
-#: common/editor/pnv-editor.cpp:174
+#: common/editor/pnv-editor.cpp:176
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
@@ -613,7 +613,9 @@ msgctxt "@info"
 msgid ""
 "This is Happ's own encrypted link, which only Happ can read. Ask the "
 "provider for the subscription's https:// address."
-msgstr "Это собственная зашифрованная ссылка Happ, её может прочитать только Happ. Попросите у провайдера адрес подписки https://."
+msgstr ""
+"Это собственная зашифрованная ссылка Happ, её может прочитать только Happ. "
+"Попросите у провайдера адрес подписки https://."
 
 #: common/updater/explain.cpp:18
 #, kde-format
@@ -627,7 +629,9 @@ msgctxt "@info"
 msgid ""
 "Only https:// addresses are taken: over http:// your provider would see the "
 "subscription and every server in it."
-msgstr "Принимаются только адреса https://: по http:// провайдер увидит подписку и все серверы в ней."
+msgstr ""
+"Принимаются только адреса https://: по http:// провайдер увидит подписку и "
+"все серверы в ней."
 
 #: common/updater/explain.cpp:28
 #, kde-format
@@ -635,7 +639,9 @@ msgctxt "@info"
 msgid ""
 "A kill switch block cuts this computer off and no VPN is up: clear the "
 "block, or connect a VPN, to update the subscription."
-msgstr "Блокировка kill switch отрезала компьютер от сети, а VPN не подключён: снимите блокировку или подключите VPN, чтобы обновить подписку."
+msgstr ""
+"Блокировка kill switch отрезала компьютер от сети, а VPN не подключён: "
+"снимите блокировку или подключите VPN, чтобы обновить подписку."
 
 #: common/updater/explain.cpp:31
 #, kde-format
@@ -643,7 +649,9 @@ msgctxt "@info"
 msgid ""
 "The address was refused: subscriptions are fetched over https:// from public "
 "hosts only, redirects included."
-msgstr "Адрес отклонён: подписки загружаются только по https:// с публичных хостов, и при перенаправлениях тоже."
+msgstr ""
+"Адрес отклонён: подписки загружаются только по https:// с публичных хостов, "
+"и при перенаправлениях тоже."
 
 #: common/updater/explain.cpp:34
 #, kde-format
@@ -663,7 +671,9 @@ msgctxt "@info"
 msgid ""
 "The panel cannot be reached directly, which happens when it is blocked. "
 "Connect a VPN, then update; or paste a response you saved."
-msgstr "Панель недоступна напрямую — так бывает, когда она заблокирована. Подключите VPN и обновите или вставьте сохранённый ответ."
+msgstr ""
+"Панель недоступна напрямую — так бывает, когда она заблокирована. Подключите "
+"VPN и обновите или вставьте сохранённый ответ."
 
 #: common/updater/explain.cpp:41
 #, kde-format
@@ -677,7 +687,10 @@ msgctxt "@info"
 msgid ""
 "The panel answered “not found”. Panels with a device limit answer so without "
 "a device ID: turn on “Send a device ID (HWID)” for this subscription."
-msgstr "Панель ответила «не найдено». Так отвечают панели с ограничением устройств, если нет идентификатора устройства: включите для этой подписки «Отправлять идентификатор устройства (HWID)»."
+msgstr ""
+"Панель ответила «не найдено». Так отвечают панели с ограничением устройств, "
+"если нет идентификатора устройства: включите для этой подписки «Отправлять "
+"идентификатор устройства (HWID)»."
 
 #: common/updater/explain.cpp:48
 #, kde-format
@@ -685,7 +698,9 @@ msgctxt "@info"
 msgid ""
 "The panel's device limit is reached: remove a device in your account, or ask "
 "the provider."
-msgstr "Достигнут предел устройств панели: удалите устройство в личном кабинете или обратитесь к провайдеру."
+msgstr ""
+"Достигнут предел устройств панели: удалите устройство в личном кабинете или "
+"обратитесь к провайдеру."
 
 #: common/updater/explain.cpp:51
 #, kde-format
@@ -705,33 +720,35 @@ msgctxt "@info"
 msgid ""
 "Routing is off for now: the list is not ready, so all traffic goes through "
 "the VPN."
-msgstr "Маршрутизация пока выключена: список не готов, поэтому весь трафик идёт через VPN."
+msgstr ""
+"Маршрутизация пока выключена: список не готов, поэтому весь трафик идёт "
+"через VPN."
 
-#: common/updater/updater.cpp:113
+#: common/updater/updater.cpp:114
 #, kde-format
 msgctxt "@info"
 msgid "The panel's answer is not a subscription: %1"
 msgstr "Ответ панели — не подписка: %1"
 
-#: common/updater/updater.cpp:122
+#: common/updater/updater.cpp:124
 #, kde-format
 msgctxt "@title"
 msgid "Subscription not updated"
 msgstr "Подписка не обновлена"
 
-#: common/updater/updater.cpp:123
+#: common/updater/updater.cpp:125
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2"
 msgstr "%1: %2"
 
-#: common/updater/updater.cpp:138
+#: common/updater/updater.cpp:140
 #, kde-format
 msgctxt "@title"
 msgid "Subscription expiring"
 msgstr "Подписка заканчивается"
 
-#: common/updater/updater.cpp:139
+#: common/updater/updater.cpp:141
 #, kde-format
 msgctxt "@info"
 msgid "%1 expires on %2."
@@ -936,6 +953,21 @@ msgstr "Блокировка не снята: аутентификация от�
 msgctxt "@info"
 msgid "The block was not cleared: %1 could not be started."
 msgstr "Блокировка не снята: не удалось запустить %1."
+
+#: common/widgets/managedbanner.cpp:29
+#, kde-format
+msgctxt "@action:button"
+msgid "Detach"
+msgstr "Отсоединить"
+
+#: common/widgets/managedbanner.cpp:53
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Managed by the subscription “%1”: its updates change the server's address, "
+"port, credentials and TLS settings. Your name, mode, lists, protection and "
+"DNS stay as you set them."
+msgstr "Управляется подпиской «%1»: её обновления меняют адрес и порт сервера, учётные данные и настройки TLS. Имя, режим, списки, защита и DNS остаются вашими."
 
 #: common/widgets/messages.cpp:18
 #, kde-format
