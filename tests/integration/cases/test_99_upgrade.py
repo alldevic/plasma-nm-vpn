@@ -22,6 +22,7 @@ pytestmark = pytest.mark.upgrade
 OLD_DEBS = "/root/old-debs"
 NEW_DEBS = "/root/debs"
 MARK = "pnv-cores-2"
+DIRECT_MARK = "pnv-direct-1"
 
 
 def install(debs):
@@ -264,4 +265,43 @@ def test_old_session_beside_a_routing_session(names, release, core):
     finally:
         sh(f"{N} destroy table inet tst-dead", check=False)
     sh("nmcli connection down pnv-u-route")
+    assert no_traces(new, server_ips=SERVERS) == []
+
+
+def test_old_session_beside_an_awg_routing_session(names, release):
+    """9.14: AmneziaWG's direct traffic passes the old release's chains only by the shared exemption, which the new
+    daemon adds to them and adds again after the old daemon replaces them (its core's restart); the old session's
+    give-up and its daemon's kill -9 leave the new marking alone."""
+    from test_63_routing_awg import RU_SITE, marking, routed as routed_awg, rules
+    names += ["pnv-u-old7", "pnv-u-awgr"]
+    old, daemon = connected_old("pnv-u-old7", server="198.51.100.1")
+    release()
+    with lists_mirror():
+        new = routed_awg("pnv-u-awgr", "except-ru")
+        routing_up("pnv-u-awgr", new, "except-ru")
+
+    def exempted(chains=("guard-out", "ks-out")):
+        return all(DIRECT_MARK in sh(f"nft list chain inet plasma_nm_vpn {c}-{old}", check=False) for c in chains)
+    assert exempted() and DIRECT in fetch(RU_SITE)
+    found, slot = marking(new)
+    since = cursor()
+    sh(f"kill -9 {core_pid(old)}")
+    assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
+    assert wait_for(exempted, timeout=30) and DIRECT in fetch(RU_SITE)
+    # Only the old session's Hysteria2 port stops answering: it gives up with the real timers and keeps its block.
+    since = cursor()
+    sh(f"{N} add table inet tst-dead && {N} add chain inet tst-dead input '{{ type filter hook input priority -10; }}' "
+       f"&& {N} add rule inet tst-dead input udp dport 443 drop")
+    try:
+        assert gave_up(since, old, timeout=480)
+        assert wait_for(lambda: not units(old), timeout=30) and kill_switch(old) and entry(old)
+        # The give-up took the old guard away; its block stays, exempted.
+        assert wait_for(lambda: exempted(("ks-out",)), timeout=30) and DIRECT in fetch(RU_SITE)
+        sh(f"kill -9 {daemon}", check=False)
+        time.sleep(2)
+        assert marking(new) == (found, slot) and len(rules()) == 2
+        assert DIRECT in fetch(RU_SITE)
+    finally:
+        sh(f"{N} destroy table inet tst-dead", check=False)
+    sh("nmcli connection down pnv-u-awgr")
     assert no_traces(new, server_ips=SERVERS) == []

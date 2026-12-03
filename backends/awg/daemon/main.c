@@ -210,6 +210,7 @@ static gboolean awg_connect(PnvSession *session, GError **error)
         .group = PNV_CORE_USER,
     };
     g_autofree char *sock = pnv_uapi_socket(tun);
+    const char *const *lists;
 
     remove_socket(session);
     pnv_session_add_cleanup(session, "UAPI socket", remove_socket);
@@ -223,7 +224,22 @@ static gboolean awg_connect(PnvSession *session, GError **error)
         }
         g_usleep(100 * 1000);
     }
-    return setconf(session, error);
+    if (!setconf(session, error))
+        return FALSE;
+    /* The mode (9.14): the list's set file, or the full tunnel while there is none. */
+    lists = pnv_session_rule_sets(session, ".cidr");
+    if (lists)
+        return pnv_session_direct_install(session, lists[0], error);
+    pnv_session_direct_remove(session);
+    return TRUE;
+}
+
+static void awg_lists_changed(PnvSession *session, const char *const *paths)
+{
+    g_autoptr(GError) error = NULL;
+
+    if (!pnv_session_direct_reload(session, paths[0], &error))
+        pnv_warning(session, "routing: the newer list is not applied, the one in use stays: %s", error->message);
 }
 
 static const PnvProtocol amneziawg = {
@@ -236,6 +252,7 @@ static const PnvProtocol amneziawg = {
     .tun_address6 = awg_tun_address6,
     .probe = awg_probe,
     .connect = awg_connect,
+    .lists_changed = awg_lists_changed,
 };
 
 static const PnvProtocol *const protocols[] = {&amneziawg, NULL};

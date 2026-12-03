@@ -86,6 +86,7 @@ constexpr Message messages[] = {
     {PNV_E_BAD_DOMAIN, kli18nc("@info", "%1: entry %2 is not a domain name such as example.com"), "kp"},
     {PNV_E_PUBLIC_SUFFIX, kli18nc("@info", "%1: entry %2 is a public suffix such as co.uk, which would take in other people's sites"), "kp"},
     {PNV_E_WHOLE_FAMILY, kli18nc("@info", "%1: entry %2 covers all addresses; choose the mode instead"), "kp"},
+    {PNV_E_ADDRESSES_ONLY, kli18nc("@info", "%1: AmneziaWG routes by address only; list subnets instead"), "k"},
 };
 
 const Message *find(PnvCode code)

@@ -31,6 +31,16 @@ static gboolean save(const char *path, GKeyFile *state)
     return g_file_set_contents_full(path, text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL);
 }
 
+char *pnv_state_get_string(const char *run_dir, const char *key)
+{
+    g_autofree char *path = state_path(run_dir);
+    g_autoptr(GKeyFile) state = g_key_file_new();
+
+    return g_key_file_load_from_file(state, path, G_KEY_FILE_NONE, NULL)
+               ? g_key_file_get_string(state, "session", key, NULL)
+               : NULL;
+}
+
 gboolean pnv_state_set_string(const char *run_dir, const char *key, const char *value)
 {
     g_autofree char *path = state_path(run_dir);

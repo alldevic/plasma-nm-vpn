@@ -778,6 +778,10 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
             continue;
         }
         f = find_data_field(protocol, key, allowlist);
+        if (!f && !protocol->proxy && find_in(routing_domain_fields, key)) {
+            fail(p, PNV_E_ADDRESSES_ONLY, key, NULL, 0, 0);
+            return NULL;
+        }
         if (!f || f->since > schema) {
             fail(p, PNV_E_UNKNOWN_KEY, key, NULL, 0, 0);
             return NULL;
@@ -838,6 +842,8 @@ gboolean pnv_check_field(const char *service, const char *key, const char *value
     if (strcmp(key, "schema") == 0)
         return pnv_check_string(key, value, 16, p) && pnv_parse_uint(key, value, 1, PNV_SCHEMA_VERSION, &n, p);
     f = find_data_field(protocol, key, allowlist);
+    if (!f && !protocol->proxy && find_in(routing_domain_fields, key))
+        return fail(p, PNV_E_ADDRESSES_ONLY, key, NULL, 0, 0);
     if (!f)
         f = find_in(protocol->secret_fields, key);
     if (!f)

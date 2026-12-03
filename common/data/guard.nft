@@ -13,6 +13,11 @@ add set inet plasma_nm_vpn cores { type cgroupsv2; }
 # 0.3.0 (9.12): first the split for this session's own core (the daemon's own rules, or nothing): to its server it
 # passes; DNS and, in a session without IPv6, IPv6 are rejected; then it passes. pnv-cores-2 stays the last cores rule.
 @OWN@guard-out-@UUID@
+# 0.3.0 (9.14): AmneziaWG's direct traffic, marked 0x50ss0000 by its session's routing, passes, its DNS rejected; an
+# older release's chains get these rules from the daemon ("pnv-direct-1").
+add rule inet plasma_nm_vpn guard-out-@UUID@ meta mark and 0xff000000 == 0x50000000 udp dport { 53, 853 } counter reject comment "pnv-direct-1"
+add rule inet plasma_nm_vpn guard-out-@UUID@ meta mark and 0xff000000 == 0x50000000 tcp dport { 53, 853 } counter reject with tcp reset comment "pnv-direct-1"
+add rule inet plasma_nm_vpn guard-out-@UUID@ meta mark and 0xff000000 == 0x50000000 return comment "pnv-direct-1"
 add rule inet plasma_nm_vpn guard-out-@UUID@ socket cgroupv2 level 2 @cores return comment "pnv-cores-2"
 add rule inet plasma_nm_vpn guard-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname "lo" return
@@ -30,6 +35,9 @@ add rule inet plasma_nm_vpn guard-out-@UUID@ meta nfproto ipv6 oifname != "pnv-*
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname != "pnv-*" udp dport { 53, 853 } counter reject
 add rule inet plasma_nm_vpn guard-out-@UUID@ oifname != "pnv-*" tcp dport { 53, 853 } counter reject with tcp reset
 
+add rule inet plasma_nm_vpn guard-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 udp dport { 53, 853 } counter reject comment "pnv-direct-1"
+add rule inet plasma_nm_vpn guard-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 tcp dport { 53, 853 } counter reject with tcp reset comment "pnv-direct-1"
+add rule inet plasma_nm_vpn guard-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 return comment "pnv-direct-1"
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } return
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ ip6 daddr { fe80::/10, fc00::/7 } udp dport { 53, 853 } counter reject
 add rule inet plasma_nm_vpn guard-fwd-@UUID@ ip6 daddr { fe80::/10, fc00::/7 } tcp dport { 53, 853 } counter reject with tcp reset

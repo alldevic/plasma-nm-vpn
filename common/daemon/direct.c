@@ -1,0 +1,389 @@
+/* SPDX-License-Identifier: MIT */
+/* AmneziaWG's direct path (9.7, 9.14): the tunnel carries the default route, and packets the mode sends direct are
+ * marked by the session's chains (rt-<uuid> for the host, rtp-<uuid> for forwarded traffic) from its interval sets.
+ * The mark's ip rules lead first to the main table without its default routes (local networks and more specific
+ * routes stay as they are), then to the session's table, which holds the parent's default route. The session's
+ * nat-<uuid> masquerades marked packets on the parent, as the reroute keeps the tunnel's source address. Each session
+ * has its own slot: the mark 0x50ss0000, the table 0x5000 + ss, the rule priorities 100 + 2 ss and the one after. The
+ * shared exemption "pnv-direct-1" (any slot's mark: DNS rejected, the rest passes) heads every guard and block
+ * chain. All of it is session state, removed on every session end, --daemon-gone and orphans included: marking left
+ * behind would pass the shared exemption through the profile's own block. */
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+
+#include "pnv-lists.h"
+#include "session.h"
+
+#define IP "/usr/sbin/ip"
+#define SLOTS 64
+#define MARK(slot) (0x50000000u | (guint32)(slot) << 16)
+#define TABLE(slot) (0x5000u + (slot))
+#define PRIORITY(slot) (100u + 2u * (slot))
+#define CAPS PNV_SHARE_DIR "/lists.conf"
+#define CHUNK 2000
+
+/* Exempts every slot's mark: the chains need no update when a session takes a slot. */
+#define DIRECT_MATCH "meta mark and 0xff000000 == 0x50000000"
+#define DIRECT_RULES(chain)                                                                                            \
+    "insert rule inet plasma_nm_vpn " chain " " DIRECT_MATCH " return comment \"pnv-direct-1\"\n"                     \
+    "insert rule inet plasma_nm_vpn " chain " " DIRECT_MATCH " tcp dport { 53, 853 } counter reject with tcp reset "   \
+    "comment \"pnv-direct-1\"\n"                                                                                       \
+    "insert rule inet plasma_nm_vpn " chain " " DIRECT_MATCH " udp dport { 53, 853 } counter reject "                  \
+    "comment \"pnv-direct-1\"\n"
+
+static char *set_name(const char *kind, const char *uuid)
+{
+    return g_strdelimit(g_strdup_printf("%s_%s", kind, uuid), "-", '_');
+}
+
+/* A batch of one family ("-4", "-6"): ip takes no options on the batch's lines. */
+static gboolean run_ip(const char *family, const char *batch, GError **error)
+{
+    g_autoptr(GSubprocess) ip = g_subprocess_new(G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_SILENCE |
+                                                     G_SUBPROCESS_FLAGS_STDERR_PIPE,
+                                                 error, IP, family, "-force", "-batch", "-", NULL);
+    g_autofree char *err = NULL;
+
+    if (!ip || !g_subprocess_communicate_utf8(ip, batch, NULL, NULL, &err, error))
+        return FALSE;
+    if (!g_subprocess_get_successful(ip)) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "ip: %s", err ? g_strstrip(err) : "failed");
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* The slot this run directory holds, or 0. */
+static guint slot_of(const char *run_dir)
+{
+    g_autofree char *value = pnv_state_get_string(run_dir, "direct-slot");
+    guint64 slot = value ? g_ascii_strtoull(value, NULL, 10) : 0;
+    return slot < SLOTS ? slot : 0;
+}
+
+/* The lowest slot no other run directory holds, under a lock against a daemon starting at the same time. */
+static guint reserve_slot(PnvSession *s)
+{
+    gboolean used[SLOTS] = {TRUE};
+    g_autoptr(GDir) dir = NULL;
+    const char *name;
+    guint slot = slot_of(s->run_dir);
+    int lock;
+
+    if (slot)
+        return slot;
+    lock = open(PNV_RUN_DIR "/direct.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (lock < 0 || flock(lock, LOCK_EX) != 0) {
+        if (lock >= 0)
+            close(lock);
+        return 0;
+    }
+    dir = g_dir_open(PNV_RUN_DIR, 0, NULL);
+    while (dir && (name = g_dir_read_name(dir))) {
+        g_autofree char *run = NULL;
+        if (!pnv_uuid_valid(name) || g_str_equal(name, s->uuid))
+            continue;
+        run = pnv_run_dir(name);
+        used[slot_of(run)] = TRUE;
+    }
+    for (slot = 1; slot < SLOTS && used[slot]; slot++)
+        ;
+    if (slot < SLOTS) {
+        g_autofree char *text = g_strdup_printf("%u", slot);
+        pnv_state_set_string(s->run_dir, "direct-slot", text);
+    } else {
+        slot = 0;
+    }
+    close(lock);
+    return slot;
+}
+
+static void add_elements4(GString *script, const char *set, const GArray *v4)
+{
+    char text[INET_ADDRSTRLEN];
+
+    for (guint i = 0; v4 && i < v4->len; i++) {
+        const PnvCidr4 *c = &g_array_index(v4, PnvCidr4, i);
+        guint32 a = htonl(c->address);
+        if (i % CHUNK == 0)
+            g_string_append_printf(script, "%sadd element inet plasma_nm_vpn %s { ", i ? " }\n" : "", set);
+        else
+            g_string_append(script, ", ");
+        g_string_append_printf(script, "%s/%u", inet_ntop(AF_INET, &a, text, sizeof text), c->prefix);
+    }
+    if (v4 && v4->len)
+        g_string_append(script, " }\n");
+}
+
+static void add_elements6(GString *script, const char *set, const GArray *v6)
+{
+    char text[INET6_ADDRSTRLEN];
+
+    for (guint i = 0; v6 && i < v6->len; i++) {
+        const PnvCidr6 *c = &g_array_index(v6, PnvCidr6, i);
+        if (i % CHUNK == 0)
+            g_string_append_printf(script, "%sadd element inet plasma_nm_vpn %s { ", i ? " }\n" : "", set);
+        else
+            g_string_append(script, ", ");
+        g_string_append_printf(script, "%s/%u", inet_ntop(AF_INET6, c->address, text, sizeof text), c->prefix);
+    }
+    if (v6 && v6->len)
+        g_string_append(script, " }\n");
+}
+
+/* The sets in one transaction with whatever else the script holds: replaced as a whole, traffic keeps flowing. */
+static void write_sets(GString *script, PnvSession *s, const GArray *list4, const GArray *list6)
+{
+    gboolean except_ru = g_str_equal(s->profile->routing, "except-ru");
+    const char *const kinds[] = {"direct4", "proxied4", "direct6", "proxied6"};
+
+    for (guint k = 0; k < G_N_ELEMENTS(kinds); k++) {
+        g_autofree char *set = set_name(kinds[k], s->uuid);
+        g_string_append_printf(script, "add set inet plasma_nm_vpn %s { type %s; flags interval; auto-merge; }\n"
+                                       "flush set inet plasma_nm_vpn %s\n",
+                               set, k < 2 ? "ipv4_addr" : "ipv6_addr", set);
+        if (k == 0)
+            add_elements4(script, set, s->profile->direct4);
+        else if (k == 1)
+            add_elements4(script, set, s->profile->proxied4);
+        else if (k == 2)
+            add_elements6(script, set, s->profile->direct6);
+        else
+            add_elements6(script, set, s->profile->proxied6);
+        /* The list: direct in "all except Russian sites", through the tunnel in "only blocked sites". */
+        if ((k == 0 && except_ru) || (k == 1 && !except_ru))
+            add_elements4(script, set, list4);
+        if ((k == 2 && except_ru) || (k == 3 && !except_ru))
+            add_elements6(script, set, list6);
+    }
+}
+
+/* The marking of one chain: DNS and local destinations never; then proxied before direct; in "only blocked sites"
+ * the rest of the family direct. IPv6 only in a session that carries it: otherwise the guard rejects it. */
+static void marking(GString *script, PnvSession *s, const char *chain, guint32 mark)
+{
+    gboolean blocked = g_str_equal(s->profile->routing, "blocked");
+    g_autofree char *d4 = set_name("direct4", s->uuid), *p4 = set_name("proxied4", s->uuid);
+    g_autofree char *d6 = set_name("direct6", s->uuid), *p6 = set_name("proxied6", s->uuid);
+    g_autofree char *set = g_strdup_printf("meta mark set meta mark and 0x0000ffff or 0x%08x", mark);
+
+    g_string_append_printf(script,
+                           "add rule inet plasma_nm_vpn %1$s meta l4proto { tcp, udp } th dport { 53, 853 } return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip daddr { 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, "
+                           "255.255.255.255 } return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip daddr @%2$s return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip daddr @%3$s %4$s\n",
+                           chain, p4, d4, set);
+    if (blocked)
+        g_string_append_printf(script, "add rule inet plasma_nm_vpn %s meta nfproto ipv4 %s\n", chain, set);
+    if (!s->has_ip6)
+        return;
+    g_string_append_printf(script,
+                           "add rule inet plasma_nm_vpn %1$s ip6 daddr { ::1, fe80::/10, ff00::/8 } return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip6 daddr @%2$s return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip6 daddr @%3$s %4$s\n",
+                           chain, p6, d6, set);
+    if (blocked)
+        g_string_append_printf(script, "add rule inet plasma_nm_vpn %s meta nfproto ipv6 %s\n", chain, set);
+}
+
+/* The parent's default gateway of the family ("-4", "-6"), NULL with none; *found tells whether a default route
+ * leaves through the parent at all (point to point: no gateway). */
+static char *gateway(const char *family, const char *parent, gboolean *found)
+{
+    g_autoptr(GSubprocess) ip = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                                 NULL, IP, "-j", family, "route", "show", "default", "dev", parent,
+                                                 NULL);
+    g_autofree char *out = NULL;
+    g_autoptr(JsonParser) parser = json_parser_new();
+    JsonNode *root;
+    JsonArray *routes;
+
+    *found = FALSE;
+    if (!ip || !g_subprocess_communicate_utf8(ip, NULL, NULL, &out, NULL, NULL) || !out ||
+        !json_parser_load_from_data(parser, out, -1, NULL) || !(root = json_parser_get_root(parser)) ||
+        !JSON_NODE_HOLDS_ARRAY(root))
+        return NULL;
+    routes = json_node_get_array(root);
+    if (!json_array_get_length(routes))
+        return NULL;
+    *found = TRUE;
+    /* ip lists the lowest metric first. */
+    return g_strdup(json_object_get_string_member_with_default(json_array_get_object_element(routes, 0), "gateway",
+                                                               NULL));
+}
+
+static const char *const families[] = {"-4", "-6", NULL};
+
+static void rules_remove(GString *batch, guint slot)
+{
+    g_string_append_printf(batch, "rule del priority %u\nrule del priority %u\nroute flush table %u\n", PRIORITY(slot),
+                           PRIORITY(slot) + 1, TABLE(slot));
+}
+
+static gboolean rules_install(PnvSession *s, guint slot, GError **error)
+{
+    for (const char *const *f = families; *f; f++) {
+        g_autoptr(GString) old = g_string_new(NULL), batch = g_string_new(NULL);
+        g_autofree char *via = NULL;
+        gboolean found = FALSE;
+
+        /* What an earlier start left; ip fails on what is not there, which is fine here. */
+        rules_remove(old, slot);
+        run_ip(*f, old->str, NULL);
+        if (g_str_equal(*f, "-4") || s->has_ip6) {
+            via = gateway(*f, s->parent, &found);
+            if (!found)
+                pnv_warning(s, "routing: no %s default route on %s, so direct traffic of that family stays in the "
+                               "tunnel",
+                            g_str_equal(*f, "-4") ? "IPv4" : "IPv6", s->parent);
+        }
+        if (found) {
+            g_string_append_printf(batch, "rule add fwmark 0x%1$08x/0xffff0000 lookup main suppress_prefixlength 0 "
+                                          "priority %2$u\n"
+                                          "rule add fwmark 0x%1$08x/0xffff0000 lookup %3$u priority %4$u\n",
+                                   MARK(slot), PRIORITY(slot), TABLE(slot), PRIORITY(slot) + 1);
+            g_string_append_printf(batch, "route replace default %s%s dev %s table %u\n", via ? "via " : "",
+                                   via ? via : "", s->parent, TABLE(slot));
+        }
+        if (found && !run_ip(*f, batch->str, error))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+static void direct_cleanup(PnvSession *s)
+{
+    g_clear_handle_id(&s->direct_timer, g_source_remove);
+    pnv_direct_remove(s->uuid, s->run_dir);
+}
+
+/* An older daemon's reconnect replaces its chains without the exemption: until it is back, that chain rejects the
+ * direct traffic, which fails closed. */
+static gboolean exempt_again(gpointer data G_GNUC_UNUSED)
+{
+    g_autoptr(GError) error = NULL;
+
+    if (!pnv_nft_exempt_direct(&error))
+        g_warning("cannot add the direct exemption: %s", error->message);
+    return G_SOURCE_CONTINUE;
+}
+
+/* The list's .cidr file, already verified by routing.c against the manifest; NULL: none (the full tunnel). */
+static gboolean load_list(const char *path, GArray *v4, GArray *v6, GError **error)
+{
+    g_autofree char *text = NULL, *name = g_path_get_basename(path);
+    PnvListCaps caps = {0};
+    gsize length;
+
+    *strrchr(name, '.') = '\0';
+    return g_file_get_contents(path, &text, &length, error) && pnv_lists_load_caps(CAPS, name, &caps, error) &&
+           pnv_lists_parse_cidr_file(text, length, caps.v4_max + caps.v6_max, v4, v6, error);
+}
+
+gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **error)
+{
+    g_autoptr(GArray) v4 = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
+    g_autoptr(GArray) v6 = g_array_new(FALSE, FALSE, sizeof(PnvCidr6));
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+    g_autofree char *rt = g_strdup_printf("rt-%s", s->uuid), *rtp = g_strdup_printf("rtp-%s", s->uuid);
+    gint64 start = g_get_monotonic_time();
+    guint slot;
+
+    if (!s->parent) {
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED, "routing: no parent device for direct traffic");
+        return FALSE;
+    }
+    if (!load_list(list, v4, v6, error))
+        return FALSE;
+    if (!(slot = reserve_slot(s))) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "routing: all %u direct slots are taken", SLOTS - 1);
+        return FALSE;
+    }
+    if (!s->direct_timer) {
+        pnv_session_add_cleanup(s, "direct routing", direct_cleanup);
+        s->direct_timer = g_timeout_add_seconds(10, exempt_again, NULL);
+    }
+    write_sets(script, s, v4, v6);
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn %1$s\n"
+                           "add chain inet plasma_nm_vpn %2$s { type filter hook prerouting priority mangle; policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn %2$s\n"
+                           "add rule inet plasma_nm_vpn %2$s iifname \"pnv-*\" return\n"
+                           "add rule inet plasma_nm_vpn %2$s fib daddr type local return\n",
+                           rt, rtp);
+    marking(script, s, rt, MARK(slot));
+    marking(script, s, rtp, MARK(slot));
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn nat-%1$s { type nat hook postrouting priority srcnat; policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn nat-%1$s\n"
+                           "add rule inet plasma_nm_vpn nat-%1$s meta mark and 0xffff0000 == 0x%2$08x oifname \"%3$s\" "
+                           "masquerade\n",
+                           s->uuid, MARK(slot), s->parent);
+    if (!rules_install(s, slot, error) || !pnv_nft_run(script->str, error) || !pnv_nft_exempt_direct(error))
+        return FALSE;
+    pnv_message(s, "routing: %u IPv4 and %u IPv6 prefixes of the list, slot %u, on %s, in %" G_GINT64_FORMAT " ms",
+                v4->len, v6->len, slot, s->parent, (g_get_monotonic_time() - start) / 1000);
+    return TRUE;
+}
+
+void pnv_session_direct_remove(PnvSession *s)
+{
+    pnv_direct_remove(s->uuid, s->run_dir);
+}
+
+gboolean pnv_session_direct_reload(PnvSession *s, const char *list, GError **error)
+{
+    g_autoptr(GArray) v4 = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
+    g_autoptr(GArray) v6 = g_array_new(FALSE, FALSE, sizeof(PnvCidr6));
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+
+    if (!load_list(list, v4, v6, error))
+        return FALSE;
+    write_sets(script, s, v4, v6);
+    if (!pnv_nft_run(script->str, error))
+        return FALSE;
+    pnv_message(s, "routing: the list reloaded, %u IPv4 and %u IPv6 prefixes", v4->len, v6->len);
+    return TRUE;
+}
+
+void pnv_direct_remove(const char *uuid, const char *run_dir)
+{
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+    g_autoptr(GString) batch = g_string_new(NULL);
+    guint slot = slot_of(run_dir);
+
+    g_return_if_fail(pnv_uuid_valid(uuid));
+    g_string_append_printf(script, "destroy chain inet plasma_nm_vpn rt-%1$s\ndestroy chain inet plasma_nm_vpn rtp-%1$s\n"
+                                   "destroy chain inet plasma_nm_vpn nat-%1$s\n",
+                           uuid);
+    for (const char *const *k = (const char *const[]){"direct4", "proxied4", "direct6", "proxied6", NULL}; *k; k++) {
+        g_autofree char *set = set_name(*k, uuid);
+        g_string_append_printf(script, "destroy set inet plasma_nm_vpn %s\n", set);
+    }
+    pnv_nft_run(script->str, NULL);
+    if (!slot)
+        return;
+    rules_remove(batch, slot);
+    for (const char *const *f = families; *f; f++)
+        run_ip(*f, batch->str, NULL);
+}
+
+/* Guard and block chains of any release that lack the shared exemption: an older daemon replaces its chains on its
+ * own reconnect, without it. */
+gboolean pnv_nft_exempt_direct(GError **error)
+{
+    g_auto(GStrv) chains = pnv_nft_chains_without("pnv-direct-1", error);
+    g_autoptr(GString) script = g_string_new(NULL);
+
+    if (!chains)
+        return FALSE;
+    for (GStrv c = chains; *c; c++) {
+        g_autofree char *rules = g_strdup_printf(DIRECT_RULES("%1$s"), *c);
+        g_string_append(script, rules);
+    }
+    /* A chain an older daemon replaces in between fails the transaction: the next call adds it. */
+    return !*chains || pnv_nft_run(script->str, error);
+}

@@ -180,6 +180,9 @@ def no_traces(uuid, server_ips=("198.51.100.1", "2001:db8:100::1"), timeout=20):
             problems.append("route via pnv-*")
         if "oif pnv-" in sh("ip -6 rule"):
             problems.append("IPv6 rule for pnv-*")
+        # AmneziaWG's direct marking (9.14): its rules lead to the session's table.
+        if "fwmark 0x5" in sh("ip rule; ip -6 rule"):
+            problems.append("direct rules")
         for ip in server_ips:
             if any(l.startswith(f"{ip} ") for l in routes.splitlines()):
                 problems.append(f"host route to {ip}")

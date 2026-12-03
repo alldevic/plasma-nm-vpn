@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 07:05+0000\n"
+"POT-Creation-Date: 2026-12-03 09:12+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1123,6 +1123,12 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid "%1: entry %2 covers all addresses; choose the mode instead"
+msgstr ""
+
+#: common/widgets/messages.cpp:89
+#, kde-format
+msgctxt "@info"
+msgid "%1: AmneziaWG routes by address only; list subnets instead"
 msgstr ""
 
 #: common/widgets/serverblock.cpp:16

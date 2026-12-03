@@ -10,6 +10,11 @@ add chain inet plasma_nm_vpn ks-fwd-@UUID@ { type filter hook forward priority f
 
 add set inet plasma_nm_vpn cores { type cgroupsv2; }
 @OWN@ks-out-@UUID@
+# 0.3.0 (9.14): AmneziaWG's direct traffic, marked 0x50ss0000 by its session's routing, passes, its DNS rejected; an
+# older release's chains get these rules from the daemon ("pnv-direct-1").
+add rule inet plasma_nm_vpn ks-out-@UUID@ meta mark and 0xff000000 == 0x50000000 udp dport { 53, 853 } counter reject comment "pnv-direct-1"
+add rule inet plasma_nm_vpn ks-out-@UUID@ meta mark and 0xff000000 == 0x50000000 tcp dport { 53, 853 } counter reject with tcp reset comment "pnv-direct-1"
+add rule inet plasma_nm_vpn ks-out-@UUID@ meta mark and 0xff000000 == 0x50000000 return comment "pnv-direct-1"
 add rule inet plasma_nm_vpn ks-out-@UUID@ socket cgroupv2 level 2 @cores return comment "pnv-cores-2"
 add rule inet plasma_nm_vpn ks-out-@UUID@ meta skuid "plasma-nm-vpn" return comment "pnv-cores-1"
 add rule inet plasma_nm_vpn ks-out-@UUID@ oifname "lo" return
@@ -25,6 +30,9 @@ add rule inet plasma_nm_vpn ks-out-@UUID@ ip6 daddr ff00::/8 icmpv6 type { mld-l
 add rule inet plasma_nm_vpn ks-out-@UUID@ meta l4proto tcp counter reject with tcp reset
 add rule inet plasma_nm_vpn ks-out-@UUID@ counter reject
 
+add rule inet plasma_nm_vpn ks-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 udp dport { 53, 853 } counter reject comment "pnv-direct-1"
+add rule inet plasma_nm_vpn ks-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 tcp dport { 53, 853 } counter reject with tcp reset comment "pnv-direct-1"
+add rule inet plasma_nm_vpn ks-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 return comment "pnv-direct-1"
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ oifname "pnv-*" return
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ udp dport { 53, 853 } counter reject
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ tcp dport { 53, 853 } counter reject with tcp reset

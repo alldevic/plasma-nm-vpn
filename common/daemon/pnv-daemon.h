@@ -41,6 +41,9 @@ typedef struct {
     /* The data files connect() reads through pnv_data_file()/pnv_data_json(), NULL-terminated or NULL: loaded at
      * Connect, so the reconnect cycle uses the copies the session started with. */
     const char *const *data_files;
+    /* A newer list of the session's mode is in the store, verified (its files, as pnv_session_rule_sets() gives
+     * them): applied in place. Without this, a list waits for the next core start. */
+    void (*lists_changed)(PnvSession *session, const char *const *paths);
 } PnvProtocol;
 
 /* Needed (its `when` key is set; an optional one has <key>-flags), not in vpn.secrets, and its <key>-flags do
@@ -85,6 +88,17 @@ gboolean pnv_nft_exempt_cores(GError **error);
 extern const char pnv_cores_rule[]; /* the exemption rule, as the templates carry it */
 /* The cgroup of a core unit in the cores set (8.10): systemd adds it through NFTSet=; added here if it is not. */
 gboolean pnv_nft_core_exempt(const char *unit, GError **error);
+/* The guard and block chains of any release, output and forward, without a rule of that comment. */
+GStrv pnv_nft_chains_without(const char *mark, GError **error);
+
+/* AmneziaWG's direct path (direct.c, 9.14): the marking, its rules and table and NAT for the list's .cidr file and
+ * the profile's own subnets; reload replaces the sets only. Removal by UUID and run directory (its slot), for the
+ * session's end, --daemon-gone and orphans. The shared exemption "pnv-direct-1" added to chains without it. */
+gboolean pnv_session_direct_install(PnvSession *session, const char *list, GError **error);
+gboolean pnv_session_direct_reload(PnvSession *session, const char *list, GError **error);
+void pnv_session_direct_remove(PnvSession *session); /* the full tunnel for this core start */
+void pnv_direct_remove(const char *uuid, const char *run_dir);
+gboolean pnv_nft_exempt_direct(GError **error);
 
 /* guard-status (status.c): reason is gave-up, daemon-gone or inherited. */
 void pnv_status_block(const char *uuid, const char *reason);
@@ -209,6 +223,7 @@ void pnv_run_dir_remove(const char *path);
 char *pnv_uapi_socket(const char *tun); /* /run/amneziawg/<tun>.sock */
 gboolean pnv_state_get(const char *run_dir, const char *marker);
 gboolean pnv_state_set(const char *run_dir, const char *marker, gboolean value);
+char *pnv_state_get_string(const char *run_dir, const char *key);
 gboolean pnv_state_set_string(const char *run_dir, const char *key, const char *value);
 gboolean pnv_daemon_gone(const char *uuid);
 char *pnv_tun_owner(const char *uuid);

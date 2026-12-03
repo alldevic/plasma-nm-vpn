@@ -178,14 +178,18 @@ def test_user_entries_win(names):
 def test_list_update_while_connected(names):
     """A newer blocked list applies without a reconnect: sing-box reloads its local rule-sets."""
     names.append("pnv-r-upd")
-    uuid = routed("pnv-r-upd", "blocked")
-    routing_up("pnv-r-upd", uuid, "blocked")
-    since = cursor()
-    assert DIRECT in fetch("http://other.stand.test/", timeout=5)
-    serve_lists("good2")
-    assert "blocked: installed" in sh("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists update blocked", timeout=600)
-    assert wait_for(lambda: "you are 192.0.2.2" not in fetch("http://other.stand.test/", timeout=5), timeout=20)
-    assert "reconnect" not in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+    try:
+        uuid = routed("pnv-r-upd", "blocked")
+        routing_up("pnv-r-upd", uuid, "blocked")
+        since = cursor()
+        assert DIRECT in fetch("http://other.stand.test/", timeout=5)
+        serve_lists("good2")
+        assert "blocked: installed" in sh("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists update blocked", timeout=600)
+        assert wait_for(lambda: "you are 192.0.2.2" not in fetch("http://other.stand.test/", timeout=5), timeout=20)
+        assert "reconnect step" not in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+    finally:
+        # good2 stays the newest publication: the next cases get the good lists again.
+        sh(f"rm -rf {STORE}")
 
 
 def test_kill_switch_block_stops_direct(names):

@@ -24,7 +24,7 @@ static int by_chunk(gconstpointer a, gconstpointer b)
 
 /* The paths of the list's files of the extension (sing-box's <list>.<k>.srs, xray's <list>-site.dat and
  * <list>-ip.dat), verified; NULL with the reason when they are not usable. */
-static GStrv usable(const char *list, const char *ext, char **reason)
+static GStrv usable(const char *list, const char *ext, char **reason, gint64 *published)
 {
     g_autofree char *text = NULL;
     g_autoptr(PnvManifest) manifest = NULL;
@@ -51,6 +51,7 @@ static GStrv usable(const char *list, const char *ext, char **reason)
         *reason = g_strdup_printf("the list %s is older than %u days", list, caps.age_max_days);
         return NULL;
     }
+    *published = entry->published;
     g_hash_table_iter_init(&it, entry->files);
     while (g_hash_table_iter_next(&it, &name, NULL)) {
         char next = g_str_has_prefix(name, list) ? ((char *)name)[strlen(list)] : '\0';
@@ -88,12 +89,21 @@ static void manifest_changed(GFileMonitor *monitor G_GNUC_UNUSED, GFile *file G_
     PnvSession *s = data;
     g_autofree char *reason = NULL;
     g_auto(GStrv) paths = NULL;
+    gint64 published;
 
     if (event != G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT && event != G_FILE_MONITOR_EVENT_CREATED &&
         event != G_FILE_MONITOR_EVENT_RENAMED && event != G_FILE_MONITOR_EVENT_MOVED_IN)
         return;
-    if (!s->routing_fallback || !(paths = usable(list_of(s->profile), s->routing_ext, &reason)))
+    if (!(paths = usable(list_of(s->profile), s->routing_ext, &reason, &published)))
         return;
+    if (!s->routing_fallback) {
+        /* The manifest changes for any list and in several steps: only a newer publication of this one counts. */
+        if (s->protocol->lists_changed && published > s->lists_published) {
+            s->lists_published = published;
+            s->protocol->lists_changed(s, (const char *const *)paths);
+        }
+        return;
+    }
     pnv_message(s, "the list %s is there now: reconnecting to apply it", list_of(s->profile));
     pnv_session_reconnect(s, "the routing list arrived");
 }
@@ -101,6 +111,20 @@ static void manifest_changed(GFileMonitor *monitor G_GNUC_UNUSED, GFile *file G_
 static void unwatch(PnvSession *s)
 {
     g_clear_object(&s->lists_monitor);
+}
+
+/* The store watched for the list: to apply it once it arrives, or, where the core takes it in place, each newer one. */
+static void watch(PnvSession *s)
+{
+    g_autoptr(GFile) file = NULL;
+
+    if (s->lists_monitor)
+        return;
+    file = g_file_new_for_path(PNV_LISTS_STORE "/manifest.json");
+    s->lists_monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
+    if (s->lists_monitor)
+        g_signal_connect(s->lists_monitor, "changed", G_CALLBACK(manifest_changed), s);
+    pnv_session_add_cleanup(s, "lists watch", unwatch);
 }
 
 const char *const *pnv_session_rule_sets(PnvSession *s, const char *ext)
@@ -118,21 +142,17 @@ const char *const *pnv_session_rule_sets(PnvSession *s, const char *ext)
     }
     s->routing_ext = ext;
     pnv_state_set_string(s->run_dir, "lists", list);
-    s->rule_sets = usable(list, ext, &reason);
+    s->rule_sets = usable(list, ext, &reason, &s->lists_published);
     if (s->rule_sets) {
         pnv_message(s, "routing: %s, list %s (%u rule-sets)", s->profile->routing, list, g_strv_length(s->rule_sets));
+        if (s->protocol->lists_changed)
+            watch(s);
         return (const char *const *)s->rule_sets;
     }
     s->routing_fallback = TRUE;
     pnv_message(s, "routing: all traffic through the tunnel for now, %s; the lists are updated once it is up", reason);
     if (pnv_state_get(s->run_dir, "succeeded"))
         pnv_session_lists_update(s);
-    if (!s->lists_monitor) {
-        g_autoptr(GFile) file = g_file_new_for_path(PNV_LISTS_STORE "/manifest.json");
-        s->lists_monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
-        if (s->lists_monitor)
-            g_signal_connect(s->lists_monitor, "changed", G_CALLBACK(manifest_changed), s);
-        pnv_session_add_cleanup(s, "lists watch", unwatch);
-    }
+    watch(s);
     return NULL;
 }

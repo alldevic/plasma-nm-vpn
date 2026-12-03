@@ -37,6 +37,8 @@ struct PnvSession {
     gboolean routing_fallback;
     const char *routing_ext;
     GFileMonitor *lists_monitor;
+    gint64 lists_published; /* the publication of the list in use */
+    guint direct_timer;     /* AmneziaWG's direct path: the shared exemption checked again (9.14) */
     PnvIpv6Cache ipv6_cache;
     const char *banner;
     /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */

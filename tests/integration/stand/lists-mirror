@@ -5,7 +5,7 @@ published_at and each asset's sha256 digest) and /<repo>/releases/latest/downloa
 as GitHub's). RUN_DIR/lists-mode picks what it serves: good, corrupt (a byte changed after the digest), truncated,
 broad (a /4 in RU), default (0.0.0.0/0 in RU), shrunk (a tenth of the blocked list), rollback (an older date), old
 (published 60 days ago); rollback is 20 days old; good2 is
-good with other.stand.test blocked too, private (a 10.0.0.0/8 prefix). The certificate is RUN_DIR/lists.crt."""
+good with other.stand.test and 5.255.255.77 blocked too, private (a 10.0.0.0/8 prefix). The certificate is RUN_DIR/lists.crt."""
 import hashlib, http.server, json, os, random, ssl, subprocess, sys, time
 
 run = sys.argv[1]
@@ -44,9 +44,12 @@ def lists(mode, seed=1):
     octets = [o for o in range(5, 223) if o not in (10, 100, 127, 169, 172, 192, 198)]
     # RU: ~1.2 % of IPv4 in /20s from 5.x-95.x, plus IPv6 /32s; the bench's own sites are not in it.
     ru4 = sorted({f"{r.choice(octets[:80])}.{r.randint(0, 255)}.{r.randint(0, 15) * 16}.0/20" for _ in range(12500)})
-    ru6 = [f"{0x2a020000 + i:08x}" + "0" * 24 + "/32" for i in range(5000)]
-    blocked4 = sorted({f"{r.choice(octets[80:])}.{r.randint(0, 255)}.{r.randint(0, 255)}.0/24" for _ in range(31000)}
-                      - {"203.0.113.0/24"})
+    ru6 = [f"{0x2a020000 + i:08x}" + "0" * 24 + "/32" for i in range(12190)]
+    # RU-BLOCKED's size and shape: about 88,600 prefixes, mostly single addresses.
+    hosts = {f"{r.choice(octets[80:])}.{r.randint(0, 255)}.{r.randint(0, 255)}.{r.randint(1, 254)}/32"
+             for _ in range(86600)}
+    nets = {f"{r.choice(octets[80:])}.{r.randint(0, 255)}.{r.randint(0, 255)}.0/24" for _ in range(2000)}
+    blocked4 = sorted((hosts | nets) - {"203.0.113.0/24"})
     blocked4.append("203.0.113.0/24")
     # The bench's Russian sites (stand-up's ru0) are Russian.
     ru4.append("5.255.255.0/24")
@@ -61,6 +64,7 @@ def lists(mode, seed=1):
         ru4.append("10.0.0.0/8")
     if mode == "good2":
         domains.append("other.stand.test")
+        blocked4.append("5.255.255.77/32")
     if mode == "shrunk":
         domains, blocked4 = domains[:70000], blocked4[:4000]
     text = "".join(f"domain:{d}\n" for d in domains).encode()

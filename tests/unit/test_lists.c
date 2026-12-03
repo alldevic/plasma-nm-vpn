@@ -80,6 +80,8 @@ static void test_geoip_and_cidr_file(void)
     g_assert_false(pnv_lists_parse_cidr_file(cidr, cidr_len, 1, v4, v6, NULL));
     g_assert_false(pnv_lists_parse_cidr_file("pnv-cidr 1\n5.0.0.1/16\n", 22, 10, v4, v6, NULL));
     g_assert_false(pnv_lists_parse_cidr_file("pnv-cidr 1\n0.0.0.0/0\n", 21, 10, v4, v6, NULL));
+    g_assert_false(pnv_lists_parse_cidr_file("pnv-cidr 1\n::/0\n", 16, 10, v4, v6, NULL));
+    g_assert_false(pnv_lists_parse_cidr_file("pnv-cidr 1\n2a02:6b8::1/32\n", 26, 10, v4, v6, NULL));
     g_assert_false(pnv_lists_parse_cidr_file("pnv-cidr 2\n", 11, 10, v4, v6, NULL));
     g_assert_false(pnv_lists_parse_cidr_file("pnv-cidr 1\n5.0.0.0/16", 21, 10, v4, v6, NULL));
     {

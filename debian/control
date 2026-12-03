@@ -36,7 +36,7 @@ Description: modern VPN protocols for NetworkManager and KDE Plasma (all cores)
 
 Package: plasma-nm-vpn-common
 Architecture: amd64
-Depends: network-manager, nftables, pkexec, ${shlibs:Depends}, ${misc:Depends}
+Depends: network-manager, nftables, iproute2, pkexec, ${shlibs:Depends}, ${misc:Depends}
 Description: modern VPN protocols for NetworkManager and KDE Plasma (shared files)
  Shared parts of the plasma-nm-vpn plugins: the system group of the AmneziaWG
  cores and the helpers used by the core packages. Each core runs as its own

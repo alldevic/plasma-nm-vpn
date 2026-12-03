@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 07:05+0000\n"
+"POT-Creation-Date: 2026-12-03 09:12+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1146,13 +1146,20 @@ msgctxt "@info"
 msgid ""
 "%1: entry %2 is a public suffix such as co.uk, which would take in other "
 "people's sites"
-msgstr "%1: запись %2 — публичный суффикс вроде co.uk, он захватил бы чужие сайты"
+msgstr ""
+"%1: запись %2 — публичный суффикс вроде co.uk, он захватил бы чужие сайты"
 
 #: common/widgets/messages.cpp:88
 #, kde-format
 msgctxt "@info"
 msgid "%1: entry %2 covers all addresses; choose the mode instead"
 msgstr "%1: запись %2 охватывает все адреса; вместо этого выберите режим"
+
+#: common/widgets/messages.cpp:89
+#, kde-format
+msgctxt "@info"
+msgid "%1: AmneziaWG routes by address only; list subnets instead"
+msgstr "%1: AmneziaWG маршрутизирует только по адресам; укажите подсети"
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format

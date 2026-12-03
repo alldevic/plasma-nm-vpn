@@ -236,8 +236,11 @@ gboolean pnv_lists_parse_cidr_file(const char *text, gsize length, guint max, GA
             return fail(error, "line %u is not a prefix", n + 1);
         if (strchr(line, ':')) {
             PnvCidr6 c = {.prefix = prefix};
-            if (prefix > 128 || inet_pton(AF_INET6, line, c.address) != 1)
+            if (prefix > 128 || prefix == 0 || inet_pton(AF_INET6, line, c.address) != 1)
                 return fail(error, "line %u is not an IPv6 prefix", n + 1);
+            for (guint b = prefix; b < 128; b++)
+                if (c.address[b / 8] & (0x80 >> (b % 8)))
+                    return fail(error, "line %u has host bits set", n + 1);
             g_array_append_val(v6, c);
         } else {
             PnvCidr4 c = {.prefix = prefix};

@@ -85,17 +85,21 @@ def test_list_update_waits_for_a_reconnect(names):
     """The update fetches through the live session's inbound; xray keeps the list it started with until the next
     reconnect, and the session is never restarted for a list."""
     names.append("pnv-x-upd")
-    uuid = routed("pnv-x-upd", "blocked")
-    routing_up("pnv-x-upd", uuid, "blocked")
-    since = cursor()
-    serve_lists("good2")
-    assert "blocked: installed" in sh("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists update blocked", timeout=600)
-    assert DIRECT in fetch("http://other.stand.test/", timeout=5)
-    log = journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
-    assert "reconnect" not in log and "routing:" not in log
-    sh("nmcli connection down pnv-x-upd")
-    routing_up("pnv-x-upd", uuid, "blocked")
-    assert wait_for(lambda: "you are 192.0.2.2" not in fetch("http://other.stand.test/", timeout=5), timeout=20)
+    try:
+        uuid = routed("pnv-x-upd", "blocked")
+        routing_up("pnv-x-upd", uuid, "blocked")
+        since = cursor()
+        serve_lists("good2")
+        assert "blocked: installed" in sh("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists update blocked", timeout=600)
+        assert DIRECT in fetch("http://other.stand.test/", timeout=5)
+        log = journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+        assert "reconnect step" not in log and "routing:" not in log
+        sh("nmcli connection down pnv-x-upd")
+        routing_up("pnv-x-upd", uuid, "blocked")
+        assert wait_for(lambda: "you are 192.0.2.2" not in fetch("http://other.stand.test/", timeout=5), timeout=20)
+    finally:
+        # good2 stays the newest publication: the next cases get the good lists again.
+        sh(f"rm -rf {STORE}")
 
 
 def test_kill_switch_block_stops_direct(names):

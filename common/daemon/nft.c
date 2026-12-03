@@ -236,11 +236,14 @@ const char pnv_cores_rule[] = "socket cgroupv2 level 2 @cores return comment \""
 /* Frozen with its name and type (8.1): every release's templates and chains refer to it. */
 static const char cores_set[] = "add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores { type cgroupsv2; }\n";
 
-static const char *const exempt_prefixes[] = {"guard-out-", "ks-out-", "tb-out-", NULL};
+/* The chains that reject: the cores only send, so their exemption is in the output chains; direct traffic is also
+ * forwarded (9.14). */
+static const char *const out_prefixes[] = {"guard-out-", "ks-out-", "tb-out-", NULL};
+static const char *const all_prefixes[] = {"guard-out-", "ks-out-", "tb-out-", "guard-fwd-", "ks-fwd-", "tb-fwd-", NULL};
 
-static gboolean exempt_chain(const char *name)
+static gboolean exempt_chain(const char *name, const char *const *prefixes)
 {
-    for (const char *const *p = exempt_prefixes; *p; p++)
+    for (const char *const *p = prefixes; *p; p++)
         if (g_str_has_prefix(name, *p) && pnv_uuid_valid(name + strlen(*p)))
             return TRUE;
     return FALSE;
@@ -251,9 +254,9 @@ static JsonObject *member(JsonObject *o, const char *name)
     return json_object_has_member(o, name) ? json_object_get_object_member(o, name) : NULL;
 }
 
-/* The chains of our table that reject but lack this release's exemption: those of another release's blocks and of
- * its sessions still running through an upgrade (their guard chains are never reloaded). */
-static GStrv unexempted_chains(GError **error)
+/* The chains of our table that reject but lack the rule marked so: those of another release's blocks and of its
+ * sessions still running through an upgrade (their guard chains are never reloaded). */
+static GStrv chains_without(const char *mark, const char *const *prefixes, GError **error)
 {
     g_autoptr(GSubprocess) nft = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
                                                   error, NFT, "-j", "list", "table", "inet", "plasma_nm_vpn", NULL);
@@ -276,11 +279,11 @@ static GStrv unexempted_chains(GError **error)
 
         /* Each item holds one of table, chain, rule…: the getters warn about a missing member. */
         if ((o = member(item, "chain")) && (name = json_object_get_string_member_with_default(o, "name", NULL)) &&
-            exempt_chain(name) && !g_hash_table_contains(chains, name))
+            exempt_chain(name, prefixes) && !g_hash_table_contains(chains, name))
             g_hash_table_insert(chains, (gpointer)name, GINT_TO_POINTER(FALSE));
         if ((o = member(item, "rule")) &&
-            g_strcmp0(json_object_get_string_member_with_default(o, "comment", NULL), CORES_MARK) == 0 &&
-            (name = json_object_get_string_member_with_default(o, "chain", NULL)) && exempt_chain(name))
+            g_strcmp0(json_object_get_string_member_with_default(o, "comment", NULL), mark) == 0 &&
+            (name = json_object_get_string_member_with_default(o, "chain", NULL)) && exempt_chain(name, prefixes))
             g_hash_table_insert(chains, (gpointer)name, GINT_TO_POINTER(TRUE));
     }
     GHashTableIter it;
@@ -301,7 +304,7 @@ gboolean pnv_nft_exempt_cores(GError **error)
         return FALSE;
     /* One transaction; an old daemon replacing a chain in between makes it fail, so it is retried. */
     for (int attempt = 0; attempt < 3; attempt++) {
-        g_auto(GStrv) chains = unexempted_chains(error);
+        g_auto(GStrv) chains = chains_without(CORES_MARK, out_prefixes, error);
         g_autoptr(GString) script = g_string_new(NULL);
 
         if (!chains)
@@ -316,6 +319,11 @@ gboolean pnv_nft_exempt_cores(GError **error)
     }
     g_propagate_error(error, g_steal_pointer(&last));
     return FALSE;
+}
+
+GStrv pnv_nft_chains_without(const char *mark, GError **error)
+{
+    return chains_without(mark, all_prefixes, error);
 }
 
 gboolean pnv_nft_core_exempt(const char *unit, GError **error)
