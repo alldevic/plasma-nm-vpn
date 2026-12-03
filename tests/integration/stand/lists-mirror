@@ -1,0 +1,129 @@
+#!/usr/bin/python3 -I
+"""lists-mirror RUN_DIR: the rule lists' source on the bench (9.11), HTTPS on lists.stand.test (203.0.113.10), with
+made-up lists as large as runetfreedom's bounds want. GitHub's shapes: /repos/<repo>/releases/latest (JSON with
+published_at and each asset's sha256 digest) and /<repo>/releases/latest/download/<asset> (a redirect to /objects/,
+as GitHub's). RUN_DIR/lists-mode picks what it serves: good, corrupt (a byte changed after the digest), truncated,
+broad (a /4 in RU), default (0.0.0.0/0 in RU), shrunk (a tenth of the blocked list), rollback (an older date), old
+(published 60 days ago); rollback is 20 days old, private (a 10.0.0.0/8 prefix). The certificate is RUN_DIR/lists.crt."""
+import hashlib, http.server, json, os, random, ssl, subprocess, sys, time
+
+run = sys.argv[1]
+GEOSITE, GEOIP = "runetfreedom/russia-blocked-geosite", "runetfreedom/russia-blocked-geoip"
+
+
+def varint(n):
+    out = bytearray()
+    while True:
+        b, n = n & 0x7f, n >> 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def field(num, wire, payload):
+    return varint(num << 3 | wire) + (varint(len(payload)) + payload if wire == 2 else payload)
+
+
+def geoip(entries):
+    out = b""
+    for code, cidrs in entries.items():
+        e = field(1, 2, code.encode())
+        for c in cidrs:
+            addr, prefix = c.split("/")
+            raw = bytes(int(x) for x in addr.split(".")) if "." in addr else bytes.fromhex(addr)
+            e += field(2, 2, field(1, 2, raw) + field(2, 0, varint(int(prefix))))
+        out += field(1, 2, e)
+    return out
+
+
+def lists(mode, seed=1):
+    """The three assets: the blocked domains, the full geoip (RU and others), the blocked geoip."""
+    r = random.Random(seed)
+    # First octets of global unicast space only (no 10, 100, 127, 169, 172, 192, 198, 224+).
+    octets = [o for o in range(5, 223) if o not in (10, 100, 127, 169, 172, 192, 198)]
+    # RU: ~1.2 % of IPv4 in /20s from 5.x-95.x, plus IPv6 /32s; the bench's own sites are not in it.
+    ru4 = sorted({f"{r.choice(octets[:80])}.{r.randint(0, 255)}.{r.randint(0, 15) * 16}.0/20" for _ in range(12500)})
+    ru6 = [f"{0x2a020000 + i:08x}" + "0" * 24 + "/32" for i in range(5000)]
+    blocked4 = sorted({f"{r.choice(octets[80:])}.{r.randint(0, 255)}.{r.randint(0, 255)}.0/24" for _ in range(31000)}
+                      - {"203.0.113.0/24"})
+    blocked4.append("203.0.113.0/24")
+    domains = [f"site{i}.example" for i in range(700000)] + ["blocked.stand.test", "stand.test"]
+    if mode == "broad":
+        ru4.append("16.0.0.0/4")
+    if mode == "default":
+        ru4.append("0.0.0.0/0")
+    if mode == "private":
+        ru4.append("10.0.0.0/8")
+    if mode == "shrunk":
+        domains, blocked4 = domains[:70000], blocked4[:4000]
+    text = "".join(f"domain:{d}\n" for d in domains).encode()
+    full = geoip({"RU": ru4 + ru6, "XX": ["192.0.2.0/24"]})
+    blocked = geoip({"RU-BLOCKED": blocked4})
+    return {"ru-blocked-all.txt": text, "geoip.dat": full, "ru-blocked.dat": blocked}
+
+
+def state():
+    mode = open(os.path.join(run, "lists-mode")).read().strip() if os.path.exists(os.path.join(run, "lists-mode")) else "good"
+    assets = lists(mode)
+    digests = {n: hashlib.sha256(b).hexdigest() for n, b in assets.items()}
+    now = time.time()
+    # Good lists date from the last change of the mode, so that fetching again finds the same list and a good list
+    # served anew is newer; the bad ones are newer than any good one, except rollback and old.
+    mode_file = os.path.join(run, "lists-mode")
+    changed = os.path.getmtime(mode_file) if os.path.exists(mode_file) else now - 3600
+    published = {"good": changed - 120, "rollback": now - 20 * 86400, "old": now - 60 * 86400}.get(mode, now - 60)
+    if mode == "corrupt":
+        assets["ru-blocked-all.txt"] = assets["ru-blocked-all.txt"].replace(b"site5.", b"site6.", 1)
+    if mode == "truncated":
+        assets["ru-blocked-all.txt"] = assets["ru-blocked-all.txt"][:1000]
+        digests["ru-blocked-all.txt"] = hashlib.sha256(assets["ru-blocked-all.txt"]).hexdigest()
+    return assets, digests, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(published))
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def send(self, code, body=b"", headers=()):
+        self.send_response(code)
+        for k, v in headers:
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        global current
+        path = self.path.split("?")[0]
+        for repo in (GEOSITE, GEOIP):
+            if path == f"/repos/{repo}/releases/latest":
+                current = state()
+                assets, digests, published = current
+                names = ["ru-blocked-all.txt"] if repo == GEOSITE else ["geoip.dat", "ru-blocked.dat"]
+                body = {"tag_name": "bench", "published_at": published,
+                        "assets": [{"name": n, "size": len(assets[n]), "digest": "sha256:" + digests[n]} for n in names]}
+                return self.send(200, json.dumps(body).encode(), [("Content-Type", "application/json")])
+            if path.startswith(f"/{repo}/releases/latest/download/"):
+                return self.send(302, headers=[("Location", "https://lists.stand.test/objects/" + path.rsplit("/", 1)[1])])
+        if path.startswith("/objects/"):
+            name = path[len("/objects/"):]
+            assets, digests, _ = current
+            if name.endswith(".sha256sum") and name[:-10] in digests:
+                return self.send(200, (digests[name[:-10]] + "\n").encode())
+            if name in assets:
+                return self.send(200, assets[name])
+        self.send(404)
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("lists-mirror: " + fmt % args + "\n")
+
+
+current = state()
+crt, key = os.path.join(run, "lists.crt"), os.path.join(run, "lists.key")
+if not os.path.exists(crt):
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                    "-days", "3650", "-subj", "/CN=lists.stand.test", "-addext", "subjectAltName=DNS:lists.stand.test",
+                    "-keyout", key, "-out", crt], check=True, capture_output=True)
+    os.chmod(crt, 0o644)
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.load_cert_chain(crt, key)
+server = http.server.ThreadingHTTPServer(("203.0.113.10", 443), Handler)
+server.socket = context.wrap_socket(server.socket, server_side=True)
+server.serve_forever()

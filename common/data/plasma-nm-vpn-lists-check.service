@@ -1,0 +1,26 @@
+# The checker and compiler of the rule lists (9.11): no network; reads the raw files and the store's manifest,
+# writes the compiled lists for root to copy.
+[Unit]
+Description=plasma-nm-vpn rule lists check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists check
+DynamicUser=yes
+User=pnv-lists
+StateDirectory=plasma-nm-vpn-lists
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=1G
+TimeoutStartSec=15min

@@ -17,6 +17,7 @@ sudo ./stand-down
 | LAN neighbour, HTTP :80 | netns `stand`, `stand-srv` | 192.168.77.1, fd77::1 (client fd77::2) |
 | server: hysteria2 UDP 443 (Salamander) and 4443 (no obfuscation, 198.51.100.1 only, 6.3), TUIC v5 UDP 8443 (8.13), AnyTLS TCP 8444 (8.14), ShadowTLS v3 TCP 8445 over Shadowsocks 2022 with UoT on 127.0.0.1:8446, cover www.stand.test (8.15), VLESS XHTTP Reality TCP 443, VLESS TCP Reality TCP 8447 with Vision and 8448 without a flow (9.10), AmneziaWG UDP 51820 | netns `stand`, `lo` | 198.51.100.1, 2001:db8:100::1 |
 | "internet": HTTP :80, DNS :53 | netns `stand`, dummy `inet0` | 203.0.113.1, 2001:db8:113::1; DNS also 1.1.1.1, and 2606:4700:4700::1111 and 2620:fe::fe, the IPv6 probe's default targets (9.9) |
+| rule lists' source (9.11): HTTPS :443 as `lists.stand.test`, GitHub's release shapes (`lists-mirror`) | netns `stand`, dummy `inet0` | 203.0.113.10 |
 | AmneziaWG tunnel | server / client `-4` / client `-6` | 100.64.0.1/24, 2001:db8:64::1/64 / 100.64.0.2, 2001:db8:64::2 / 100.64.0.3, 2001:db8:64::3 |
 
 Port hopping: UDP 20000–20100 on 198.51.100.1 is DNATed to the hysteria2 port 443 (netns `stand`, `table inet stand`, chain `hop`, with a counter).

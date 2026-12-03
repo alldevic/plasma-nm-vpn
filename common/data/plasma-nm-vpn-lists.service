@@ -1,0 +1,18 @@
+# The rule lists (9.11): picks a session that is up, runs the fetcher and the checker, copies their result into
+# the store. Started by the timer and by the daemons; does nothing without a session that uses a list.
+[Unit]
+Description=plasma-nm-vpn rule lists update
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists update
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/cache/plasma-nm-vpn /run/plasma-nm-vpn-lists
+RuntimeDirectory=plasma-nm-vpn-lists
+RuntimeDirectoryMode=0700
+CacheDirectory=plasma-nm-vpn
+CacheDirectoryMode=0755

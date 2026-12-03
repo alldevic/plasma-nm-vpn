@@ -44,7 +44,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf \
-            libnm-dev libglib2.0-dev libjson-glib-dev locales \
+            libnm-dev libglib2.0-dev libjson-glib-dev libcurl4-openssl-dev libpsl-dev publicsuffix locales \
             qt6-base-dev extra-cmake-modules libkf6coreaddons-dev libkf6widgetsaddons-dev \
             libkf6i18n-dev libkf6networkmanagerqt-dev plasma-nm
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

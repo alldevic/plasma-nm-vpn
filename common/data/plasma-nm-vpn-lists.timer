@@ -1,0 +1,12 @@
+# The rule lists (9.11): every six hours, as the source publishes; the update does nothing without a session that
+# uses a list.
+[Unit]
+Description=plasma-nm-vpn rule lists update
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=6h
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

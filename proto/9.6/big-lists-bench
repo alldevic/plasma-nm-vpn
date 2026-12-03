@@ -1,0 +1,58 @@
+#!/bin/bash
+# big-lists-bench DOMAINS CIDRS: a real list of runetfreedom's size in the cores (9.11, the owner chose
+# ru-blocked-all): sing-box with a source-JSON rule-set, xray with geosite/geoip .dat; file sizes, start, memory.
+# The list files are third-party data and stay out of the repository. Run in the VM.
+set -euo pipefail
+sb=/usr/lib/plasma-nm-vpn/bin/sing-box xr=/usr/lib/plasma-nm-vpn/bin/xray
+w=$(mktemp -d)
+python3 - "$1" "$2" "$w" <<'PY'
+import ipaddress, json, sys
+domains = [l.split(":", 1)[1].strip() for l in open(sys.argv[1]) if l.startswith("domain:")]
+cidrs = [l.strip() for l in open(sys.argv[2]) if l.strip()]
+w = sys.argv[3]
+json.dump({"version": 3, "rules": [{"domain_suffix": domains}, {"ip_cidr": cidrs}]}, open(f"{w}/list.json", "w"))
+def varint(n):
+    out = bytearray()
+    while True:
+        b, n = n & 0x7f, n >> 7
+        out.append(b | (0x80 if n else 0))
+        if not n: return bytes(out)
+def field(num, wire, payload):
+    return varint(num << 3 | wire) + (varint(len(payload)) + payload if wire == 2 else payload)
+site = field(1, 2, b"PNV") + b"".join(field(2, 2, field(1, 0, varint(2)) + field(2, 2, d.encode())) for d in domains)
+open(f"{w}/site.dat", "wb").write(field(1, 2, site))
+geo = field(1, 2, b"PNV")
+for c in cidrs:
+    n = ipaddress.ip_network(c, strict=False)
+    geo += field(2, 2, field(1, 2, n.network_address.packed) + field(2, 0, varint(n.prefixlen)))
+open(f"{w}/ip.dat", "wb").write(field(1, 2, geo))
+json.dump({"log": {"level": "warn"}, "inbounds": [{"type": "socks", "listen": "127.0.0.1", "listen_port": 19999}],
+           "outbounds": [{"type": "direct", "tag": "direct"}, {"type": "block", "tag": "block"}],
+           "route": {"rules": [{"rule_set": "l", "outbound": "block"}],
+                     "rule_set": [{"type": "local", "tag": "l", "format": "source", "path": f"{w}/list.json"}],
+                     "final": "direct"}}, open(f"{w}/sb.json", "w"))
+json.dump({"log": {"loglevel": "warning"}, "inbounds": [{"tag": "in", "listen": "127.0.0.1", "port": 19998, "protocol": "socks"}],
+           "outbounds": [{"tag": "direct", "protocol": "freedom"}, {"tag": "block", "protocol": "blackhole"}],
+           "routing": {"rules": [{"type": "field", "domain": ["ext:site.dat:pnv"], "outboundTag": "block"},
+                                 {"type": "field", "ip": ["ext:ip.dat:pnv"], "outboundTag": "block"}]}},
+          open(f"{w}/xr.json", "w"))
+print(f"{len(domains)} domains, {len(cidrs)} CIDRs")
+PY
+for f in list.json site.dat ip.dat; do printf '%-10s %8d KB\n' $f $(( $(stat -c %s $w/$f) / 1024 )); done
+run() { # label port cmd...
+  local label=$1 port=$2; shift 2
+  local t0=$(date +%s%N) pid
+  "$@" > $w/log 2>&1 & pid=$!
+  until ss -Hltn "sport = :$port" | grep -q . || ! kill -0 $pid 2>/dev/null; do sleep 0.05; done
+  local t1=$(date +%s%N); sleep 2
+  printf '%-10s start %6d ms, RSS %7s KB\n' "$label" $(( (t1 - t0) / 1000000 )) "$(awk '/VmRSS/{print $2}' /proc/$pid/status 2>/dev/null || tail -2 $w/log)"
+  # A blocked name and an unlisted one, through the socks inbound: the rule-set works.
+  curl -s -m 3 -o /dev/null -w "  listed: %{http_code} " --socks5-hostname 127.0.0.1:$port http://$(head -1 $w/blocked)/ || true
+  echo
+  kill $pid; wait $pid 2>/dev/null || true
+}
+awk -F: 'NR == 1000 {print $2}' "$1" > $w/blocked
+run sing-box 19999 $sb run -c $w/sb.json
+XRAY_LOCATION_ASSET=$w run xray 19998 $xr run -c $w/xr.json
+free -m | sed -n 2p
+rm -rf "$w"

@@ -33,7 +33,7 @@ jobs:
           if [ "$EVENT" = workflow_dispatch ]; then
             echo code=true
           else
-            scripts/ci-changes "$(git rev-list -1 --before='8 days ago' HEAD)" HEAD common/profile tests/fuzz
+            scripts/ci-changes "$(git rev-list -1 --before='8 days ago' HEAD)" HEAD common/profile common/lists tests/fuzz
           fi >> "$GITHUB_OUTPUT"
 
   fuzz:
@@ -46,13 +46,13 @@ jobs:
       fail-fast: false
       matrix:
         target: [profile, extra, import-hysteria2, import-vless, import-amneziawg, import-tuic, import-anytls, import-amnezia,
-                 import-client-json]
+                 import-client-json, lists]
     steps:
       - name: Install tools
         run: |
           apt-get update -q
           apt-get install -y -q --no-install-recommends ca-certificates clang libclang-rt-dev cmake make pkgconf \
-            libglib2.0-dev libjson-glib-dev libnm-dev
+            libglib2.0-dev libjson-glib-dev libnm-dev libpsl-dev libcurl4-openssl-dev
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

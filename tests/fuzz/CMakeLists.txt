@@ -21,3 +21,7 @@ add_executable(fuzz-import-amnezia fuzz_import.c)
 target_compile_definitions(fuzz-import-amnezia PRIVATE "FUZZ_PREFIX=\"\"" FUZZ_AMNEZIA)
 target_link_libraries(fuzz-import-amnezia PRIVATE pnv-profile)
 target_link_options(fuzz-import-amnezia PRIVATE -fsanitize=fuzzer)
+# The rule lists' parsers (9.11): the first byte picks one (fuzz_lists.c).
+add_executable(fuzz-lists fuzz_lists.c)
+target_link_libraries(fuzz-lists PRIVATE pnv-lists)
+target_link_options(fuzz-lists PRIVATE -fsanitize=fuzzer)

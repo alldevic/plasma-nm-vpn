@@ -8,3 +8,9 @@ usr/share/plasma-nm-vpn/0.*/version
 usr/share/polkit-1/actions/io.github.alldevic.plasma-nm-vpn.policy
 usr/lib/*/plasma-nm-vpn/libpnv-widgets.so.*
 usr/share/locale/*/LC_MESSAGES/plasma-nm-vpn.mo
+usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists
+usr/share/plasma-nm-vpn/0.*/lists.conf
+usr/lib/systemd/system/plasma-nm-vpn-lists.service
+usr/lib/systemd/system/plasma-nm-vpn-lists-fetch.service
+usr/lib/systemd/system/plasma-nm-vpn-lists-check.service
+usr/lib/systemd/system/plasma-nm-vpn-lists.timer

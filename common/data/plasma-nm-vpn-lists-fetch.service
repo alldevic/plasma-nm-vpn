@@ -1,0 +1,26 @@
+# The fetcher of the rule lists (9.11): network, through the session's fetch inbound or TUN given by the route
+# credential; writes the raw files only.
+[Unit]
+Description=plasma-nm-vpn rule lists fetch
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists fetch
+DynamicUser=yes
+User=pnv-lists
+StateDirectory=plasma-nm-vpn-lists
+LoadCredential=route:/run/plasma-nm-vpn-lists/route
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=512M
+TimeoutStartSec=15min
