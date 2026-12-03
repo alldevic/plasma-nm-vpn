@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 11:10+0000\n"
+"POT-Creation-Date: 2026-12-03 11:49+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -596,6 +596,136 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
+msgstr ""
+
+#: common/updater/explain.cpp:15
+#, kde-format
+msgctxt "@info"
+msgid ""
+"This is Happ's own encrypted link, which only Happ can read. Ask the "
+"provider for the subscription's https:// address."
+msgstr ""
+
+#: common/updater/explain.cpp:18
+#, kde-format
+msgctxt "@info"
+msgid "This is not a subscription address."
+msgstr ""
+
+#: common/updater/explain.cpp:20
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Only https:// addresses are taken: over http:// your provider would see the "
+"subscription and every server in it."
+msgstr ""
+
+#: common/updater/explain.cpp:28
+#, kde-format
+msgctxt "@info"
+msgid ""
+"A kill switch block cuts this computer off and no VPN is up: clear the "
+"block, or connect a VPN, to update the subscription."
+msgstr ""
+
+#: common/updater/explain.cpp:31
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The address was refused: subscriptions are fetched over https:// from public "
+"hosts only, redirects included."
+msgstr ""
+
+#: common/updater/explain.cpp:34
+#, kde-format
+msgctxt "@info"
+msgid "The panel's answer is larger than 5 MB."
+msgstr ""
+
+#: common/updater/explain.cpp:36
+#, kde-format
+msgctxt "@info"
+msgid "The fetch service did not answer (plasma-nm-vpn-fetch)."
+msgstr ""
+
+#: common/updater/explain.cpp:38
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The panel cannot be reached directly, which happens when it is blocked. "
+"Connect a VPN, then update; or paste a response you saved."
+msgstr ""
+
+#: common/updater/explain.cpp:41
+#, kde-format
+msgctxt "@info"
+msgid "The panel could not be reached: %1"
+msgstr ""
+
+#: common/updater/explain.cpp:44
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The panel answered “not found”. Panels with a device limit answer so without "
+"a device ID: turn on “Send a device ID (HWID)” for this subscription."
+msgstr ""
+
+#: common/updater/explain.cpp:48
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The panel's device limit is reached: remove a device in your account, or ask "
+"the provider."
+msgstr ""
+
+#: common/updater/explain.cpp:51
+#, kde-format
+msgctxt "@info"
+msgid "The panel answered with HTTP status %1."
+msgstr ""
+
+#: common/updater/explain.cpp:58
+#, kde-format
+msgctxt "@info"
+msgid "IPv6 is off for this connection: the VPN server does not reach IPv6."
+msgstr ""
+
+#: common/updater/explain.cpp:60
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Routing is off for now: the list is not ready, so all traffic goes through "
+"the VPN."
+msgstr ""
+
+#: common/updater/updater.cpp:113
+#, kde-format
+msgctxt "@info"
+msgid "The panel's answer is not a subscription: %1"
+msgstr ""
+
+#: common/updater/updater.cpp:122
+#, kde-format
+msgctxt "@title"
+msgid "Subscription not updated"
+msgstr ""
+
+#: common/updater/updater.cpp:123
+#, kde-format
+msgctxt "@info"
+msgid "%1: %2"
+msgstr ""
+
+#: common/updater/updater.cpp:138
+#, kde-format
+msgctxt "@title"
+msgid "Subscription expiring"
+msgstr ""
+
+#: common/updater/updater.cpp:139
+#, kde-format
+msgctxt "@info"
+msgid "%1 expires on %2."
 msgstr ""
 
 #: common/widgets/exportdialog.cpp:80

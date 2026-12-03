@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT
+#include "store.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRandomGenerator>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QUuid>
+
+QString PnvSubscriptionStore::path()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
+        + QStringLiteral("/plasma-nm-vpn/subscriptions.json");
+}
+
+QStringList PnvSubscriptionStore::agents()
+{
+    return {QStringLiteral("plasma-nm-vpn"), QStringLiteral("sing-box"), QStringLiteral("clash.meta")};
+}
+
+QString PnvSubscriptionStore::agentHeader(const QString &preset)
+{
+    if (preset == QLatin1String("sing-box"))
+        return QStringLiteral("sing-box 1.14.7 (plasma-nm-vpn)");
+    if (preset == QLatin1String("clash.meta"))
+        return QStringLiteral("clash.meta (plasma-nm-vpn)");
+    return QStringLiteral("plasma-nm-vpn/" PNV_VERSION);
+}
+
+QString PnvSubscriptionStore::newHwid()
+{
+    quint64 a = QRandomGenerator::system()->generate64(), b = QRandomGenerator::system()->generate64();
+    return QStringLiteral("%1%2").arg(a, 16, 16, QLatin1Char('0')).arg(b, 16, 16, QLatin1Char('0'));
+}
+
+static QJsonObject toJson(const PnvSubscriptionState &s)
+{
+    return {{QStringLiteral("id"), s.id},
+            {QStringLiteral("url"), s.url},
+            {QStringLiteral("agent"), s.agent},
+            {QStringLiteral("hwid"), s.hwid},
+            {QStringLiteral("hwid-id"), s.hwidId},
+            {QStringLiteral("last-fetch"), s.lastFetch},
+            {QStringLiteral("last-success"), s.lastSuccess},
+            {QStringLiteral("last-error"), s.lastError},
+            {QStringLiteral("failures"), s.failures},
+            {QStringLiteral("expiry-notified"), s.expiryNotified},
+            {QStringLiteral("title"), s.title},
+            {QStringLiteral("announce"), s.announce},
+            {QStringLiteral("support"), s.support},
+            {QStringLiteral("web-page"), s.webPage},
+            {QStringLiteral("other-urls"), QJsonArray::fromStringList(s.otherUrls)},
+            {QStringLiteral("upload"), s.upload},
+            {QStringLiteral("download"), s.download},
+            {QStringLiteral("total"), s.total},
+            {QStringLiteral("expire"), s.expire},
+            {QStringLiteral("update-hours"), s.updateHours},
+            {QStringLiteral("routing-ignored"), s.routingIgnored},
+            {QStringLiteral("servers"), s.servers},
+            {QStringLiteral("skipped"), s.skipped}};
+}
+
+static PnvSubscriptionState fromJson(const QJsonObject &o)
+{
+    PnvSubscriptionState s;
+    s.id = o.value(QStringLiteral("id")).toString();
+    s.url = o.value(QStringLiteral("url")).toString();
+    s.agent = o.value(QStringLiteral("agent")).toString(s.agent);
+    s.hwid = o.value(QStringLiteral("hwid")).toBool();
+    s.hwidId = o.value(QStringLiteral("hwid-id")).toString();
+    s.lastFetch = o.value(QStringLiteral("last-fetch")).toInteger();
+    s.lastSuccess = o.value(QStringLiteral("last-success")).toInteger();
+    s.lastError = o.value(QStringLiteral("last-error")).toString();
+    s.failures = o.value(QStringLiteral("failures")).toInt();
+    s.expiryNotified = o.value(QStringLiteral("expiry-notified")).toBool();
+    s.title = o.value(QStringLiteral("title")).toString();
+    s.announce = o.value(QStringLiteral("announce")).toString();
+    s.support = o.value(QStringLiteral("support")).toString();
+    s.webPage = o.value(QStringLiteral("web-page")).toString();
+    for (const QJsonValue &v : o.value(QStringLiteral("other-urls")).toArray())
+        s.otherUrls.append(v.toString());
+    s.upload = o.value(QStringLiteral("upload")).toInteger();
+    s.download = o.value(QStringLiteral("download")).toInteger();
+    s.total = o.value(QStringLiteral("total")).toInteger();
+    s.expire = o.value(QStringLiteral("expire")).toInteger();
+    s.updateHours = o.value(QStringLiteral("update-hours")).toInt();
+    s.routingIgnored = o.value(QStringLiteral("routing-ignored")).toBool();
+    s.servers = o.value(QStringLiteral("servers")).toArray();
+    s.skipped = o.value(QStringLiteral("skipped")).toArray();
+    if (s.hwidId.isEmpty())
+        s.hwidId = PnvSubscriptionStore::newHwid();
+    return s;
+}
+
+bool PnvSubscriptionStore::load(QString *error)
+{
+    QFile file(path());
+
+    m_items.clear();
+    if (!file.exists())
+        return true;
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject() || doc.object().value(QStringLiteral("version")).toInt() != 1) {
+        if (error)
+            *error = QStringLiteral("%1 is not a state file of version 1").arg(path());
+        return false;
+    }
+    for (const QJsonValue &v : doc.object().value(QStringLiteral("subscriptions")).toArray())
+        m_items.append(fromJson(v.toObject()));
+    return true;
+}
+
+bool PnvSubscriptionStore::save(QString *error) const
+{
+    QJsonArray array;
+    for (const PnvSubscriptionState &s : m_items)
+        array.append(toJson(s));
+    QDir().mkpath(QFileInfo(path()).path());
+    QSaveFile file(path());
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+        || file.write(QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("subscriptions"), array}})
+                          .toJson(QJsonDocument::Compact))
+            < 0
+        || !file.commit()) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    return true;
+}
+
+QList<PnvSubscriptionState> &PnvSubscriptionStore::all()
+{
+    return m_items;
+}
+
+PnvSubscriptionState *PnvSubscriptionStore::find(const QString &id)
+{
+    for (PnvSubscriptionState &s : m_items)
+        if (s.id == id)
+            return &s;
+    return nullptr;
+}
+
+PnvSubscriptionState &PnvSubscriptionStore::add(const QString &url)
+{
+    PnvSubscriptionState s;
+    s.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    s.url = url;
+    s.hwidId = newHwid();
+    m_items.append(s);
+    return m_items.last();
+}
+
+bool PnvSubscriptionStore::remove(const QString &id)
+{
+    for (int i = 0; i < m_items.size(); i++)
+        if (m_items[i].id == id) {
+            m_items.removeAt(i);
+            return true;
+        }
+    return false;
+}

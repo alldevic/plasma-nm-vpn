@@ -153,9 +153,8 @@ typedef enum {
 } PnvIpv6Cache;
 
 typedef void (*PnvIpv6Done)(gboolean egress, const char *reason, gpointer data);
-/* The degraded state in the Config's banner (9.4): fixed English lines, which the notifier translates. */
-#define PNV_BANNER_IPV6_OFF "IPv6 is off for this connection: the VPN server does not reach IPv6."
-#define PNV_BANNER_ROUTING_FULL "Routing is off for now: the list is not ready, so all traffic goes through the VPN."
+/* The degraded state in the Config's banner (9.4). */
+#include "pnv-banners.h"
 
 
 PnvIpv6Cache pnv_ipv6_cache_state(gboolean found, gboolean egress, gint64 checked, gint64 now);

@@ -1,0 +1,25 @@
+[Global]
+IconName=network-vpn
+Comment=VPN connections of plasma-nm-vpn
+Comment[ru]=VPN-подключения plasma-nm-vpn
+
+[Event/degraded]
+Name=Connection works partly
+Name[ru]=Подключение работает не полностью
+Comment=A VPN connection runs with less than it should: IPv6 off, routing off until its list is ready
+Comment[ru]=VPN-подключение работает не полностью: IPv6 выключен, маршрутизация выключена до готовности списка
+Action=Popup
+
+[Event/subscriptionFailing]
+Name=Subscription not updated
+Name[ru]=Подписка не обновляется
+Comment=A subscription's updates fail
+Comment[ru]=Обновления подписки не удаются
+Action=Popup
+
+[Event/subscriptionExpiring]
+Name=Subscription expiring
+Name[ru]=Подписка заканчивается
+Comment=A subscription ends within three days
+Comment[ru]=Подписка закончится в ближайшие три дня
+Action=Popup

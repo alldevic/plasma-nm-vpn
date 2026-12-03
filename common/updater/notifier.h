@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+// The notifier of degraded states (9.4): the banner of each VPN connection of ours, once per connection and line
+// while it lasts; a line it knows is shown translated.
+#pragma once
+
+#include <NetworkManagerQt/ActiveConnection>
+#include <QObject>
+#include <QSet>
+
+class PnvNotifier : public QObject
+{
+    Q_OBJECT
+public:
+    explicit PnvNotifier(QObject *parent = nullptr);
+
+private:
+    void watch(const NetworkManager::ActiveConnection::Ptr &connection);
+    void banner(const QString &uuid, const QString &name, const QString &text);
+
+    QSet<QString> m_shown; // uuid + '\n' + line
+};

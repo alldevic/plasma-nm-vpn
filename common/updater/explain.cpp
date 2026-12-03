@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+#include "explain.h"
+
+#include <KLocalizedString>
+#include <QUrl>
+
+#include "pnv-banners.h"
+#include "store.h"
+
+QString pnvRefuseUrl(const QString &url)
+{
+    const QUrl u(url.trimmed(), QUrl::StrictMode);
+
+    if (url.trimmed().startsWith(QLatin1String("happ://"), Qt::CaseInsensitive))
+        return i18nc("@info", "This is Happ's own encrypted link, which only Happ can read. Ask the provider for the "
+                              "subscription's https:// address.");
+    if (!u.isValid() || u.host().isEmpty())
+        return i18nc("@info", "This is not a subscription address.");
+    if (u.scheme() != QLatin1String("https"))
+        return i18nc("@info", "Only https:// addresses are taken: over http:// your provider would see the "
+                              "subscription and every server in it.");
+    return {};
+}
+
+QString pnvExplainFetch(const PnvFetchAnswer &a, const PnvSubscriptionState &s, bool first)
+{
+    if (a.reason == QLatin1String("blocked"))
+        return i18nc("@info", "A kill switch block cuts this computer off and no VPN is up: clear the block, or "
+                              "connect a VPN, to update the subscription.");
+    if (a.reason == QLatin1String("refused"))
+        return i18nc("@info", "The address was refused: subscriptions are fetched over https:// from public hosts "
+                              "only, redirects included.");
+    if (a.reason == QLatin1String("too-large"))
+        return i18nc("@info", "The panel's answer is larger than 5 MB.");
+    if (a.reason == QLatin1String("socket"))
+        return i18nc("@info", "The fetch service did not answer (plasma-nm-vpn-fetch).");
+    if (a.reason == QLatin1String("transport") && a.path != QLatin1String("tunnel") && first)
+        return i18nc("@info", "The panel cannot be reached directly, which happens when it is blocked. Connect a VPN, "
+                              "then update; or paste a response you saved.");
+    if (!a.reason.isEmpty())
+        return i18nc("@info", "The panel could not be reached: %1", a.error);
+    if (a.status == 404 && !s.hwid && (a.headers.contains(QStringLiteral("x-hwid-active"))
+                                       || a.headers.contains(QStringLiteral("x-hwid-not-supported")) || first))
+        return i18nc("@info", "The panel answered “not found”. Panels with a device limit answer so without a device "
+                              "ID: turn on “Send a device ID (HWID)” for this subscription.");
+    if (a.headers.value(QStringLiteral("x-hwid-max-devices-reached")) == QLatin1String("true")
+        || a.headers.value(QStringLiteral("x-hwid-limit")) == QLatin1String("true"))
+        return i18nc("@info", "The panel's device limit is reached: remove a device in your account, or ask the "
+                              "provider.");
+    if (a.status != 200)
+        return i18nc("@info", "The panel answered with HTTP status %1.", a.status);
+    return {};
+}
+
+QString pnvBannerText(const QString &line)
+{
+    if (line == QLatin1String(PNV_BANNER_IPV6_OFF))
+        return i18nc("@info", "IPv6 is off for this connection: the VPN server does not reach IPv6.");
+    if (line == QLatin1String(PNV_BANNER_ROUTING_FULL))
+        return i18nc("@info", "Routing is off for now: the list is not ready, so all traffic goes through the VPN.");
+    return line;
+}
