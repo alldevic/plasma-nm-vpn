@@ -1,0 +1,139 @@
+{
+ "dns": {
+  "servers": [
+   {
+    "tag": "remote",
+    "address": "tcp://8.8.8.8"
+   }
+  ]
+ },
+ "outbounds": [
+  {
+   "type": "selector",
+   "tag": "select",
+   "outbounds": [
+    "auto",
+    "reality",
+    "hy2",
+    "tuic",
+    "ws"
+   ],
+   "default": "auto"
+  },
+  {
+   "type": "urltest",
+   "tag": "auto",
+   "outbounds": [
+    "reality",
+    "hy2",
+    "tuic",
+    "ws"
+   ]
+  },
+  {
+   "type": "vless",
+   "tag": "reality",
+   "server": "hiddify.example",
+   "server_port": 443,
+   "uuid": "7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b",
+   "flow": "xtls-rprx-vision",
+   "tls": {
+    "enabled": true,
+    "server_name": "www.speedtest.net",
+    "utls": {
+     "enabled": true,
+     "fingerprint": "chrome"
+    },
+    "reality": {
+     "enabled": true,
+     "public_key": "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA",
+     "short_id": "b229853aa7dfca4f"
+    }
+   }
+  },
+  {
+   "type": "hysteria2",
+   "tag": "hy2",
+   "server": "hiddify.example",
+   "server_port": 8443,
+   "password": "7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b",
+   "obfs": {
+    "type": "salamander",
+    "password": "HiddifyObfs"
+   },
+   "tls": {
+    "enabled": true,
+    "server_name": "hiddify.example"
+   }
+  },
+  {
+   "type": "tuic",
+   "tag": "tuic",
+   "server": "hiddify.example",
+   "server_port": 3443,
+   "uuid": "7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b",
+   "password": "7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b",
+   "congestion_control": "bbr",
+   "udp_relay_mode": "quic",
+   "tls": {
+    "enabled": true,
+    "server_name": "hiddify.example",
+    "alpn": [
+     "h3"
+    ]
+   }
+  },
+  {
+   "type": "vless",
+   "tag": "ws",
+   "server": "hiddify.example",
+   "server_port": 443,
+   "uuid": "7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b",
+   "transport": {
+    "type": "ws",
+    "path": "/ws"
+   },
+   "tls": {
+    "enabled": true,
+    "server_name": "hiddify.example"
+   }
+  },
+  {
+   "type": "trojan",
+   "tag": "trojan",
+   "server": "hiddify.example",
+   "server_port": 443,
+   "password": "7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b",
+   "tls": {
+    "enabled": true
+   }
+  },
+  {
+   "type": "direct",
+   "tag": "direct"
+  },
+  {
+   "type": "block",
+   "tag": "block"
+  },
+  {
+   "type": "dns",
+   "tag": "dns-out"
+  }
+ ],
+ "route": {
+  "rules": [
+   {
+    "protocol": "dns",
+    "outbound": "dns-out"
+   },
+   {
+    "domain_suffix": [
+     ".ir"
+    ],
+    "outbound": "direct"
+   }
+  ],
+  "final": "select"
+ }
+}

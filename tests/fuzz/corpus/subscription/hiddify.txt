@@ -1,0 +1,14 @@
+#profile-title: base64:SGlkZGlmeSDwn4ez8J+HsQ==
+#profile-update-interval: 3
+#support-url: https://t.me/hiddify_support
+vless://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:443?security=reality&type=tcp&flow=xtls-rprx-vision&sni=www.speedtest.net&fp=chrome&pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA&sid=b229853aa7dfca4f#Hiddify%20reality%20tcp
+vless://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:443?security=reality&type=grpc&serviceName=grpc&sni=www.speedtest.net&fp=chrome&pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA&sid=b229853aa7dfca4f#Hiddify%20reality%20grpc
+vless://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:443?security=tls&type=ws&path=%2Fws&host=hiddify.example&sni=hiddify.example&fp=chrome&alpn=http%2F1.1#Hiddify%20vless%20ws
+vless://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:443?security=tls&type=httpupgrade&path=%2Fhu&host=hiddify.example&sni=hiddify.example&fp=chrome#Hiddify%20vless%20httpupgrade
+trojan://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:443?security=tls&type=ws&path=%2Ftr&host=hiddify.example&sni=hiddify.example&fp=chrome#Hiddify%20trojan%20ws
+trojan://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:443?security=tls&type=grpc&serviceName=tg&sni=hiddify.example&fp=chrome#Hiddify%20trojan%20grpc
+vmess://eyJ2IjogIjIiLCAicHMiOiAiSGlkZGlmeSB2bWVzcyB3cyIsICJhZGQiOiAiaGlkZGlmeS5leGFtcGxlIiwgInBvcnQiOiAiNDQzIiwgImlkIjogIjdmM2E5YzJlLTRiMWQtNGU4Zi05YTZiLTJjNWQ4ZTFmMGEzYiIsICJuZXQiOiAid3MiLCAicGF0aCI6ICIvdm0iLCAiaG9zdCI6ICJoaWRkaWZ5LmV4YW1wbGUiLCAidGxzIjogInRscyIsICJzbmkiOiAiaGlkZGlmeS5leGFtcGxlIn0=
+hy2://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:8443?obfs=salamander&obfs-password=HiddifyObfs&sni=hiddify.example#Hiddify%20hysteria2
+tuic://7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b:7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b@hiddify.example:3443?congestion_control=bbr&udp_relay_mode=quic&alpn=h3&sni=hiddify.example#Hiddify%20tuic
+ss://MjAyMi1ibGFrZTMtYWVzLTI1Ni1nY206TURFeU16UTFOamM0T1RBeE1qTTBOVFkzT0Rrd01USXpORFUyTnpnNU1ERT0=@hiddify.example:8388#Hiddify%20ss2022
+ssh://user:pw@hiddify.example:2222#Hiddify%20ssh

@@ -1,0 +1,6 @@
+profile-title: base64:TWFyemJhbiBWUE4=
+profile-update-interval: 12
+subscription-userinfo: upload=0; download=1073741824; total=10737418240; expire=1767225600
+profile-web-page-url: https://panel.vpn.example/sub/c2VjcmV0
+support-url: https://t.me/vpn_example_support
+content-disposition: attachment; filename="alice"

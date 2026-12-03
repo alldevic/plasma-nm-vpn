@@ -207,6 +207,8 @@ The acceptance criteria are in design.md, “Acceptance criteria for 0.3.0” (w
 | [9.14 Routing for AmneziaWG](milestones/09.14-routing-awg.md) | 2 | IP lists by 9.7's design; cleanup; upgrade cases | The same, for IP lists; setup under 2 s |
 | [9.15 Routing in the editors](milestones/09.15-routing-editors.md) | 2 | The “Routing” group; the user's named lists expanded into profiles; the lists' state and degraded states | A profile made in its form routes as its mode says |
 | [9.16 Subscription parser](milestones/09.16-subscription-parser.md) | 2 | Share links, sing-box and xray JSON; headers; limits; identity; what is never taken; fuzzing; the usable share of each panel's servers | Fixtures parse; untrusted input refused or dropped; the share recorded |
+| [9.16a Trojan](milestones/09.16a-trojan.md) | 3 | Trojan in sing-box over TCP, WebSocket and gRPC, with TLS or Reality: service, keys, generator, links, editor, bench (decided 2026-12-03 from 9.16's share) | Each transport connects with no leak; the panels' Trojan servers parse |
+| [9.16b Shadowsocks](milestones/09.16b-shadowsocks.md) | 2 | Shadowsocks 2022 and AEAD in sing-box, the same parts | Each method family connects with no leak; the panels' Shadowsocks servers parse |
 | [9.17 Clash and Mihomo subscriptions](milestones/09.17-subscription-yaml.md) | 1 | `proxies:` of YAML through the same mapping | Fixtures parse |
 | [9.18 Subscription fetch](milestones/09.18-subscription-fetch.md) | 2 | `pnv-fetch` for subscriptions; the path; HWID; state; notifications; a blocked panel; the bench panel as a CI fixture | Fetches through the tunnel and directly; the trust rules hold |
 | [9.19 Subscription merge](milestones/09.19-subscription-merge.md) | 2 | The user picks servers; create and update in place; the user's choices and the leak keys kept; tombstones; “Managed by” | The bench panel's changes keep the chosen connections in step |
@@ -228,7 +230,7 @@ Estimated after 0.3.0.
 |-----------------|----------------|------------|
 | The AmneziaWG kernel module as an opt-in backend | 2–3 milestones | 9.23's go, and its open bugs fixed upstream |
 | System-wide subscriptions (a sandboxed system updater, its D-Bus API with polkit) | 2–3 milestones | 9.19; moved from 0.3.0 on 2026-12-02 for its attack surface |
-| More protocols for subscriptions (Trojan, Shadowsocks 2022, VLESS over WebSocket or with TLS) | 2–4 milestones | 9.16's measured share of usable servers |
+| More protocols for subscriptions (VMess; VLESS over WebSocket, gRPC or with TLS; Trojan and Shadowsocks came in 9.16a and 9.16b) | 2–3 milestones | 9.16's measured share of usable servers |
 | age-encrypted subscriptions | 1 milestone | a C implementation of age, or a decision to call the `age` tool |
 | Domain rules for AmneziaWG (DNS-driven nft sets) | 2 milestones | 9.14 |
 | Per-app routing (by cgroup) | 2–3 milestones | 9.12, 9.13 |

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 10:20+0000\n"
+"POT-Creation-Date: 2026-12-03 10:39+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1173,10 +1173,24 @@ msgstr "%1: AmneziaWG маршрутизирует только по адрес�
 
 #: common/widgets/messages.cpp:90
 msgctxt "@info"
+msgid "The subscription is encrypted, which this version cannot read yet"
+msgstr "Подписка зашифрована, эта версия пока не умеет её читать"
+
+#: common/widgets/messages.cpp:91
+msgctxt "@info"
+msgid ""
+"The subscription has only Happ's own encrypted links, which only Happ can "
+"read"
+msgstr "В подписке только собственные зашифрованные ссылки Happ, их может прочитать только Happ"
+
+#: common/widgets/messages.cpp:92
+msgctxt "@info"
 msgid ""
 "The provider's routing rules were not imported: choose the mode and your "
 "lists under Routing"
-msgstr "Правила маршрутизации провайдера не импортированы: выберите режим и свои списки в группе «Маршрутизация»"
+msgstr ""
+"Правила маршрутизации провайдера не импортированы: выберите режим и свои "
+"списки в группе «Маршрутизация»"
 
 #: common/widgets/routingblock.cpp:50
 #, kde-format
@@ -1214,7 +1228,9 @@ msgctxt "@info"
 msgid ""
 "AmneziaWG matches addresses only: Russian sites go directly by their "
 "addresses, and the domains in your lists are not used."
-msgstr "AmneziaWG сопоставляет только адреса: российские сайты идут напрямую по своим адресам, а домены из ваших списков не используются."
+msgstr ""
+"AmneziaWG сопоставляет только адреса: российские сайты идут напрямую по "
+"своим адресам, а домены из ваших списков не используются."
 
 #: common/widgets/routingblock.cpp:69
 #, kde-format
@@ -1228,7 +1244,10 @@ msgctxt "@info"
 msgid ""
 "The mode applies only while this connection carries all traffic: with “Use "
 "only for resources on this connection” on the IPv4 tab it is ignored."
-msgstr "Режим действует, только пока через это подключение идёт весь трафик: с флажком «Использовать только для ресурсов этого соединения» на вкладке IPv4 он не применяется."
+msgstr ""
+"Режим действует, только пока через это подключение идёт весь трафик: с "
+"флажком «Использовать только для ресурсов этого соединения» на вкладке IPv4 "
+"он не применяется."
 
 #: common/widgets/routingblock.cpp:77
 #, kde-format
@@ -1236,7 +1255,9 @@ msgctxt "@info"
 msgid ""
 "If this connection is available to all users, they can read the entries of "
 "your lists it holds."
-msgstr "Если подключение доступно всем пользователям, они могут прочитать записи ваших списков, которые в нём хранятся."
+msgstr ""
+"Если подключение доступно всем пользователям, они могут прочитать записи "
+"ваших списков, которые в нём хранятся."
 
 #: common/widgets/routingblock.cpp:100
 #, kde-format
@@ -1244,7 +1265,9 @@ msgctxt "@info"
 msgid ""
 "Everything goes through the VPN: your provider sees only the connection to "
 "the VPN server. Your lists are not used in this mode."
-msgstr "Всё идёт через VPN: провайдер видит только соединение с VPN-сервером. В этом режиме ваши списки не используются."
+msgstr ""
+"Всё идёт через VPN: провайдер видит только соединение с VPN-сервером. В этом "
+"режиме ваши списки не используются."
 
 #: common/widgets/routingblock.cpp:113
 #, kde-format
@@ -1258,7 +1281,9 @@ msgctxt "@info"
 msgid ""
 "The list is not downloaded yet: the first connection goes entirely through "
 "the VPN, downloads it through the tunnel and then applies it."
-msgstr "Список ещё не загружен: первое подключение идёт целиком через VPN, загружает его через туннель и затем применяет."
+msgstr ""
+"Список ещё не загружен: первое подключение идёт целиком через VPN, загружает "
+"его через туннель и затем применяет."
 
 #: common/widgets/routingblock.cpp:123
 #, kde-format
@@ -1266,7 +1291,9 @@ msgctxt "@info"
 msgid ""
 "The list of %1 is older than %2 days: connections go entirely through the "
 "VPN until a newer one is downloaded."
-msgstr "Список от %1 старше %2 дней: подключения идут целиком через VPN, пока не загрузится более новый."
+msgstr ""
+"Список от %1 старше %2 дней: подключения идут целиком через VPN, пока не "
+"загрузится более новый."
 
 #: common/widgets/routingblock.cpp:128
 #, kde-format
@@ -1298,7 +1325,9 @@ msgctxt "@info"
 msgid ""
 "Russian sites and your direct lists go directly, everything else through the "
 "VPN. Your provider sees which Russian sites you open."
-msgstr "Российские сайты и ваши списки «напрямую» идут напрямую, всё остальное — через VPN. Провайдер видит, какие российские сайты вы открываете."
+msgstr ""
+"Российские сайты и ваши списки «напрямую» идут напрямую, всё остальное — "
+"через VPN. Провайдер видит, какие российские сайты вы открываете."
 
 #: common/widgets/routingblock.cpp:141
 #, kde-format
@@ -1307,7 +1336,10 @@ msgid ""
 "Sites blocked in Russia and your VPN lists go through the VPN, everything "
 "else directly. Your provider sees the sites you open, except the blocked "
 "ones."
-msgstr "Заблокированные в России сайты и ваши списки «через VPN» идут через VPN, всё остальное — напрямую. Провайдер видит открываемые сайты, кроме заблокированных."
+msgstr ""
+"Заблокированные в России сайты и ваши списки «через VPN» идут через VPN, всё "
+"остальное — напрямую. Провайдер видит открываемые сайты, кроме "
+"заблокированных."
 
 #: common/widgets/routingblock.cpp:156
 #, kde-format
@@ -1342,9 +1374,15 @@ msgid ""
 msgid_plural ""
 "This connection also holds %1 entries of its own (from a subscription, set "
 "by hand or from lists you do not have); they stay."
-msgstr[0] "В подключении есть ещё %1 собственная запись (из подписки, заданная вручную или из списка, которого у вас нет); она сохраняется."
-msgstr[1] "В подключении есть ещё %1 собственные записи (из подписки, заданные вручную или из списков, которых у вас нет); они сохраняются."
-msgstr[2] "В подключении есть ещё %1 собственных записей (из подписки, заданных вручную или из списков, которых у вас нет); они сохраняются."
+msgstr[0] ""
+"В подключении есть ещё %1 собственная запись (из подписки, заданная вручную "
+"или из списка, которого у вас нет); она сохраняется."
+msgstr[1] ""
+"В подключении есть ещё %1 собственные записи (из подписки, заданные вручную "
+"или из списков, которых у вас нет); они сохраняются."
+msgstr[2] ""
+"В подключении есть ещё %1 собственных записей (из подписки, заданных вручную "
+"или из списков, которых у вас нет); они сохраняются."
 
 #: common/widgets/routingblock.cpp:248
 #, kde-format
@@ -1532,9 +1570,12 @@ msgstr "Обновить подключения"
 msgctxt "@info"
 msgid "The connection %2 uses a list you changed. Update it now?"
 msgid_plural "%1 connections use lists you changed: %2. Update them now?"
-msgstr[0] "%1 подключение использует изменённые списки: %2. Обновить его сейчас?"
-msgstr[1] "%1 подключения используют изменённые списки: %2. Обновить их сейчас?"
-msgstr[2] "%1 подключений используют изменённые списки: %2. Обновить их сейчас?"
+msgstr[0] ""
+"%1 подключение использует изменённые списки: %2. Обновить его сейчас?"
+msgstr[1] ""
+"%1 подключения используют изменённые списки: %2. Обновить их сейчас?"
+msgstr[2] ""
+"%1 подключений используют изменённые списки: %2. Обновить их сейчас?"
 
 #: common/widgets/routinglistsdialog.cpp:250
 #, kde-format
@@ -1542,7 +1583,9 @@ msgctxt "@info"
 msgid ""
 "Not updated: %1. They also use lists you do not have, or NetworkManager "
 "refused the change."
-msgstr "Не обновлены: %1. Они используют ещё и списки, которых у вас нет, или NetworkManager отклонил изменение."
+msgstr ""
+"Не обновлены: %1. Они используют ещё и списки, которых у вас нет, или "
+"NetworkManager отклонил изменение."
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 10:20+0000\n"
+"POT-Creation-Date: 2026-12-03 10:39+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1143,6 +1143,18 @@ msgid "%1: AmneziaWG routes by address only; list subnets instead"
 msgstr ""
 
 #: common/widgets/messages.cpp:90
+msgctxt "@info"
+msgid "The subscription is encrypted, which this version cannot read yet"
+msgstr ""
+
+#: common/widgets/messages.cpp:91
+msgctxt "@info"
+msgid ""
+"The subscription has only Happ's own encrypted links, which only Happ can "
+"read"
+msgstr ""
+
+#: common/widgets/messages.cpp:92
 msgctxt "@info"
 msgid ""
 "The provider's routing rules were not imported: choose the mode and your "

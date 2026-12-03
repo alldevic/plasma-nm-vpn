@@ -46,6 +46,10 @@ target_link_libraries(test-xray-config PRIVATE pnv-xray-config)
 add_test(NAME xray-config COMMAND test-xray-config ${PROJECT_SOURCE_DIR}/backends/xray/data
          ${PROJECT_SOURCE_DIR}/tests/golden/xray-26.11.9)
 
+add_executable(test-subscription test_subscription.c)
+target_link_libraries(test-subscription PRIVATE pnv-profile)
+add_test(NAME subscription COMMAND test-subscription ${PROJECT_SOURCE_DIR})
+
 add_executable(test-import test_import.c)
 target_link_libraries(test-import PRIVATE pnv-profile)
 add_test(NAME import COMMAND test-import ${PROJECT_SOURCE_DIR})

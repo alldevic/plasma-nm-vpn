@@ -98,6 +98,8 @@ typedef enum {
     PNV_E_ADDRESSES_ONLY,        /* key: a domain key in an AmneziaWG profile, which routes by address (9.14) */
     /* The import parsers, added in 0.3.0. */
     PNV_W_ROUTING_NOT_IMPORTED,  /* the config's own routing rules: the profile takes the user's mode (9.15) */
+    PNV_E_SUB_ENCRYPTED,         /* an age-encrypted subscription (stage 10) */
+    PNV_E_SUB_HAPP,              /* only Happ's own links (happ://, encrypted with Happ's key) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -115,7 +117,7 @@ typedef enum {
 #define PNV_CODES_VALIDATOR3_FIRST PNV_E_NOT_FOR_TRANSPORT
 #define PNV_CODES_VALIDATOR3_LAST PNV_E_ADDRESSES_ONLY
 #define PNV_CODES_PARSER3_FIRST PNV_W_ROUTING_NOT_IMPORTED
-#define PNV_CODES_PARSER3_LAST PNV_W_ROUTING_NOT_IMPORTED
+#define PNV_CODES_PARSER3_LAST PNV_E_SUB_HAPP
 #define PNV_CODES_LAST PNV_CODES_PARSER3_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
@@ -376,6 +378,55 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvImport, pnv_import_free)
  * secret asked every time; flags keys and schema are the profile's own and not reported. lists: for the AmneziaWG
  * parameter names. */
 char *pnv_export(const char *service, GHashTable *data, GHashTable *secrets, const PnvList *lists, GArray *warnings);
+
+/* Subscriptions (9.16): a provider's response read into profiles by the import rules. Never taken from it: DNS,
+ * routes (an AmneziaWG server must carry 0.0.0.0/0), rules, scripts, paths. */
+#define PNV_SUB_MAX_SIZE (5 * 1024 * 1024)
+#define PNV_SUB_MAX_SERVERS 500
+
+typedef enum {
+    PNV_SKIP_PROTOCOL,      /* what: the link scheme or outbound type, not one of ours */
+    PNV_SKIP_UNSUPPORTED,   /* what: the import's refusal: its detail, or its code name with the key (a transport) */
+    PNV_SKIP_NOT_INSTALLED, /* what: the service, whose package is not installed */
+    PNV_SKIP_NOT_DEFAULT,   /* an AmneziaWG server without 0.0.0.0/0 in allowed-ips */
+    PNV_SKIP_HAPP,          /* a happ:// link */
+    PNV_SKIP_LIMIT,         /* past PNV_SUB_MAX_SERVERS */
+} PnvSkipReason;
+
+typedef struct {
+    PnvSkipReason reason;
+    char *what;
+    char *remark;
+} PnvSubSkipped;
+
+typedef struct {
+    char *remark;       /* the provider's name for it, plain text; may be empty */
+    char *identity;     /* service, host, port and credential, hashed: what a merge matches first (9.19) */
+    PnvImport *import;  /* validated; no dns */
+} PnvSubServer;
+
+typedef struct {
+    GPtrArray *servers;       /* PnvSubServer, in the response's order */
+    GArray *skipped;          /* PnvSubSkipped */
+    gboolean routing_ignored; /* the response carried routing rules, which are not taken */
+    /* The headers (HTTP ones over #name: lines), plain text, cleaned and cut; NULL when absent. */
+    char *title, *web_page, *support, *announce;
+    gboolean has_usage;
+    guint64 upload, download, total;
+    gint64 expire;            /* seconds since the epoch, 0: none */
+    guint update_hours;       /* clamped to 1–168, 0: none */
+} PnvSubscription;
+
+/* The lists of a service as its daemon loads them, NULL when its package is not installed; for PNV_IMPORT_AMNEZIA
+ * those of both services a vpn:// key may become, as an editor's import passes them. */
+typedef const PnvList *(*PnvSubLists)(const char *service, gpointer data);
+
+/* headers: name, value pairs, NULL-terminated, names in any case. NULL with the problem for a response refused as a
+ * whole (too large, not UTF-8, encrypted, no format); otherwise the servers and the skipped ones, possibly none. */
+PnvSubscription *pnv_subscription_parse(const char *body, gsize length, const char *const *headers, PnvSubLists lists,
+                                        gpointer data, PnvProblem *problem);
+void pnv_subscription_free(PnvSubscription *subscription);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvSubscription, pnv_subscription_free)
 
 G_END_DECLS
 

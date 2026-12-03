@@ -1,0 +1,6 @@
+profile-title: base64:UmVtbmF3YXZl
+announce: base64:0J/Qu9Cw0L3QvtCy0YvQtSDRgNCw0LHQvtGC0YsgMTAuMTIg4oCuaWdub3JlZOKArA==
+profile-update-interval: 12
+subscription-userinfo: upload=10; download=20; total=0; expire=0
+support-url: https://t.me/rw_support
+profile-web-page-url: javascript:alert(1)
