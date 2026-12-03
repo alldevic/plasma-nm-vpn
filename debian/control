@@ -33,17 +33,19 @@ Depends: plasma-nm-vpn-sb (>= ${pnv:Version}),
          plasma-nm-vpn-amneziawg (>= ${pnv:Version}),
          ${misc:Depends}
 Description: modern VPN protocols for NetworkManager and KDE Plasma (all cores)
- Installs the plugins for all supported cores: Hysteria2, TUIC v5, AnyTLS and
- ShadowTLS (sing-box), VLESS XHTTP Reality (Xray) and AmneziaWG, configured
- from the Plasma network settings.
+ Installs the plugins for all supported cores: Hysteria2, TUIC v5, AnyTLS,
+ ShadowTLS, Trojan and Shadowsocks (sing-box), VLESS (Xray) and AmneziaWG,
+ configured from the Plasma network settings.
 
 Package: plasma-nm-vpn-common
 Architecture: amd64
 Depends: network-manager, nftables, iproute2, pkexec, ${shlibs:Depends}, ${misc:Depends}
 Description: modern VPN protocols for NetworkManager and KDE Plasma (shared files)
  Shared parts of the plasma-nm-vpn plugins: the system group of the AmneziaWG
- cores and the helpers used by the core packages. Each core runs as its own
- dynamic user.
+ cores and the helpers used by the core packages, the rule lists for routing
+ and their update, and VPN subscriptions: the System Settings module and the
+ updater in the Plasma session, which also reports degraded connections. Each
+ core runs as its own dynamic user.
 
 Package: plasma-nm-vpn-sb
 Architecture: amd64
@@ -55,7 +57,7 @@ Description: sing-box VPN protocols for NetworkManager and KDE Plasma
  NetworkManager VPN plugins and Plasma editors for the protocols of the
  sing-box core (GPL-3.0-or-later; the core is shipped unchanged from its
  upstream release). Supported protocols: Hysteria2, TUIC v5, AnyTLS, ShadowTLS
- (over Shadowsocks).
+ (over Shadowsocks), Trojan, Shadowsocks.
 
 Package: plasma-nm-vpn-xray
 Architecture: amd64
@@ -63,10 +65,10 @@ Depends: plasma-nm-vpn-common (= ${pnv:Version}),
          plasma-nm (>= 4:6.0), plasma-nm (<< 4:7),
          libqt6core6t64 (>= ${qt:BuildVersion}),
          ${shlibs:Depends}, ${misc:Depends}
-Description: VLESS XHTTP Reality VPN for NetworkManager and KDE Plasma
- NetworkManager VPN plugin and Plasma editor for VLESS XHTTP Reality,
- using the Xray core (MPL-2.0; shipped unchanged from its upstream release).
- Supported protocols: VLESS XHTTP Reality.
+Description: VLESS Reality VPN for NetworkManager and KDE Plasma
+ NetworkManager VPN plugin and Plasma editor for VLESS with Reality, using
+ the Xray core (MPL-2.0; shipped unchanged from its upstream release).
+ Supported protocols: VLESS XHTTP Reality, VLESS Vision (TCP) Reality.
 
 Package: plasma-nm-vpn-amneziawg
 Architecture: amd64

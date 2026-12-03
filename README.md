@@ -225,6 +225,10 @@ No telemetry, no update checks.
 `sudo apt remove plasma-nm-vpn-sb` (or another core package) first disconnects that protocol's connections.
 Removing `plasma-nm-vpn-common` also removes the kill switch firewall rules and any block left. The system user
 `plasma-nm-vpn` (0.1.0's cores ran as it; AmneziaWG cores share its group) stays after `purge`. Profiles stay in NetworkManager until you delete them.
+Removing it also stops the lists' timer and the subscriptions updater in every user's session; `purge` deletes the
+downloaded rule lists. What stays in each user's home, to delete by hand if you wish:
+`~/.config/plasma-nm-vpn/` (your routing lists) and `~/.local/state/plasma-nm-vpn/` (the subscriptions, with their
+addresses). The connections a subscription made are ordinary profiles of that user and stay too.
 
 ## Licenses
 

@@ -320,6 +320,9 @@ typedef struct {
 } PnvSecret;
 
 const PnvSecret *pnv_service_secrets(const char *service); /* NULL-terminated; NULL for unknown types */
+/* The fixed data and secret keys of a service type (not AmneziaWG's allowlisted parameters); NULL for unknown types.
+ * Free with g_strfreev. */
+char **pnv_service_keys(const char *service);
 
 /* vpn.data and vpn.secrets (string → string) → profile. The lists are the core version's, merged under their
  * prefixes (pnv_list_merge); NULL rejects everything that needs them. */

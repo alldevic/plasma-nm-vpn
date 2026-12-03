@@ -393,6 +393,21 @@ const PnvSecret *pnv_service_secrets(const char *service)
     return protocol ? protocol->secrets : NULL;
 }
 
+char **pnv_service_keys(const char *service)
+{
+    const Protocol *protocol = find_protocol(service);
+    g_autoptr(GStrvBuilder) keys = g_strv_builder_new();
+
+    if (!protocol)
+        return NULL;
+    for (const Field *const *fields = (const Field *const[]){common_fields, protocol->fields, protocol->secret_fields,
+                                                               protocol->proxy ? routing_domain_fields : NULL, NULL};
+         *fields; fields++)
+        for (const Field *f = *fields; f->key; f++)
+            g_strv_builder_add(keys, f->key);
+    return g_strv_builder_end(keys);
+}
+
 static const Field *find_in(const Field *fields, const char *key)
 {
     for (const Field *f = fields; f->key; f++)

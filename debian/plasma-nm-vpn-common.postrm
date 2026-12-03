@@ -4,6 +4,9 @@ set -e
 # On tmpfs it would otherwise stay until reboot.
 if [ "$1" = purge ]; then
     rm -rf /run/plasma-nm-vpn
+    # The rule lists' store and download state, and the cached server addresses.
+    rm -rf /run/plasma-nm-vpn-lists /var/cache/plasma-nm-vpn /var/lib/plasma-nm-vpn-lists \
+        /var/lib/private/plasma-nm-vpn-lists /var/lib/plasma-nm-vpn
 fi
 
 #DEBHELPER#

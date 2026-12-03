@@ -3,6 +3,7 @@ name=pnv-amneziawg
 service=org.freedesktop.NetworkManager.pnv.amneziawg
 program=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-awg
 supports-multiple-connections=true
+supports-safe-private-file-access=true
 
 [GNOME]
 auth-dialog=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-auth-dialog

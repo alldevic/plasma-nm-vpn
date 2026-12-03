@@ -37,6 +37,13 @@ execute_after_dh_auto_install:
 	sed -e 's|@REPOSITORY@|$(REPOSITORY)|' -e 's|@KEYRING@|$(KEYRING)|' debian/plasma-nm-vpn.sources.in \
 		> debian/plasma-nm-vpn-archive-keyring/etc/apt/sources.list.d/plasma-nm-vpn.sources
 
+# The lists' services run from their timer and the fetch service from its socket, never at installation.
+override_dh_installsystemd:
+	dh_installsystemd -pplasma-nm-vpn-common --no-start plasma-nm-vpn-lists.service \
+		plasma-nm-vpn-lists-fetch.service plasma-nm-vpn-lists-check.service
+	dh_installsystemd -pplasma-nm-vpn-common plasma-nm-vpn-lists.timer plasma-nm-vpn-fetch.socket
+	dh_installsystemd --remaining-packages
+
 # The upstream release binaries are shipped as published; the cores built here are stripped.
 override_dh_strip:
 	dh_strip --no-automatic-dbgsym -X$(BIN)/sing-box -X$(BIN)/xray

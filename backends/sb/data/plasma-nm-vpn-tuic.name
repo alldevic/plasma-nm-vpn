@@ -3,6 +3,7 @@ name=pnv-tuic
 service=org.freedesktop.NetworkManager.pnv.tuic
 program=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-sb
 supports-multiple-connections=true
+supports-safe-private-file-access=true
 
 [GNOME]
 auth-dialog=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-auth-dialog

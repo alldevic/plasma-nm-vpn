@@ -7,6 +7,8 @@ if [ "$1" = remove ]; then
         nft delete table inet plasma_nm_vpn 2>/dev/null || true
     fi
     rm -f /run/plasma-nm-vpn/guard-status
+    # The subscriptions updater of every user's session; it is never restarted, as its files are gone.
+    pkill -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-updater' 2>/dev/null || true
 fi
 
 #DEBHELPER#

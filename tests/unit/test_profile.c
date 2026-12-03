@@ -780,6 +780,34 @@ static void test_trojan(void)
     }
 }
 
+/* The .name files declare supports-safe-private-file-access (9.21): NM then lets users own profiles, trusting that
+ * the plugin never opens, as root, a file a profile names. A key that could name one needs that promise reviewed. */
+static void test_no_paths(void)
+{
+    /* URL paths of the server's HTTP, never opened as files. */
+    static const char *const url_paths[] = {"ws-path", "xhttp-path", NULL};
+    static const char *const file_words[] = {"file", "path", "dir", "directory", "cert", "certificate", "ca",
+                                             "socket", "log", "script", NULL};
+    static const char *const services[] = {PNV_SERVICE_HYSTERIA2, PNV_SERVICE_AMNEZIAWG, PNV_SERVICE_VLESS,
+                                           PNV_SERVICE_TUIC,      PNV_SERVICE_ANYTLS,    PNV_SERVICE_SHADOWTLS,
+                                           PNV_SERVICE_TROJAN,    PNV_SERVICE_SHADOWSOCKS};
+
+    for (gsize i = 0; i < G_N_ELEMENTS(services); i++) {
+        g_auto(GStrv) keys = pnv_service_keys(services[i]);
+        g_assert_nonnull(keys);
+        g_assert_true(g_strv_length(keys) > 5);
+        for (char **k = keys; *k; k++) {
+            g_auto(GStrv) words = g_strsplit(*k, "-", -1);
+            if (g_strv_contains(url_paths, *k))
+                continue;
+            for (char **w = words; *w; w++)
+                if (g_strv_contains(file_words, *w))
+                    g_error("%s: the key %s may name a file", services[i], *k);
+        }
+    }
+    g_assert_null(pnv_service_keys("org.example.other"));
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -803,5 +831,6 @@ int main(int argc, char **argv)
     g_test_add_func("/profile/schema-needed", test_schema_needed);
     g_test_add_func("/profile/describe", test_describe);
     g_test_add_func("/profile/routing", test_routing);
+    g_test_add_func("/profile/no-paths", test_no_paths);
     return g_test_run();
 }
