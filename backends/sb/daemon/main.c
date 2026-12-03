@@ -29,6 +29,9 @@ static gboolean start_core(PnvSession *session, const char *template_path, Gener
         .server_ip = pnv_session_server_ip(session),
         .parent = pnv_session_parent(session),
         .tun_cidr6 = pnv_session_tun6_cidr(session),
+        .fetch_port = pnv_session_fetch_port(session),
+        .fetch_user = PNV_FETCH_USER,
+        .fetch_password = pnv_session_fetch_password(session),
     };
     g_autofree char *config = template ? generate(template, pnv_session_profile(session), &target, error) : NULL;
     gboolean ok = config && pnv_session_start_core(session, &singbox, config, error);

@@ -36,7 +36,7 @@ static char *generate(const char *path)
     g_autoptr(JsonNode) template = pnv_xray_load_template(template_path, NULL);
     g_auto(PnvProblem) problem = {0};
     g_autoptr(PnvProfile) profile = NULL;
-    PnvXrayTarget target = {"pnv-5ca1ab1e", NULL, "eth0"};
+    PnvXrayTarget target = {"pnv-5ca1ab1e", NULL, "eth0", 10801, "pnv", "golden-fetch"};
 
     g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
     lines = g_strsplit(text, "\n", -1);

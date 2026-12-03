@@ -212,7 +212,7 @@ static gboolean launch(gpointer data)
         return G_SOURCE_REMOVE;
     }
 #endif
-    pnv_session_send_config(s);
+    pnv_session_configure(s);
     return G_SOURCE_REMOVE;
 }
 

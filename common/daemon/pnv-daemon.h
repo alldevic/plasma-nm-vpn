@@ -89,6 +89,9 @@ char *pnv_pick_server_ip(GList *v4, GList *v6);
 char *pnv_resolve_server(GResolver *resolver, const char *name, guint timeout_ms, GError **error);
 char *pnv_cache_read(const char *dir, const char *uuid, const char *server);
 gboolean pnv_cache_write(const char *dir, const char *uuid, const char *server, const char *ip, GError **error);
+/* The same file's [ipv6] group: the last probe of the profile's server (server.c, 9.9). */
+gboolean pnv_cache_ipv6_read(const char *dir, const char *uuid, const char *server, gboolean *egress, gint64 *checked);
+gboolean pnv_cache_ipv6_write(const char *dir, const char *uuid, const char *server, gboolean egress, gint64 checked);
 gboolean pnv_pool_reserve(const char *uuid, const char *run_dir, guint32 *network, GError **error);
 /* The ULA /64 of a profile (8.5): from the machine's /48 (fd + the Global ID) or the [tun] pool6 override, searched
  * from a position derived from the UUID, skipping /64s that overlap an address, a non-default route or another
@@ -117,6 +120,27 @@ PnvLivenessAction pnv_liveness_record(guint *failures, gboolean passed);
 guint pnv_awg_age_threshold(guint rekey_after_time);
 guint pnv_awg_detection_bound(guint rekey_after_time);
 void pnv_dns_probe(PnvSession *session, const char *target, guint timeout_s, PnvProbeDone done);
+
+/* The server's IPv6 egress (probe6.c, 9.9): a profile's last result counts while fresh. */
+#define PNV_IPV6_FRESH_S (24 * 3600)
+#define PNV_IPV6_ATTEMPTS 2
+
+typedef enum {
+    PNV_IPV6_UNKNOWN,
+    PNV_IPV6_YES,
+    PNV_IPV6_NO,
+} PnvIpv6Cache;
+
+typedef void (*PnvIpv6Done)(gboolean egress, const char *reason, gpointer data);
+/* The degraded state in the Config's banner (9.4): fixed English lines, which the notifier translates. */
+#define PNV_BANNER_IPV6_OFF "IPv6 is off for this connection: the VPN server does not reach IPv6."
+
+
+PnvIpv6Cache pnv_ipv6_cache_state(gboolean found, gboolean egress, gint64 checked, gint64 now);
+/* Asks the profile's IPv6 DNS servers (dns6; NULL or empty: Cloudflare, then Quad9) through the SOCKS5 inbound on
+ * 127.0.0.1:port; done runs on the main loop. */
+void pnv_ipv6_probe(const GPtrArray *dns6, guint port, const char *user, const char *password, PnvIpv6Done done,
+                    gpointer data);
 
 /* Ip4Config (ip4plan.c): routes (PnvCidr4) never include 0.0.0.0/0; never_default asks NM not to route the
  * default through the tunnel; dns are IPv4 literals. dns6: the session's IPv6 DNS servers go into the Ip6Config,
@@ -201,6 +225,10 @@ const char *pnv_session_tun_cidr(PnvSession *session);
 const char *pnv_session_tun6_cidr(PnvSession *session); /* NULL: no IPv6 in this session */
 const char *pnv_session_parent(PnvSession *session); /* the parent device's interface, NULL if none */
 guint pnv_session_mtu(PnvSession *session);
+/* The fetch inbound (9.9): its port on 127.0.0.1, 0 if the core has none; the user and the password. */
+guint pnv_session_fetch_port(PnvSession *session);
+const char *pnv_session_fetch_password(PnvSession *session);
+#define PNV_FETCH_USER "pnv"
 
 /* The daemon's main(): --bus-name, --debug, the plugin on the bus, the main loop. */
 int pnv_daemon_main(int argc, char **argv, const PnvProtocol *const *protocols);

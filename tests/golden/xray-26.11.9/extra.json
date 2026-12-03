@@ -11,6 +11,21 @@
       "settings" : {
         "name" : "pnv-5ca1ab1e"
       }
+    },
+    {
+      "tag" : "fetch",
+      "listen" : "127.0.0.1",
+      "port" : 10801,
+      "protocol" : "socks",
+      "settings" : {
+        "auth" : "password",
+        "accounts" : [
+          {
+            "user" : "pnv",
+            "pass" : "golden-fetch"
+          }
+        ]
+      }
     }
   ],
   "outbounds" : [
@@ -58,6 +73,13 @@
   ],
   "routing" : {
     "rules" : [
+      {
+        "type" : "field",
+        "inboundTag" : [
+          "fetch"
+        ],
+        "outboundTag" : "proxy"
+      },
       {
         "type" : "field",
         "inboundTag" : [

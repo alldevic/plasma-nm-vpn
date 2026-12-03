@@ -121,10 +121,42 @@ static void test_cache(void)
     g_rmdir(dir);
 }
 
+/* 9.9: the [ipv6] group beside [server], each rewrite keeping the other; a result counts for its server value and
+ * while fresh. */
+static void test_cache_ipv6(void)
+{
+    g_autofree char *dir = g_dir_make_tmp("pnv-cache-XXXXXX", NULL);
+    const char *uuid = "5ca1ab1e-0000-4000-8000-000000000001";
+    g_autofree char *path = g_build_filename(dir, uuid, NULL), *ip = NULL;
+    gboolean egress = TRUE;
+    gint64 checked = 0, now = 1800000000;
+
+    g_assert_false(pnv_cache_ipv6_read(dir, uuid, "srv.stand.test", &egress, &checked));
+    g_assert_true(pnv_cache_write(dir, uuid, "srv.stand.test", "198.51.100.1", NULL));
+    g_assert_true(pnv_cache_ipv6_write(dir, uuid, "srv.stand.test", FALSE, now - 60));
+    g_assert_true(pnv_cache_write(dir, uuid, "srv.stand.test", "198.51.100.2", NULL));
+    g_assert_true(pnv_cache_ipv6_read(dir, uuid, "srv.stand.test", &egress, &checked));
+    g_assert_false(egress);
+    g_assert_cmpint(checked, ==, now - 60);
+    ip = pnv_cache_read(dir, uuid, "srv.stand.test");
+    g_assert_cmpstr(ip, ==, "198.51.100.2");
+    g_assert_false(pnv_cache_ipv6_read(dir, uuid, "new.stand.test", &egress, &checked));
+
+    g_assert_cmpint(pnv_ipv6_cache_state(FALSE, TRUE, now, now), ==, PNV_IPV6_UNKNOWN);
+    g_assert_cmpint(pnv_ipv6_cache_state(TRUE, TRUE, now - 60, now), ==, PNV_IPV6_YES);
+    g_assert_cmpint(pnv_ipv6_cache_state(TRUE, FALSE, now - PNV_IPV6_FRESH_S, now), ==, PNV_IPV6_NO);
+    g_assert_cmpint(pnv_ipv6_cache_state(TRUE, FALSE, now - PNV_IPV6_FRESH_S - 1, now), ==, PNV_IPV6_UNKNOWN);
+    /* A clock set back makes the result's age unknown. */
+    g_assert_cmpint(pnv_ipv6_cache_state(TRUE, TRUE, now + 60, now), ==, PNV_IPV6_UNKNOWN);
+    g_unlink(path);
+    g_rmdir(dir);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
     g_test_add_func("/server/pick", test_pick);
     g_test_add_func("/server/cache", test_cache);
+    g_test_add_func("/server/cache-ipv6", test_cache_ipv6);
     return g_test_run();
 }

@@ -117,15 +117,51 @@ char *pnv_cache_read(const char *dir, const char *uuid, const char *server)
     return ip;
 }
 
+static gboolean cache_save(const char *path, const char *dir, GKeyFile *file, GError **error)
+{
+    g_autofree char *text = g_key_file_to_data(file, NULL, NULL);
+
+    g_mkdir_with_parents(dir, 0700);
+    return g_file_set_contents_full(path, text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, error);
+}
+
+/* The other groups stay: a 0.2.0 daemon rewrites only [server], and this one keeps what it does not know. */
 gboolean pnv_cache_write(const char *dir, const char *uuid, const char *server, const char *ip, GError **error)
 {
     g_autofree char *path = g_build_filename(dir, uuid, NULL);
     g_autoptr(GKeyFile) file = g_key_file_new();
-    g_autofree char *text = NULL;
 
+    g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL);
     g_key_file_set_string(file, "server", "name", server);
     g_key_file_set_string(file, "server", "ip", ip);
-    text = g_key_file_to_data(file, NULL, NULL);
-    g_mkdir_with_parents(dir, 0700);
-    return g_file_set_contents_full(path, text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, error);
+    return cache_save(path, dir, file, error);
+}
+
+/* [ipv6] server, egress, checked (unix time): only for the same server value. */
+gboolean pnv_cache_ipv6_read(const char *dir, const char *uuid, const char *server, gboolean *egress, gint64 *checked)
+{
+    g_autofree char *path = g_build_filename(dir, uuid, NULL);
+    g_autoptr(GKeyFile) file = g_key_file_new();
+    g_autofree char *name = NULL;
+    g_autoptr(GError) error = NULL;
+
+    if (!g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL))
+        return FALSE;
+    name = g_key_file_get_string(file, "ipv6", "server", NULL);
+    *egress = g_key_file_get_boolean(file, "ipv6", "egress", &error);
+    if (!error)
+        *checked = g_key_file_get_int64(file, "ipv6", "checked", &error);
+    return !error && g_strcmp0(name, server) == 0;
+}
+
+gboolean pnv_cache_ipv6_write(const char *dir, const char *uuid, const char *server, gboolean egress, gint64 checked)
+{
+    g_autofree char *path = g_build_filename(dir, uuid, NULL);
+    g_autoptr(GKeyFile) file = g_key_file_new();
+
+    g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL);
+    g_key_file_set_string(file, "ipv6", "server", server);
+    g_key_file_set_boolean(file, "ipv6", "egress", egress);
+    g_key_file_set_int64(file, "ipv6", "checked", checked);
+    return cache_save(path, dir, file, NULL);
 }

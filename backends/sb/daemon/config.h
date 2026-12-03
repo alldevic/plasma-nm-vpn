@@ -12,6 +12,10 @@ typedef struct {
     const char *server_ip;
     const char *parent; /* NULL: no bind_interface */
     const char *tun_cidr6; /* NULL: no IPv6 (8.6); the system stack takes the next address for its NAT */
+    /* The fetch inbound (9.9): SOCKS5 on 127.0.0.1:fetch_port with these credentials, routed only to the proxy;
+     * 0: none. */
+    guint fetch_port;
+    const char *fetch_user, *fetch_password;
 } PnvSbTarget;
 
 JsonNode *pnv_sb_load_template(const char *path, GError **error);

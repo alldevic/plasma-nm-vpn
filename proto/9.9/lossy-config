@@ -1,0 +1,33 @@
+#!/bin/bash
+# lossy-config [PROTO]: the Config's wait for the IPv6 probe on a first connect (no cached result), with 50 ms each
+# way and 0, 5 and 15 % loss on the bench uplink; five fresh profiles each. Run as root in the VM.
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+proto=${1:-vless}
+netem() {
+  tc qdisc del dev stand-cli root 2>/dev/null; ip netns exec stand tc qdisc del dev stand-srv root 2>/dev/null
+  [ "$1" = off ] && return
+  tc qdisc add dev stand-cli root netem delay 50ms loss "$1%"
+  ip netns exec stand tc qdisc add dev stand-srv root netem delay 50ms loss "$1%"
+}
+for loss in 0 5 15; do
+  netem "$loss"
+  t=()
+  for i in 1 2 3 4 5; do
+    t+=("$(cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c "
+from conftest import sh
+from helpers import cursor, journal
+from test_55_ipv6 import make
+from test_58_ipv6_probe import config_delay
+make('$proto', 'pnv-lossy')
+since = cursor()
+sh('nmcli --wait 60 connection up pnv-lossy', check=False)
+log = journal(since, 'GLIB_DOMAIN=plasma-nm-vpn', '-o short-iso-precise')
+print(f'{config_delay(log):.2f}' + ('' if 'answered over IPv6' in log else '(no)'))
+sh('nmcli connection down pnv-lossy', check=False)
+sh('nmcli connection delete pnv-lossy', check=False)
+" 2>/dev/null || echo err)")
+  done
+  echo "loss $loss%: ${t[*]} s"
+done
+netem off

@@ -105,11 +105,36 @@ static JsonNode *start(JsonNode *template, const PnvSbTarget *target, JsonObject
 
 /* dial: the outbound that connects to the server (the proxy itself, or the one it detours through), bound to the
  * parent device; extra goes into the outbound the protocol names (the proxy's own, ShadowTLS's for ShadowTLS). */
+static void add_fetch(JsonObject *config, const PnvSbTarget *target)
+{
+    JsonObject *inbound = json_object_new(), *user = json_object_new(), *rule = json_object_new();
+    JsonObject *route = object(config, "route");
+    JsonArray *users = json_array_new(), *rules;
+
+    json_object_set_string_member(inbound, "type", "socks");
+    json_object_set_string_member(inbound, "tag", "fetch");
+    json_object_set_string_member(inbound, "listen", "127.0.0.1");
+    json_object_set_int_member(inbound, "listen_port", target->fetch_port);
+    json_object_set_string_member(user, "username", target->fetch_user);
+    json_object_set_string_member(user, "password", target->fetch_password);
+    json_array_add_object_element(users, user);
+    json_object_set_array_member(inbound, "users", users);
+    json_array_add_object_element(json_object_get_array_member(config, "inbounds"), inbound);
+    if (!json_object_has_member(route, "rules"))
+        json_object_set_array_member(route, "rules", json_array_new());
+    rules = json_object_get_array_member(route, "rules");
+    json_object_set_string_member(rule, "inbound", "fetch");
+    json_object_set_string_member(rule, "outbound", "proxy");
+    json_array_add_object_element(rules, rule);
+}
+
 static char *finish(JsonNode *root, JsonObject *extra_into, JsonObject *dial, const PnvProfile *profile,
                     const PnvSbTarget *target)
 {
     if (target->parent)
         set_string(dial, "bind_interface", target->parent);
+    if (target->fetch_port)
+        add_fetch(json_node_get_object(root), target);
     if (profile->extra)
         merge(extra_into, profile->extra);
     return json_to_string(root, TRUE);

@@ -14,6 +14,18 @@
       "auto_route" : false,
       "stack" : "system",
       "mtu" : 1400
+    },
+    {
+      "type" : "socks",
+      "tag" : "fetch",
+      "listen" : "127.0.0.1",
+      "listen_port" : 10801,
+      "users" : [
+        {
+          "username" : "pnv",
+          "password" : "golden-fetch"
+        }
+      ]
     }
   ],
   "outbounds" : [
@@ -36,6 +48,12 @@
     }
   ],
   "route" : {
-    "final" : "proxy"
+    "final" : "proxy",
+    "rules" : [
+      {
+        "inbound" : "fetch",
+        "outbound" : "proxy"
+      }
+    ]
   }
 }

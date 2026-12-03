@@ -91,7 +91,7 @@ static char *generate(const char *profile_path, GError **error)
     g_auto(PnvProblem) problem = {0};
     g_autofree char *ip = NULL;
     g_autoptr(PnvProfile) profile = load_profile(protocol, profile_path, &ip, &problem);
-    PnvSbTarget target = {"pnv-5ca1ab1e", "198.18.0.1/30", 1400, NULL, "eth0"};
+    PnvSbTarget target = {"pnv-5ca1ab1e", "198.18.0.1/30", 1400, NULL, "eth0", NULL, 10801, "pnv", "golden-fetch"};
 
     if (!profile)
         g_error("%s: %s", profile_path, pnv_problem_describe(&problem));

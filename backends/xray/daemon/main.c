@@ -21,6 +21,9 @@ static gboolean vless_connect(PnvSession *session, GError **error)
         .tun = pnv_session_tun(session),
         .server_ip = pnv_session_server_ip(session),
         .parent = pnv_session_parent(session),
+        .fetch_port = pnv_session_fetch_port(session),
+        .fetch_user = PNV_FETCH_USER,
+        .fetch_password = pnv_session_fetch_password(session),
     };
     g_autofree char *config = template ? pnv_xray_vless_config(template, pnv_session_profile(session), &target, error)
                                        : NULL;

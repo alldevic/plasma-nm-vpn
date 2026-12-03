@@ -200,7 +200,10 @@ net() {
   ns ip addr add 198.51.100.1/32 dev lo
   ns ip addr add 2001:db8:100::1/128 dev lo
   ns ip link add inet0 type dummy
-  for a in 203.0.113.1/32 1.1.1.1/32 2001:db8:113::1/128; do ns ip addr add $a dev inet0; done
+  # The IPv6 probe's default targets (9.9), Cloudflare's and Quad9's resolvers, live here too.
+  for a in 203.0.113.1/32 1.1.1.1/32 2001:db8:113::1/128 2606:4700:4700::1111/128 2620:fe::fe/128; do
+    ns ip addr add $a dev inet0 $([[ $a == *:* ]] && echo nodad)
+  done
   ns ip link set inet0 up
   # A server has a default route; here it leads nowhere.
   ns ip route add default dev inet0
@@ -221,7 +224,7 @@ table inet stand {
   chain input {
     type filter hook input priority 0;
     iifname { "stand-srv", "wlan-srv" } ip daddr { 203.0.113.0/24, 1.1.1.1 } drop
-    iifname { "stand-srv", "wlan-srv" } ip6 daddr 2001:db8:113::/48 drop
+    iifname { "stand-srv", "wlan-srv" } ip6 daddr { 2001:db8:113::/48, 2606:4700:4700::1111, 2620:fe::fe } drop
   }
   # Port hopping: a UDP range on the server address leads to the hysteria2 port; the counter shows its use.
   chain hop {
@@ -238,7 +241,7 @@ EOF
   start dns-isp "${dns[@]}" --listen-address=192.0.2.1,2001:db8:1::1 \
     --auth-server=ns.isp.test,192.0.2.1 --auth-zone=stand.test \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1
-  start dns-inet "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1 \
+  start dns-inet "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1,2606:4700:4700::1111,2620:fe::fe \
     --auth-server=ns.stand.test,203.0.113.1 --auth-zone=. --auth-zone=stand.test \
     --host-record=stand.test,203.0.113.1,2001:db8:113::1 \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1

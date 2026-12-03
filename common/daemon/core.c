@@ -6,6 +6,9 @@
 #include <errno.h>
 #include <glib/gstdio.h>
 #include <linux/netfilter.h>
+#include <netinet/in.h>
+#include <sys/random.h>
+#include <sys/socket.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -49,6 +52,16 @@ const char *pnv_session_tun6_cidr(PnvSession *s)
 const char *pnv_session_parent(PnvSession *s)
 {
     return s->parent;
+}
+
+guint pnv_session_fetch_port(PnvSession *s)
+{
+    return s->fetch_port;
+}
+
+const char *pnv_session_fetch_password(PnvSession *s)
+{
+    return s->fetch_password;
 }
 
 guint pnv_session_mtu(PnvSession *s)
@@ -583,7 +596,7 @@ static void cycle_step2(PnvSession *s)
         cycle_failed(s, error->message);
         return;
     }
-    pnv_session_send_config(s);
+    pnv_session_configure(s);
     probe(s, TRUE, cycle_checked);
 }
 
@@ -854,6 +867,61 @@ static gboolean reserve_subnet6(PnvSession *s, GError **error)
     return TRUE;
 }
 
+/* The fetch inbound of the proxy cores (9.9): a free port on 127.0.0.1, a password; both in the state, for the
+ * fetch service. AmneziaWG brings its own TUN address and has no inbound: fetches bind to its TUN. */
+static gboolean reserve_fetch(PnvSession *s, GError **error)
+{
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    socklen_t len = sizeof a;
+    guint8 random[16];
+    char port[8];
+    int fd;
+
+    if (s->protocol->tun_address)
+        return TRUE;
+    fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0 || bind(fd, (struct sockaddr *)&a, sizeof a) != 0 || getsockname(fd, (struct sockaddr *)&a, &len) != 0 ||
+        getrandom(random, sizeof random, 0) != sizeof random) {
+        g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errno), "no port for the fetch inbound: %s",
+                    g_strerror(errno));
+        if (fd >= 0)
+            close(fd);
+        return FALSE;
+    }
+    close(fd);
+    s->fetch_port = ntohs(a.sin_port);
+    for (guint i = 0; i < sizeof random; i++)
+        g_snprintf(s->fetch_password + 2 * i, 3, "%02x", random[i]);
+    explicit_bzero(random, sizeof random);
+    g_snprintf(port, sizeof port, "%u", s->fetch_port);
+    return pnv_state_set_string(s->run_dir, "fetch-port", port) &&
+           pnv_state_set_string(s->run_dir, "fetch-password", s->fetch_password);
+}
+
+/* IPv6 the profile asks for, from a proxy core (AmneziaWG's comes from its own fields): a fresh negative result
+ * of the last probe keeps the session IPv4-only from the start (9.9). */
+static void ipv6_from_cache(PnvSession *s)
+{
+    gboolean egress = FALSE;
+    gint64 checked = 0, now = g_get_real_time() / G_USEC_PER_SEC;
+    gboolean found;
+
+    if (!s->has_ip6 || s->protocol->tun_address6)
+        return;
+    s->ipv6_wanted = TRUE;
+    found = pnv_cache_ipv6_read(PNV_CACHE_DIR, s->uuid, s->profile->server, &egress, &checked);
+    s->ipv6_cache = pnv_ipv6_cache_state(found, egress, checked, now);
+    if (s->ipv6_cache == PNV_IPV6_NO) {
+        s->has_ip6 = FALSE;
+        s->banner = PNV_BANNER_IPV6_OFF;
+        pnv_message(s, "IPv6 off: the probe %" G_GINT64_FORMAT " s ago found no IPv6 egress on the server; probing again",
+                    now - checked);
+    } else if (s->ipv6_cache == PNV_IPV6_YES) {
+        pnv_message(s, "IPv6: the probe %" G_GINT64_FORMAT " s ago found IPv6 egress on the server; probing again",
+                    now - checked);
+    }
+}
+
 gboolean pnv_session_prepare(PnvSession *s, GError **error)
 {
     s->run_dir = pnv_run_dir(s->uuid);
@@ -873,8 +941,9 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
 #ifdef PNV_TEST_HOOKS
     test_chain_add(s);
 #endif
-    if (!resolve(s, error) || !reserve_subnet(s, error) || !reserve_subnet6(s, error))
+    if (!resolve(s, error) || !reserve_subnet(s, error) || !reserve_subnet6(s, error) || !reserve_fetch(s, error))
         return FALSE;
+    ipv6_from_cache(s);
     find_parent(s);
     /* Removed after the TUN on disconnect, so they are registered first; installed after it, before the core. */
     pnv_session_add_cleanup(s, "kill switch", decide_kill_switch);
@@ -1071,6 +1140,83 @@ static void send_ip6_config(PnvSession *s)
     nm_vpn_service_plugin_set_ip6_config(s->plugin, g_variant_builder_end(&b));
 }
 
+/* A negative probe while NM holds the session's IPv6: IPv6 into the TUN is rejected, so applications fall back to
+ * IPv4 at once; the chains go with the session. */
+static void ipv6_off_remove(PnvSession *s)
+{
+    g_autofree char *script = g_strdup_printf("destroy chain inet plasma_nm_vpn ip6off-out-%s\n"
+                                              "destroy chain inet plasma_nm_vpn ip6off-fwd-%s\n", s->uuid, s->uuid);
+    pnv_nft_run(script, NULL);
+}
+
+static void ipv6_off_install(PnvSession *s)
+{
+    g_autoptr(GError) error = NULL;
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+
+    for (const char *const *hook = (const char *const[]){"out", "fwd", NULL}; *hook; hook++)
+        g_string_append_printf(script,
+                               "add chain inet plasma_nm_vpn ip6off-%1$s-%2$s { type filter hook %3$s priority filter; "
+                               "policy accept; }\n"
+                               "add rule inet plasma_nm_vpn ip6off-%1$s-%2$s oifname \"%4$s\" meta nfproto ipv6 "
+                               "meta l4proto tcp reject with tcp reset\n"
+                               "add rule inet plasma_nm_vpn ip6off-%1$s-%2$s oifname \"%4$s\" meta nfproto ipv6 reject\n",
+                               *hook, s->uuid, g_str_equal(*hook, "out") ? "output" : "forward", s->tun);
+    pnv_session_add_cleanup(s, "IPv6 reject", ipv6_off_remove);
+    if (!pnv_nft_run(script->str, &error)) {
+        pnv_warning(s, "cannot reject the session's IPv6: %s", error->message);
+        return;
+    }
+    s->ipv6_off = TRUE;
+}
+
+static void ipv6_probed(gboolean egress, const char *reason, gpointer data)
+{
+    PnvSession *s = data;
+    gboolean waiting = s->ipv6_cache == PNV_IPV6_UNKNOWN && !s->config_sent;
+
+    s->ipv6_probing = FALSE;
+    if (s->live_stopped)
+        return;
+    pnv_cache_ipv6_write(PNV_CACHE_DIR, s->uuid, s->profile->server, egress, g_get_real_time() / G_USEC_PER_SEC);
+    pnv_message(s, "IPv6 probe: %s", reason);
+    if (waiting) {
+        if (!egress) {
+            s->has_ip6 = FALSE;
+            s->banner = PNV_BANNER_IPV6_OFF;
+            pnv_message(s, "IPv6 off for this session: the server has no IPv6 egress");
+        }
+        pnv_session_send_config(s);
+        return;
+    }
+    if (!egress && s->has_ip6 && !s->ipv6_off) {
+        ipv6_off_install(s);
+        s->banner = PNV_BANNER_IPV6_OFF;
+        pnv_message(s, "IPv6 off for this session: the server has no IPv6 egress; its IPv6 is rejected");
+        pnv_session_send_config(s);
+    }
+}
+
+static void ipv6_probe_start(PnvSession *s)
+{
+    if (s->ipv6_probing || !s->fetch_port)
+        return;
+    s->ipv6_probing = TRUE;
+    pnv_ipv6_probe(s->profile->dns6, s->fetch_port, PNV_FETCH_USER, s->fetch_password, ipv6_probed, s);
+}
+
+void pnv_session_configure(PnvSession *s)
+{
+    if (!s->ipv6_wanted || s->ipv6_off) {
+        pnv_session_send_config(s);
+        return;
+    }
+    ipv6_probe_start(s);
+    /* A fresh result decides now and the probe only refreshes it; without one the Config waits for the probe. */
+    if (s->ipv6_cache != PNV_IPV6_UNKNOWN || s->config_sent)
+        pnv_session_send_config(s);
+}
+
 /* Sent once the core has attached (and, from 2.6, the chains are in place). NM sets the address, routes and DNS
  * itself; the route to the gateway goes via the parent device. */
 void pnv_session_send_config(PnvSession *s)
@@ -1091,7 +1237,10 @@ void pnv_session_send_config(PnvSession *s)
     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CAN_PERSIST, g_variant_new_boolean(TRUE));
     if (s->profile->mtu)
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));
+    if (s->banner)
+        g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_BANNER, g_variant_new_string(s->banner));
     nm_vpn_service_plugin_set_config(s->plugin, g_variant_builder_end(&b));
+    s->config_sent = TRUE;
 
     g_variant_builder_init(&servers, G_VARIANT_TYPE("au"));
     for (guint i = 0; i < plan->dns->len; i++)

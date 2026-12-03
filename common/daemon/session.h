@@ -27,6 +27,15 @@ struct PnvSession {
     PnvCidr6 tun6;         /* the TUN's IPv6 address and the prefix NM gets */
     const GArray *routes6; /* the tunnel's IPv6 routes (PnvCidr6); NULL: all IPv6 */
     char tun6_cidr[INET6_ADDRSTRLEN + 4];
+    /* The server's IPv6 egress (9.9): wanted, the profile asks for IPv6 and the probe decides; off, rejected in nft
+     * after a negative probe while NM held IPv6; banner, the degraded state for the Config. */
+    gboolean ipv6_wanted, ipv6_off, ipv6_probing;
+    gboolean config_sent; /* a Config went to NM in this session */
+    PnvIpv6Cache ipv6_cache;
+    const char *banner;
+    /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */
+    guint fetch_port;
+    char fetch_password[33];
     char *parent;
     NMClient *client;
     NMActiveConnection *ac;
@@ -53,6 +62,9 @@ struct PnvSession {
 /* Steps 1 and 2 of Connect (design.md, "Core supervision and cleanup"), then resolution and the TUN. */
 gboolean pnv_session_prepare(PnvSession *s, GError **error);
 void pnv_session_send_config(PnvSession *s);
+/* After the core has started: the IPv6 probe if the session wants it, then the Config (now, or after the probe
+ * when the profile has no fresh result). */
+void pnv_session_configure(PnvSession *s);
 void pnv_session_succeeded(PnvSession *s);
 void pnv_session_reconnect(PnvSession *s, const char *trigger);
 void pnv_session_stop_core(PnvSession *s);

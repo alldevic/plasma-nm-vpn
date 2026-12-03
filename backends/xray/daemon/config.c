@@ -24,6 +24,37 @@ static void merge(JsonObject *into, JsonObject *from)
     }
 }
 
+static void add_fetch(JsonObject *config, const PnvXrayTarget *target)
+{
+    JsonObject *inbound = json_object_new(), *settings = json_object_new(), *account = json_object_new();
+    JsonObject *rule = json_object_new();
+    JsonArray *accounts = json_array_new(), *tags = json_array_new();
+    JsonArray *rules = json_object_get_array_member(member(config, "routing"), "rules");
+    g_autoptr(GList) old = json_array_get_elements(rules);
+    JsonArray *ordered = json_array_new();
+
+    json_object_set_string_member(inbound, "tag", "fetch");
+    json_object_set_string_member(inbound, "listen", "127.0.0.1");
+    json_object_set_int_member(inbound, "port", target->fetch_port);
+    json_object_set_string_member(inbound, "protocol", "socks");
+    json_object_set_string_member(settings, "auth", "password");
+    json_object_set_string_member(account, "user", target->fetch_user);
+    json_object_set_string_member(account, "pass", target->fetch_password);
+    json_array_add_object_element(accounts, account);
+    json_object_set_array_member(settings, "accounts", accounts);
+    json_object_set_object_member(inbound, "settings", settings);
+    json_array_add_object_element(json_object_get_array_member(config, "inbounds"), inbound);
+    /* First: whatever the other rules say, a fetch goes to the proxy. */
+    json_object_set_string_member(rule, "type", "field");
+    json_array_add_string_element(tags, "fetch");
+    json_object_set_array_member(rule, "inboundTag", tags);
+    json_object_set_string_member(rule, "outboundTag", "proxy");
+    json_array_add_object_element(ordered, rule);
+    for (GList *l = old; l; l = l->next)
+        json_array_add_element(ordered, json_node_copy(l->data));
+    json_object_set_array_member(member(config, "routing"), "rules", ordered);
+}
+
 char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const PnvXrayTarget *target,
                             GError **error)
 {
@@ -71,6 +102,8 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
         json_object_set_string_member(reality, "spiderX", v->reality_spx);
     json_object_set_string_member(member(stream, "sockopt"), "interface", target->parent);
 
+    if (target->fetch_port)
+        add_fetch(json_node_get_object(root), target);
     if (profile->extra)
         merge(outbound, profile->extra);
     return json_to_string(root, TRUE);
