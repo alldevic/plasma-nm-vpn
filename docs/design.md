@@ -4,7 +4,7 @@
 
 ## Goals and requirements
 
-We need a set of NetworkManager plugins so that hysteria2, VLESS XHTTP Reality, AmneziaWG, TUIC, AnyTLS and ShadowTLS can be configured and enabled from the standard KDE interface (plasma-nm) without third-party applications. There is no such support out of the box: VPNs in NM are connected through plugins, each of which consists of a D-Bus daemon and a UI plugin for plasma-nm.
+We need a set of NetworkManager plugins so that hysteria2, VLESS (XHTTP or TCP Reality), AmneziaWG, TUIC, AnyTLS, ShadowTLS, Trojan and Shadowsocks can be configured and enabled from the standard KDE interface (plasma-nm) without third-party applications. There is no such support out of the box: VPNs in NM are connected through plugins, each of which consists of a D-Bus daemon and a UI plugin for plasma-nm.
 
 - **Open-source project:** the source code is on GitHub, and third-party users install it on their own machines. No telemetry and no network requests other than the connection to the VPN server, the liveness check through the tunnel (see “Core supervision and cleanup”) and, from 0.3.0, updates of subscriptions the user has added themselves and of the rule lists of a routing preset the user has chosen (both through a tunnel of ours when one is up, directly only when none is).
 - **Platform:** Debian forky (testing) and KDE Plasma 6; sid is supported along the way: the build from forky also works with the newer Qt and plasma-nm from sid. Other distributions are out of scope; only the packaging depends on Debian. Architecture: amd64 only; arm64 is not supported until there is something to test it on.
@@ -39,7 +39,7 @@ The project is installed by third-party users on their own machines, so the assu
 
 ## Protocols and backends
 
-The six protocols come down to three cores, and WireGuard needs no work: it is already built into NetworkManager.
+The eight protocols come down to three cores, and WireGuard needs no work: it is already built into NetworkManager.
 
 | #  | Protocol            | Core               | Phase  | Notes                                                                      |
 |----|---------------------|--------------------|--------|----------------------------------------------------------------------------|
@@ -51,6 +51,8 @@ The six protocols come down to three cores, and WireGuard needs no work: it is a
 | 05 | TUIC                | sing-box           | 0.2.0  | TUIC v5 only                                                               |
 | 06 | AnyTLS              | sing-box           | 0.2.0  | UDP always as UDP over TCP inside the session                              |
 | 07 | ShadowTLS           | sing-box           | 0.2.0  | v3 over Shadowsocks: a chain of two outbounds; no common link format       |
+| 08 | Trojan              | sing-box           | 0.3.0  | over TCP, WebSocket or gRPC, with TLS or Reality (9.16a)                   |
+| 09 | Shadowsocks         | sing-box           | 0.3.0  | the 2022 and AEAD methods, no plugins (9.16b)                              |
 
 According to the sing-box changelog (pinned version 1.14.7), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
 
@@ -73,8 +75,8 @@ flowchart TB
     NM["NetworkManager: addresses, routes, DNS, route to the server"]
     subgraph common["daemons on the plasma-nm-vpn-common library: D-Bus, states, field validation, config generation, systemd units, nftables, network monitoring"]
         awg["plasma-nm-vpn-service-awg<br/>AmneziaWG"]
-        sb["plasma-nm-vpn-service-sb<br/>Hysteria2<br/>(phase 2: TUIC, AnyTLS, ShadowTLS)"]
-        xr["plasma-nm-vpn-service-xray<br/>VLESS XHTTP Reality"]
+        sb["plasma-nm-vpn-service-sb<br/>Hysteria2, TUIC, AnyTLS,<br/>ShadowTLS, Trojan, Shadowsocks"]
+        xr["plasma-nm-vpn-service-xray<br/>VLESS (XHTTP or TCP Reality)"]
     end
     UI -- "profile: vpn.data, vpn.secrets" --> NM
     NM -- "Connect, Disconnect, NewSecrets" --> common
@@ -88,6 +90,13 @@ flowchart TB
 
 NM starts the daemon; the daemon validates the profile fields, generates the core config from them, starts the core and hands the connection parameters to NM. Addresses, routes and DNS are always set by NM; the daemon does not touch them.
 
+From 0.3.0 four parts stand beside the daemons, all in `plasma-nm-vpn-common` (see “Routing, DNS and IPv6” and “Subscriptions” under “Open questions and risks” for their design):
+
+- **The rule lists** (`plasma-nm-vpn-lists`): a timer and three system units. A sandboxed fetcher and a checker-compiler without network access fill the store `/var/cache/plasma-nm-vpn`, from which the daemons hand each core its rule-sets.
+- **`plasma-nm-vpn-fetch`**: a socket-activated system service that makes one HTTPS fetch for a local user (a subscription) through a tunnel that is up, directly only when none is.
+- **The subscriptions updater** (`plasma-nm-vpn-updater`): C++/Qt, one per Plasma session, autostarted, on the session bus as `io.github.alldevic.PlasmaNmVpn`. It fetches the user's subscriptions through `plasma-nm-vpn-fetch`, keeps the user's connections in step through NM, and notifies of failing subscriptions and degraded connections.
+- **The System Settings module** (`kcm_pnv_subscriptions`): the updater's client, where the user adds subscriptions, picks servers and sets the defaults of new connections.
+
 - **Daemon language:** C with libnm (`NMVpnServicePlugin`, created with `NM_VPN_SERVICE_PLUGIN_DBUS_WATCH_PEER=TRUE`, so that the daemon notices a vanished NM and exits right after `STOPPED`). The base class itself implements the D-Bus interface, name registration, states and signals; all that remains is to override `connect`, `disconnect`, `need_secrets`. The stock plugins (openvpn, vpnc, openconnect) are written the same way. Go is needed only in CI, to build amneziawg-go, which has no binary releases (see “Packages”); the UI plugin is written in C++/Qt.
 - **UI plugin:** C++/Qt 6 and KF6, a subclass of `VpnUiPlugin`.
 - **Core launch:** via systemd (`StartTransientUnit` over D-Bus), unit `plasma-nm-vpn-core-<uuid>.service`. The core runs as its profile's own dynamic user (`DynamicUser=yes`, `User=pnv-<8 hex of the UUID>`, so the UID is stable for the profile and the daemon never needs it; 0.2.0, 8.9–8.10) with only the capabilities it needs — `CAP_NET_ADMIN` for sing-box and amneziawg-go (they set the MTU and bring the TUN up), none for xray, whose TUN helper holds `CAP_NET_ADMIN` to attach and drops every capability before it starts xray —, the AmneziaWG cores also with the group `plasma-nm-vpn` for `/run/amneziawg` (`1770 root:plasma-nm-vpn`; each UAPI socket is 0700 of its core), in a sandbox (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`); no core needs `CAP_NET_RAW`, as binding a socket to the parent device is unprivileged (verified in 0.4). The unit stops the core with `KillSignal=SIGKILL`: a core must not clean up the TUN, which belongs to the daemon (see “Network changes and sleep”), so a stop takes the same path as a crash. The config is passed via `LoadCredential=`, so only the core can read it (systemd also hides other units' credentials from it). The persistent TUN has no owner, so only `CAP_NET_ADMIN` holders attach. The unit property `NFTSet` puts the unit's cgroup into the set `cores` of `inet plasma_nm_vpn`, through which the kill switch and the guard exempt the cores; the daemon creates the set before a core starts and checks after the start that the core is in it, adding it with a warning if not (systemd skips a missing set silently). In 0.1.0 all cores shared the user `plasma-nm-vpn`; the isolation and what it leaves open are in the risks. Logs go to the unit's journal. The cores' official units also run without root: Xray-install uses a dedicated user `xray` with `CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW`, and sing-box 1.14.4 uses the user `sing-box` with ambient capabilities.
@@ -96,7 +105,7 @@ NM starts the daemon; the daemon validates the profile fields, generates the cor
 - **amneziawg-go:** the UAPI socket directory `/run/amneziawg` is hardcoded in both amneziawg-go and `awg`. So `plasma-nm-vpn-amneziawg` creates it via tmpfiles.d with owner `plasma-nm-vpn`. `RuntimeDirectory=` does not fit: the directory is shared by all connections, and systemd would delete it as soon as the first unit stops. With `ProtectSystem=strict`, the directory is made writable via `ReadWritePaths=/run/amneziawg`. The daemon (root) configures the interface via `awg setconf`; root is able to connect to the socket. amneziawg-go runs in the foreground (`-f`). A `SIGKILL` leaves its socket behind; a new instance replaces it, but the daemon removes it before the start and waits for the new socket before `awg setconf`, so that `awg` never talks to the stale one (it then falls back to the kernel interface and fails with “Protocol not supported”).
 - **Multiple connections:** `.name` sets `supports-multiple-connections=true`; NM starts a separate daemon instance for each connection and passes it `--bus-name <service>.Connection_<N>`. The D-Bus policy allows `own_prefix` on the service name. The TUN name is `pnv-` plus 8 characters of the profile UUID.
 - **Names must match:** the service-type in `.nmconnection`, `service` in `.name`, the daemon's D-Bus name and the `X-NetworkManager-Services` key in the UI plugin metadata; otherwise plasma-nm will not link the editor to the daemon. A separate `backend` key is not needed: the core is determined by the service-type.
-- **Service names follow the protocol, not the core:** `org.freedesktop.NetworkManager.pnv.hysteria2`, `org.freedesktop.NetworkManager.pnv.vless`, `org.freedesktop.NetworkManager.pnv.amneziawg`; in phase 2, `.pnv.tuic`, `.pnv.anytls`, `.pnv.shadowtls`. These names end up in `.nmconnection` and cannot be changed later without breaking profiles. So they do not depend on the core: if a protocol moves to another core, profiles keep working. As a side benefit, the sing-box name does not appear in identifiers visible to the system. The core unit is named by UUID, without the core name.
+- **Service names follow the protocol, not the core:** `org.freedesktop.NetworkManager.pnv.hysteria2`, `org.freedesktop.NetworkManager.pnv.vless`, `org.freedesktop.NetworkManager.pnv.amneziawg`; in phase 2, `.pnv.tuic`, `.pnv.anytls`, `.pnv.shadowtls`, and from 0.3.0 `.pnv.trojan` and `.pnv.shadowsocks`. These names end up in `.nmconnection` and cannot be changed later without breaking profiles. So they do not depend on the core: if a protocol moves to another core, profiles keep working. As a side benefit, the sing-box name does not appear in identifiers visible to the system. The core unit is named by UUID, without the core name.
 - **Paths:** daemons — `/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-{sb,xray,awg}` (the core abbreviations are the same as in the package version suffix); the auth dialog — `/usr/lib/plasma-nm-vpn/plasma-nm-vpn-auth-dialog` (in `plasma-nm-vpn-common`, named in each `.name` under `[GNOME]` with `supports-external-ui-mode=true`; it only tells nmcli and other agents that support the mode which secrets the service type needs, from the same table as the daemons' `need_secrets`, so `nmcli --ask` and `passwd-file` work; nmcli knows the secrets of no third-party plugin without one (2.1); plasma-nm ignores it and asks via `VpnUiPlugin`); the TUN helper — `/usr/lib/plasma-nm-vpn/plasma-nm-vpn-tun-fd NAME VAR COMMAND…` (in `plasma-nm-vpn-common`, 4.2: attaches to the persistent TUN as its owner, puts it on fd 3, sets `VAR=3` and execs the core; xray's core unit runs `plasma-nm-vpn-tun-fd pnv-… XRAY_TUN_FD /usr/lib/plasma-nm-vpn/bin/xray run -c …` with no capabilities); the guard tool — `/usr/bin/plasma-nm-vpn-guard` (users run `--clear`); `/run/plasma-nm-vpn/` itself — 0755 (via tmpfiles.d, so that `guard-status` is reachable); generated core config — `/run/plasma-nm-vpn/<uuid>/` (root, 0700; the source for `LoadCredential=`); block status file — `/run/plasma-nm-vpn/guard-status` (world-readable, see “Leak protection”); cached server IPs — `/var/lib/plasma-nm-vpn/<uuid>`; address pool settings — `/etc/plasma-nm-vpn/plasma-nm-vpn.conf`; config templates, allowlists and nftables templates — `/usr/share/plasma-nm-vpn/`.
 - **sing-box protocols are separate entries in the “Add VPN” list:** each protocol has its own `.name` with its own `service`, and they all point to the same daemon binary (NM checks that the name and `service` are unique, but not `program`). The daemon determines the protocol from `vpn.service-type` in the settings received in `Connect`. A `protocol` key in `vpn.data` is therefore not needed.
 
@@ -173,6 +182,7 @@ One package, one core: the user installs `plasma-nm-vpn-sb` and gets the core, t
   | amneziawg-go | MIT | state the license |
   | awg (amneziawg-tools) | GPL-2.0 | publish the sources |
 
+- **Third-party data at run time** (0.3.0): the rule lists are runetfreedom's release assets (GPL-3.0; their blocked lists from antifilter.download and re:filter, the geoip possibly from MaxMind), never in our repository or packages. They are trusted only as far as their checks go: the digests the GitHub API gives for each asset (and a geoip `.sha256sum`), a publication date that neither goes back nor lies in the future, and bounds shipped in our package (`lists.conf`) on counts, coverage and change, so that a compromised or broken source can shift which sites bypass the VPN within those bounds but cannot route everything around it. The README names the source, the licenses and how to check which way traffic went.
 - **Project license:** MIT. It is GPL-compatible, so the editors can be linked against plasma-nm's internal library, which is distributed under the GPL. The built editor together with that library forms a combined work under the GPL; the project's sources remain under MIT.
 - **Vulnerabilities:** the daemons run as root, so almost any bug in them means local privilege escalation. The repository has a `SECURITY.md`, and reports are accepted via private GitHub Security Advisories.
 
@@ -239,7 +249,9 @@ AmneziaWG rules in the MVP:
 - All fields are validated: host and IP format, port ranges, base64 keys, lengths; control characters and line breaks are forbidden (the lesson of CVE-2018-10900 in NetworkManager-vpnc).
 - `extra` and `xhttp-extra` go through a key allowlist for the core version. Keys with file paths, `detour` and anything outside the outbound are forbidden.
 - The cores run without root, each as its own dynamic user from 0.2.0, so that one core cannot reach another (see “Architecture”, “Core launch”, and the risks).
-- The import parsers and the daemon validators are covered by fuzzing.
+- The import parsers and the daemon validators are covered by fuzzing, and from 0.3.0 the subscription parser too.
+- The rule lists (0.3.0) reach a core only from the store, which only the checker writes: a sandboxed unit without network access, as a dynamic user. The daemons, as root, verify every file against the store's manifest before a session uses it, and a session's config refers to the verified files, so a core never reads a list it or the fetcher could have changed.
+- `awg` runs only while the core's UAPI socket exists (9.23): without it `awg` turns to the kernel's genetlink family, which would load an AmneziaWG kernel module a user installed.
 
 ## plasma-nm user interface
 
@@ -561,7 +573,7 @@ Verify on a prototype (stage 9):
 - [x] Routing in xray (9.6), without capabilities: **go** (2026-12-03). `freedom` bound by `sockopt.interface` needs no capability; both modes, the nft split, the fetch inbound and an IPv6-only neighbour behave as with sing-box. Lists go to xray as geosite and geoip `.dat` files that we write (`ext:`, the store as `XRAY_LOCATION_ASSET`): a systemd credential holds at most 1 MB, so lists cannot ride inline in the session's config, and xray replaces, not merges, the routing of a second `-c` file. At runetfreedom's sizes `.dat` starts in 287 ms with +10 MB against 570 ms and +50 MB for inline JSON. A first XHTTP and Reality answer after a core start takes 0.33 s with 50 ms each way, up to 1.8 s with 5 % loss.
 - [x] Routing for AmneziaWG (9.7): **go** (2026-12-03). A route-hook chain marks packets to the session's direct set. An `ip rule` sends the mark to a table holding the parent's default route, and the session masquerades marked packets on the parent, because the reroute keeps the tunnel's source address. Direct traffic, the DNS reject, a block and a neighbour's block behave as with the proxy cores. Sets of 8.4k, 25k and 88k prefixes load in 26, 98 and 324 ms and are replaced in one transaction without dropping traffic. A socket bound to the TUN needs no privilege and stays in the tunnel even to a direct address.
 - [x] Subscriptions (9.8): **go** (2026-12-03, the owner's choices the same day). The updater is C++/Qt in the Plasma session, reached by the module over session D-Bus (idle: 26 MB, no CPU). Connections are user-owned with their secrets in NM's keyfile. Fetches go through a system `pnv-fetch` service on libcurl. No marker sits on the connections: the updater's state is the source of truth. Our `.name` files declare `supports-safe-private-file-access`, without which NM 1.58 refuses user-owned VPN profiles. Details in “Decided for 0.3.0” and 9.8's Results.
-- [ ] The AmneziaWG kernel module (9.23), for stage 10.
+- [x] The AmneziaWG kernel module (9.23): **no-go** for stage 10 (2026-12-03): no gain on the bench, its bugs open upstream, and once installed any user loads it. See the risks below.
 
 Decided for 0.3.0 (2026-12-02, after research and two rounds of three independent reviews the same day; the prototypes of stage 9 confirm or reshape each; the plan is stage 9 of plan.md):
 
@@ -681,5 +693,5 @@ Stages and milestones (each no longer than 2 days) are laid out in [plan.md](pla
 6. plasma-nm editors, kill switch banner, import and export.
 7. MVP release.
 8. Version 0.2.0: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, `vpn://` and client JSON import.
-9. Version 0.3.0: rule-based routing, subscriptions, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module.
+9. Version 0.3.0: rule-based routing, subscriptions (Trojan and Shadowsocks for them, Clash and Mihomo formats, the System Settings module), VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module.
 10. Later: the AmneziaWG kernel module, system-wide subscriptions, more protocols for subscriptions, age, domain rules for AmneziaWG, per-app routing, an automatic server choice.

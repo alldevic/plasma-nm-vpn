@@ -2,8 +2,8 @@
 
 [Русская версия](README.ru.md)
 
-NetworkManager VPN plugins and KDE Plasma editors for eight censorship-resistant protocols, with a kill switch and IPv6
-through the tunnel:
+NetworkManager VPN plugins and KDE Plasma editors for eight censorship-resistant protocols, with a kill switch, IPv6
+through the tunnel, routing that sends Russian or only blocked sites around the VPN, and provider subscriptions:
 
 | Protocol | Package | Core |
 |----------|---------|------|
@@ -13,7 +13,7 @@ through the tunnel:
 | ShadowTLS v3 with Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
 | Trojan over TCP, WebSocket or gRPC, with TLS or Reality | `plasma-nm-vpn-sb` | sing-box |
 | Shadowsocks (2022 and AEAD methods) | `plasma-nm-vpn-sb` | sing-box |
-| VLESS XHTTP Reality (with VLESS Encryption) | `plasma-nm-vpn-xray` | Xray |
+| VLESS with Reality over XHTTP (with VLESS Encryption) or over TCP with Vision | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go and awg |
 
 `plasma-nm-vpn` installs all three packages; `plasma-nm-vpn-common` holds what they share. Profiles are created and connected
@@ -60,6 +60,12 @@ not know the new settings and drops them when it saves. Profiles of 0.1.0 work u
 refuses the profiles that use something new (IPv6, the new protocols, an AmneziaWG keepalive range such as `25-35`)
 with “The profile is from a newer version of plasma-nm-vpn”; the others keep working.
 
+**From 0.2.0 to 0.3.0**, likewise log out and back in before you edit a profile. Profiles of 0.2.0 work unchanged and
+send all traffic through the VPN until you choose a routing mode. Going back to 0.2.0 refuses the profiles that use
+something of 0.3.0 (a routing mode or your lists, Trojan, Shadowsocks, VLESS over TCP, and every connection a
+subscription made) with the same message; remove the subscriptions first (System Settings → VPN Subscriptions), as
+0.2.0 does not know them.
+
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
@@ -93,8 +99,10 @@ through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy prof
 ### IPv6
 
 - Hysteria2, TUIC, AnyTLS, ShadowTLS, Trojan, Shadowsocks and VLESS: check **Send IPv6 through the VPN** in **Protection**. The server must
-  have IPv6 connectivity itself; without it, IPv6 sites fail while IPv4 works. Unchecked, IPv6 is blocked while all
-  traffic goes through the VPN, so it cannot go around the tunnel.
+  have IPv6 connectivity itself. From 0.3.0 the connection checks it: through the tunnel it asks a DNS server over
+  IPv6 (your first IPv6 DNS server, otherwise Cloudflare's and then Quad9's) and remembers the answer for a day. If the
+  server cannot reach IPv6, the connection goes on with IPv4 only and says so, instead of leaving IPv6 sites hanging.
+  Unchecked, IPv6 is blocked while all traffic goes through the VPN, so it cannot go around the tunnel.
 - AmneziaWG: IPv6 goes through the tunnel when the profile has an IPv6 **Address** and `::/0` (or IPv6 subnets) in
   **Allowed IPs**. `::/0` without an IPv6 address carries no IPv6, which is how AmneziaVPN configs usually come.
 - Profiles imported in 0.1.0 lost their IPv6 entries on import. Import the link or file again to get them.
@@ -124,12 +132,14 @@ Not supported, and import says so:
 - Hysteria2 links with `obfs=gecko`, `pinSHA256` or `ech`, `hysteria2+realm://`; TUIC v4 links; AnyTLS with Reality; Trojan
   over another transport than TCP, WebSocket or gRPC, or without TLS; Shadowsocks with a plugin or a method
   other than the 2022 and AEAD ones;
-  `vless://` links and Xray protocols with another transport than XHTTP or another security than Reality; AmneziaWG
-  files with more than one `[Peer]`.
+  `vless://` links and Xray protocols with another transport than XHTTP or TCP, or another security than Reality;
+  AmneziaWG files with more than one `[Peer]`. `vless://` links over TCP (with or without Vision) and sing-box VLESS
+  without a transport import since 0.3.0.
 - From AmneziaVPN: keys with full access to a server (share a connection instead), subscription keys of Amnezia's own
   service, backups.
-- In configurations: sing-box VLESS (sing-box has no XHTTP), a server picked automatically among several (`urltest`),
-  a chain through another proxy or a fragmenting outbound (`dialerProxy`, `detour`).
+- In configurations: sing-box VLESS with a transport (sing-box has no XHTTP), a server picked automatically among
+  several (`urltest`), a chain through another proxy or a fragmenting outbound (`dialerProxy`, `detour`). A
+  configuration's routing rules are not imported (see Routing).
 
 Use the field in our editors, not Plasma's **Import VPN connection…**. Plasma's import works with files only, and it
 gives a `.conf` to WireGuard or OpenVPN. An AmneziaWG `.conf` fails there (“NetworkManager is missing support for
@@ -162,6 +172,17 @@ lets them read the entries it holds.
 Import does not take over a provider's routing rules from a configuration and says so; **Export…** lists the mode as
 not carried.
 
+The lists are third-party data, not part of the packages: they are downloaded at run time from runetfreedom's GitHub
+releases ([geoip](https://github.com/runetfreedom/russia-blocked-geoip), whose blocked lists come from
+antifilter.download and re:filter, and [geosite](https://github.com/runetfreedom/russia-blocked-geosite)), checked
+against their published hashes and sane bounds, and kept in `/var/cache/plasma-nm-vpn`. A list that fails a check is
+refused and the last good one stays.
+
+**Which way did traffic go?** Open an IP-echo site inside Russia (for example [2ip.ru](https://2ip.ru) or
+[yandex.ru/internet](https://yandex.ru/internet)) and one outside (for example [ifconfig.me](https://ifconfig.me)).
+In “All except Russian sites” the Russian one shows your own address and the other the VPN server's; in “Only blocked
+sites” both show your own address unless the site is in the blocked list or in one of your lists through the VPN.
+
 ## Subscriptions
 
 **System Settings → VPN Subscriptions** takes a provider's subscription address (`https://` only) and makes
@@ -172,6 +193,22 @@ rest) stay, and a weaker TLS check, a changed key or fewer routes are never take
 traffic left, the expiry, each skipped server with the reason, and **New connections**, the settings the connections
 get. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
 subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
+
+- **Choosing servers**: check the servers you want and press **Use the Checked Servers**; the filter finds them by name
+  or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
+  server whose protocol is not supported, or whose package is not installed, is listed with the reason.
+- **Updates** run in your Plasma session, so only while you are logged in, and through a VPN of this computer whenever
+  one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor; **Detach** makes
+  it an ordinary profile that updates no longer touch.
+- **Device ID (HWID)**: some providers limit the devices of a subscription. **Send a device ID (HWID)** sends a random
+  ID made for that subscription (never one derived from this computer); it is off by default.
+- **Never taken from a subscription**: DNS servers, the kill switch and the local-network setting, IPv6, routes and
+  routing rules, scripts and file paths. A weaker TLS check (`insecure`), a changed Reality key or pinned certificate
+  and fewer routes are held back and shown under **Servers** until you check them with the provider.
+- **Why the provider's routing is not used**: it comes in each client's own format, often for other countries, and
+  would let the provider decide what bypasses the VPN. Choose the mode under **New connections** instead.
+- The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
+  readable by you only, and never written to a log or to the connections.
 
 ## Kill switch
 
@@ -186,6 +223,9 @@ cannot be restored, the block stays until you clear it.
   and unique local addresses and so on) reachable during a block. DNS to LAN addresses is blocked anyway, so a blocked machine does not ask the router for
   names.
 - Disconnecting yourself, or deleting the profile, always removes the block.
+- It does not protect against other users of this computer: anyone allowed to change the network (an administrator,
+  or a user that polkit lets edit connections) can change routes or connections and so send traffic around the
+  tunnel.
 
 ### No internet after a VPN failure
 
@@ -216,8 +256,17 @@ connection's core cannot read another's configuration or secrets.
 
 ## Network access
 
-The plugins connect to the VPN server and nothing else. Over the tunnel they check that it works, once a minute, with
-a DNS query to the profile's first DNS server (to 1.1.1.1 if the profile sets no DNS and does not route all traffic).
+Every request the packages make, and its path:
+
+- To the VPN server, directly. Over the tunnel, once a minute, a check that it works: a DNS query to the profile's
+  first DNS server (to 1.1.1.1 if the profile sets no DNS and does not route all traffic).
+- With **Send IPv6 through the VPN**: a DNS query over IPv6 through the tunnel when connecting, at most once a day per
+  server (see IPv6).
+- The routing lists: every six hours, and when a connection needs a list it does not have, the GitHub API and
+  downloads of runetfreedom's releases, always through a VPN connection that is up, never directly.
+- Subscriptions: the provider's address, through a VPN connection whenever one is up, directly only when none is;
+  with the User-Agent you chose and, if you turned it on, the device ID. A redirect to another site gets neither.
+
 No telemetry, no update checks.
 
 ## Removing
@@ -229,6 +278,21 @@ Removing it also stops the lists' timer and the subscriptions updater in every u
 downloaded rule lists. What stays in each user's home, to delete by hand if you wish:
 `~/.config/plasma-nm-vpn/` (your routing lists) and `~/.local/state/plasma-nm-vpn/` (the subscriptions, with their
 addresses). The connections a subscription made are ordinary profiles of that user and stay too.
+
+## Not yet
+
+Deferred to a later version (stage 10 of the [plan](docs/plan.md)), and why:
+
+- **System-wide subscriptions**, for connections of all users: they need an updater running as root on untrusted
+  provider data, a larger attack surface than a user's own.
+- **More protocols for subscriptions** (VMess; VLESS over WebSocket, gRPC or with TLS): Trojan and Shadowsocks came
+  first, as most servers of real subscriptions use them.
+- **Encrypted (age) subscriptions**: Debian has no C library for age yet.
+- **Domain rules for AmneziaWG**, **routing per application** and **export of your lists**: each builds on 0.3.0's
+  routing and comes next.
+- **A latency check and an automatic choice of server** for a subscription.
+- **The AmneziaWG kernel module**: its known bugs are still open upstream, it measured no faster than amneziawg-go,
+  and once installed any user can load it (docs/design.md).
 
 ## Licenses
 
@@ -259,9 +323,10 @@ See [`SECURITY.md`](SECURITY.md). The daemons run as root, so please report vuln
 
 The design and the plan are in [`docs/`](docs/).
 
-Build dependencies on forky: `build-essential cmake pkgconf libnm-dev libglib2.0-dev libjson-glib-dev` and, for the
-editors, `qt6-base-dev extra-cmake-modules libkf6coreaddons-dev libkf6widgetsaddons-dev libkf6i18n-dev
-libkf6networkmanagerqt-dev plasma-nm`.
+Build dependencies on forky: `build-essential cmake pkgconf libnm-dev libglib2.0-dev libjson-glib-dev
+libcurl4-openssl-dev libpsl-dev libyaml-dev` and, for the editors, the updater and the System Settings module,
+`qt6-base-dev extra-cmake-modules libkf6coreaddons-dev libkf6widgetsaddons-dev libkf6i18n-dev
+libkf6networkmanagerqt-dev libkf6notifications-dev libkf6kcmutils-dev plasma-nm`.
 
 ```
 cmake -B build && cmake --build build && ctest --test-dir build

@@ -18,10 +18,20 @@ So we treat these as vulnerabilities:
   permissions;
 - traffic or DNS leaving past the tunnel when the kill switch says it should not, or IPv6 or DNS leaks with a tunnel
   that routes all traffic;
-- a way for an unprivileged user to clear another profile's kill switch block without administrator credentials.
+- a way for an unprivileged user to clear another profile's kill switch block without administrator credentials;
+- a subscription's provider, or anyone who can change its responses, changing a connection's DNS, routes, kill switch,
+  local-network or IPv6 setting, relaxing its TLS check or Reality key without it being shown, or reaching a file, a
+  script or another user's connections through the updater;
+- the subscription fetch service (`plasma-nm-vpn-fetch`) letting a user reach anything but an HTTPS address on the
+  public Internet within its limits, sending a subscription's headers to another site, or revealing a session's
+  credentials;
+- the rule lists, downloaded at run time, getting past their checks (hashes and bounds) to route traffic around the
+  tunnel, or the lists' update running code or writing outside its store;
+- a subscription's address, or the provider's data, reaching logs or files other users can read.
 
 Bugs in the cores themselves (sing-box, Xray, amneziawg-go, awg) belong to their projects; tell us too if our
-packages ship an affected version.
+packages ship an affected version. The rule lists' content (which sites are listed) belongs to runetfreedom and its
+sources.
 
 ## Supported versions
 
