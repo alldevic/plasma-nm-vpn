@@ -1,0 +1,42 @@
+#!/bin/bash
+# awg-check: a1, the bench's AmneziaWG profile with AllowedIPs 0.0.0.0/0 and the kill switch, before and after
+# awg-direct with the direct sites' prefix; DNS to a direct prefix; a socket bound to the TUN by an unprivileged
+# user (the fetch path), also to a direct-listed address; a give-up's block. Run as root after bench-direct.
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+for c in $(nmcli -g NAME,TYPE connection show --active | awk -F: '$2 == "vpn" {print $1}'); do nmcli connection down "$c" >/dev/null; done
+nmcli connection delete a1 >/dev/null 2>&1
+u=$(cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c '
+from test_40_awg import awg
+print(awg("a1", allowed_ips="0.0.0.0/0", kill_switch="yes"))')
+nmcli --wait 40 connection up a1 >/dev/null || { echo "a1 failed"; exit 1; }
+tun=pnv-${u:0:8}
+site() { printf '%-34s %s | %s\n' "$1" "$(curl -s -m 4 http://100.77.0.1/ || echo "direct site fails ($?)")" "$(curl -s -m 4 http://203.0.113.1/ || echo "internet fails ($?)")"; }
+site "a1 up, no lists:"
+echo 100.77.0.0/24 > /tmp/direct.txt
+"$here/awg-direct" "$u" /tmp/direct.txt
+site "a1 up, 100.77.0.0/24 direct:"
+printf '%-34s %s\n' "DNS to a direct prefix:" "$(dig +short +time=2 +tries=1 @100.77.0.1 ya.ru 2>&1 | head -1)"
+nft list chain inet plasma_nm_vpn ks-out-$u | grep pnv-direct-1 | grep -o "counter packets [0-9]*" | xargs echo "  ks-out direct-mark DNS rejects:"
+printf '%-34s %s\n' "nobody, bound to $tun, internet:" "$(runuser -u nobody -- curl -s -m 4 --interface $tun http://203.0.113.1/ 2>&1 || echo "fails ($?)")"
+printf '%-34s %s\n' "nobody, bound to $tun, direct site:" "$(runuser -u nobody -- curl -s -m 4 --interface $tun http://100.77.0.1/ 2>&1 || echo "fails ($?)")"
+# A give-up after success (the liveness check passed): the server unreachable, the core killed, the cycle shortened.
+for _ in $(seq 60); do grep -q "^succeeded=true" /run/plasma-nm-vpn/$u/state 2>/dev/null && break; sleep 0.5; done
+echo 3 > /run/pnv-test-cycle-timeout
+ip netns exec stand nft -f - <<'N'
+table inet pnvdrop {
+  chain c {
+    type filter hook prerouting priority -300; ip daddr 198.51.100.1 udp dport 51820 drop
+  }
+}
+N
+c=$(journalctl -n 0 --show-cursor | tail -1 | sed 's/-- cursor: //')
+systemctl kill -s KILL "plasma-nm-vpn-core-$u.service"
+for _ in $(seq 120); do journalctl --after-cursor "$c" -o cat --no-pager | grep -q "\[$u\] giving up" && break; sleep 1; done
+journalctl --after-cursor "$c" -o cat --no-pager | grep "\[$u\] giving up" | cut -c1-120
+ip netns exec stand nft delete table inet pnvdrop; rm -f /run/pnv-test-cycle-timeout
+site "a1 blocked, marking left:"
+"$here/awg-direct" "$u" --down
+site "a1 blocked:"
+plasma-nm-vpn-guard --clear "$u" >/dev/null 2>&1
+site "block cleared:"

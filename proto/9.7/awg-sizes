@@ -1,0 +1,38 @@
+#!/bin/bash
+# awg-sizes: awg-direct's nft load time on a1 (connected) for made-up prefix lists of Russia's size (8,400 IPv4),
+# runetfreedom's ru list (13k IPv4 + 12k IPv6) and its ru-blocked list (88k IPv4); a second load replaces the
+# set in one transaction (flush + add) while traffic flows. Memory of the set from /proc/slabinfo is not
+# separable, so only the times. Run as root with a1 up.
+here=$(dirname "$(readlink -f "$0")")
+u=$(nmcli -g connection.uuid connection show a1)
+gen() { python3 - "$@" <<'PY'
+import random, sys
+random.seed(int(sys.argv[1]))
+n4, n6 = int(sys.argv[2]), int(sys.argv[3])
+import ipaddress
+# No private, shared or bench ranges: a compiled list never carries them (a random 192.168/16 prefix once marked
+# the replies of the management ssh session out through the bench uplink).
+def public(c):
+    n = ipaddress.ip_network(c, strict=False)
+    return n.is_global and not n.overlaps(ipaddress.ip_network("192.0.2.0/24")) and not n.overlaps(ipaddress.ip_network("198.51.100.0/24"))
+v4 = set()
+while len(v4) < n4:
+    c = f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.0/{random.choice([22, 23, 24])}"
+    if public(c):
+        v4.add(c)
+v6 = {f"2a{random.randint(0, 15):02x}:{random.randint(0, 65535):x}::/{random.choice([29, 32, 48])}" for _ in range(n6)}
+print("\n".join(sorted(v4) + sorted(v6) + ["100.77.0.0/24"]))
+PY
+}
+for spec in "8400 0" "13000 12000" "88000 0"; do
+  gen 1 $spec > /tmp/p.txt
+  v6=; [ "${spec#* }" != 0 ] && v6=ipv6
+  echo "== $spec (IPv4 IPv6)"
+  "$here/awg-direct" "$u" /tmp/p.txt $v6
+  gen 2 $spec > /tmp/p.txt
+  (for i in $(seq 40); do curl -s -m 2 -o /dev/null -w "%{http_code} " http://100.77.0.1/; sleep 0.05; done; echo) > /tmp/during.txt &
+  "$here/awg-direct" "$u" /tmp/p.txt $v6 | sed 's/^/  replace: /'
+  wait; echo "  requests meanwhile: $(tr ' ' '\n' | sort | uniq -c < /tmp/during.txt | xargs)"
+  echo "  set elements now: $(nft list set inet plasma_nm_vpn direct4_${u//-/_} | grep -o "/[0-9]*" | wc -l)"
+done
+"$here/awg-direct" "$u" --down

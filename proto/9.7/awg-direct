@@ -1,0 +1,66 @@
+#!/bin/bash
+# awg-direct UUID PREFIXES [ipv6]: AmneziaWG split routing for a connected default-route profile, by hand.
+# - set direct4_<uuid> (and direct6_ with ipv6) from PREFIXES (one CIDR a line), interval set;
+# - chain rt-<uuid> (route hook, so the new mark reroutes) marks packets to the set: mark 0x504e0000/0xffff0000;
+# - ip rule fwmark -> table 0x504e with the parent's default route (from the route to the server), and
+#   chain nat-<uuid> masquerading marked packets on the parent (they keep the tunnel's source address);
+# - the shared direct-mark rules at the head of every guard and kill switch chain: DNS rejected, the rest passes
+#   ("pnv-direct-1"). A real daemon re-adds them to chains an older daemon replaces, as with "pnv-cores-2".
+# awg-direct UUID --down removes this profile's part. Run as root; prints the time nft took.
+set -euo pipefail
+u=$1 hex=${1//-/_} mark=0x504e0000 mask=0xffff0000 table=0x504e
+if [ "${2:-}" = --down ]; then
+  nft delete chain inet plasma_nm_vpn rt-$u 2>/dev/null || true
+  nft delete chain inet plasma_nm_vpn nat-$u 2>/dev/null || true
+  nft delete set inet plasma_nm_vpn direct4_$hex 2>/dev/null || true
+  nft delete set inet plasma_nm_vpn direct6_$hex 2>/dev/null || true
+  ip rule del fwmark $mark/$mask table $table 2>/dev/null || true
+  ip -6 rule del fwmark $mark/$mask table $table 2>/dev/null || true
+  ip route flush table $table 2>/dev/null || true; ip -6 route flush table $table 2>/dev/null || true
+  exit
+fi
+prefixes=$2 ipv6=${3:-}
+srv=$(sed -n "s/^server-ip=//p" /run/plasma-nm-vpn/$u/state)
+read -r via dev < <(ip route get "$srv" | sed -n 's/.* via \([^ ]*\) dev \([^ ]*\).*/\1 \2/p')
+script=$(mktemp)
+{
+  echo "add set inet plasma_nm_vpn direct4_$hex { type ipv4_addr; flags interval; auto-merge; }"
+  echo "flush set inet plasma_nm_vpn direct4_$hex"
+  grep -v : "$prefixes" | awk -v s="direct4_$hex" 'NR % 2000 == 1 { if (NR > 1) print " }"; printf "add element inet plasma_nm_vpn %s {", s; sep = " " }
+    { printf "%s%s", sep, $1; sep = ", " } END { if (NR) print " }" }'
+  if [ -n "$ipv6" ]; then
+    echo "add set inet plasma_nm_vpn direct6_$hex { type ipv6_addr; flags interval; auto-merge; }"
+    echo "flush set inet plasma_nm_vpn direct6_$hex"
+    grep : "$prefixes" | awk -v s="direct6_$hex" 'NR % 2000 == 1 { if (NR > 1) print " }"; printf "add element inet plasma_nm_vpn %s {", s; sep = " " }
+      { printf "%s%s", sep, $1; sep = ", " } END { if (NR) print " }" }'
+  fi
+  echo "add chain inet plasma_nm_vpn rt-$u { type route hook output priority mangle; policy accept; }"
+  echo "flush chain inet plasma_nm_vpn rt-$u"
+  echo "add rule inet plasma_nm_vpn rt-$u ip daddr @direct4_$hex meta mark set meta mark and 0x0000ffff or $mark"
+  [ -n "$ipv6" ] && echo "add rule inet plasma_nm_vpn rt-$u ip6 daddr @direct6_$hex meta mark set meta mark and 0x0000ffff or $mark"
+  # The reroute keeps the source address chosen for the tunnel: the parent's address instead.
+  echo "add chain inet plasma_nm_vpn nat-$u { type nat hook postrouting priority srcnat; policy accept; }"
+  echo "flush chain inet plasma_nm_vpn nat-$u"
+  echo "add rule inet plasma_nm_vpn nat-$u meta mark and $mask == $mark oifname \"$dev\" masquerade"
+} > "$script"
+t0=$(date +%s%N); nft -f "$script"; t1=$(date +%s%N)
+echo "nft: $(( (t1 - t0) / 1000000 )) ms for $(grep -c . "$prefixes") prefixes"
+rm -f "$script"
+ip rule del fwmark $mark/$mask table $table 2>/dev/null || true
+ip rule add fwmark $mark/$mask table $table priority 100
+ip route replace default via "$via" dev "$dev" table $table
+if [ -n "$ipv6" ]; then
+  via6=$(ip -6 route show default dev "$dev" | awk '/via/ {print $3; exit}')
+  ip -6 rule del fwmark $mark/$mask table $table 2>/dev/null || true
+  ip -6 rule add fwmark $mark/$mask table $table priority 100
+  [ -n "$via6" ] && ip -6 route replace default via "$via6" dev "$dev" table $table
+fi
+# The shared rules, once per chain, at its head.
+for chain in $(nft list chains inet plasma_nm_vpn | awk '/chain (guard|ks)-(out|fwd)-/ {print $2}'); do
+  nft list chain inet plasma_nm_vpn "$chain" | grep -q pnv-direct-1 && continue
+  nft -f - <<N
+insert rule inet plasma_nm_vpn $chain meta mark and $mask == $mark return comment "pnv-direct-1"
+insert rule inet plasma_nm_vpn $chain meta mark and $mask == $mark tcp dport { 53, 853 } counter reject with tcp reset comment "pnv-direct-1"
+insert rule inet plasma_nm_vpn $chain meta mark and $mask == $mark udp dport { 53, 853 } counter reject comment "pnv-direct-1"
+N
+done

@@ -1,0 +1,32 @@
+#!/bin/bash
+# awg-two: ks1 (Hysteria2, kill switch) gives up after success and leaves its block; then a1 (AmneziaWG,
+# 0.0.0.0/0) connects beside it and awg-direct sends the direct sites past the tunnel: the shared direct-mark
+# rule in ks1's chains lets them through, the rest goes through a1's tunnel. Run as root after bench-direct.
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+py() { (cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c "$1"); }
+for c in $(nmcli -g NAME,TYPE connection show --active | awk -F: '$2 == "vpn" {print $1}'); do nmcli connection down "$c" >/dev/null; done
+ks=$(py "from test_32_network import hy2; print(hy2('ks1', data={'kill-switch': 'yes'}))")
+nmcli --wait 30 connection up ks1 >/dev/null || exit 1
+for _ in $(seq 60); do grep -q "^succeeded=true" /run/plasma-nm-vpn/$ks/state 2>/dev/null && break; sleep 0.5; done
+echo 3 > /run/pnv-test-cycle-timeout
+ip netns exec stand nft -f - <<'N'
+table inet pnvdrop {
+  chain c {
+    type filter hook prerouting priority -300; ip daddr 198.51.100.1 udp dport 443 drop
+  }
+}
+N
+c=$(journalctl -n 0 --show-cursor | tail -1 | sed 's/-- cursor: //')
+systemctl kill -s KILL "plasma-nm-vpn-core-$ks.service"
+for _ in $(seq 60); do journalctl --after-cursor "$c" -o cat --no-pager | grep -q "\[$ks\] giving up" && break; sleep 0.5; done
+ip netns exec stand nft delete table inet pnvdrop; rm -f /run/pnv-test-cycle-timeout
+echo "ks1 block: $(nft list chain inet plasma_nm_vpn ks-out-$ks >/dev/null 2>&1 && echo present)"
+u=$(py "from test_40_awg import awg; print(awg('a1', allowed_ips='0.0.0.0/0'))")
+nmcli --wait 40 connection up a1 >/dev/null || echo "a1 failed"
+echo 100.77.0.0/24 > /tmp/direct.txt
+"$here/awg-direct" "$u" /tmp/direct.txt >/dev/null
+echo "a1 beside the block: $(curl -s -m 4 http://100.77.0.1/ || echo "direct fails ($?)") | $(curl -s -m 4 http://203.0.113.1/ || echo "internet fails ($?)")"
+nft list chain inet plasma_nm_vpn ks-out-$ks | grep -c pnv-direct-1 | xargs echo "direct-mark rules in ks1's chain:"
+"$here/awg-direct" "$u" --down; nmcli connection down a1 >/dev/null
+plasma-nm-vpn-guard --clear "$ks" >/dev/null 2>&1; nmcli connection delete ks1 >/dev/null
