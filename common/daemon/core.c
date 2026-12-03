@@ -140,7 +140,16 @@ static PnvIp4Plan *ip4_plan(PnvSession *s)
 
 /* A default-route tunnel: the guard (2.6) and the kill switch depend on it. NM routes the default via the VPN
  * unless the profile says never-default; an AmneziaWG tunnel also needs 0.0.0.0/0 in allowed-ips. */
-static gboolean default_route(PnvSession *s)
+/* The split's view of the session (9.12). */
+static const PnvOwnCore *own_core(PnvSession *s)
+{
+    static PnvOwnCore own;
+
+    own = (PnvOwnCore){s->server_ip, s->has_ip6 || s->ipv6_wanted};
+    return &own;
+}
+
+gboolean pnv_session_default_route(PnvSession *s)
 {
     g_autoptr(PnvIp4Plan) plan = ip4_plan(s);
     return plan->default_route;
@@ -344,8 +353,8 @@ void pnv_session_succeeded(PnvSession *s)
 
         /* The inherited chains become this session's in one transaction, or go if the profile no longer
          * qualifies; there is no moment without either. */
-        if (s->profile->kill_switch && default_route(s)) {
-            if (pnv_killswitch_install(s->uuid, s->profile->allow_lan, &swap))
+        if (s->profile->kill_switch && pnv_session_default_route(s)) {
+            if (pnv_killswitch_install(s->uuid, s->profile->allow_lan, own_core(s), &swap))
                 s->kill_switch = TRUE;
             else
                 pnv_warning(s, "cannot take over the inherited kill switch: %s", swap->message);
@@ -359,6 +368,9 @@ void pnv_session_succeeded(PnvSession *s)
     }
     if (!s->server_literal && !pnv_cache_write(PNV_CACHE_DIR, s->uuid, s->profile->server, s->server_ip, &error))
         pnv_warning(s, "cannot cache the server IP: %s", error->message);
+    /* The lists go only through a tunnel that is up: the update picks a session that has succeeded (9.11). */
+    if (s->routing_fallback)
+        pnv_session_lists_update(s);
 }
 
 /* The test build's timers: /run/pnv-test-<name> overrides one while the harness keeps it there, to hold an attempt
@@ -698,9 +710,9 @@ static gboolean reparent(gpointer data)
         return G_SOURCE_REMOVE;
     }
     pnv_message(s, "NM left the VPN without a parent device: stepping aside so that it assigns one");
-    if (default_route(s)) {
+    if (pnv_session_default_route(s)) {
         pnv_session_add_cleanup(s, "temporary block", remove_temp_block);
-        if (pnv_temp_block_install(s->uuid, s->profile->allow_lan, &error))
+        if (pnv_temp_block_install(s->uuid, s->profile->allow_lan, own_core(s), &error))
             s->temp_block = TRUE;
         else
             pnv_warning(s, "cannot install the temporary block: %s", error->message);
@@ -951,17 +963,17 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
     pnv_session_add_cleanup(s, "TUN", delete_tun);
     if (!pnv_tun_create(s->tun, pnv_session_mtu(s), error))
         return FALSE;
-    if (!default_route(s)) {
+    if (!pnv_session_default_route(s)) {
         pnv_message(s, "never-default: no DNS and IPv6 guard%s",
                     s->profile->kill_switch ? ", and kill-switch=yes is ignored (only for default-route tunnels)" : "");
         return TRUE;
     }
-    if (!pnv_guard_install(s->uuid, error))
+    if (!pnv_guard_install(s->uuid, own_core(s), error))
         return FALSE;
     pnv_message(s, "DNS and IPv6 guard installed");
     if (!s->profile->kill_switch || s->inherited)
         return TRUE;
-    if (!pnv_killswitch_install(s->uuid, s->profile->allow_lan, error))
+    if (!pnv_killswitch_install(s->uuid, s->profile->allow_lan, own_core(s), error))
         return FALSE;
     s->kill_switch = TRUE;
     pnv_message(s, "kill switch installed (allow-lan=%s)", s->profile->allow_lan ? "yes" : "no");
@@ -1051,10 +1063,13 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
      * the unit's cgroup into the exemption set before the core runs. */
     {
         g_autofree char *user = g_strdup_printf("pnv-%.8s", s->uuid);
+        g_autofree char *own = g_strdelimit(g_strdup_printf("cores_%s", s->uuid), "-", '_');
         GVariantBuilder set;
 
         g_variant_builder_init(&set, G_VARIANT_TYPE("a(iiss)"));
         g_variant_builder_add(&set, "(iiss)", NFT_SET_SOURCE_CGROUP, NFPROTO_INET, "plasma_nm_vpn", "cores");
+        /* The split's own set (9.12): created with the guard, before the core starts. */
+        g_variant_builder_add(&set, "(iiss)", NFT_SET_SOURCE_CGROUP, NFPROTO_INET, "plasma_nm_vpn", own);
         pnv_prop(&p, "DynamicUser", g_variant_new_boolean(TRUE));
         pnv_prop(&p, "User", g_variant_new_string(user));
         pnv_prop(&p, "NFTSet", g_variant_builder_end(&set));
@@ -1237,8 +1252,12 @@ void pnv_session_send_config(PnvSession *s)
     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CAN_PERSIST, g_variant_new_boolean(TRUE));
     if (s->profile->mtu)
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));
-    if (s->banner)
-        g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_BANNER, g_variant_new_string(s->banner));
+    /* The degraded states, one line each (9.4); an empty banner clears the one a reconnect's state left. */
+    if (s->banner || s->routing_fallback || s->config_sent) {
+        g_autofree char *banner = g_strjoin("\n", s->banner ? s->banner : s->routing_fallback ? PNV_BANNER_ROUTING_FULL : "",
+                                            s->banner && s->routing_fallback ? PNV_BANNER_ROUTING_FULL : NULL, NULL);
+        g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_BANNER, g_variant_new_string(banner));
+    }
     nm_vpn_service_plugin_set_config(s->plugin, g_variant_builder_end(&b));
     s->config_sent = TRUE;
 

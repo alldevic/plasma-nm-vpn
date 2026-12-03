@@ -70,6 +70,9 @@ static const struct {
     [PNV_E_IMPORT_SEVERAL] = {"import-several", "%D picks among several servers"},
     [PNV_W_OUTBOUND_SKIPPED] = {"outbound-skipped", "outbound %D of the configuration was not imported"},
     [PNV_E_NOT_FOR_TRANSPORT] = {"not-for-transport", "%K is not used by the transport of this profile"},
+    [PNV_E_BAD_DOMAIN] = {"bad-domain", "%K: entry %P is not a domain name of two labels or more"},
+    [PNV_E_PUBLIC_SUFFIX] = {"public-suffix", "%K: entry %P is a public suffix, which would take in sites of others"},
+    [PNV_E_WHOLE_FAMILY] = {"whole-family", "%K: entry %P is a whole address family"},
 };
 
 const char *pnv_code_name(PnvCode code)

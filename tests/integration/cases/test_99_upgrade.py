@@ -8,11 +8,12 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import (core_pid, cursor, fetch, isolated, journal, no_traces, ok, run_dir_exists, tun_exists, units,
-                     wait_for)
+from helpers import (core_pid, cursor, fetch, isolated, journal, lists_mirror, no_traces, ok, run_dir_exists,
+                     tun_exists, units, wait_for)
 from test_60_killswitch import (PROTOCOLS, SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
                                 succeeded)
-from test_70_blocks import dead_server, gave_up  # noqa: F401
+from test_61_routing import DIRECT, routed, routing_up
+from test_70_blocks import N, dead_server, gave_up  # noqa: F401
 from test_92_network import gateway_device, reconnected
 
 pytestmark = pytest.mark.upgrade
@@ -214,3 +215,51 @@ def test_nothing_of_the_old_release_after_reconnecting(names, release):
     assert sh(f"ip -d link show pnv-{uuid[:8]}").count(" user ") == 0, "the TUN of the old scheme has an owner"
     time.sleep(1)
     assert working()
+
+
+def own_dns(uuid):
+    """A query of the session's core straight to the ISP's resolver."""
+    cg = f"/sys/fs/cgroup/system.slice/plasma-nm-vpn-core-{uuid}.service/cgroup.procs"
+    return sh(f"sh -c 'echo $$ > {cg}; exec dig +short +time=2 +tries=1 @192.0.2.1 ya.ru' 2>&1 || true")
+
+
+def test_old_session_beside_a_routing_session(names, release):
+    """9.12: the old release's chains let every core through, so the split of a routing session is its own rules
+    and set. The old core's restart, the old session's give-up and its daemon's kill -9 leave them alone."""
+    names += ["pnv-u-awg", "pnv-u-route"]
+    old, daemon = connected_old("pnv-u-awg", "amneziawg")
+    release()
+    with lists_mirror():
+        new = routed("pnv-u-route", "except-ru")
+        routing_up("pnv-u-route", new, "except-ru")
+    tun = f"pnv-{new[:8]}"
+
+    def direct_through_new():
+        return DIRECT in sh(f"curl -s -m 5 --interface {tun} http://5.255.255.77/", check=False)
+    assert wait_for(direct_through_new, timeout=20)
+    rules = sh(f"nft -s list chain inet plasma_nm_vpn guard-out-{new}")
+    since = cursor()
+    sh(f"kill -9 {core_pid(old)}")
+    assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
+    assert daemon_of(old) == daemon
+    out = own_dns(new)
+    assert "5.255.255.99" not in out and "198.51.100" not in out, out
+    # Only the old session's AmneziaWG port stops answering: it gives up with the real timers and keeps its block.
+    since = cursor()
+    sh(f"{N} add table inet tst-dead && {N} add chain inet tst-dead input '{{ type filter hook input priority -10; }}' "
+       f"&& {N} add rule inet tst-dead input udp dport 51820 drop")
+    try:
+        assert gave_up(since, old, timeout=480)
+        assert wait_for(lambda: not units(old), timeout=30) and kill_switch(old) and entry(old)
+        assert sh(f"nft -s list chain inet plasma_nm_vpn guard-out-{new}") == rules
+        assert direct_through_new() and "5.255.255.99" not in own_dns(new)
+        since = cursor()
+        sh(f"kill -9 {daemon}", check=False)
+        time.sleep(2)
+        assert sh(f"nft -s list chain inet plasma_nm_vpn guard-out-{new}") == rules
+        assert ok(f"nft list set inet plasma_nm_vpn cores_{new.replace('-', '_')}")
+        assert direct_through_new() and "5.255.255.99" not in own_dns(new)
+    finally:
+        sh(f"{N} destroy table inet tst-dead", check=False)
+    sh("nmcli connection down pnv-u-route")
+    assert no_traces(new, server_ips=SERVERS) == []

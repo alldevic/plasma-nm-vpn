@@ -64,12 +64,19 @@ gboolean pnv_data_check_version(GError **error);
 /* nftables (nft.c): the DNS and IPv6 guard of a default-route tunnel. */
 gboolean pnv_nft_run(const char *script, GError **error);
 gboolean pnv_nft_load(GError **error); /* the templates, once per session */
-gboolean pnv_guard_install(const char *uuid, GError **error);
+/* The session's own core in the split (9.12): its server and whether the session carries IPv6; NULL: no split (a
+ * block installed without a session). */
+typedef struct {
+    const char *server_ip;
+    gboolean ipv6;
+} PnvOwnCore;
+
+gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **error);
 void pnv_guard_remove(const char *uuid);
-gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, GError **error);
+gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
 void pnv_killswitch_remove(const char *uuid);
 gboolean pnv_killswitch_present(const char *uuid);
-gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, GError **error);
+gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
 void pnv_temp_block_remove(const char *uuid);
 GStrv pnv_killswitch_list(void); /* the UUIDs that have kill switch chains */
 /* Creates the cores set if it is missing, and gives every chain of ours that lacks this release's core exemption
@@ -134,6 +141,7 @@ typedef enum {
 typedef void (*PnvIpv6Done)(gboolean egress, const char *reason, gpointer data);
 /* The degraded state in the Config's banner (9.4): fixed English lines, which the notifier translates. */
 #define PNV_BANNER_IPV6_OFF "IPv6 is off for this connection: the VPN server does not reach IPv6."
+#define PNV_BANNER_ROUTING_FULL "Routing is off for now: the list is not ready, so all traffic goes through the VPN."
 
 
 PnvIpv6Cache pnv_ipv6_cache_state(gboolean found, gboolean egress, gint64 checked, gint64 now);
@@ -225,6 +233,9 @@ const char *pnv_session_tun_cidr(PnvSession *session);
 const char *pnv_session_tun6_cidr(PnvSession *session); /* NULL: no IPv6 in this session */
 const char *pnv_session_parent(PnvSession *session); /* the parent device's interface, NULL if none */
 guint pnv_session_mtu(PnvSession *session);
+/* The paths of the stored list's files with the extension the core takes (".srs"), verified against the manifest;
+ * NULL: no routing in this core start (no mode, never-default, or the full tunnel while the list is not usable). */
+const char *const *pnv_session_rule_sets(PnvSession *session, const char *ext);
 /* The fetch inbound (9.9): its port on 127.0.0.1, 0 if the core has none; the user and the password. */
 guint pnv_session_fetch_port(PnvSession *session);
 const char *pnv_session_fetch_password(PnvSession *session);

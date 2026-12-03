@@ -32,6 +32,7 @@ static void test_domains(void)
     g_assert_cmpuint(l->idn, ==, 1);
     /* A public suffix only in a list that sends traffic past the tunnel. */
     domains_fail("domain:pages.dev\n", TRUE, "public suffix");
+    domains_fail("full:a.example\n", TRUE, "exact name");
     domains_fail("domain:com\n", FALSE, "two labels");
     domains_fail("domain:a..example\n", FALSE, "two labels");
     domains_fail("domain:-a.example\n", FALSE, "two labels");

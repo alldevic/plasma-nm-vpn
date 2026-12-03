@@ -28,17 +28,103 @@ gboolean pnv_nft_load(GError **error)
     return pnv_data_file(PNV_DATA_DIR "/guard.nft", error) && pnv_data_file(PNV_DATA_DIR "/killswitch.nft", error);
 }
 
-gboolean pnv_guard_install(const char *uuid, GError **error)
+/* allow-lan=yes: RFC 1918, link-local and unique local addresses stay reachable (DNS to them is already rejected
+ * above). The line is the daemon's own constant; "@LAN@<chain>" in the template becomes these rules for that chain,
+ * or nothing. */
+static char *lan_rules(const char *chain)
+{
+    return g_strdup_printf("add rule inet plasma_nm_vpn %s ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, "
+                           "169.254.0.0/16 } return\n"
+                           "add rule inet plasma_nm_vpn %s ip6 daddr { fe80::/10, fc00::/7 } return",
+                           chain, chain);
+}
+
+/* The exemption split (9.5, 9.12): the session's own core, in the set cores_<uuid> (systemd allows no '-' in a set
+ * name), may reach its server and nothing else past the tunnel but what its routing sends direct: DNS is rejected,
+ * and IPv6 in a session without it; other cores keep the blanket "pnv-cores-2" return, which stays the chain's last
+ * cores rule so that an older daemon adds nothing. "@OWN@<chain>" in a template becomes these rules or nothing. */
+static char *own_set(const char *uuid)
+{
+    return g_strdelimit(g_strdup_printf("cores_%s", uuid), "-", '_');
+}
+
+static char *own_rules(const char *chain, const char *uuid, const PnvOwnCore *own)
+{
+    g_autofree char *set = own_set(uuid);
+    GString *s = g_string_new(NULL);
+    const char *family = strchr(own->server_ip, ':') ? "ip6" : "ip";
+
+    g_string_append_printf(s, "add rule inet plasma_nm_vpn %s socket cgroupv2 level 2 @%s %s daddr %s return "
+                              "comment \"pnv-own-server\"\n", chain, set, family, own->server_ip);
+    g_string_append_printf(s, "add rule inet plasma_nm_vpn %s socket cgroupv2 level 2 @%s udp dport { 53, 853 } "
+                              "counter reject comment \"pnv-own-dns\"\n", chain, set);
+    g_string_append_printf(s, "add rule inet plasma_nm_vpn %s socket cgroupv2 level 2 @%s tcp dport { 53, 853 } "
+                              "counter reject with tcp reset comment \"pnv-own-dns\"\n", chain, set);
+    if (!own->ipv6)
+        g_string_append_printf(s, "add rule inet plasma_nm_vpn %s socket cgroupv2 level 2 @%s meta nfproto ipv6 "
+                                  "counter reject comment \"pnv-own-ipv6\"\n", chain, set);
+    g_string_append_printf(s, "add rule inet plasma_nm_vpn %s socket cgroupv2 level 2 @%s return comment \"pnv-own\"",
+                           chain, set);
+    return g_string_free(s, FALSE);
+}
+
+/* The template with @UUID@ and the session's lines: "@OWN@<chain>" (the split) and, in blocks, "@LAN@<chain>". */
+static char *expand(const char *template, const char *uuid, const PnvOwnCore *own, const char *prefix, gboolean allow_lan)
+{
+    g_auto(GStrv) lines = g_strsplit(template, "\n", -1);
+    g_autofree char *set = own_set(uuid);
+    GString *script = g_string_new(NULL);
+
+    g_string_append_printf(script, "add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn %s { type cgroupsv2; }\n",
+                           set);
+    for (GStrv l = lines; *l; l++) {
+        g_auto(GStrv) parts = g_strsplit(*l, "@UUID@", -1);
+        g_autofree char *joined = g_strjoinv(uuid, parts);
+        g_autofree char *line = NULL;
+
+        if (prefix) {
+            g_autofree char *out_name = g_strconcat(prefix, "out-", NULL), *fwd_name = g_strconcat(prefix, "fwd-", NULL);
+            g_auto(GStrv) outs = g_strsplit(joined, "ks-out-", -1);
+            g_autofree char *renamed = g_strjoinv(out_name, outs);
+            g_auto(GStrv) fwds = g_strsplit(renamed, "ks-fwd-", -1);
+            line = g_strjoinv(fwd_name, fwds);
+        } else {
+            line = g_steal_pointer(&joined);
+        }
+        if (g_str_has_prefix(line, "@LAN@")) {
+            g_autofree char *rules = allow_lan ? lan_rules(line + strlen("@LAN@")) : NULL;
+            if (rules)
+                g_string_append_printf(script, "%s\n", rules);
+            continue;
+        }
+        if (g_str_has_prefix(line, "@OWN@")) {
+            g_autofree char *rules = own ? own_rules(line + strlen("@OWN@"), uuid, own) : NULL;
+            if (rules)
+                g_string_append_printf(script, "%s\n", rules);
+            continue;
+        }
+        g_string_append_printf(script, "%s\n", line);
+    }
+    return g_string_free(script, FALSE);
+}
+
+/* After its chains: the set goes once no chain refers to it any more (a block may outlive the session). */
+static void own_set_remove(const char *uuid)
+{
+    g_autofree char *set = own_set(uuid);
+    g_autofree char *script = g_strdup_printf("destroy set inet plasma_nm_vpn %s\n", set);
+    pnv_nft_run(script, NULL);
+}
+
+gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **error)
 {
     const char *template;
-    g_auto(GStrv) parts = NULL;
     g_autofree char *script = NULL;
 
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
     if (!(template = pnv_data_file(PNV_DATA_DIR "/guard.nft", error)))
         return FALSE;
-    parts = g_strsplit(template, "@UUID@", -1);
-    script = g_strjoinv(uuid, parts);
+    script = expand(template, uuid, own, NULL, FALSE);
     return pnv_nft_run(script, error);
 }
 
@@ -55,31 +141,22 @@ void pnv_guard_remove(const char *uuid)
                              uuid, uuid);
     if (!pnv_nft_run(script, &error))
         g_warning("[%s] cannot remove the DNS and IPv6 guard: %s", uuid, error->message);
+    own_set_remove(uuid);
 }
 
-/* allow-lan=yes: RFC 1918, link-local and unique local addresses stay reachable (DNS to them is already rejected
- * above). The line is the daemon's own constant; "@LAN@<chain>" in the template becomes these rules for that chain,
- * or nothing. */
-static char *lan_rules(const char *chain)
-{
-    return g_strdup_printf("add rule inet plasma_nm_vpn %s ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, "
-                           "169.254.0.0/16 } return\n"
-                           "add rule inet plasma_nm_vpn %s ip6 daddr { fe80::/10, fc00::/7 } return",
-                           chain, chain);
-}
+static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, const PnvOwnCore *own,
+                              GError **error);
 
-static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, GError **error);
-
-gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, GError **error)
+gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error)
 {
-    return block_install("ks-", uuid, allow_lan, error);
+    return block_install("ks-", uuid, allow_lan, own, error);
 }
 
 /* The same rules under other names, for the moment the VPN steps aside (5.5); removed by the daemon, orphan
  * cleanup and --daemon-gone whatever the markers say. */
-gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, GError **error)
+gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error)
 {
-    return block_install("tb-", uuid, allow_lan, error);
+    return block_install("tb-", uuid, allow_lan, own, error);
 }
 
 void pnv_temp_block_remove(const char *uuid)
@@ -89,41 +166,20 @@ void pnv_temp_block_remove(const char *uuid)
                                               "destroy chain inet plasma_nm_vpn tb-fwd-%s\n",
                                               uuid, uuid);
     pnv_nft_run(script, NULL);
+    own_set_remove(uuid);
 }
 
-static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, GError **error)
+static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, const PnvOwnCore *own,
+                              GError **error)
 {
     const char *template;
-    g_auto(GStrv) lines = NULL;
-    GString *script = g_string_new(NULL);
-    gboolean ok;
+    g_autofree char *script = NULL;
 
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
-    if (!(template = pnv_data_file(PNV_DATA_DIR "/killswitch.nft", error))) {
-        g_string_free(script, TRUE);
+    if (!(template = pnv_data_file(PNV_DATA_DIR "/killswitch.nft", error)))
         return FALSE;
-    }
-    lines = g_strsplit(template, "\n", -1);
-    for (GStrv l = lines; *l; l++) {
-        g_auto(GStrv) parts = g_strsplit(*l, "@UUID@", -1);
-        g_autofree char *joined = g_strjoinv(uuid, parts);
-        g_autofree char *out_name = g_strconcat(prefix, "out-", NULL), *fwd_name = g_strconcat(prefix, "fwd-", NULL);
-        g_auto(GStrv) outs = g_strsplit(joined, "ks-out-", -1);
-        g_autofree char *renamed = g_strjoinv(out_name, outs);
-        g_auto(GStrv) fwds = g_strsplit(renamed, "ks-fwd-", -1);
-        g_autofree char *line = g_strjoinv(fwd_name, fwds);
-
-        if (g_str_has_prefix(line, "@LAN@")) {
-            g_autofree char *rules = allow_lan ? lan_rules(line + strlen("@LAN@")) : NULL;
-            if (rules)
-                g_string_append_printf(script, "%s\n", rules);
-            continue;
-        }
-        g_string_append_printf(script, "%s\n", line);
-    }
-    ok = pnv_nft_run(script->str, error);
-    g_string_free(script, TRUE);
-    return ok;
+    script = expand(template, uuid, own, prefix, allow_lan);
+    return pnv_nft_run(script, error);
 }
 
 void pnv_killswitch_remove(const char *uuid)
@@ -138,6 +194,7 @@ void pnv_killswitch_remove(const char *uuid)
                              uuid, uuid);
     if (!pnv_nft_run(script, &error))
         g_warning("[%s] cannot remove the kill switch: %s", uuid, error->message);
+    own_set_remove(uuid);
 }
 
 /* Whether this profile's kill switch chains exist (left over by an earlier session, 5.2). */

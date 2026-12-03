@@ -101,7 +101,104 @@ static char *generate(const char *profile_path, GError **error)
     /* The daemon's ULA when the profile opts in and ipv6.method is auto (8.6). */
     if (profile->ipv6)
         target.tun_cidr6 = "fd12:3456:789a:1::1/64";
+    /* The stored list's rule-sets as the daemon finds them, two chunks (9.12). */
+    if (profile->routing) {
+        static const char *const ru[] = {"/var/cache/plasma-nm-vpn/lists/ru.1.srs", NULL};
+        static const char *const blocked[] = {"/var/cache/plasma-nm-vpn/lists/blocked.1.srs",
+                                              "/var/cache/plasma-nm-vpn/lists/blocked.2.srs", NULL};
+        target.rule_sets = g_str_equal(profile->routing, "except-ru") ? ru : blocked;
+        target.dns = "1.1.1.1";
+    }
     return protocols[protocol].generate(template, profile, &target, error);
+}
+
+/* Anywhere in the config: a member of this name. */
+static gboolean has_member(JsonNode *node, const char *name)
+{
+    if (JSON_NODE_HOLDS_OBJECT(node)) {
+        JsonObjectIter it;
+        const char *member;
+        JsonNode *child;
+        json_object_iter_init(&it, json_node_get_object(node));
+        while (json_object_iter_next(&it, &member, &child))
+            if (g_str_equal(member, name) || has_member(child, name))
+                return TRUE;
+    } else if (JSON_NODE_HOLDS_ARRAY(node)) {
+        JsonArray *a = json_node_get_array(node);
+        for (guint i = 0; i < json_array_get_length(a); i++)
+            if (has_member(json_array_get_element(a, i), name))
+                return TRUE;
+    }
+    return FALSE;
+}
+
+/* 9.5's invariants, walked in every routing config (9.12): what golden files show, checked as rules. */
+static void test_routing_invariants(void)
+{
+    g_autoptr(GDir) dir = g_dir_open(golden_dir, 0, NULL);
+    const char *name;
+    guint n = 0;
+
+    while ((name = g_dir_read_name(dir))) {
+        g_autofree char *path = NULL, *config = NULL;
+        g_autoptr(JsonParser) parser = json_parser_new();
+        g_autoptr(GError) error = NULL;
+        JsonObject *root, *route, *direct = NULL;
+        JsonArray *rules, *outbounds, *servers;
+        gint first_direct = -1, last_guard = -1, v6_reject = -1;
+        gboolean except_ru = strstr(name, "except-ru") != NULL, ipv6 = strstr(name, "ipv6") != NULL;
+
+        if (!g_str_has_suffix(name, ".profile") || (!strstr(name, "except-ru") && !strstr(name, "blocked")))
+            continue;
+        path = g_build_filename(golden_dir, name, NULL);
+        config = generate(path, &error);
+        g_assert_no_error(error);
+        g_assert_true(json_parser_load_from_data(parser, config, -1, NULL));
+        root = json_node_get_object(json_parser_get_root(parser));
+        g_assert_false(has_member(json_parser_get_root(parser), "override_destination"));
+        g_assert_false(has_member(json_parser_get_root(parser), "fakeip"));
+        g_assert_null(strstr(config, "\"resolve\""));
+        servers = json_object_get_array_member(json_object_get_object_member(root, "dns"), "servers");
+        for (guint i = 0; i < json_array_get_length(servers); i++)
+            g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(servers, i), "detour"), ==,
+                            "proxy");
+        outbounds = json_object_get_array_member(root, "outbounds");
+        for (guint i = 0; i < json_array_get_length(outbounds); i++)
+            if (g_str_equal(json_object_get_string_member(json_array_get_object_element(outbounds, i), "tag"), "direct"))
+                direct = json_array_get_object_element(outbounds, i);
+        g_assert_nonnull(direct);
+        g_assert_cmpstr(json_object_get_string_member(direct, "bind_interface"), ==, "eth0");
+        route = json_object_get_object_member(root, "route");
+        rules = json_object_get_array_member(route, "rules");
+        g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(rules, 0), "inbound"), ==, "fetch");
+        for (guint i = 0; i < json_array_get_length(rules); i++) {
+            JsonObject *r = json_array_get_object_element(rules, i);
+            const char *out = json_object_get_string_member_with_default(r, "outbound", "");
+            g_autofree char *text = json_to_string(json_array_get_element(rules, i), FALSE);
+            /* DNS by protocol, ports 53 and 853, the DoH endpoints: to the proxy before anything goes direct. */
+            gboolean guard = json_object_has_member(r, "protocol") || json_object_has_member(r, "port") ||
+                             strstr(text, "\"dns.google\"") || strstr(text, "\"8.8.8.8/32\"");
+
+            if (guard) {
+                g_assert_cmpstr(out, ==, "proxy");
+                last_guard = i;
+            }
+            if (json_object_has_member(r, "ip_version"))
+                v6_reject = i;
+            if (g_str_equal(out, "direct") && first_direct < 0)
+                first_direct = i;
+        }
+        g_assert_cmpint(last_guard, >, 0);
+        g_assert_true(first_direct < 0 || first_direct > last_guard);
+        if (!ipv6)
+            g_assert_true(v6_reject > 0 && (first_direct < 0 || v6_reject < first_direct));
+        else
+            g_assert_cmpint(v6_reject, <, 0);
+        g_assert_cmpstr(json_object_get_string_member(route, "final"), ==, except_ru ? "proxy" : "direct");
+        g_assert_cmpstr(json_object_get_string_member(route, "default_domain_resolver"), ==, "remote");
+        n++;
+    }
+    g_assert_cmpuint(n, >=, 6);
 }
 
 static void test_golden(void)
@@ -307,6 +404,7 @@ int main(int argc, char **argv)
     data_dir = argv[1];
     golden_dir = argv[2];
     g_test_add_func("/sb/golden", test_golden);
+    g_test_add_func("/sb/routing-invariants", test_routing_invariants);
     g_test_add_func("/sb/rejected", test_rejected);
     g_test_add_func("/sb/tuic-rules", test_tuic_rules);
     g_test_add_func("/sb/anytls-rules", test_anytls_rules);

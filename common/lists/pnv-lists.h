@@ -44,7 +44,8 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvRuleList, pnv_rule_list_free)
 
 /* Text lines "domain:<name>" or "full:<name>"; a name is a suffix of two labels or more, IDN converted to A-labels,
  * and for a direct list not a public suffix (a proxied one may hold pages.dev or gov.pl: more goes through the
- * tunnel, nothing past it). regexp: and keyword: lines are skipped and counted; anything else fails the list. */
+ * tunnel, nothing past it). A full: name becomes a suffix in a proxied list and fails a direct one. regexp: and
+ * keyword: lines are skipped and counted; anything else fails the list. */
 gboolean pnv_lists_parse_domains(const char *text, gsize length, gboolean direct, PnvRuleList *out, GError **error);
 /* A v2ray geoip .dat (GeoIPList protobuf): the CIDRs of the entry whose code is code. */
 gboolean pnv_lists_parse_geoip(const guint8 *data, gsize length, const char *code, PnvRuleList *out, GError **error);

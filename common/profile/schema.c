@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Schema 3: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). A schema 1
- * profile parses as in 0.1.0: no keys added since, IPv4 only. Schema 3 adds VLESS's transport and flow (9.10). */
+ * profile parses as in 0.1.0: no keys added since, IPv4 only. Schema 3 adds VLESS's transport and flow (9.10) and
+ * the routing keys (9.12). */
 #include <stddef.h>
 #include <string.h>
 
@@ -30,6 +31,9 @@ typedef enum {
     T_UUID,
     T_KEEPALIVE,
     T_CHOICE, /* one of choices */
+    T_DOMAIN_LIST,
+    T_SUBNET_LIST,
+    T_NAME_LIST,
 } FieldType;
 
 typedef struct {
@@ -47,6 +51,8 @@ typedef struct {
 
 #define AT(member) offsetof(PnvProfile, member)
 
+#define ROUTING_MAX 2000
+
 static const Field common_fields[] = {
     {"server", T_HOST, AT(server), TRUE},
     {"dns", T_IP_LIST, AT(dns), FALSE, 0, 8, .offset6 = AT(dns6)},
@@ -54,6 +60,18 @@ static const Field common_fields[] = {
     {"allow-lan", T_BOOL, AT(allow_lan)},
     {"mtu", T_UINT, AT(mtu), FALSE, 1280, 9000},
     {"extra", T_EXTRA, AT(extra), .list = "extra/"},
+    /* Routing (schema 3, 9.12): the mode, the user's subnets, the names of the lists they came from. */
+    {"routing", T_CHOICE, AT(routing), .since = 3, .choices = (const char *const[]){"except-ru", "blocked", NULL}},
+    {"direct-subnets", T_SUBNET_LIST, AT(direct4), FALSE, 0, ROUTING_MAX, .offset6 = AT(direct6), .since = 3},
+    {"proxied-subnets", T_SUBNET_LIST, AT(proxied4), FALSE, 0, ROUTING_MAX, .offset6 = AT(proxied6), .since = 3},
+    {"routing-lists", T_NAME_LIST, AT(routing_lists), FALSE, 0, 32, .since = 3},
+    {NULL},
+};
+
+/* The proxies' routing by name (schema 3, 9.12); AmneziaWG routes by address only. */
+static const Field routing_domain_fields[] = {
+    {"direct-domains", T_DOMAIN_LIST, AT(direct_domains), FALSE, 0, ROUTING_MAX, .since = 3},
+    {"proxied-domains", T_DOMAIN_LIST, AT(proxied_domains), FALSE, 0, ROUTING_MAX, .since = 3},
     {NULL},
 };
 
@@ -304,6 +322,8 @@ static const Field *find_data_field(const Protocol *protocol, const char *key, c
 
     if (!f)
         f = find_in(protocol->fields, key);
+    if (!f && protocol->proxy)
+        f = find_in(routing_domain_fields, key);
     if (!f && protocol->param_prefix && g_str_has_prefix(key, protocol->param_prefix)) {
         g_autofree char *entry = g_strconcat("awg/", key, NULL);
         if (pnv_list_contains(allowlist, entry))
@@ -406,6 +426,8 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
     gsize max = f->type == T_EXTRA ? 8192
                 : f->type == T_SECRET ? f->max
                 : f->type == T_AWG_PARAM || f->type == T_VLESS_ENCRYPTION ? 4096 /* ML-KEM-768 keys: ~1.6 KB */
+                : f->type == T_DOMAIN_LIST || f->type == T_SUBNET_LIST ? 65536 /* 2000 entries (9.12) */
+                : f->type == T_NAME_LIST ? 4096
                 : 255;
 
     if (!pnv_check_string(key, value, max, p))
@@ -490,6 +512,16 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
             return fail(p, PNV_E_MISSING, key, NULL, 0, 0);
         return TRUE;
     }
+    case T_DOMAIN_LIST:
+        g_clear_pointer((GPtrArray **)at, g_ptr_array_unref);
+        return pnv_parse_domain_list(key, value, f->max, at, p);
+    case T_NAME_LIST:
+        g_clear_pointer((GPtrArray **)at, g_ptr_array_unref);
+        return pnv_parse_name_list(key, value, f->max, at, p);
+    case T_SUBNET_LIST:
+        g_clear_pointer((GArray **)at, g_array_unref);
+        g_clear_pointer((GArray **)at6, g_array_unref);
+        return pnv_parse_subnet_list(key, value, f->max, at, at6, p);
     case T_CHOICE:
         if (!g_strv_contains(f->choices, value))
             return fail(p, PNV_E_BAD_ENUM, key, NULL, 0, 0);
@@ -624,6 +656,14 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->vless.tls_fingerprint);
     g_free(profile->vless.transport);
     g_free(profile->vless.flow);
+    g_free(profile->routing);
+    g_clear_pointer(&profile->direct_domains, g_ptr_array_unref);
+    g_clear_pointer(&profile->proxied_domains, g_ptr_array_unref);
+    g_clear_pointer(&profile->routing_lists, g_ptr_array_unref);
+    g_clear_pointer(&profile->direct4, g_array_unref);
+    g_clear_pointer(&profile->direct6, g_array_unref);
+    g_clear_pointer(&profile->proxied4, g_array_unref);
+    g_clear_pointer(&profile->proxied6, g_array_unref);
     g_free(profile->vless.xhttp_mode);
     g_free(profile->vless.xhttp_path);
     g_free(profile->vless.xhttp_host);
@@ -824,6 +864,8 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
 
         if (!f)
             f = find_in(protocol->fields, key);
+        if (!f && protocol->proxy)
+            f = find_in(routing_domain_fields, key);
         if (!f)
             continue;
         needed = MAX(needed, f->since);

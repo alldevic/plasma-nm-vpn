@@ -248,10 +248,13 @@ EOF
   local dns=(dnsmasq --conf-file=/dev/null --keep-in-foreground --log-facility=- --log-queries
     --no-resolv --no-hosts --bind-interfaces --user=nobody --group=nogroup --pid-file=)
   start dns-isp "${dns[@]}" --listen-address=192.0.2.1,2001:db8:1::1 \
-    --auth-server=ns.isp.test,192.0.2.1 --auth-zone=stand.test \
+    --auth-server=ns.isp.test,192.0.2.1 --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
+    $(for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test; do printf -- '--host-record=%s,5.255.255.99 ' $n; done) \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1
   start dns-inet "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1,2606:4700:4700::1111,2620:fe::fe \
-    --auth-server=ns.stand.test,203.0.113.1 --auth-zone=. --auth-zone=stand.test \
+    --auth-server=ns.stand.test,203.0.113.1 --auth-zone=. --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
+    $(for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test; do printf -- '--host-record=%s,5.255.255.77,2a02:6b8::77 ' $n; done) \
+    --host-record=blocked.stand.test,203.0.113.1,2001:db8:113::1 \
     --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=lists.stand.test,203.0.113.10 \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1
 
@@ -260,6 +263,13 @@ EOF
   echo "pnv stand: lan" > "$run/www-lan/index.html"
   start http-inet4 python3 -m http.server -b 203.0.113.1 -d "$run/www-inet" 80
   start lists-mirror "$here/lists-mirror" "$run"
+  # The Russian sites (9.12): reachable directly as well as through the server; in the mirror's RU list.
+  ns ip link add ru0 type dummy
+  ns ip addr add 5.255.255.77/32 dev ru0
+  ns ip addr add 2a02:6b8::77/128 dev ru0 nodad
+  ns ip link set ru0 up
+  start echo-ru4 "$here/echo-http" 5.255.255.77
+  start echo-ru6 "$here/echo-http" 2a02:6b8::77
   start http-inet6 python3 -m http.server -b 2001:db8:113::1 -d "$run/www-inet" 80
   start http-lan python3 -m http.server -b 192.168.77.1 -d "$run/www-lan" 80
   start http-lan6 python3 -m http.server -b fd77::1 -d "$run/www-lan" 80

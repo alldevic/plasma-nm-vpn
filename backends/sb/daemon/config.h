@@ -16,6 +16,10 @@ typedef struct {
      * 0: none. */
     guint fetch_port;
     const char *fetch_user, *fetch_password;
+    /* Routing (9.12): the profile's mode applies when rule_sets is set, the paths of the stored list's sing-box
+     * rule-sets (NULL-terminated); dns is the server the core's own resolver asks, through the proxy. */
+    const char *const *rule_sets;
+    const char *dns;
 } PnvSbTarget;
 
 JsonNode *pnv_sb_load_template(const char *path, GError **error);

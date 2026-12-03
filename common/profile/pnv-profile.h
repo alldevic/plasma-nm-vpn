@@ -92,6 +92,9 @@ typedef enum {
     PNV_W_OUTBOUND_SKIPPED,      /* detail: a proxy outbound of the config that was not imported */
     /* The validators, added in 0.3.0. */
     PNV_E_NOT_FOR_TRANSPORT,     /* key: a VLESS key the profile's transport does not use (9.10) */
+    PNV_E_BAD_DOMAIN,            /* key, position: not a name of two labels or more in A-labels (9.12) */
+    PNV_E_PUBLIC_SUFFIX,         /* key, position: a public suffix (9.12) */
+    PNV_E_WHOLE_FAMILY,          /* key, position: 0.0.0.0/0 or ::/0 (9.12) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -107,7 +110,7 @@ typedef enum {
 #define PNV_CODES_PARSER2_FIRST PNV_E_IMPORT_FORMAT_VERSION
 #define PNV_CODES_PARSER2_LAST PNV_W_OUTBOUND_SKIPPED
 #define PNV_CODES_VALIDATOR3_FIRST PNV_E_NOT_FOR_TRANSPORT
-#define PNV_CODES_VALIDATOR3_LAST PNV_E_NOT_FOR_TRANSPORT
+#define PNV_CODES_VALIDATOR3_LAST PNV_E_WHOLE_FAMILY
 #define PNV_CODES_LAST PNV_CODES_VALIDATOR3_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
@@ -254,6 +257,12 @@ typedef struct {
     GPtrArray *dns;  /* IPv4 literals; NULL: none */
     GPtrArray *dns6; /* IPv6 literals (schema 2); NULL: none */
     gboolean ipv6;   /* the proxies: IPv6 through the tunnel (schema 2) */
+    /* Routing (schema 3, 9.12): NULL for all through the tunnel, "except-ru" or "blocked"; the user's entries, which
+     * win over the lists, proxied over direct; the names of the user's lists they came from. */
+    char *routing;
+    GPtrArray *direct_domains, *proxied_domains; /* A-labels; NULL: none; the proxies only */
+    GArray *direct4, *direct6, *proxied4, *proxied6; /* PnvCidr4, PnvCidr6; NULL: none */
+    GPtrArray *routing_lists;
     gboolean kill_switch;
     gboolean allow_lan;
     guint mtu; /* 0: not set */
@@ -312,6 +321,12 @@ gboolean pnv_parse_ip_list(const char *key, const char *value, guint max, GPtrAr
 /* Like pnv_parse_cidr4_list, but valid IPv6 entries are skipped and counted instead of rejected. */
 gboolean pnv_parse_cidr_list_v4(const char *key, const char *value, guint max, GArray **out, guint *skipped6,
                                 PnvProblem *problem);
+/* Routing entries (9.12): names in A-labels of two labels or more, not public suffixes; prefixes of both families,
+ * never a whole one; the names of the user's lists (UTF-8 without commas). At most max entries each. */
+gboolean pnv_parse_domain_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *problem);
+gboolean pnv_parse_subnet_list(const char *key, const char *value, guint max, GArray **out4, GArray **out6,
+                               PnvProblem *problem);
+gboolean pnv_parse_name_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *problem);
 /* Normalizes 0.0.0.0/1 + 128.0.0.0/1 to 0.0.0.0/0 and drops duplicates. */
 gboolean pnv_parse_cidr4_list(const char *key, const char *value, guint max, GArray **out, PnvProblem *problem);
 /* Both families, each normalized the same way (::/1 + 8000::/1 to ::/0); max counts all entries. out4 is always

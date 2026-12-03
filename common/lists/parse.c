@@ -130,8 +130,10 @@ gboolean pnv_lists_parse_domains(const char *text, gsize length, gboolean direct
         }
         if (g_str_has_prefix(line, "domain:"))
             name = line + 7;
+        else if (g_str_has_prefix(line, "full:") && !direct)
+            name = line + 5; /* kept as a suffix: broader only sends more through the tunnel */
         else if (g_str_has_prefix(line, "full:"))
-            name = line + 5;
+            return fail(error, "line %zu is an exact name, which a direct list does not take", line_no);
         else
             return fail(error, "line %zu is not a domain entry", line_no);
         /* An attribute (@ads) after the name: not used by these lists. */

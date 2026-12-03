@@ -83,6 +83,9 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_SEVERAL, kli18nc("@info %1: an outbound's tag", "%1 picks the server itself among several: import a configuration with one server"), "d"},
     {PNV_W_OUTBOUND_SKIPPED, kli18nc("@info %1: an outbound's tag", "%1 was not imported, only the server the configuration uses by default"), "d"},
     {PNV_E_NOT_FOR_TRANSPORT, kli18nc("@info", "%1 is not used with the transport this connection has"), "k"},
+    {PNV_E_BAD_DOMAIN, kli18nc("@info", "%1: entry %2 is not a domain name such as example.com"), "kp"},
+    {PNV_E_PUBLIC_SUFFIX, kli18nc("@info", "%1: entry %2 is a public suffix such as co.uk, which would take in other people's sites"), "kp"},
+    {PNV_E_WHOLE_FAMILY, kli18nc("@info", "%1: entry %2 covers all addresses; choose the mode instead"), "kp"},
 };
 
 const Message *find(PnvCode code)

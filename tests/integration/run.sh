@@ -1,6 +1,7 @@
 #!/bin/bash
 # run.sh --dns-mode <resolvconf|resolved> --image <qcow2> --cores <dir> --debs <dir>
-#        [--test-build <dir>] [--old-debs <dir>] [--cases <pytest arguments>] [--timeout <minutes>]
+#        [--test-build <dir>] [--old-debs <dir>] [--cases <pytest arguments>] [--suite main|routing]
+#        [--timeout <minutes>]
 # Bring up the test VM, copy the source tree, the cores, the .deb files and the test build (a DESTDIR tree) in,
 # install the packages, start the bench, run the cases with pytest (default: all of cases/)
 # and collect the report into $PNV_OUT (default ./integration-out); on failure also the VM's journal,
@@ -23,6 +24,7 @@ while [ $# -gt 0 ]; do
     --test-build) testbuild=$(readlink -f "$2") ;;
     --old-debs) olddebs=$(readlink -f "$2") ;;
     --cases) cases=$2 ;;
+    --suite) suite=$2 ;;
     --timeout) timeout=$2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -42,7 +44,7 @@ tar -C "$root" --exclude=.git --exclude=./build --exclude=./cores-staging --excl
   "$vm" ssh "mkdir -p /root/src && tar -C /root/src -xf -"
 "$vm" copy "$cores" /root/cores
 "$vm" copy "$debs" /root/debs
-env="-E PNV_DNS_MODE=$mode -E PNV_KVM=1 -E PNV_PACKAGES=1"
+env="-E PNV_DNS_MODE=$mode -E PNV_KVM=1 -E PNV_PACKAGES=1${suite:+ -E PNV_SUITE=$suite}"
 if [ -n "${testbuild:-}" ]; then
   "$vm" copy "$testbuild" /root/test-build
   env="$env -E PNV_TEST_BUILD=1 -E PNV_TEST_BUILD_DIR=/root/test-build"

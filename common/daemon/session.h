@@ -31,6 +31,12 @@ struct PnvSession {
      * after a negative probe while NM held IPv6; banner, the degraded state for the Config. */
     gboolean ipv6_wanted, ipv6_off, ipv6_probing;
     gboolean config_sent; /* a Config went to NM in this session */
+    /* Routing (9.12): the verified paths of the list's files for this core start; fallback, the full tunnel because
+     * the list is not usable (the banner says so); the store watched meanwhile. */
+    GStrv rule_sets;
+    gboolean routing_fallback;
+    const char *routing_ext;
+    GFileMonitor *lists_monitor;
     PnvIpv6Cache ipv6_cache;
     const char *banner;
     /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */
@@ -68,6 +74,9 @@ void pnv_session_configure(PnvSession *s);
 void pnv_session_succeeded(PnvSession *s);
 void pnv_session_reconnect(PnvSession *s, const char *trigger);
 void pnv_session_stop_core(PnvSession *s);
+gboolean pnv_session_default_route(PnvSession *s);
+/* Starts the lists update without waiting (routing.c, 9.12). */
+void pnv_session_lists_update(PnvSession *s);
 #ifdef PNV_TEST_HOOKS
 gboolean pnv_test_hook(PnvSession *s, const char *name);
 #endif

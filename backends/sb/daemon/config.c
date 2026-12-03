@@ -2,6 +2,8 @@
 /* The sing-box configs: the template of each protocol for the pinned core version, filled from the validated
  * profile and the session. Only this generated config reaches the core. The TUN inbound, the interface binding
  * and extra are the same for every protocol (8.12). */
+#include <arpa/inet.h>
+
 #include "config.h"
 
 static JsonObject *object(JsonObject *parent, const char *member)
@@ -128,6 +130,150 @@ static void add_fetch(JsonObject *config, const PnvSbTarget *target)
     json_array_add_object_element(rules, rule);
 }
 
+static JsonArray *strings_of(const char *const *values)
+{
+    JsonArray *a = json_array_new();
+    for (; values && *values; values++)
+        json_array_add_string_element(a, *values);
+    return a;
+}
+
+static JsonArray *ptr_strings(const GPtrArray *values)
+{
+    JsonArray *a = json_array_new();
+    for (guint i = 0; values && i < values->len; i++)
+        json_array_add_string_element(a, values->pdata[i]);
+    return a;
+}
+
+static JsonArray *cidrs(const GArray *v4, const GArray *v6)
+{
+    JsonArray *a = json_array_new();
+    char ip[INET6_ADDRSTRLEN], text[INET6_ADDRSTRLEN + 4];
+
+    for (guint i = 0; v4 && i < v4->len; i++) {
+        const PnvCidr4 *c = &g_array_index(v4, PnvCidr4, i);
+        guint32 n = htonl(c->address);
+        inet_ntop(AF_INET, &n, ip, sizeof ip);
+        g_snprintf(text, sizeof text, "%s/%u", ip, c->prefix);
+        json_array_add_string_element(a, text);
+    }
+    for (guint i = 0; v6 && i < v6->len; i++) {
+        const PnvCidr6 *c = &g_array_index(v6, PnvCidr6, i);
+        inet_ntop(AF_INET6, c->address, ip, sizeof ip);
+        g_snprintf(text, sizeof text, "%s/%u", ip, c->prefix);
+        json_array_add_string_element(a, text);
+    }
+    return a;
+}
+
+/* {"<match>": values, "outbound": outbound} or, with outbound NULL, {"<match>": values, "action": "reject"}. */
+static void add_rule(JsonArray *rules, const char *match, JsonArray *values, const char *outbound)
+{
+    JsonObject *rule = json_object_new();
+
+    if (!json_array_get_length(values)) {
+        json_array_unref(values);
+        json_object_unref(rule);
+        return;
+    }
+    json_object_set_array_member(rule, match, values);
+    if (outbound)
+        json_object_set_string_member(rule, "outbound", outbound);
+    else
+        json_object_set_string_member(rule, "action", "reject");
+    json_array_add_object_element(rules, rule);
+}
+
+/* Known DoH and DoT endpoints, by name and by address: always through the proxy, so that a browser's own resolver
+ * never goes direct (9.5). */
+static const char *const doh_names[] = {"dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net",
+                                        "doh.opendns.com", "dns.adguard-dns.com", "common.dot.dns.yandex.net",
+                                        "dns.nextdns.io", "doh.mullvad.net", NULL};
+static const char *const doh_ips[] = {"1.1.1.1/32", "1.0.0.1/32", "8.8.8.8/32", "8.8.4.4/32", "9.9.9.9/32",
+                                      "149.112.112.112/32", "77.88.8.8/32", "77.88.8.1/32",
+                                      "2606:4700:4700::1111/128", "2606:4700:4700::1001/128",
+                                      "2001:4860:4860::8888/128", "2001:4860:4860::8844/128", "2620:fe::fe/128",
+                                      NULL};
+/* The suffixes that make "all except Russian sites" what it says: never from a list (9.4). */
+static const char *const russian_suffixes[] = {"ru", "su", "xn--p1ai", NULL};
+
+/* The profile's mode (9.5, 9.12): DNS and the fetches through the proxy before anything goes direct; the user's
+ * entries before the lists, proxied before direct; direct traffic bound to the parent device; the core's own
+ * resolver remote, through the proxy; destinations never overridden by the sniffer, nothing resolved by answer. */
+static void add_routing(JsonObject *config, const PnvProfile *profile, const PnvSbTarget *target)
+{
+    gboolean except_ru = g_str_equal(profile->routing, "except-ru");
+    JsonObject *route = object(config, "route"), *direct = json_object_new(), *dns;
+    JsonObject *server = json_object_new(), *sniff = json_object_new(), *dns_rule = json_object_new();
+    JsonArray *rules, *rule_set = json_array_new(), *tags = json_array_new(), *servers = json_array_new();
+    guint n = 0;
+
+    if (!json_object_has_member(config, "dns"))
+        json_object_set_object_member(config, "dns", json_object_new());
+    dns = object(config, "dns");
+    if (!json_object_has_member(route, "rules"))
+        json_object_set_array_member(route, "rules", json_array_new());
+    rules = json_object_get_array_member(route, "rules");
+
+    json_object_set_string_member(direct, "type", "direct");
+    json_object_set_string_member(direct, "tag", "direct");
+    if (target->parent)
+        json_object_set_string_member(direct, "bind_interface", target->parent);
+    json_array_add_object_element(json_object_get_array_member(config, "outbounds"), direct);
+
+    json_object_set_string_member(server, "type", "udp");
+    json_object_set_string_member(server, "tag", "remote");
+    json_object_set_string_member(server, "server", target->dns);
+    json_object_set_string_member(server, "detour", "proxy");
+    json_array_add_object_element(servers, server);
+    json_object_set_array_member(dns, "servers", servers);
+    json_object_set_string_member(dns, "final", "remote");
+    json_object_set_string_member(route, "default_domain_resolver", "remote");
+
+    json_object_set_string_member(sniff, "action", "sniff");
+    json_array_add_object_element(rules, sniff);
+    json_object_set_string_member(dns_rule, "protocol", "dns");
+    json_object_set_string_member(dns_rule, "outbound", "proxy");
+    json_array_add_object_element(rules, dns_rule);
+    {
+        JsonObject *ports = json_object_new();
+        JsonArray *list = json_array_new();
+        json_array_add_int_element(list, 53);
+        json_array_add_int_element(list, 853);
+        json_object_set_array_member(ports, "port", list);
+        json_object_set_string_member(ports, "outbound", "proxy");
+        json_array_add_object_element(rules, ports);
+    }
+    add_rule(rules, "domain_suffix", strings_of(doh_names), "proxy");
+    add_rule(rules, "ip_cidr", strings_of(doh_ips), "proxy");
+    if (!target->tun_cidr6) {
+        JsonObject *v6 = json_object_new();
+        json_object_set_int_member(v6, "ip_version", 6);
+        json_object_set_string_member(v6, "action", "reject");
+        json_array_add_object_element(rules, v6);
+    }
+    add_rule(rules, "domain_suffix", ptr_strings(profile->proxied_domains), "proxy");
+    add_rule(rules, "ip_cidr", cidrs(profile->proxied4, profile->proxied6), "proxy");
+    add_rule(rules, "domain_suffix", ptr_strings(profile->direct_domains), "direct");
+    add_rule(rules, "ip_cidr", cidrs(profile->direct4, profile->direct6), "direct");
+    if (except_ru)
+        add_rule(rules, "domain_suffix", strings_of(russian_suffixes), "direct");
+    for (const char *const *path = target->rule_sets; *path; path++) {
+        JsonObject *rs = json_object_new();
+        g_autofree char *tag = g_strdup_printf("list-%u", ++n);
+        json_object_set_string_member(rs, "type", "local");
+        json_object_set_string_member(rs, "tag", tag);
+        json_object_set_string_member(rs, "format", "binary");
+        json_object_set_string_member(rs, "path", *path);
+        json_array_add_object_element(rule_set, rs);
+        json_array_add_string_element(tags, tag);
+    }
+    json_object_set_array_member(route, "rule_set", rule_set);
+    add_rule(rules, "rule_set", tags, except_ru ? "direct" : "proxy");
+    json_object_set_string_member(route, "final", except_ru ? "proxy" : "direct");
+}
+
 static char *finish(JsonNode *root, JsonObject *extra_into, JsonObject *dial, const PnvProfile *profile,
                     const PnvSbTarget *target)
 {
@@ -135,6 +281,8 @@ static char *finish(JsonNode *root, JsonObject *extra_into, JsonObject *dial, co
         set_string(dial, "bind_interface", target->parent);
     if (target->fetch_port)
         add_fetch(json_node_get_object(root), target);
+    if (profile->routing && target->rule_sets)
+        add_routing(json_node_get_object(root), profile, target);
     if (profile->extra)
         merge(extra_into, profile->extra);
     return json_to_string(root, TRUE);

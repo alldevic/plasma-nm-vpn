@@ -262,6 +262,21 @@ static int update(char **named)
     return 0;
 }
 
+/* A fetch again after a transport failure, three times at most: sing-box resets its connections once it sees the
+ * default route move into the TUN, a second after the session is up, when the update starts (9.12). A refusal by
+ * pnv-fetch's rules is not retried. */
+static gboolean fetch_retry(const char *url, const PnvFetchPath *path, gsize max, const char *out, GError **error)
+{
+    for (int attempt = 1;; attempt++) {
+        g_clear_error(error);
+        if (pnv_fetch(url, path, max, out, error))
+            return TRUE;
+        if (attempt == 3 || strstr((*error)->message, "refused") || strstr((*error)->message, "larger than"))
+            return FALSE;
+        g_usleep(2 * G_USEC_PER_SEC);
+    }
+}
+
 /* The fetcher: the route from its credential, each list's release JSON, assets and sha256 files into raw/<list>. */
 static int fetch(void)
 {
@@ -314,8 +329,8 @@ static int fetch(void)
             release_out = g_strdup_printf("%s/%s.release.json", dir, parts[i].asset);
             asset_url = g_strdup_printf("%s/%s/releases/latest/download/%s", download, parts[i].repo, parts[i].asset);
             asset_out = g_build_filename(dir, parts[i].asset, NULL);
-            if (!pnv_fetch(release_url, &path, 1u << 20, release_out, &error) ||
-                !pnv_fetch(asset_url, &path, PNV_LISTS_MAX_SOURCE, asset_out, &error)) {
+            if (!fetch_retry(release_url, &path, 1u << 20, release_out, &error) ||
+                !fetch_retry(asset_url, &path, PNV_LISTS_MAX_SOURCE, asset_out, &error)) {
                 g_printerr("%s: %s\n", parts[i].asset, error->message);
                 failed++;
                 continue;
@@ -323,7 +338,7 @@ static int fetch(void)
             if (parts[i].sum) {
                 sum_url = g_strconcat(asset_url, parts[i].sum, NULL);
                 sum_out = g_strconcat(asset_out, parts[i].sum, NULL);
-                if (!pnv_fetch(sum_url, &path, 4096, sum_out, &error)) {
+                if (!fetch_retry(sum_url, &path, 4096, sum_out, &error)) {
                     g_printerr("%s: %s\n", parts[i].asset, error->message);
                     failed++;
                 }

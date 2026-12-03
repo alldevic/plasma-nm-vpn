@@ -17,6 +17,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "test_build: needs the never-packaged test build")
     config.addinivalue_line("markers", "packages: needs the system under test installed from the .deb files")
     config.addinivalue_line("markers", "upgrade: needs a published release installed first, to upgrade from (8.2)")
+    config.addinivalue_line("markers", "routing: routing and subscriptions, the third CI job's cases (9.4)")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -26,10 +27,14 @@ def pytest_collection_modifyitems(config, items):
         "packages": (os.environ.get("PNV_PACKAGES") == "1", "needs the packages installed"),
         "upgrade": (os.environ.get("PNV_UPGRADE") == "1", "needs the upgrade job: a published release installed first"),
     }
+    # PNV_SUITE splits the CI jobs (9.4): "routing" runs only the routing cases, "main" all others; unset, all.
+    suite = os.environ.get("PNV_SUITE")
     for item in items:
         for marker, (available, reason) in needs.items():
             if marker in item.keywords and not available:
                 item.add_marker(pytest.mark.skip(reason=reason))
+        if suite and ("routing" in item.keywords) != (suite == "routing"):
+            item.add_marker(pytest.mark.skip(reason=f"in another job than {suite}"))
 
 
 def sh(cmd, check=True, timeout=60):

@@ -678,6 +678,71 @@ static void test_describe(void)
         g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
 }
 
+/* The routing keys (schema 3, 9.12). */
+static void routing_fails(const char *key, const char *value, PnvCode code)
+{
+    const char *data[] = {"server=198.51.100.1", "ports=443", "schema=3", NULL, NULL};
+    g_autofree char *pair = g_strdup_printf("%s=%s", key, value);
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvProfile) profile = NULL;
+
+    data[3] = pair;
+    profile = parse(data, (const char *const[]){"password=x", NULL}, &p);
+    if (profile || p.code != code)
+        g_error("%s=%.40s: got %s, want %s", key, value, profile ? "accepted" : pnv_code_name(p.code), pnv_code_name(code));
+}
+
+static void test_routing(void)
+{
+    const char *data[] = {"server=198.51.100.1", "ports=443", "schema=3", "routing=except-ru",
+                          "direct-domains=ya.ru, xn--e1ajeds9e.xn--p1ai,ya.ru", "proxied-domains=pages.example",
+                          "direct-subnets=5.255.255.0/24, 2a02:6b8::/32", "proxied-subnets=203.0.113.0/24",
+                          "routing-lists=Банки, work", NULL};
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvProfile) profile = parse(data, (const char *const[]){"password=x", NULL}, &p);
+    g_autoptr(GString) many = g_string_new(NULL);
+    g_autoptr(GHashTable) awg = g_hash_table_new(g_str_hash, g_str_equal);
+
+    if (!profile)
+        g_error("%s", pnv_problem_describe(&p));
+    g_assert_cmpstr(profile->routing, ==, "except-ru");
+    g_assert_cmpuint(profile->direct_domains->len, ==, 2);
+    g_assert_cmpuint(profile->direct4->len, ==, 1);
+    g_assert_cmpuint(profile->direct6->len, ==, 1);
+    g_assert_cmpuint(profile->proxied4->len, ==, 1);
+    g_assert_cmpuint(profile->routing_lists->len, ==, 2);
+    routing_fails("routing", "all", PNV_E_BAD_ENUM);
+    routing_fails("direct-domains", "ru", PNV_E_BAD_DOMAIN);
+    routing_fails("direct-domains", "co.uk", PNV_E_PUBLIC_SUFFIX);
+    routing_fails("proxied-domains", "pages.dev", PNV_E_PUBLIC_SUFFIX);
+    routing_fails("direct-domains", "Ya.ru", PNV_E_BAD_DOMAIN);
+    routing_fails("direct-domains", "яндекс.рф", PNV_E_BAD_DOMAIN);
+    routing_fails("direct-domains", "regexp:.*", PNV_E_BAD_DOMAIN);
+    routing_fails("direct-domains", "geosite:category-ru", PNV_E_BAD_DOMAIN);
+    routing_fails("direct-domains", "*.ya.ru", PNV_E_BAD_DOMAIN);
+    routing_fails("direct-subnets", "0.0.0.0/0", PNV_E_WHOLE_FAMILY);
+    routing_fails("direct-subnets", "0.0.0.0/1, 128.0.0.0/1", PNV_E_WHOLE_FAMILY);
+    routing_fails("proxied-subnets", "::/0", PNV_E_WHOLE_FAMILY);
+    routing_fails("direct-subnets", "ext:geoip.dat:ru", PNV_E_BAD_CIDR);
+    routing_fails("routing-lists", "a\nb", PNV_E_CONTROL_CHAR);
+    for (int i = 0; i < 2001; i++)
+        g_string_append_printf(many, "%sd%d.example", i ? "," : "", i);
+    routing_fails("direct-domains", many->str, PNV_E_TOO_MANY);
+    /* Schema 2 has none of them; AmneziaWG routes by address only. */
+    {
+        const char *old[] = {"server=198.51.100.1", "ports=443", "schema=2", "routing=blocked", NULL};
+        g_auto(PnvProblem) q = {0};
+        g_autoptr(PnvProfile) none = parse(old, (const char *const[]){"password=x", NULL}, &q);
+        g_assert_null(none);
+        g_assert_cmpint(q.code, ==, PNV_E_UNKNOWN_KEY);
+    }
+    g_hash_table_insert(awg, "direct-subnets", "5.255.255.0/24");
+    g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, awg), ==, 3);
+    g_hash_table_insert(awg, "direct-domains", "ya.ru");
+    g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "direct-domains", "ya.ru", NULL, NULL));
+    g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "direct-domains", "ya.ru", NULL, NULL));
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -699,5 +764,6 @@ int main(int argc, char **argv)
     g_test_add_func("/profile/schema2", test_schema2);
     g_test_add_func("/profile/schema-needed", test_schema_needed);
     g_test_add_func("/profile/describe", test_describe);
+    g_test_add_func("/profile/routing", test_routing);
     return g_test_run();
 }

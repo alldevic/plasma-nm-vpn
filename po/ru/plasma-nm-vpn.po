@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 06:10+0000\n"
+"POT-Creation-Date: 2026-12-03 07:05+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1133,6 +1133,26 @@ msgstr ""
 msgctxt "@info"
 msgid "%1 is not used with the transport this connection has"
 msgstr "%1 не используется с транспортом этого подключения"
+
+#: common/widgets/messages.cpp:86
+#, kde-format
+msgctxt "@info"
+msgid "%1: entry %2 is not a domain name such as example.com"
+msgstr "%1: запись %2 — не доменное имя вида example.com"
+
+#: common/widgets/messages.cpp:87
+#, kde-format
+msgctxt "@info"
+msgid ""
+"%1: entry %2 is a public suffix such as co.uk, which would take in other "
+"people's sites"
+msgstr "%1: запись %2 — публичный суффикс вроде co.uk, он захватил бы чужие сайты"
+
+#: common/widgets/messages.cpp:88
+#, kde-format
+msgctxt "@info"
+msgid "%1: entry %2 covers all addresses; choose the mode instead"
+msgstr "%1: запись %2 охватывает все адреса; вместо этого выберите режим"
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format

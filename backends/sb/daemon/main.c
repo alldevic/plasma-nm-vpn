@@ -32,8 +32,13 @@ static gboolean start_core(PnvSession *session, const char *template_path, Gener
         .fetch_port = pnv_session_fetch_port(session),
         .fetch_user = PNV_FETCH_USER,
         .fetch_password = pnv_session_fetch_password(session),
+        .rule_sets = pnv_session_rule_sets(session, ".srs"),
     };
-    g_autofree char *config = template ? generate(template, pnv_session_profile(session), &target, error) : NULL;
+    const PnvProfile *profile = pnv_session_profile(session);
+
+    /* The core's own resolver asks the profile's first DNS server, or the daemon's default, through the proxy. */
+    target.dns = profile->dns && profile->dns->len ? profile->dns->pdata[0] : "1.1.1.1";
+    g_autofree char *config = template ? generate(template, profile, &target, error) : NULL;
     gboolean ok = config && pnv_session_start_core(session, &singbox, config, error);
 
     if (config)

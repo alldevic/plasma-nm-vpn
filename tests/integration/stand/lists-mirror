@@ -4,7 +4,8 @@ made-up lists as large as runetfreedom's bounds want. GitHub's shapes: /repos/<r
 published_at and each asset's sha256 digest) and /<repo>/releases/latest/download/<asset> (a redirect to /objects/,
 as GitHub's). RUN_DIR/lists-mode picks what it serves: good, corrupt (a byte changed after the digest), truncated,
 broad (a /4 in RU), default (0.0.0.0/0 in RU), shrunk (a tenth of the blocked list), rollback (an older date), old
-(published 60 days ago); rollback is 20 days old, private (a 10.0.0.0/8 prefix). The certificate is RUN_DIR/lists.crt."""
+(published 60 days ago); rollback is 20 days old; good2 is
+good with other.stand.test blocked too, private (a 10.0.0.0/8 prefix). The certificate is RUN_DIR/lists.crt."""
 import hashlib, http.server, json, os, random, ssl, subprocess, sys, time
 
 run = sys.argv[1]
@@ -47,13 +48,19 @@ def lists(mode, seed=1):
     blocked4 = sorted({f"{r.choice(octets[80:])}.{r.randint(0, 255)}.{r.randint(0, 255)}.0/24" for _ in range(31000)}
                       - {"203.0.113.0/24"})
     blocked4.append("203.0.113.0/24")
-    domains = [f"site{i}.example" for i in range(700000)] + ["blocked.stand.test", "stand.test"]
+    # The bench's Russian sites (stand-up's ru0) are Russian.
+    ru4.append("5.255.255.0/24")
+    ru6.append("2a020" + "6b8" + "0" * 24 + "/32")
+    # stand.test itself is blocked by its address (203.0.113.0/24): as a suffix it would take in other.stand.test.
+    domains = [f"site{i}.example" for i in range(700000)] + ["blocked.stand.test"]
     if mode == "broad":
         ru4.append("16.0.0.0/4")
     if mode == "default":
         ru4.append("0.0.0.0/0")
     if mode == "private":
         ru4.append("10.0.0.0/8")
+    if mode == "good2":
+        domains.append("other.stand.test")
     if mode == "shrunk":
         domains, blocked4 = domains[:70000], blocked4[:4000]
     text = "".join(f"domain:{d}\n" for d in domains).encode()
@@ -71,7 +78,7 @@ def state():
     # served anew is newer; the bad ones are newer than any good one, except rollback and old.
     mode_file = os.path.join(run, "lists-mode")
     changed = os.path.getmtime(mode_file) if os.path.exists(mode_file) else now - 3600
-    published = {"good": changed - 120, "rollback": now - 20 * 86400, "old": now - 60 * 86400}.get(mode, now - 60)
+    published = {"good": changed - 120, "good2": changed - 120, "rollback": now - 20 * 86400, "old": now - 60 * 86400}.get(mode, now - 60)
     if mode == "corrupt":
         assets["ru-blocked-all.txt"] = assets["ru-blocked-all.txt"].replace(b"site5.", b"site6.", 1)
     if mode == "truncated":

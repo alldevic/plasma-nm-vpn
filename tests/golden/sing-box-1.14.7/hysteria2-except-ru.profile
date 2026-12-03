@@ -1,0 +1,10 @@
+data server=198.51.100.1
+data ports=443
+secret password=golden-password
+data schema=3
+data routing=except-ru
+data direct-domains=gosuslugi.example,bank.example
+data direct-subnets=5.255.255.0/24,2a02:6b8::/32
+data proxied-domains=news.ru
+data proxied-subnets=95.213.0.0/18
+data routing-lists=Банки

@@ -15,11 +15,31 @@ esac
 [ "$version" = "$(pin "$core" VERSION)" ] || die "$bin is $core $version, cores/$core.env pins $(pin "$core" VERSION)"
 current=$root/tests/golden/$dir-$version
 [ -d "$current" ] || die "no golden files for $core $version"
+# sing-box opens a local rule-set at check (9.12): the stored lists' paths are pointed at tiny ones it compiles.
+sb_check() {
+  local f=$1 work rc
+  grep -q '"format" : "binary"' "$f" || { "$bin" check -c "$f"; return; }
+  work=$(mktemp -d)
+  python3 - "$f" "$work" "$bin" <<'PY' && "$bin" check -c "$work/config.json"
+import json, subprocess, sys
+path, work, sb = sys.argv[1:]
+config = json.load(open(path))
+source = f"{work}/source.json"
+json.dump({"version": 3, "rules": [{"domain_suffix": ["example.com"]}]}, open(source, "w"))
+for i, rule_set in enumerate(config.get("route", {}).get("rule_set", [])):
+    rule_set["path"] = f"{work}/{i}.srs"
+    subprocess.run([sb, "rule-set", "compile", "-o", rule_set["path"], source], check=True)
+json.dump(config, open(f"{work}/config.json", "w"))
+PY
+  rc=$?
+  rm -rf "$work"
+  return $rc
+}
 n=0
 for f in "$current"/*.json "$root"/tests/golden/release-*/"$dir"/*.json; do
   [ -e "$f" ] || continue
   case $core in
-    sb) "$bin" check -c "$f" ;;
+    sb) sb_check "$f" ;;
     xray) "$bin" run -test -c "$f" >/dev/null ;;
   esac || die "the $core check failed for ${f#"$root"/}"
   n=$((n + 1))

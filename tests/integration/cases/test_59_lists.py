@@ -7,30 +7,23 @@ import re
 import pytest
 
 from conftest import sh
-from helpers import cursor, journal
+from helpers import cursor, journal, lists_mirror, serve_lists
 from test_40_awg import awg
 from test_50_xray import connect, vless
 from test_60_killswitch import names, succeeded  # noqa: F401
 
+pytestmark = pytest.mark.routing
+
 STORE = "/var/cache/plasma-nm-vpn/lists"
-CONF = "/etc/plasma-nm-vpn/plasma-nm-vpn.conf"
 LISTS = "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists"
 
 
 @pytest.fixture(autouse=True)
 def mirror():
     """The bench's mirror as the lists' source; the store emptied before and the mirror reset after."""
-    sh(f"cp {CONF} /tmp/pnv-lists-conf.bak 2>/dev/null || true")
-    sh(f"printf '[lists]\\napi=https://lists.stand.test\\ndownload=https://lists.stand.test\\n"
-       f"ca-file=/run/pnv-stand/lists.crt\\n' >> {CONF}")
-    sh(f"rm -rf {STORE}")
-    yield
-    serve("good")
-    sh(f"cp /tmp/pnv-lists-conf.bak {CONF} 2>/dev/null || true")
-
-
-def serve(mode):
-    sh(f"echo {mode} > /run/pnv-stand/lists-mode")
+    with lists_mirror():
+        sh(f"rm -rf {STORE}")
+        yield
 
 
 def update(*lists):
@@ -94,7 +87,7 @@ def test_bad_list_is_never_used(names, mode, affected, reason):
     assert "installed" in update("ru", "blocked")
     before = manifest()["lists"]
     files = {name: store_file(name) for list_ in affected for name in before[list_]["files"]}
-    serve(mode)
+    serve_lists(mode)
     out = update("ru", "blocked")
     assert "refused" in out and re.search(reason, out), out
     after = manifest()["lists"]

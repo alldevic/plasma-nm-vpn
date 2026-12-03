@@ -186,7 +186,11 @@ def no_traces(uuid, server_ips=("198.51.100.1", "2001:db8:100::1"), timeout=20):
         table = sh("nft list table inet plasma_nm_vpn 2>/dev/null || true")
         if uuid in table or f"test-{uuid[:8]}" in table:
             problems.append("chains")
-        if sh("systemctl list-units --all --no-legend --plain 'plasma-nm-vpn-*' || true").strip():
+        if uuid.replace("-", "_") in table:
+            problems.append("the core's own set")
+        # The lists' units (9.11) belong to no session.
+        if [u for u in sh("systemctl list-units --all --no-legend --plain 'plasma-nm-vpn-*' || true").splitlines()
+                if u.strip() and not u.startswith("plasma-nm-vpn-lists")]:
             problems.append("units")
         if core_processes():
             problems.append("core processes")
@@ -229,3 +233,25 @@ def daemon_timers(**values):
         for path in paths:
             if os.path.exists(path):
                 os.remove(path)
+
+
+def serve_lists(mode):
+    """What the bench's lists mirror serves: good, good2, corrupt, truncated, ... (stand/lists-mirror)."""
+    sh(f"echo {mode} > /run/pnv-stand/lists-mode")
+
+
+@contextlib.contextmanager
+def lists_mirror():
+    """The bench's mirror as the lists' source, serving its good lists; the configuration file put back after."""
+    conf = "/etc/plasma-nm-vpn/plasma-nm-vpn.conf"
+    had = os.path.exists(conf)
+    if had:
+        sh(f"cp {conf} /tmp/pnv-lists-conf.bak")
+    sh(f"mkdir -p /etc/plasma-nm-vpn && printf '[lists]\\napi=https://lists.stand.test\\n"
+       f"download=https://lists.stand.test\\nca-file=/run/pnv-stand/lists.crt\\n' >> {conf}")
+    serve_lists("good")
+    try:
+        yield
+    finally:
+        serve_lists("good")
+        sh(f"cp /tmp/pnv-lists-conf.bak {conf}" if had else f"rm -f {conf}")

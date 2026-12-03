@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include <libpsl.h>
 #include <arpa/inet.h>
 #include <string.h>
 
@@ -358,7 +359,8 @@ static gboolean parse_cidrs(const char *key, const char *value, guint max, GArra
     g_autoptr(GArray) list6 = g_array_new(FALSE, FALSE, sizeof(PnvCidr6));
     gboolean both;
 
-    if (!pnv_check_string(key, value, 4096, p))
+    /* A routing list holds up to 2000 entries (9.12). */
+    if (!pnv_check_string(key, value, max > 64 ? 65536 : 4096, p))
         return FALSE;
     if (!*value)
         return fail(p, PNV_E_BAD_CIDR, key, 0, 0, 0);
@@ -425,6 +427,96 @@ gboolean pnv_parse_alpn(const char *key, const char *value, GPtrArray **out, Pnv
     }
     if (list->len > 8)
         return fail(p, PNV_E_TOO_MANY, key, -1, 0, 8);
+    *out = g_steal_pointer(&list);
+    return TRUE;
+}
+
+gboolean pnv_parse_subnet_list(const char *key, const char *value, guint max, GArray **out4, GArray **out6,
+                               PnvProblem *p)
+{
+    g_autoptr(GArray) v4 = NULL, v6 = NULL;
+
+    if (!parse_cidrs(key, value, max, &v4, &v6, NULL, p))
+        return FALSE;
+    for (guint i = 0; i < v4->len; i++)
+        if (g_array_index(v4, PnvCidr4, i).prefix == 0)
+            return fail(p, PNV_E_WHOLE_FAMILY, key, i, 0, 0);
+    for (guint i = 0; v6 && i < v6->len; i++)
+        if (g_array_index(v6, PnvCidr6, i).prefix == 0)
+            return fail(p, PNV_E_WHOLE_FAMILY, key, v4->len + i, 0, 0);
+    *out4 = g_steal_pointer(&v4);
+    *out6 = g_steal_pointer(&v6);
+    return TRUE;
+}
+
+static psl_ctx_t *psl(void)
+{
+    static psl_ctx_t *ctx;
+
+    /* The system's list (publicsuffix), else the one built into libpsl. */
+    if (!ctx)
+        ctx = psl_latest(NULL);
+    return ctx ? ctx : (psl_ctx_t *)psl_builtin();
+}
+
+/* Two labels or more of [a-z0-9-], none longer than 63 or starting or ending with '-', 253 at most. */
+static gboolean domain_name(const char *name)
+{
+    gsize length = strlen(name), label = 0;
+    guint labels = 1;
+
+    if (length == 0 || length > 253 || name[0] == '.' || name[length - 1] == '.' || name[length - 1] == '-')
+        return FALSE;
+    for (gsize i = 0; i < length; i++) {
+        char c = name[i];
+        if (c == '.') {
+            if (label == 0 || name[i - 1] == '-')
+                return FALSE;
+            labels++;
+            label = 0;
+            continue;
+        }
+        if (!(g_ascii_islower(c) || g_ascii_isdigit(c) || c == '-') || (c == '-' && label == 0) || ++label > 63)
+            return FALSE;
+    }
+    return labels >= 2;
+}
+
+gboolean pnv_parse_domain_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *p)
+{
+    g_auto(GStrv) items = split_list(value);
+    g_autoptr(GPtrArray) list = g_ptr_array_new_with_free_func(g_free);
+
+    if (!pnv_check_string(key, value, 65536, p))
+        return FALSE;
+    for (guint i = 0; items[i]; i++) {
+        if (!domain_name(items[i]))
+            return fail(p, PNV_E_BAD_DOMAIN, key, i, 0, 0);
+        if (psl_is_public_suffix2(psl(), items[i], PSL_TYPE_ANY | PSL_TYPE_NO_STAR_RULE))
+            return fail(p, PNV_E_PUBLIC_SUFFIX, key, i, 0, 0);
+        if (!g_ptr_array_find_with_equal_func(list, items[i], g_str_equal, NULL))
+            g_ptr_array_add(list, g_strdup(items[i]));
+    }
+    if (list->len > max)
+        return fail(p, PNV_E_TOO_MANY, key, 0, 0, max);
+    *out = g_steal_pointer(&list);
+    return TRUE;
+}
+
+gboolean pnv_parse_name_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *p)
+{
+    g_auto(GStrv) items = split_list(value);
+    g_autoptr(GPtrArray) list = g_ptr_array_new_with_free_func(g_free);
+
+    if (!pnv_check_string(key, value, 4096, p))
+        return FALSE;
+    for (guint i = 0; items[i]; i++) {
+        if (!*items[i] || strlen(items[i]) > 64)
+            return fail(p, PNV_E_BAD_ENUM, key, i, 0, 0);
+        g_ptr_array_add(list, g_strdup(items[i]));
+    }
+    if (list->len > max)
+        return fail(p, PNV_E_TOO_MANY, key, 0, 0, max);
     *out = g_steal_pointer(&list);
     return TRUE;
 }
