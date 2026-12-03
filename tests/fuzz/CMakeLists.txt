@@ -7,7 +7,7 @@ endforeach()
 
 # The import parsers (6.6): one target per format, the input following the format's opening.
 foreach(format "hysteria2|hy2://" "vless|vless://" "amneziawg|[Interface]\\n" "tuic|tuic://" "anytls|anytls://"
-        "client-json|{")
+        "trojan|trojan://" "client-json|{")
     string(REPLACE "|" ";" pair "${format}")
     list(GET pair 0 name)
     list(GET pair 1 prefix)

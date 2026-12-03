@@ -36,6 +36,8 @@ secrets() {
     grep -q '^ANYTLS_PASSWORD=' "$sec/env" || printf 'ANYTLS_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> "$sec/env"
     grep -q '^SHADOWTLS_PASSWORD=' "$sec/env" ||
       printf 'SHADOWTLS_PASSWORD=%s\nSS_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -base64 16)" >> "$sec/env"
+    # 0.3.0 (9.16a).
+    grep -q '^TROJAN_PASSWORD=' "$sec/env" || printf 'TROJAN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> "$sec/env"
   fi
   [ -f "$sec/env" ] && return
   mkdir -p "$sec"
@@ -71,6 +73,7 @@ TUIC_PASSWORD=$(openssl rand -hex 16)
 ANYTLS_PASSWORD=$(openssl rand -hex 16)
 SHADOWTLS_PASSWORD=$(openssl rand -hex 16)
 SS_PASSWORD=$(openssl rand -base64 16)
+TROJAN_PASSWORD=$(openssl rand -hex 16)
 EOF
 }
 
@@ -111,7 +114,19 @@ ContentPaddingAddition = 0-32"
      \"tls\": {\"enabled\": true, \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"}},
     {\"type\": \"shadowtls\", \"listen\": \"$a\", \"listen_port\": 8445, \"version\": 3,
      \"users\": [{\"name\": \"pnv\", \"password\": \"$SHADOWTLS_PASSWORD\"}],
-     \"handshake\": {\"server\": \"127.0.0.1\", \"server_port\": 8443}, \"detour\": \"ss-in\"},"; done)
+     \"handshake\": {\"server\": \"127.0.0.1\", \"server_port\": 8443}, \"detour\": \"ss-in\"},
+    {\"type\": \"trojan\", \"listen\": \"$a\", \"listen_port\": 8449, \"users\": [{\"name\": \"pnv\", \"password\": \"$TROJAN_PASSWORD\"}],
+     \"tls\": {\"enabled\": true, \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"}},
+    {\"type\": \"trojan\", \"listen\": \"$a\", \"listen_port\": 8450, \"users\": [{\"name\": \"pnv\", \"password\": \"$TROJAN_PASSWORD\"}],
+     \"tls\": {\"enabled\": true, \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"},
+     \"transport\": {\"type\": \"ws\", \"path\": \"/trojan\"}},
+    {\"type\": \"trojan\", \"listen\": \"$a\", \"listen_port\": 8451, \"users\": [{\"name\": \"pnv\", \"password\": \"$TROJAN_PASSWORD\"}],
+     \"tls\": {\"enabled\": true, \"certificate_path\": \"$sec/hy2.crt\", \"key_path\": \"$sec/hy2.key\"},
+     \"transport\": {\"type\": \"grpc\", \"service_name\": \"pnv-grpc\"}},
+    {\"type\": \"trojan\", \"listen\": \"$a\", \"listen_port\": 8452, \"users\": [{\"name\": \"pnv\", \"password\": \"$TROJAN_PASSWORD\"}],
+     \"tls\": {\"enabled\": true, \"server_name\": \"www.stand.test\", \"reality\": {\"enabled\": true,
+       \"handshake\": {\"server\": \"127.0.0.1\", \"server_port\": 8443}, \"private_key\": \"$REALITY_PRIVATE\",
+       \"short_id\": [\"$VLESS_SHORT_ID\"]}}},"; done)
     {"type": "shadowsocks", "tag": "ss-in", "listen": "127.0.0.1", "listen_port": 8446,
      "method": "2022-blake3-aes-128-gcm", "password": "$SS_PASSWORD"}
   ],
@@ -363,6 +378,7 @@ servers() {
     wait_port udp 8443
     wait_port tcp 8444
     wait_port tcp 8445
+    for port in 8449 8450 8451 8452; do wait_port tcp $port; done
     touch "$run/hy2.up"
   fi
   if [[ $what == vless || $what == all ]] && [ ! -f "$run/vless.up" ]; then

@@ -747,10 +747,44 @@ static void test_routing(void)
     g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "direct-domains", "ya.ru", NULL, NULL));
 }
 
+/* Trojan (9.16a): a transport's keys only with it; Reality with its key and the cover name. */
+static void test_trojan(void)
+{
+    static const struct {
+        const char *const data[5];
+        PnvCode code; /* 0: accepted */
+    } cases[] = {
+        {{"server=h.example", "transport=ws", "ws-path=/t", "ws-host=cdn.example", NULL}, 0},
+        {{"server=h.example", "transport=grpc", "grpc-service=tun", NULL}, 0},
+        {{"server=h.example", "tls-sni=www.example.com", "reality-pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA", NULL}, 0},
+        {{"server=h.example", "ws-path=/t", NULL}, PNV_E_NOT_FOR_TRANSPORT},
+        {{"server=h.example", "transport=ws", "grpc-service=tun", NULL}, PNV_E_NOT_FOR_TRANSPORT},
+        {{"server=h.example", "reality-pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA", NULL}, PNV_E_MISSING},
+        {{"server=h.example", "reality-sid=ab", NULL}, PNV_E_MISSING},
+        {{"server=h.example", "transport=grpc", "grpc-service=/tun", NULL}, PNV_E_BAD_GRPC_SERVICE},
+        {{"server=h.example", "transport=h2", NULL}, PNV_E_BAD_ENUM},
+    };
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) d = table(cases[i].data), s = table((const char *const[]){"password=pw", NULL});
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+        g_hash_table_insert(d, g_strdup("schema"), g_strdup("3"));
+        profile = pnv_profile_parse(PNV_SERVICE_TROJAN, d, s, NULL, &p);
+        if (cases[i].code ? profile != NULL || p.code != cases[i].code : profile == NULL)
+            g_error("case %zu: got %s", i, profile ? "accepted" : pnv_code_name(p.code));
+    }
+    /* A schema 3 service: its profiles are schema 3 whatever they say. */
+    {
+        g_autoptr(GHashTable) d = table((const char *const[]){"server=h.example", NULL});
+        g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_TROJAN, d), ==, 3);
+    }
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
     g_test_add_func("/profile/string", test_string);
+    g_test_add_func("/profile/trojan", test_trojan);
     g_test_add_func("/profile/host", test_host);
     g_test_add_func("/profile/port", test_port);
     g_test_add_func("/profile/ports", test_ports);

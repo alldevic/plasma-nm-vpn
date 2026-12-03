@@ -86,6 +86,7 @@ constexpr Message messages[] = {
     {PNV_E_BAD_DOMAIN, kli18nc("@info", "%1: entry %2 is not a domain name such as example.com"), "kp"},
     {PNV_E_PUBLIC_SUFFIX, kli18nc("@info", "%1: entry %2 is a public suffix such as co.uk, which would take in other people's sites"), "kp"},
     {PNV_E_WHOLE_FAMILY, kli18nc("@info", "%1: entry %2 covers all addresses; choose the mode instead"), "kp"},
+    {PNV_E_BAD_GRPC_SERVICE, kli18nc("@info", "%1 is not a gRPC service name: letters, digits and punctuation without spaces, not starting with /"), "k"},
     {PNV_E_ADDRESSES_ONLY, kli18nc("@info", "%1: AmneziaWG routes by address only; list subnets instead"), "k"},
     {PNV_E_SUB_ENCRYPTED, kli18nc("@info", "The subscription is encrypted, which this version cannot read yet"), ""},
     {PNV_E_SUB_HAPP, kli18nc("@info", "The subscription has only Happ's own encrypted links, which only Happ can read"), ""},

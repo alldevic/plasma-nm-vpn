@@ -34,6 +34,7 @@ typedef enum {
     T_DOMAIN_LIST,
     T_SUBNET_LIST,
     T_NAME_LIST,
+    T_GRPC_SERVICE,
 } FieldType;
 
 typedef struct {
@@ -259,6 +260,49 @@ static gboolean shadowtls_check(const PnvProfile *profile, const PnvList *lists,
     return pnv_parse_base64("ss-password", s->ss_password, length, NULL, p);
 }
 
+/* Trojan (9.16a): the keys of one transport only with it; Reality needs its key and the cover name. */
+static const Field trojan_fields[] = {
+    {"port", T_PORT, AT(trojan.port)},
+    {"tls-sni", T_SNI, AT(trojan.tls_sni)},
+    {"tls-alpn", T_ALPN, AT(trojan.tls_alpn)},
+    {"tls-insecure", T_BOOL, AT(trojan.tls_insecure)},
+    {"tls-fingerprint", T_ENUM_LIST, AT(trojan.tls_fingerprint), .list = "tls-fingerprint/"},
+    {"reality-pbk", T_B64URL32, AT(trojan.reality_pbk)},
+    {"reality-sid", T_SHORT_ID, AT(trojan.reality_sid)},
+    {"transport", T_CHOICE, AT(trojan.transport), .choices = (const char *const[]){"tcp", "ws", "grpc", NULL}},
+    {"ws-path", T_URL_PATH, AT(trojan.ws_path)},
+    {"ws-host", T_SNI, AT(trojan.ws_host)},
+    {"grpc-service", T_GRPC_SERVICE, AT(trojan.grpc_service)},
+    {"ipv6", T_BOOL, AT(ipv6)},
+    {NULL},
+};
+
+static const Field trojan_secret_fields[] = {
+    {"password", T_SECRET, AT(trojan.password), FALSE, 1, 1024},
+    {NULL},
+};
+
+static const PnvSecret trojan_secrets[] = {
+    {"password", "Password", NULL, FALSE},
+    {NULL},
+};
+
+static gboolean trojan_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
+{
+    const PnvTrojan *t = &profile->trojan;
+    gboolean ws = g_str_equal(t->transport, "ws"), grpc = g_str_equal(t->transport, "grpc");
+
+    if (!ws && (t->ws_host || !g_str_equal(t->ws_path, "/")))
+        return fail(p, PNV_E_NOT_FOR_TRANSPORT, t->ws_host ? "ws-host" : "ws-path", NULL, 0, 0);
+    if (!grpc && t->grpc_service)
+        return fail(p, PNV_E_NOT_FOR_TRANSPORT, "grpc-service", NULL, 0, 0);
+    if (t->reality_sid && !t->reality_pbk)
+        return fail(p, PNV_E_MISSING, "reality-pbk", NULL, 0, 0);
+    if (t->reality_pbk && !t->tls_sni)
+        return fail(p, PNV_E_MISSING, "tls-sni", NULL, 0, 0);
+    return TRUE;
+}
+
 /* The XHTTP keys only with the XHTTP transport, flow only with raw (9.10). The defaults of xhttp-mode and
  * xhttp-path count as unset. */
 static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
@@ -283,6 +327,7 @@ static const Protocol protocols[] = {
     {PNV_SERVICE_ANYTLS, anytls_fields, anytls_secret_fields, anytls_secrets, NULL, TRUE, 2},
     {PNV_SERVICE_SHADOWTLS, shadowtls_fields, shadowtls_secret_fields, shadowtls_secrets, NULL, TRUE, 2,
      shadowtls_check},
+    {PNV_SERVICE_TROJAN, trojan_fields, trojan_secret_fields, trojan_secrets, NULL, TRUE, 3, trojan_check},
 };
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max)
@@ -548,6 +593,16 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
         g_free(*(char **)at);
         *(char **)at = g_strdup(value);
         return TRUE;
+    case T_GRPC_SERVICE:
+        /* A gRPC service name: printable ASCII without spaces, not a path. */
+        if (value[0] == '/' || strlen(value) > 256)
+            return fail(p, PNV_E_BAD_GRPC_SERVICE, key, NULL, 0, 0);
+        for (const char *c = value; *c; c++)
+            if ((guchar)*c <= 0x20 || (guchar)*c > 0x7e)
+                return fail(p, PNV_E_BAD_GRPC_SERVICE, key, NULL, 0, 0);
+        g_free(*(char **)at);
+        *(char **)at = g_strdup(value);
+        return TRUE;
     case T_URL_PATH:
         /* An HTTP path: starts with '/', printable ASCII without spaces. */
         if (value[0] != '/')
@@ -610,6 +665,10 @@ static PnvProfile *profile_new(const char *service)
     profile->tuic.udp_relay_mode = g_strdup("native");
     profile->anytls.port = 443;
     profile->anytls.tls_fingerprint = g_strdup("chrome");
+    profile->trojan.port = 443;
+    profile->trojan.tls_fingerprint = g_strdup("chrome");
+    profile->trojan.transport = g_strdup("tcp");
+    profile->trojan.ws_path = g_strdup("/");
     profile->shadowtls.version = 3;
     profile->shadowtls.tls_fingerprint = g_strdup("chrome");
     profile->shadowtls.ss_method = g_strdup("2022-blake3-aes-128-gcm");
@@ -685,6 +744,16 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->shadowtls.ss_method);
     wipe(profile->shadowtls.password);
     wipe(profile->shadowtls.ss_password);
+    g_free(profile->trojan.tls_sni);
+    g_clear_pointer(&profile->trojan.tls_alpn, g_ptr_array_unref);
+    g_free(profile->trojan.tls_fingerprint);
+    g_free(profile->trojan.reality_pbk);
+    g_free(profile->trojan.reality_sid);
+    g_free(profile->trojan.transport);
+    g_free(profile->trojan.ws_path);
+    g_free(profile->trojan.ws_host);
+    g_free(profile->trojan.grpc_service);
+    wipe(profile->trojan.password);
     g_free(profile);
 }
 

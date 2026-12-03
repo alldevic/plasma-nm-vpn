@@ -1,0 +1,10 @@
+data server=srv.example.com
+data schema=3
+data port=8443
+data tls-alpn=h2,http/1.1
+data tls-fingerprint=firefox
+data transport=ws
+data ws-path=/trojan
+data ws-host=cdn.example.com
+secret password=golden-password
+ip 198.51.100.1

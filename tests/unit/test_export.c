@@ -315,6 +315,31 @@ static void test_codes_named(void)
         g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
 }
 
+/* trojan:// back as it came (9.16a). */
+static void test_trojan(void)
+{
+    const char *const data_pairs[] = {"server", "h.example", "port", "2083", "schema", "3", "transport", "ws",
+                                      "ws-path", "/trojan", "ws-host", "cdn.example", "tls-sni", "h.example",
+                                      "tls-fingerprint", "chrome", "kill-switch", "yes", NULL};
+    const char *const secret_pairs[] = {"password", "p@ss", NULL};
+    g_autoptr(GHashTable) data = table(data_pairs), secrets = table(secret_pairs);
+    g_autoptr(GArray) warnings = g_array_new(FALSE, TRUE, sizeof(PnvProblem));
+    g_autofree char *text = NULL, *w = NULL;
+    g_autoptr(PnvImport) back = NULL;
+    g_auto(PnvProblem) p = {0};
+
+    g_array_set_clear_func(warnings, clear_warning);
+    text = pnv_export(PNV_SERVICE_TROJAN, data, secrets, NULL, warnings);
+    w = names(warnings);
+    g_assert_cmpstr(text, ==, "trojan://p%40ss@h.example:2083?type=ws&security=tls&sni=h.example&fp=chrome&path=%2Ftrojan"
+                              "&host=cdn.example");
+    g_assert_cmpstr(w, ==, "export-lost:kill-switch");
+    back = pnv_import(text, NULL, NULL, &p);
+    g_assert_nonnull(back);
+    g_assert_cmpstr(g_hash_table_lookup(back->data, "ws-host"), ==, "cdn.example");
+    g_assert_cmpstr(g_hash_table_lookup(back->secrets, "password"), ==, "p@ss");
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -328,6 +353,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
     g_test_add_func("/export/routing-lost", test_routing_lost);
+    g_test_add_func("/export/trojan", test_trojan);
     g_test_add_func("/export/tuic", test_tuic);
     g_test_add_func("/export/anytls", test_anytls);
     g_test_add_func("/export/codes-named", test_codes_named);

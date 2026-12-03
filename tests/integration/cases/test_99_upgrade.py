@@ -188,17 +188,16 @@ def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
 
 
 def test_new_service_type_right_after_the_upgrade(names, release):
-    """TUIC (8.13) is a service type the published release lacks: NM picks up its .name as the package installs it,
-    and a TUIC profile connects at once, next to a session of the old daemon."""
-    if version_of_old() != "0.1.0":
-        pytest.skip("the build under test adds no service type over this release")
-    names += ["pnv-u-old6", "pnv-u-tuic"]
+    """A service type the published release lacks (TUIC over 0.1.0, 8.13; Trojan over 0.2.0, 9.16a): NM picks up its
+    .name as the package installs it, and its profile connects at once, next to a session of the old daemon."""
+    protocol = "tuic" if version_of_old() == "0.1.0" else "trojan"
+    names += ["pnv-u-old6", "pnv-u-new6"]
     old, daemon = connected_old("pnv-u-old6", server="198.51.100.1")
     release()
-    uuid = make("tuic", "pnv-u-tuic")
-    sh("nmcli connection modify pnv-u-tuic ipv4.never-default yes")
+    uuid = make(protocol, "pnv-u-new6")
+    sh("nmcli connection modify pnv-u-new6 ipv4.never-default yes")
     since = cursor()
-    assert connect("pnv-u-tuic").returncode == 0 and succeeded(since, uuid)
+    assert connect("pnv-u-new6").returncode == 0 and succeeded(since, uuid)
     assert isolated(uuid, core_pid(uuid))
     assert daemon_of(old) == daemon and working()
 

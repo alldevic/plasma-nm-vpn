@@ -35,7 +35,7 @@ static const QStringList Terms = {
     QStringLiteral("example"),   QStringLiteral("com"),      QStringLiteral("fd00"),        QStringLiteral("Jc"),
     // Kept in English in the catalog on purpose: the protocols' own terms.
     QStringLiteral("Heartbeat"), QStringLiteral("Keepalive"), QStringLiteral("Short"),      QStringLiteral("ID"),
-    QStringLiteral("Base64"),
+    QStringLiteral("Base64"),    QStringLiteral("Trojan"),    QStringLiteral("WebSocket"),  QStringLiteral("gRPC"),
 };
 
 // The texts in root that carry English words other than the terms.
@@ -82,7 +82,7 @@ class TestEditorPlugins : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void allSixAreThere()
+    void allAreThere()
     {
         QStringList services;
         for (const QString &module : std::as_const(Modules))
@@ -90,7 +90,8 @@ private Q_SLOTS:
         services.sort();
         QCOMPARE(services, QStringList({QStringLiteral(PNV_SERVICE_AMNEZIAWG), QStringLiteral(PNV_SERVICE_ANYTLS),
                                         QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral(PNV_SERVICE_SHADOWTLS),
-                                        QStringLiteral(PNV_SERVICE_TUIC), QStringLiteral(PNV_SERVICE_VLESS)}));
+                                        QStringLiteral(PNV_SERVICE_TROJAN), QStringLiteral(PNV_SERVICE_TUIC),
+                                        QStringLiteral(PNV_SERVICE_VLESS)}));
     }
 
     void plugins_data()

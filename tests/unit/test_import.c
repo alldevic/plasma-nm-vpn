@@ -36,6 +36,8 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_SHADOWTLS, "extra/", "backends/sb/data/shadowtls-extra.list"},
         {PNV_SERVICE_SHADOWTLS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
         {PNV_SERVICE_SHADOWTLS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
+        {PNV_SERVICE_TROJAN, "extra/", "backends/sb/data/trojan-extra.list"},
+        {PNV_SERVICE_TROJAN, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -322,7 +324,7 @@ static void test_vectors(void)
     /* Neither format. */
     import_fails("ss://whatever", PNV_E_IMPORT_FORMAT);
     import_fails("", PNV_E_IMPORT_FORMAT);
-    g_assert_null(pnv_import_service("trojan://x@h:1"));
+    g_assert_null(pnv_import_service("vmess://x@h:1"));
 }
 
 static void test_codes_named(void)
@@ -768,6 +770,32 @@ static void test_client_refused(void)
     }
 }
 
+/* trojan:// as Marzban, Remnawave, 3x-ui and Hiddify write it (9.16a). */
+static void test_trojan_links(void)
+{
+    g_autoptr(PnvImport) ws = import_ok("trojan://Tr0jan%40pass@h.example:2083?security=tls&type=ws&path=%2Ftrojan&host=cdn.example"
+                                        "&sni=h.example&fp=chrome&alpn=h2%2Chttp%2F1.1&headerType=none#name");
+    g_autoptr(PnvImport) reality = import_ok("trojan://pw@h.example:443?security=reality&type=tcp&sni=www.example.com&fp=chrome"
+                                             "&pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA&sid=b229853aa7dfca4f&spx=%2F");
+    g_autoptr(PnvImport) grpc = import_ok("trojan://pw@h.example:443?type=grpc&serviceName=tun&authority=&security=tls&sni=h.example");
+    g_autofree char *wr = warnings(reality);
+
+    g_assert_cmpstr(ws->service, ==, PNV_SERVICE_TROJAN);
+    g_assert_cmpstr(secret(ws, "password"), ==, "Tr0jan@pass");
+    g_assert_cmpstr(data(ws, "transport"), ==, "ws");
+    g_assert_cmpstr(data(ws, "ws-path"), ==, "/trojan");
+    g_assert_cmpstr(data(ws, "ws-host"), ==, "cdn.example");
+    g_assert_cmpstr(data(ws, "tls-alpn"), ==, "h2,http/1.1");
+    g_assert_cmpstr(data(ws, "schema"), ==, "3");
+    g_assert_null(data(reality, "transport"));
+    g_assert_cmpstr(data(reality, "reality-pbk"), ==, "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA");
+    g_assert_cmpstr(wr, ==, "dropped:spx:0");
+    g_assert_cmpstr(data(grpc, "grpc-service"), ==, "tun");
+    import_fails("trojan://pw@h.example:443?type=h2", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("trojan://pw@h.example:443?security=none", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("trojan://pw@h.example:443?type=ws&path=nopath", PNV_E_BAD_PATH);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -791,6 +819,7 @@ int main(int argc, char **argv)
     g_test_add_func("/import/client-singbox", test_client_singbox);
     g_test_add_func("/import/client-refused", test_client_refused);
     g_test_add_func("/import/anytls-links", test_anytls_links);
+    g_test_add_func("/import/trojan-links", test_trojan_links);
     g_test_add_func("/import/codes-named", test_codes_named);
     return g_test_run();
 }

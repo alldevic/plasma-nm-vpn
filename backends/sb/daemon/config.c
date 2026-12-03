@@ -391,6 +391,53 @@ char *pnv_sb_anytls_config(JsonNode *template, const PnvProfile *profile, const 
     return finish(root, outbound, outbound, profile, target);
 }
 
+/* Trojan (9.16a): TLS or Reality with uTLS; over TCP, or WebSocket or gRPC as a sing-box transport. */
+char *pnv_sb_trojan_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error)
+{
+    const PnvTrojan *t = &profile->trojan;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *outbound, *tls, *utls;
+
+    if (!(root = start(template, target, &outbound, error)))
+        return NULL;
+    tls = object(outbound, "tls");
+    set_string(outbound, "server", target->server_ip);
+    json_object_set_int_member(outbound, "server_port", t->port);
+    set_string(outbound, "password", t->password);
+    set_string(tls, "server_name", t->tls_sni ? t->tls_sni : profile->server);
+    if (t->tls_alpn)
+        json_object_set_array_member(tls, "alpn", strings(t->tls_alpn));
+    if (t->tls_insecure)
+        json_object_set_boolean_member(tls, "insecure", TRUE);
+    utls = json_object_new();
+    json_object_set_boolean_member(utls, "enabled", TRUE);
+    set_string(utls, "fingerprint", t->tls_fingerprint);
+    json_object_set_object_member(tls, "utls", utls);
+    if (t->reality_pbk) {
+        JsonObject *reality = json_object_new();
+        json_object_set_boolean_member(reality, "enabled", TRUE);
+        set_string(reality, "public_key", t->reality_pbk);
+        set_string(reality, "short_id", t->reality_sid ? t->reality_sid : "");
+        json_object_set_object_member(tls, "reality", reality);
+    }
+    if (!g_str_equal(t->transport, "tcp")) {
+        JsonObject *transport = json_object_new();
+        set_string(transport, "type", t->transport);
+        if (g_str_equal(t->transport, "ws")) {
+            set_string(transport, "path", t->ws_path);
+            if (t->ws_host) {
+                JsonObject *headers = json_object_new();
+                set_string(headers, "Host", t->ws_host);
+                json_object_set_object_member(transport, "headers", headers);
+            }
+        } else if (t->grpc_service) {
+            set_string(transport, "service_name", t->grpc_service);
+        }
+        json_object_set_object_member(outbound, "transport", transport);
+    }
+    return finish(root, outbound, outbound, profile, target);
+}
+
 /* ShadowTLS (8.15): the Shadowsocks outbound, tagged proxy, detours through the ShadowTLS one, which dials the server
  * and takes extra; UDP over TCP is in the template, as UDP and the liveness check need it. */
 char *pnv_sb_shadowtls_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,

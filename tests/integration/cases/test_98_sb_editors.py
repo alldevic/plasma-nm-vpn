@@ -23,6 +23,8 @@ def new(protocol, name, **fields):
         "shadowtls": {"server": "198.51.100.1", "port": "8445", "sni": "www.stand.test", "insecure": "yes",
                       "password": s["SHADOWTLS_PASSWORD"], "password:option": "all",
                       "ss-password": s["SS_PASSWORD"], "ss-password:option": "all"},
+        "trojan": {"server": "198.51.100.1", "port": "8450", "transport": "ws", "wsPath": "/trojan",
+                   "sni": "srv.stand.test", "insecure": "yes", "password": s["TROJAN_PASSWORD"], "password:option": "all"},
     }[protocol]
     values = {**values, "dns": "203.0.113.1", **fields}
     return form(PNV + protocol, "new", name, *(f"{k}={v}" for k, v in values.items() if v is not None))
@@ -58,3 +60,24 @@ def test_shadowtls_key_of_the_wrong_length_is_refused(names):
     names.append("pnv-e-sskey")
     out = new("shadowtls", "pnv-e-sskey", **{"ss-password": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="})
     assert not out["valid"], out
+
+
+@pytest.mark.parametrize("transport,fields", [
+    ("ws", {}),
+    ("grpc", {"port": "8451", "transport": "grpc", "wsPath": None, "grpcService": "pnv-grpc"}),
+    ("reality", {"port": "8452", "transport": "tcp", "wsPath": None, "sni": "www.stand.test", "insecure": None}),
+])
+def test_trojan_from_the_form_connects(names, transport, fields):
+    """Trojan (9.16a): the transport's keys only, schema 3; Reality from its key."""
+    names.append("pnv-e-trojan")
+    if transport == "reality":
+        s = bench_secrets()
+        fields = {**fields, "pbk": s["REALITY_PUBLIC"], "sid": s["VLESS_SHORT_ID"]}
+    out = new("trojan", "pnv-e-trojan", **fields)
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-e-trojan", "vpn.data")
+    assert data["schema"] == "3"
+    assert ("ws-path" in data) == (transport == "ws") and ("grpc-service" in data) == (transport == "grpc")
+    assert ("reality-pbk" in data) == (transport == "reality")
+    assert up("pnv-e-trojan").returncode == 0
+    works("pnv-e-trojan")

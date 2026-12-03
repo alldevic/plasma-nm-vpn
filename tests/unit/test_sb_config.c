@@ -20,6 +20,7 @@ static const struct {
     {"tuic", PNV_SERVICE_TUIC, pnv_sb_tuic_config},
     {"anytls", PNV_SERVICE_ANYTLS, pnv_sb_anytls_config},
     {"shadowtls", PNV_SERVICE_SHADOWTLS, pnv_sb_shadowtls_config},
+    {"trojan", PNV_SERVICE_TROJAN, pnv_sb_trojan_config},
 };
 
 static int protocol_of(const char *file)

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13), AnyTLS (8.14), ShadowTLS (8.15). */
+/* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13), AnyTLS (8.14), ShadowTLS (8.15),
+ * Trojan (9.16a). */
 #include <linux/capability.h>
 #include <string.h>
 
@@ -56,6 +57,11 @@ static gboolean tuic_connect(PnvSession *session, GError **error)
     return start_core(session, TEMPLATE_DIR "/tuic.json", pnv_sb_tuic_config, error);
 }
 
+static gboolean trojan_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/trojan.json", pnv_sb_trojan_config, error);
+}
+
 static gboolean anytls_connect(PnvSession *session, GError **error)
 {
     return start_core(session, TEMPLATE_DIR "/anytls.json", pnv_sb_anytls_config, error);
@@ -85,6 +91,16 @@ static const PnvProtocol tuic = {
     .connect = tuic_connect,
 };
 
+static const PnvProtocol trojan = {
+    .service = PNV_SERVICE_TROJAN,
+    .name = "trojan",
+    .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/trojan-extra.list"},
+                                   {"tls-fingerprint/", TEMPLATE_DIR "/tls-fingerprint.list"},
+                                   {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/trojan.json", NULL},
+    .connect = trojan_connect,
+};
+
 static const PnvProtocol anytls = {
     .service = PNV_SERVICE_ANYTLS,
     .name = "anytls",
@@ -106,7 +122,7 @@ static const PnvProtocol shadowtls = {
     .connect = shadowtls_connect,
 };
 
-static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, NULL};
+static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, NULL};
 
 int main(int argc, char **argv)
 {

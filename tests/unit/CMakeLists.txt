@@ -117,7 +117,7 @@ if(BUILD_EDITORS)
     add_test(NAME awg-editor COMMAND test-awg-editor)
     set_tests_properties(awg-editor PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
-    # The six plugins as plasma-nm loads them, in Russian (8.21): the catalog compiled here from po/ru, and the
+    # The plugins as plasma-nm loads them, in Russian (8.21): the catalog compiled here from po/ru, and the
     # ru_RU.UTF-8 locale built here too (gettext ignores LANGUAGE in the C locale), so no system setup is needed.
     find_program(PNV_MSGFMT msgfmt REQUIRED)
     find_program(PNV_LOCALEDEF localedef REQUIRED)
@@ -135,7 +135,7 @@ if(BUILD_EDITORS)
                                               ${locpath}/ru_RU.UTF-8/LC_MESSAGES/SYS_LC_MESSAGES)
     set(modules plasmanetworkmanagement_pnv_hysteria2ui plasmanetworkmanagement_pnv_tuicui
         plasmanetworkmanagement_pnv_anytlsui plasmanetworkmanagement_pnv_shadowtlsui plasmanetworkmanagement_pnv_vlessui
-        plasmanetworkmanagement_pnv_amneziawgui)
+        plasmanetworkmanagement_pnv_amneziawgui plasmanetworkmanagement_pnv_trojanui)
     add_executable(test-editor-plugins editors/test_editor_plugins.cpp)
     add_dependencies(test-editor-plugins test-catalog-ru ${modules})
     target_compile_definitions(test-editor-plugins PRIVATE PNV_LOCALE_DIR="${locale}" PNV_LOCPATH="${locpath}")

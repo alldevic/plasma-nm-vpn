@@ -27,6 +27,7 @@ char *pnv_sb_hysteria2_config(JsonNode *template, const PnvProfile *profile, con
                               GError **error);
 char *pnv_sb_tuic_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error);
 char *pnv_sb_anytls_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error);
+char *pnv_sb_trojan_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error);
 char *pnv_sb_shadowtls_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,
                               GError **error);
 

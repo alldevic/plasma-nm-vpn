@@ -67,6 +67,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [ ] Accessibility, on the desktop: the mode, the lists and “Edit Lists…” are reached with Tab in order; the lists are checked with Space; the list widget and the dialog's name list have accessible names (“Your lists used by this connection”, “Your lists”) that a screen reader announces; the dialog's fields have labels. Open for 9.22.
 - [ ] On the desktop: “Edit Lists…” opens the dialog over the editor, and after a save the question about the connections that use a changed list names them. Open for 9.22.
 
+## Trojan (0.3.0)
+
+- [x] “+” lists “Trojan” with “(plasma-nm-vpn)”; its form has Server (443 as the port placeholder), Authentication, Transport (TCP, WebSocket with path and host, gRPC with its service; only the chosen one's fields enabled), TLS with the fingerprints and the Reality key and short ID, Protection, Routing, Advanced, “Import and Export”. Automated: `test-editor-plugins`, `test_98_sb_editors.py`.
+- [x] A `trojan://` link from Marzban, Remnawave, 3x-ui or Hiddify fills the form; one over another transport or without TLS is refused with its message; “Export…” writes the link back. Automated: `test-import`, `test-export`, `test-subscription`.
+- [x] A profile of each transport, and with Reality, made in the form connects. Automated: `test_98_sb_editors.py`, `test_38_trojan.py`.
+
 ## Import and export
 
 - [x] A link pasted into “Import and Export” and imported fills the form. The paste field is emptied, and “Imported, with these changes:” lists what was dropped (VLESS with `pcs`). The profile then saves and connects from the applet.

@@ -175,6 +175,41 @@ static char *export_tuic(GHashTable *data, GHashTable *secrets, GArray *warnings
     return g_string_free(link, FALSE);
 }
 
+/* trojan://password@host:port?type=&security=&... as Xray writes it (9.16a). */
+static char *export_trojan(GHashTable *data, GHashTable *secrets, GArray *warnings)
+{
+    static const char *const carried[] = {"server",      "port",         "tls-sni",      "tls-alpn",  "tls-insecure",
+                                          "tls-fingerprint", "reality-pbk", "reality-sid", "transport", "ws-path",
+                                          "ws-host",     "grpc-service", NULL};
+    const char *password = secret(data, secrets, "password", warnings);
+    const char *transport = get(data, "transport") ? get(data, "transport") : "tcp";
+    g_autofree char *server = host(get(data, "server") ? get(data, "server") : "");
+    GString *link = g_string_new("trojan://");
+    gboolean first = TRUE;
+
+    if (password) {
+        g_autofree char *pass = escape(password);
+        g_string_append_printf(link, "%s@", pass);
+    }
+    g_string_append_printf(link, "%s:%s", server, get(data, "port") ? get(data, "port") : "443");
+    param(link, &first, "type", transport);
+    param(link, &first, "security", get(data, "reality-pbk") ? "reality" : "tls");
+    param(link, &first, "sni", get(data, "tls-sni"));
+    param(link, &first, "alpn", get(data, "tls-alpn"));
+    param(link, &first, "fp", get(data, "tls-fingerprint"));
+    param(link, &first, "pbk", get(data, "reality-pbk"));
+    param(link, &first, "sid", get(data, "reality-sid"));
+    if (g_str_equal(transport, "ws")) {
+        param(link, &first, "path", get(data, "ws-path") ? get(data, "ws-path") : "/");
+        param(link, &first, "host", get(data, "ws-host"));
+    }
+    param(link, &first, "serviceName", get(data, "grpc-service"));
+    if (g_strcmp0(get(data, "tls-insecure"), "yes") == 0)
+        param(link, &first, "allowInsecure", "1");
+    report_lost(data, carried, warnings);
+    return g_string_free(link, FALSE);
+}
+
 /* anytls://password@host:port/ (anytls-go docs/uri_scheme.md, 8.17), with v2rayN's alpn and fp. */
 static char *export_anytls(GHashTable *data, GHashTable *secrets, GArray *warnings)
 {
@@ -271,5 +306,7 @@ char *pnv_export(const char *service, GHashTable *data, GHashTable *secrets, con
         return export_tuic(data, secrets, warnings);
     if (g_strcmp0(service, PNV_SERVICE_ANYTLS) == 0)
         return export_anytls(data, secrets, warnings);
+    if (g_strcmp0(service, PNV_SERVICE_TROJAN) == 0)
+        return export_trojan(data, secrets, warnings);
     return NULL;
 }

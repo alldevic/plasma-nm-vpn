@@ -74,6 +74,7 @@ static const struct {
     [PNV_E_PUBLIC_SUFFIX] = {"public-suffix", "%K: entry %P is a public suffix, which would take in sites of others"},
     [PNV_E_WHOLE_FAMILY] = {"whole-family", "%K: entry %P is a whole address family"},
     [PNV_E_ADDRESSES_ONLY] = {"addresses-only", "%K: AmneziaWG routes by address only"},
+    [PNV_E_BAD_GRPC_SERVICE] = {"bad-grpc-service", "%K is not a gRPC service name: printable, no spaces, no leading /"},
     [PNV_E_SUB_ENCRYPTED] = {"sub-encrypted", "the subscription is encrypted (age), which this version cannot read"},
     [PNV_E_SUB_HAPP] = {"sub-happ", "the subscription has only Happ's own encrypted links"},
     [PNV_W_ROUTING_NOT_IMPORTED] = {"routing-not-imported", "the config's routing rules are not imported: the "

@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-NetworkManager VPN plugins and KDE Plasma editors for six censorship-resistant protocols, with a kill switch and IPv6
+NetworkManager VPN plugins and KDE Plasma editors for seven censorship-resistant protocols, with a kill switch and IPv6
 through the tunnel:
 
 | Protocol | Package | Core |
@@ -11,6 +11,7 @@ through the tunnel:
 | TUIC v5 | `plasma-nm-vpn-sb` | sing-box |
 | AnyTLS | `plasma-nm-vpn-sb` | sing-box |
 | ShadowTLS v3 with Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
+| Trojan over TCP, WebSocket or gRPC, with TLS or Reality | `plasma-nm-vpn-sb` | sing-box |
 | VLESS XHTTP Reality (with VLESS Encryption) | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go and awg |
 
@@ -61,8 +62,8 @@ with “The profile is from a newer version of plasma-nm-vpn”; the others keep
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in its tab,
-**VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (vless)** or **VPN (amneziawg)** →
+**AnyTLS**, **ShadowTLS**, **Trojan**, **VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in its
+tab, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (trojan)**, **VPN (vless)** or **VPN (amneziawg)** →
 **Save**. Connect from the network applet.
 
 **ShadowTLS** needs a server running sing-box: UDP (DNS included) goes over Shadowsocks' UDP over TCP, which other
@@ -90,7 +91,7 @@ through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy prof
 
 ### IPv6
 
-- Hysteria2, TUIC, AnyTLS, ShadowTLS and VLESS: check **Send IPv6 through the VPN** in **Protection**. The server must
+- Hysteria2, TUIC, AnyTLS, ShadowTLS, Trojan and VLESS: check **Send IPv6 through the VPN** in **Protection**. The server must
   have IPv6 connectivity itself; without it, IPv6 sites fail while IPv4 works. Unchecked, IPv6 is blocked while all
   traffic goes through the VPN, so it cannot go around the tunnel.
 - AmneziaWG: IPv6 goes through the tunnel when the profile has an IPv6 **Address** and `::/0` (or IPv6 subnets) in
@@ -102,7 +103,7 @@ through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy prof
 Every editor has an **Import and Export** group at the top (ShadowTLS: **Import** only):
 
 - Paste into the field and press **Import**, or press **Open File…**:
-  - links: `hysteria2://` or `hy2://`, `tuic://`, `anytls://`, `vless://`;
+  - links: `hysteria2://` or `hy2://`, `tuic://`, `anytls://`, `trojan://`, `vless://`;
   - an AmneziaWG `.conf`;
   - a `vpn://` key from AmneziaVPN (“Share” → connection) with an AmneziaWG or an Xray (XHTTP with Reality)
     protocol;
@@ -119,7 +120,8 @@ Every editor has an **Import and Export** group at the top (ShadowTLS: **Import*
 
 Not supported, and import says so:
 
-- Hysteria2 links with `obfs=gecko`, `pinSHA256` or `ech`, `hysteria2+realm://`; TUIC v4 links; AnyTLS with Reality;
+- Hysteria2 links with `obfs=gecko`, `pinSHA256` or `ech`, `hysteria2+realm://`; TUIC v4 links; AnyTLS with Reality; Trojan
+  over another transport than TCP, WebSocket or gRPC, or without TLS;
   `vless://` links and Xray protocols with another transport than XHTTP or another security than Reality; AmneziaWG
   files with more than one `[Peer]`.
 - From AmneziaVPN: keys with full access to a server (share a connection instead), subscription keys of Amnezia's own

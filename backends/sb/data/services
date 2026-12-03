@@ -4,3 +4,4 @@ org.freedesktop.NetworkManager.pnv.hysteria2
 org.freedesktop.NetworkManager.pnv.tuic
 org.freedesktop.NetworkManager.pnv.anytls
 org.freedesktop.NetworkManager.pnv.shadowtls
+org.freedesktop.NetworkManager.pnv.trojan

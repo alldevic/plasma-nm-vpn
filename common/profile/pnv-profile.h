@@ -16,6 +16,7 @@ G_BEGIN_DECLS
 #define PNV_SERVICE_VLESS "org.freedesktop.NetworkManager.pnv.vless"
 #define PNV_SERVICE_TUIC "org.freedesktop.NetworkManager.pnv.tuic"
 #define PNV_SERVICE_ANYTLS "org.freedesktop.NetworkManager.pnv.anytls"
+#define PNV_SERVICE_TROJAN "org.freedesktop.NetworkManager.pnv.trojan"
 #define PNV_SERVICE_SHADOWTLS "org.freedesktop.NetworkManager.pnv.shadowtls"
 
 /* Stable message codes: the daemon renders them for the journal, the editors through ki18n. Append only. */
@@ -96,6 +97,7 @@ typedef enum {
     PNV_E_PUBLIC_SUFFIX,         /* key, position: a public suffix (9.12) */
     PNV_E_WHOLE_FAMILY,          /* key, position: 0.0.0.0/0 or ::/0 (9.12) */
     PNV_E_ADDRESSES_ONLY,        /* key: a domain key in an AmneziaWG profile, which routes by address (9.14) */
+    PNV_E_BAD_GRPC_SERVICE,      /* key: not a gRPC service name (9.16a) */
     /* The import parsers, added in 0.3.0. */
     PNV_W_ROUTING_NOT_IMPORTED,  /* the config's own routing rules: the profile takes the user's mode (9.15) */
     PNV_E_SUB_ENCRYPTED,         /* an age-encrypted subscription (stage 10) */
@@ -115,7 +117,7 @@ typedef enum {
 #define PNV_CODES_PARSER2_FIRST PNV_E_IMPORT_FORMAT_VERSION
 #define PNV_CODES_PARSER2_LAST PNV_W_OUTBOUND_SKIPPED
 #define PNV_CODES_VALIDATOR3_FIRST PNV_E_NOT_FOR_TRANSPORT
-#define PNV_CODES_VALIDATOR3_LAST PNV_E_ADDRESSES_ONLY
+#define PNV_CODES_VALIDATOR3_LAST PNV_E_BAD_GRPC_SERVICE
 #define PNV_CODES_PARSER3_FIRST PNV_W_ROUTING_NOT_IMPORTED
 #define PNV_CODES_PARSER3_LAST PNV_E_SUB_HAPP
 #define PNV_CODES_LAST PNV_CODES_PARSER3_LAST
@@ -244,6 +246,20 @@ typedef struct {
     char *password;
 } PnvAnytls;
 
+/* Trojan (0.3.0, 9.16a): over TCP, WebSocket or gRPC, with TLS or, with reality_pbk, Reality; uTLS always on. */
+typedef struct {
+    guint16 port; /* 443 when not set */
+    char *tls_sni;
+    GPtrArray *tls_alpn;
+    gboolean tls_insecure;
+    char *tls_fingerprint;
+    char *reality_pbk, *reality_sid;
+    char *transport; /* tcp, ws or grpc */
+    char *ws_path, *ws_host;
+    char *grpc_service;
+    char *password;
+} PnvTrojan;
+
 /* ShadowTLS v3 (v2 accepted) over Shadowsocks, UDP over TCP always on (0.2.0, 8.15). */
 typedef struct {
     guint16 port;
@@ -280,6 +296,7 @@ typedef struct {
     PnvTuic tuic;
     PnvAnytls anytls;
     PnvShadowtls shadowtls;
+    PnvTrojan trojan;
 } PnvProfile;
 
 /* The secrets of a service type, for need_secrets and the auth dialog. A secret with `when` is needed only if

@@ -82,6 +82,8 @@ const char *pnv_import_service(const char *text)
         return PNV_SERVICE_TUIC;
     if (has_prefix_ci(text, "anytls://"))
         return PNV_SERVICE_ANYTLS;
+    if (has_prefix_ci(text, "trojan://"))
+        return PNV_SERVICE_TROJAN;
     if (has_prefix_ci(text, PNV_IMPORT_AMNEZIA))
         return PNV_IMPORT_AMNEZIA;
     /* AmneziaVPN's JSON pasted as it is, including what 8.19 refuses by name. */
@@ -453,6 +455,90 @@ static PnvImport *import_tuic(const char *text, const PnvList *lists, PnvProblem
     return g_steal_pointer(&import);
 }
 
+/* trojan://password@host:port?type=&security=&sni=&... as Xray and the panels write it (9.16a): TCP, WebSocket or gRPC;
+ * TLS or Reality. */
+static PnvImport *import_trojan(const char *text, const PnvList *lists, PnvProblem *p)
+{
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_TROJAN);
+    g_autoptr(JsonObject) extra = json_object_new();
+    g_auto(Link) l = {0};
+    const char *type, *security, *header, *b;
+    gboolean ws, grpc;
+
+    if (!parse_link(strstr(skip_space(text), "://") + 3, &l, p))
+        return NULL;
+    type = g_hash_table_lookup(l.query, "type");
+    security = g_hash_table_lookup(l.query, "security");
+    header = g_hash_table_lookup(l.query, "headerType");
+    ws = type && g_str_equal(type, "ws");
+    grpc = type && g_str_equal(type, "grpc");
+    if (type && *type && !ws && !grpc && !g_str_equal(type, "tcp") && !g_str_equal(type, "raw")) {
+        g_autofree char *what = g_strconcat("trojan over ", type, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    /* TLS is the scheme's default; plain Trojan would send the password in the clear. */
+    if (security && *security && !g_str_equal(security, "tls") && !g_str_equal(security, "reality")) {
+        g_autofree char *what = g_strconcat("trojan with security=", security, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    if (header && *header && !g_str_equal(header, "none"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "headerType", 0, 0), NULL;
+    put(import->data, "server", l.host);
+    put(import->data, "port", l.port);
+    put(import->secrets, "password", l.userinfo);
+    if (ws || grpc)
+        put(import->data, "transport", type);
+    for (guint i = 0; i < l.order->len; i++) {
+        const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
+
+        if (g_str_equal(name, "type") || g_str_equal(name, "security") || g_str_equal(name, "headerType")) {
+            continue;
+        } else if (g_str_equal(name, "sni") || g_str_equal(name, "peer")) {
+            /* An IP address there means no SNI. */
+            if (g_hostname_is_ip_address(value)) {
+                g_autoptr(JsonObject) tls = json_object_new();
+                json_object_set_boolean_member(tls, "disable_sni", TRUE);
+                json_object_set_object_member(extra, "tls", g_steal_pointer(&tls));
+            } else {
+                put(import->data, "tls-sni", value);
+            }
+        } else if (g_str_equal(name, "allowInsecure") || g_str_equal(name, "insecure")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
+            put(import->data, "tls-insecure", b);
+        } else if (g_str_equal(name, "alpn")) {
+            put(import->data, "tls-alpn", value);
+        } else if (g_str_equal(name, "fp")) {
+            g_autofree char *entry = g_strconcat("tls-fingerprint/", value, NULL);
+            if (!*value)
+                continue;
+            if (lists && pnv_list_contains(lists, entry))
+                put(import->data, "tls-fingerprint", value);
+            else
+                warn(import, PNV_W_DROPPED, name, 0);
+        } else if (g_str_equal(name, "pbk")) {
+            put(import->data, "reality-pbk", value);
+        } else if (g_str_equal(name, "sid")) {
+            put(import->data, "reality-sid", value);
+        } else if (ws && g_str_equal(name, "path")) {
+            put(import->data, "ws-path", value);
+        } else if (ws && g_str_equal(name, "host")) {
+            put(import->data, "ws-host", value);
+        } else if (grpc && g_str_equal(name, "serviceName")) {
+            put(import->data, "grpc-service", value);
+        } else if (!*value || g_str_equal(name, "spx") || g_str_equal(name, "mode") || g_str_equal(name, "authority") ||
+                   g_str_equal(name, "path") || g_str_equal(name, "host") || g_str_equal(name, "serviceName")) {
+            /* Empty, Reality's spider path, gRPC's default mode, or a key of another transport. */
+            if (*value)
+                warn(import, PNV_W_DROPPED, name, 0);
+        } else {
+            unknown_param(import, name, value, lists, extra);
+        }
+    }
+    put_extra(import, extra);
+    return g_steal_pointer(&import);
+}
+
 /* anytls://[password@]host[:port]/?sni=&insecure= (anytls-go docs/uri_scheme.md, 8.17), with what v2rayN and Throne
  * add. Reality is refused: not in 0.2.0. */
 static PnvImport *import_anytls(const char *text, const PnvList *lists, PnvProblem *p)
@@ -772,6 +858,8 @@ PnvImport *pnv_import(const char *text, const char *prefer, const PnvList *lists
         import = import_tuic(link, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_ANYTLS))
         import = import_anytls(link, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_TROJAN))
+        import = import_trojan(link, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_AMNEZIA))
         import = pnv_import_amnezia(link, prefer, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_JSON))
