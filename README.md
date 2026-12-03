@@ -132,6 +132,32 @@ gives a `.conf` to WireGuard or OpenVPN. An AmneziaWG `.conf` fails there (“Ne
 OpenVPN”) and never becomes an AmneziaWG profile. Plasma's **Export selected connection** is disabled for our
 profiles; use **Export…** in the editor.
 
+## Routing
+
+**Routing** in each editor picks what goes through the VPN:
+
+- **All traffic through the VPN**: as before; your provider sees only the connection to the VPN server.
+- **All except Russian sites**: `.ru`, `.su` and `.рф` sites and Russian addresses go directly, everything else
+  through the VPN. Your provider sees which Russian sites you open.
+- **Only blocked sites**: sites blocked in Russia go through the VPN, everything else directly. Services that block
+  Russian users themselves (OpenAI, Claude, Spotify, Netflix and others) are part of it while the list carries them;
+  for a service the list lacks, add it to a list of your own.
+
+The modes use [runetfreedom](https://github.com/runetfreedom)'s lists (GPL-3.0), downloaded every six hours through
+the VPN itself, never directly, and checked before use; the group shows the list's date and size. Until a list is
+there, or when it is older than 30 days, the connection goes entirely through the VPN and says so. A mode applies
+only while the connection carries all traffic (not with “Use only for resources on this connection” on the IPv4
+tab). AmneziaWG matches addresses only: Russian sites go directly by their addresses, and domains are not used.
+
+**Your lists** (**Edit Lists…**) are named lists of domains (each with its subdomains) and addresses or subnets that
+go either directly or through the VPN, in both modes and before the downloaded lists. They are kept in
+`~/.config/plasma-nm-vpn/routing-lists.json`, readable by you only; a profile holds a copy of the lists it uses. After
+you change a list, the editor offers to update the connections that use it. A connection available to all users
+lets them read the entries it holds.
+
+Import does not take over a provider's routing rules from a configuration and says so; **Export…** lists the mode as
+not carried.
+
 ## Kill switch
 
 **Block traffic outside the VPN (kill switch)** in **Protection** keeps traffic from leaving past the tunnel when it

@@ -54,6 +54,19 @@ The 0.2.0 items are met by the automated tests each names (decided 2026-12-02, 8
 - [ ] With “Ask for this password every time”, kded6's prompt asks for that type's secrets, and a secret stored “for this user only” goes to the keychain. Not checked in 0.2.0 (desktop only). The prompt's form is (`test-sb-editors`, `test-editor-plugins`), and a profile of each type made in its form connects (`test_98_sb_editors.py`, through NetworkManager as the applet does).
 - [x] The strings are translated (Russian). Automated: `test-editor-plugins` (every text of the six forms and prompts, and every problem message, under `ru_RU.UTF-8`).
 
+## Routing (0.3.0)
+
+The 0.3.0 items are met by the automated tests each names; what only a Plasma session shows stays open for 9.22's desktop checks.
+
+- [x] Every editor has “Routing” after “Protection”: the mode, named by outcome (“All traffic through the VPN”, “All except Russian sites”, “Only blocked sites”), with a line on what the provider sees; the state of the mode's list (date, size, source and license, or not downloaded yet, or too old); “Your lists” with “Edit Lists…”; the hints that the mode needs a connection carrying all traffic and that a connection for all users shows its list entries to them. AmneziaWG adds that it matches addresses only. Automated: `test-routing-block`, `test-editor-plugins`.
+- [x] A profile made in its form with a mode and the user's lists saves them expanded (schema 3) and routes as its mode says; AmneziaWG saves the lists' subnets only. Automated: `test_64_routing_editors.py`.
+- [x] Entries a profile holds that the user's lists do not explain (a subscription's, set by hand, another user's list) stay, and the group counts them; a list the user does not have stays checked and cannot be unchecked. Automated: `test-routing-block`.
+- [x] The list dialog refuses a name with a comma or over 64 characters, a duplicate name, a single-label or public-suffix domain, `0.0.0.0/0` or `::/0`, with sentences, and never overwrites a file it cannot read. Saving a changed list offers to update the connections that use it; they keep their stored secrets. Automated: `test-routing-block`, `test_64_routing_editors.py`.
+- [x] Import of a client configuration with routing rules says they are not imported; “Export…” lists the mode and the lists as not carried. Automated: `test-import`, `test-export`.
+- [x] The strings are translated (Russian). Automated: `test-editor-plugins`.
+- [ ] Accessibility, on the desktop: the mode, the lists and “Edit Lists…” are reached with Tab in order; the lists are checked with Space; the list widget and the dialog's name list have accessible names (“Your lists used by this connection”, “Your lists”) that a screen reader announces; the dialog's fields have labels. Open for 9.22.
+- [ ] On the desktop: “Edit Lists…” opens the dialog over the editor, and after a save the question about the connections that use a changed list names them. Open for 9.22.
+
 ## Import and export
 
 - [x] A link pasted into “Import and Export” and imported fills the form. The paste field is emptied, and “Imported, with these changes:” lists what was dropped (VLESS with `pcs`). The profile then saves and connects from the applet.

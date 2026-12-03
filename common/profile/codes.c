@@ -74,6 +74,8 @@ static const struct {
     [PNV_E_PUBLIC_SUFFIX] = {"public-suffix", "%K: entry %P is a public suffix, which would take in sites of others"},
     [PNV_E_WHOLE_FAMILY] = {"whole-family", "%K: entry %P is a whole address family"},
     [PNV_E_ADDRESSES_ONLY] = {"addresses-only", "%K: AmneziaWG routes by address only"},
+    [PNV_W_ROUTING_NOT_IMPORTED] = {"routing-not-imported", "the config's routing rules are not imported: the "
+                                                            "connection's mode decides what goes direct"},
 };
 
 const char *pnv_code_name(PnvCode code)

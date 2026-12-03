@@ -11,6 +11,7 @@
 #include "advancedblock.h"
 #include "pnv-profile.h"
 #include "protectionblock.h"
+#include "routingblock.h"
 #include "serverblock.h"
 #include "tlsblock.h"
 
@@ -115,6 +116,7 @@ TuicWidget::TuicWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *
     addGroup(QStringLiteral("TUIC"), {new TuicBlock(dataDir + QStringLiteral("/tuic-congestion-control.list"),
                                                     dataDir + QStringLiteral("/tuic-udp-relay-mode.list"))});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
+    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/tuic-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/tuic-extra.list")},
                {"congestion-control/", dataDir + QStringLiteral("/tuic-congestion-control.list")},

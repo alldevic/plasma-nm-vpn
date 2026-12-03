@@ -11,6 +11,7 @@
 #include "messages.h"
 #include "pnv-profile.h"
 #include "protectionblock.h"
+#include "routingblock.h"
 #include "serverblock.h"
 #include "tlsblock.h"
 
@@ -140,6 +141,7 @@ ShadowtlsWidget::ShadowtlsWidget(const NetworkManager::VpnSetting::Ptr &setting,
     addGroup(QStringLiteral("Shadowsocks"),
              {new ShadowsocksBlock(dataDir + QStringLiteral("/shadowtls-ss-method.list"), ssPassword)});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
+    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"),
              {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowtls-extra.list"))});
     // No link format: sing-box client JSON only (8.20).

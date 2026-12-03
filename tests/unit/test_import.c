@@ -49,7 +49,7 @@ static PnvList *lists_for(const char *service)
 static gboolean in_groups(PnvCode code)
 {
     return (code >= PNV_CODES_VALIDATOR_FIRST && code <= PNV_CODES_PARSER_LAST) ||
-           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_VALIDATOR3_LAST);
+           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_PARSER3_LAST);
 }
 
 static PnvImport *import(const char *text, PnvProblem *p)
@@ -654,10 +654,10 @@ static void test_client_xray(void)
     g_assert_cmpstr(data(x, "xhttp-extra"), ==, "{\"xPaddingBytes\":\"100-1000\",\"noGRPCHeader\":true}");
     /* DoH is not an address the profile can hold. */
     g_assert_cmpstr(data(x, "dns"), ==, "1.1.1.1, 8.8.8.8");
-    g_assert_cmpstr(wx, ==, "dropped:dns:0");
+    g_assert_cmpstr(wx, ==, "dropped:dns:0 routing-not-imported::0");
     /* freedom first: the proxy is the first VLESS outbound; the other one is listed. */
     g_assert_cmpstr(data(first, "server"), ==, "203.0.113.10");
-    g_assert_cmpstr(wf, ==, "outbound-skipped::0 dropped:dns:0");
+    g_assert_cmpstr(wf, ==, "outbound-skipped::0 dropped:dns:0 routing-not-imported::0");
     client_fails("xray-dialer-proxy.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_CHAIN);
     client_fails("xray-vmess.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
     /* TCP with Vision (9.10). */
@@ -692,7 +692,7 @@ static void test_client_singbox(void)
     g_assert_cmpstr(data(hy2, "tls-insecure"), ==, "yes");
     g_assert_cmpstr(data(hy2, "extra"), ==, "{\"tls\":{\"min_version\":\"1.3\"}}");
     g_assert_cmpstr(data(hy2, "dns"), ==, "1.1.1.1, 9.9.9.9");
-    g_assert_cmpstr(wh, ==, "dropped:brutal_debug:0 dropped:dns:0");
+    g_assert_cmpstr(wh, ==, "dropped:brutal_debug:0 dropped:dns:0 routing-not-imported::0");
     g_assert_cmpstr(data(tuic, "port"), ==, "8443");
     g_assert_cmpstr(secret(tuic, "uuid"), ==, TUIC_UUID);
     g_assert_cmpstr(data(tuic, "udp-relay-mode"), ==, "stream");
@@ -709,7 +709,7 @@ static void test_client_singbox(void)
     g_assert_cmpstr(data(stls, "shadowtls-version"), ==, "3");
     g_assert_cmpstr(data(stls, "tls-sni"), ==, "www.microsoft.com");
     g_assert_cmpstr(data(stls, "tls-fingerprint"), ==, "chrome");
-    g_assert_cmpstr(wst, ==, "dropped:dns:0");
+    g_assert_cmpstr(wst, ==, "dropped:dns:0 routing-not-imported::0");
     /* The selector's default; the other servers are listed. */
     g_assert_cmpstr(selected->service, ==, PNV_SERVICE_TUIC);
     /* sing-box VLESS without a transport is TCP (9.10). */
@@ -718,7 +718,7 @@ static void test_client_singbox(void)
     g_assert_cmpstr(data(vless, "tls-sni"), ==, "srv.example.com");
     g_assert_cmpstr(secret(vless, "uuid"), ==, "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
     g_assert_null(data(vless, "flow"));
-    g_assert_cmpstr(ws, ==, "outbound-skipped::0 outbound-skipped::0 dropped:dns:0");
+    g_assert_cmpstr(ws, ==, "outbound-skipped::0 outbound-skipped::0 dropped:dns:0 routing-not-imported::0");
 }
 
 static void test_client_refused(void)
@@ -750,6 +750,22 @@ static void test_client_refused(void)
     import_fails("{\"outbounds\": [{\"type\": \"hysteria2\", \"tag\": \"a\"}], \"route\": {\"final\": \"b\"}}", PNV_E_MISSING);
     import_fails("{\"outbounds\": [{\"type\": \"selector\", \"tag\": \"s\", \"outbounds\": [\"x\"]}]}", PNV_E_MISSING);
     import_fails("{\"outbounds\": [{\"type\": \"hysteria2\", \"server_ports\": [1]}]}", PNV_E_BAD_PORTS);
+    /* A provider's routing is said not to come along (9.15). */
+    {
+        g_autoptr(PnvImport) sb = import_ok(
+            "{\"outbounds\": [{\"type\": \"hysteria2\", \"tag\": \"p\", \"server\": \"h.example\", "
+            "\"server_port\": 443, \"password\": \"x\"}, {\"type\": \"direct\", \"tag\": \"d\"}], "
+            "\"route\": {\"rules\": [{\"domain_suffix\": [\"ru\"], \"outbound\": \"d\"}], \"final\": \"p\"}}");
+        g_autoptr(PnvImport) xray = import_ok(
+            "{\"outbounds\": [{\"protocol\": \"vless\", \"settings\": {\"address\": \"203.0.113.10\", \"port\": 443, "
+            "\"id\": \"3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c\"}, \"streamSettings\": {\"network\": \"raw\", "
+            "\"security\": \"reality\", \"realitySettings\": {\"serverName\": \"www.example.com\", "
+            "\"publicKey\": \"Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw\"}}}], "
+            "\"routing\": {\"rules\": [{\"type\": \"field\", \"domain\": [\"geosite:ru\"], \"outboundTag\": \"d\"}]}}");
+        g_autofree char *sw = warnings(sb), *xw = warnings(xray);
+        g_assert_nonnull(strstr(sw, "routing-not-imported"));
+        g_assert_nonnull(strstr(xw, "routing-not-imported"));
+    }
 }
 
 int main(int argc, char **argv)

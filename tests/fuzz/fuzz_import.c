@@ -98,7 +98,8 @@ int LLVMFuzzerTestOneInput(const guint8 *bytes, size_t size)
     for (guint i = 0; i < import->warnings->len; i++) {
         PnvCode code = g_array_index(import->warnings, PnvProblem, i).code;
         g_assert((code >= PNV_CODES_PARSER_FIRST && code <= PNV_CODES_PARSER_LAST) ||
-                 (code >= PNV_CODES_PARSER2_FIRST && code <= PNV_CODES_PARSER2_LAST));
+                 (code >= PNV_CODES_PARSER2_FIRST && code <= PNV_CODES_PARSER2_LAST) ||
+                 (code >= PNV_CODES_PARSER3_FIRST && code <= PNV_CODES_PARSER3_LAST));
     }
     return 0;
 }

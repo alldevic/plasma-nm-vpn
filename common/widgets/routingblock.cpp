@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: MIT
+#include "routingblock.h"
+
+#include <KLocalizedString>
+#include <QComboBox>
+#include <QDateTime>
+#include <QFile>
+#include <QFormLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QListWidget>
+#include <QLocale>
+#include <QPushButton>
+#include <QSettings>
+
+#include "pnv-profile.h"
+#include "routinglistsdialog.h"
+#include "util.h"
+
+static const QString Routing = QStringLiteral("routing");
+static const QString Lists = QStringLiteral("routing-lists");
+static const char Manifest[] = "/var/cache/plasma-nm-vpn/lists/manifest.json";
+
+static QLabel *buddy(const QString &text, QWidget *field)
+{
+    auto *label = new QLabel(text, field->parentWidget());
+    label->setBuddy(field);
+    return label;
+}
+
+static QLabel *hint(QWidget *parent, const QString &name, const QString &text = QString())
+{
+    auto *label = new QLabel(text, parent);
+    label->setObjectName(name);
+    label->setWordWrap(true);
+    label->setTextFormat(Qt::PlainText);
+    return label;
+}
+
+PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
+    : PnvBlock(service, parent)
+    , m_domains(service != QLatin1String(PNV_SERVICE_AMNEZIAWG))
+    , m_mode(new QComboBox(this))
+    , m_modeHint(hint(this, QStringLiteral("routingHint")))
+    , m_listState(hint(this, QStringLiteral("routingListState")))
+    , m_own(hint(this, QStringLiteral("routingOwnEntries")))
+    , m_lists(new QListWidget(this))
+    , m_edit(new QPushButton(i18nc("@action:button", "Edit Lists…"), this))
+{
+    m_mode->setObjectName(Routing);
+    m_mode->addItem(i18nc("@item:inlistbox routing mode", "All traffic through the VPN"), QString());
+    m_mode->addItem(i18nc("@item:inlistbox routing mode", "All except Russian sites"), QStringLiteral("except-ru"));
+    m_mode->addItem(i18nc("@item:inlistbox routing mode", "Only blocked sites"), QStringLiteral("blocked"));
+    m_lists->setObjectName(Lists);
+    m_lists->setMaximumHeight(m_lists->sizeHintForRow(0) * 6 + 2 * m_lists->frameWidth() + 60);
+    m_lists->setAccessibleName(i18nc("@info accessible name", "Your lists used by this connection"));
+    m_edit->setObjectName(QStringLiteral("editLists"));
+
+    auto *form = new QFormLayout(this);
+    form->addRow(buddy(i18nc("@label:listbox", "Mode:"), m_mode), m_mode);
+    form->addRow(m_modeHint);
+    if (!m_domains)
+        form->addRow(hint(this, QStringLiteral("routingAddressesOnly"),
+                          i18nc("@info", "AmneziaWG matches addresses only: Russian sites go directly by their "
+                                         "addresses, and the domains in your lists are not used.")));
+    form->addRow(m_listState);
+    form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
+    form->addRow(QString(), m_edit);
+    form->addRow(m_own);
+    // The plugin sees only the vpn setting: never-default and who may use the profile are on other tabs.
+    form->addRow(hint(this, QStringLiteral("routingNeverDefault"),
+                      i18nc("@info", "The mode applies only while this connection carries all traffic: with “Use "
+                                     "only for resources on this connection” on the IPv4 tab it is ignored.")));
+    form->addRow(hint(this, QStringLiteral("routingShared"),
+                      i18nc("@info", "If this connection is available to all users, they can read the entries of "
+                                     "your lists it holds.")));
+    auto *problems = new QLabel(this);
+    problems->setObjectName(QStringLiteral("problems"));
+    form->addRow(problems);
+
+    connect(m_mode, &QComboBox::currentIndexChanged, this, [this] {
+        updateMode();
+        fieldChanged();
+    });
+    connect(m_lists, &QListWidget::itemChanged, this, &PnvRoutingBlock::fieldChanged);
+    connect(m_edit, &QPushButton::clicked, this, &PnvRoutingBlock::editLists);
+    m_user = PnvRoutingLists::load();
+    fillLists({});
+    updateMode();
+    setProblemLabel(problems);
+}
+
+PnvRoutingBlock::~PnvRoutingBlock() = default;
+
+QString PnvRoutingBlock::listState(const QString &mode, const QString &manifest, const QString &conf, qint64 now)
+{
+    if (mode.isEmpty())
+        return i18nc("@info", "Everything goes through the VPN: your provider sees only the connection to the VPN "
+                              "server. Your lists are not used in this mode.");
+    const QString list = mode == QLatin1String("except-ru") ? QStringLiteral("ru") : QStringLiteral("blocked");
+    QSettings caps(conf, QSettings::IniFormat);
+    caps.beginGroup(list);
+    const QString source = caps.value(QStringLiteral("source")).toString();
+    const QString license = caps.value(QStringLiteral("license")).toString();
+    const int maxDays = caps.value(QStringLiteral("age-max-days"), 30).toInt();
+    QFile file(manifest);
+    const QJsonObject entry = file.open(QIODevice::ReadOnly)
+        ? QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("lists")).toObject().value(list).toObject()
+        : QJsonObject();
+    const QString origin = source.isEmpty() ? QString()
+                                            : i18nc("@info source and license of a list", "Source: %1, license %2.",
+                                                    source, license);
+    if (entry.isEmpty())
+        return i18nc("@info", "The list is not downloaded yet: the first connection goes entirely through the VPN, "
+                              "downloads it through the tunnel and then applies it.")
+            + QLatin1Char(' ') + origin;
+    const qint64 published = entry.value(QStringLiteral("published")).toInteger();
+    const QJsonArray counts = entry.value(QStringLiteral("counts")).toArray();
+    const QString date = QLocale().toString(QDateTime::fromSecsSinceEpoch(published).date(), QLocale::ShortFormat);
+    if (now - published > qint64(maxDays) * 86400)
+        return i18nc("@info", "The list of %1 is older than %2 days: connections go entirely through the VPN until "
+                              "a newer one is downloaded.",
+                     date, maxDays)
+            + QLatin1Char(' ') + origin;
+    const qint64 domains = counts.at(0).toInteger(), addresses = counts.at(1).toInteger() + counts.at(2).toInteger();
+    const QString size = domains ? i18ncp("@info list size", "%1 domain", "%1 domains", domains) + QStringLiteral(", ")
+                                       + i18ncp("@info list size", "%1 address range", "%1 address ranges", addresses)
+                                 : i18ncp("@info list size", "%1 address range", "%1 address ranges", addresses);
+    return i18nc("@info list date and size", "List of %1: %2.", date, size) + QLatin1Char(' ') + origin;
+}
+
+void PnvRoutingBlock::updateMode()
+{
+    const QString mode = m_mode->currentData().toString();
+    if (mode == QLatin1String("except-ru"))
+        m_modeHint->setText(i18nc("@info", "Russian sites and your direct lists go directly, everything else through "
+                                           "the VPN. Your provider sees which Russian sites you open."));
+    else if (mode == QLatin1String("blocked"))
+        m_modeHint->setText(i18nc("@info", "Sites blocked in Russia and your VPN lists go through the VPN, everything "
+                                           "else directly. Your provider sees the sites you open, except the blocked "
+                                           "ones."));
+    else
+        m_modeHint->setText(QString());
+    m_modeHint->setVisible(!mode.isEmpty());
+    m_listState->setText(listState(mode, QLatin1String(Manifest), QStringLiteral(PNV_SHARE_DIR "/lists.conf"),
+                                   QDateTime::currentSecsSinceEpoch()));
+}
+
+void PnvRoutingBlock::fillLists(const QStringList &checked)
+{
+    const QSignalBlocker block(m_lists);
+    m_lists->clear();
+    for (const PnvRoutingList &l : std::as_const(m_user)) {
+        auto *item = new QListWidgetItem(l.direct ? i18nc("@item list name and purpose", "%1 (directly)", l.name)
+                                                  : i18nc("@item list name and purpose", "%1 (through the VPN)", l.name),
+                                         m_lists);
+        item->setData(Qt::UserRole, l.name);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(checked.contains(l.name) ? Qt::Checked : Qt::Unchecked);
+    }
+    // A list this user does not have: its entries are in the profile and stay; it cannot be changed here.
+    for (const QString &name : std::as_const(m_unknown)) {
+        auto *item = new QListWidgetItem(i18nc("@item list name", "%1 (not in your lists)", name), m_lists);
+        item->setData(Qt::UserRole, name);
+        item->setFlags(Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+    }
+    if (!m_lists->count())
+        new QListWidgetItem(i18nc("@item", "No lists yet: add them with Edit Lists…"), m_lists);
+}
+
+QStringList PnvRoutingBlock::checkedNames() const
+{
+    QStringList names;
+    for (int i = 0; i < m_lists->count(); i++)
+        if (m_lists->item(i)->checkState() == Qt::Checked)
+            names.append(m_lists->item(i)->data(Qt::UserRole).toString());
+    return names;
+}
+
+void PnvRoutingBlock::load(const NMStringMap &data)
+{
+    int index = m_mode->findData(data.value(Routing));
+    if (index < 0) {
+        m_mode->addItem(data.value(Routing), data.value(Routing));
+        index = m_mode->count() - 1;
+    }
+    m_mode->setCurrentIndex(index);
+
+    const QStringList names = PnvRoutingLists::names(data);
+    QStringList known;
+    m_unknown.clear();
+    for (const QString &n : names) {
+        bool found = false;
+        for (const PnvRoutingList &l : std::as_const(m_user))
+            found = found || l.name == n;
+        (found ? known : m_unknown).append(n);
+    }
+    // What the lists do not explain: all of it without list names, the rest with names this user does not have.
+    // With only known names the profile's entries are the lists', and a save writes them again from the lists.
+    m_residual.clear();
+    if (names.isEmpty() || !m_unknown.isEmpty()) {
+        const NMStringMap fromLists = PnvRoutingLists::expand(m_user, known, m_domains);
+        for (const QString &key : PnvRoutingLists::entryKeys(m_domains)) {
+            QStringList rest = PnvRoutingLists::split(data.value(key));
+            for (const QString &e : PnvRoutingLists::split(fromLists.value(key)))
+                rest.removeAll(e);
+            if (!rest.isEmpty())
+                m_residual.insert(key, rest.join(QStringLiteral(", ")));
+        }
+    }
+    int own = 0;
+    for (const QString &v : std::as_const(m_residual))
+        own += PnvRoutingLists::split(v).size();
+    m_own->setText(own ? i18ncp("@info", "This connection also holds %1 entry of its own (from a subscription, set "
+                                         "by hand or from a list you do not have); it stays.",
+                                "This connection also holds %1 entries of its own (from a subscription, set by hand "
+                                "or from lists you do not have); they stay.",
+                                own)
+                       : QString());
+    m_own->setVisible(own);
+    fillLists(known);
+    updateMode();
+}
+
+void PnvRoutingBlock::write(NMStringMap &data) const
+{
+    const QStringList names = checkedNames();
+    NMStringMap entries = PnvRoutingLists::expand(m_user, names, m_domains);
+
+    pnvSet(data, Routing, m_mode->currentData().toString());
+    for (auto it = m_residual.cbegin(); it != m_residual.cend(); ++it) {
+        QStringList all = PnvRoutingLists::split(entries.value(it.key()));
+        for (const QString &e : PnvRoutingLists::split(it.value()))
+            if (!all.contains(e))
+                all.append(e);
+        entries.insert(it.key(), all.join(QStringLiteral(", ")));
+    }
+    for (const QString &key : PnvRoutingLists::entryKeys(true))
+        pnvSet(data, key, entries.value(key));
+    pnvSet(data, Lists, names.join(QStringLiteral(", ")));
+}
+
+QList<PnvBlock::Field> PnvRoutingBlock::fields() const
+{
+    QList<Field> fields{{Routing, i18nc("@label routing field", "Mode")},
+                        {QStringLiteral("direct-subnets"), i18nc("@label routing field", "Direct subnets of your lists")},
+                        {QStringLiteral("proxied-subnets"), i18nc("@label routing field", "VPN subnets of your lists")},
+                        {Lists, i18nc("@label routing field", "Your lists")}};
+    if (m_domains)
+        fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
+               << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")};
+    return fields;
+}
+
+void PnvRoutingBlock::editLists()
+{
+    PnvRoutingListsDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QStringList checked = checkedNames();
+    m_user = PnvRoutingLists::load();
+    QStringList known;
+    for (const QString &n : checked)
+        for (const PnvRoutingList &l : std::as_const(m_user))
+            if (l.name == n)
+                known.append(n);
+    fillLists(known);
+    fieldChanged();
+}

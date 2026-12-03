@@ -18,6 +18,7 @@
 #include "messages.h"
 #include "pnv-profile.h"
 #include "protectionblock.h"
+#include "routingblock.h"
 #include "serverblock.h"
 
 static const QString Service = QStringLiteral(PNV_SERVICE_AMNEZIAWG);
@@ -372,6 +373,7 @@ AwgWidget::AwgWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *pa
              {authBlock(i18nc("@label:textbox", "Header protection key:"), HeaderProtectionKey, headerKey),
               new AwgParamsBlock(dataDir + QStringLiteral("/amneziawg-params.list"))});
     addGroup(i18nc("@title:group", "Protection"), {m_protection});
+    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service)});
     addImport({{"awg/", dataDir + QStringLiteral("/amneziawg-params.list")}});
     connect(m_peer, &PnvBlock::changed, this, &AwgWidget::updateKillSwitch);

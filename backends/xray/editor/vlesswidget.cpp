@@ -11,6 +11,7 @@
 #include "advancedblock.h"
 #include "pnv-profile.h"
 #include "protectionblock.h"
+#include "routingblock.h"
 #include "serverblock.h"
 
 static const QString Service = QStringLiteral(PNV_SERVICE_VLESS);
@@ -269,6 +270,7 @@ VlessWidget::VlessWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget
     connect(transport, &VlessTransportBlock::transportChanged, xhttp, &VlessXhttpBlock::setUsed);
     addGroup(i18nc("@title:group", "Transport"), {transport, xhttp});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
+    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vless-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/vless-extra.list")},
                {"xhttp-extra/", dataDir + QStringLiteral("/xhttp-extra.list")},

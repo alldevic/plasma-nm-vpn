@@ -96,6 +96,8 @@ typedef enum {
     PNV_E_PUBLIC_SUFFIX,         /* key, position: a public suffix (9.12) */
     PNV_E_WHOLE_FAMILY,          /* key, position: 0.0.0.0/0 or ::/0 (9.12) */
     PNV_E_ADDRESSES_ONLY,        /* key: a domain key in an AmneziaWG profile, which routes by address (9.14) */
+    /* The import parsers, added in 0.3.0. */
+    PNV_W_ROUTING_NOT_IMPORTED,  /* the config's own routing rules: the profile takes the user's mode (9.15) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -112,7 +114,9 @@ typedef enum {
 #define PNV_CODES_PARSER2_LAST PNV_W_OUTBOUND_SKIPPED
 #define PNV_CODES_VALIDATOR3_FIRST PNV_E_NOT_FOR_TRANSPORT
 #define PNV_CODES_VALIDATOR3_LAST PNV_E_ADDRESSES_ONLY
-#define PNV_CODES_LAST PNV_CODES_VALIDATOR3_LAST
+#define PNV_CODES_PARSER3_FIRST PNV_W_ROUTING_NOT_IMPORTED
+#define PNV_CODES_PARSER3_LAST PNV_W_ROUTING_NOT_IMPORTED
+#define PNV_CODES_LAST PNV_CODES_PARSER3_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
 typedef struct {

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 09:12+0000\n"
+"POT-Creation-Date: 2026-12-03 10:20+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: backends/awg/editor/awgwidget.cpp:90
+#: backends/awg/editor/awgwidget.cpp:91
 #, kde-format
 msgctxt "@info:placeholder"
 msgid ""
@@ -25,112 +25,102 @@ msgstr ""
 "Один IPv4-адрес с префиксом и, если есть, один IPv6, например 10.8.0.2/32, "
 "fd00::2/128"
 
-#: backends/awg/editor/awgwidget.cpp:92
+#: backends/awg/editor/awgwidget.cpp:93
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Address:"
 msgstr "Адрес:"
 
-#: backends/awg/editor/awgwidget.cpp:121
+#: backends/awg/editor/awgwidget.cpp:122
 #, kde-format
 msgctxt "@info"
 msgid "%1: one IPv4 address, and at most one IPv6 address"
 msgstr "%1: один IPv4-адрес и не больше одного IPv6-адреса"
 
-#: backends/awg/editor/awgwidget.cpp:135
+#: backends/awg/editor/awgwidget.cpp:136
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Base64"
 msgstr "Base64"
 
-#: backends/awg/editor/awgwidget.cpp:136
+#: backends/awg/editor/awgwidget.cpp:137
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "0.0.0.0/0, ::/0 for all traffic, or subnets"
 msgstr "0.0.0.0/0, ::/0 для всего трафика или подсети"
 
-#: backends/awg/editor/awgwidget.cpp:137
+#: backends/awg/editor/awgwidget.cpp:138
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Seconds or a range such as 25-35; off when empty"
 msgstr "Секунды или диапазон, например 25-35; пусто — выключено"
 
-#: backends/awg/editor/awgwidget.cpp:139
-#: backends/xray/editor/vlesswidget.cpp:103
+#: backends/awg/editor/awgwidget.cpp:140
+#: backends/xray/editor/vlesswidget.cpp:104
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Public key:"
 msgstr "Открытый ключ:"
 
-#: backends/awg/editor/awgwidget.cpp:140
+#: backends/awg/editor/awgwidget.cpp:141
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Allowed IPs:"
 msgstr "Разрешённые IP:"
 
-#: backends/awg/editor/awgwidget.cpp:141
+#: backends/awg/editor/awgwidget.cpp:142
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Keepalive:"
 msgstr "Keepalive:"
 
-#: backends/awg/editor/awgwidget.cpp:234
+#: backends/awg/editor/awgwidget.cpp:235
 #, kde-format
 msgctxt "@action:button"
 msgid "Add Parameter"
 msgstr "Добавить параметр"
 
-#: backends/awg/editor/awgwidget.cpp:266
+#: backends/awg/editor/awgwidget.cpp:267
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Remove this parameter"
 msgstr "Удалить этот параметр"
 
-#: backends/awg/editor/awgwidget.cpp:366
+#: backends/awg/editor/awgwidget.cpp:367
 #, kde-format
 msgctxt "@title:group"
 msgid "Interface"
 msgstr "Интерфейс"
 
-#: backends/awg/editor/awgwidget.cpp:367 backends/awg/editor/awgwidget.cpp:405
+#: backends/awg/editor/awgwidget.cpp:368 backends/awg/editor/awgwidget.cpp:407
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Private key:"
 msgstr "Закрытый ключ:"
 
-#: backends/awg/editor/awgwidget.cpp:368
+#: backends/awg/editor/awgwidget.cpp:369
 #, kde-format
 msgctxt "@title:group"
 msgid "Peer"
 msgstr "Пир"
 
-#: backends/awg/editor/awgwidget.cpp:370 backends/awg/editor/awgwidget.cpp:406
+#: backends/awg/editor/awgwidget.cpp:371 backends/awg/editor/awgwidget.cpp:408
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Preshared key:"
 msgstr "Общий ключ (PSK):"
 
-#: backends/awg/editor/awgwidget.cpp:371
+#: backends/awg/editor/awgwidget.cpp:372
 #, kde-format
 msgctxt "@title:group"
 msgid "AmneziaWG parameters"
 msgstr "Параметры AmneziaWG"
 
-#: backends/awg/editor/awgwidget.cpp:372 backends/awg/editor/awgwidget.cpp:407
+#: backends/awg/editor/awgwidget.cpp:373 backends/awg/editor/awgwidget.cpp:409
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Header protection key:"
 msgstr "Ключ защиты заголовков:"
-
-#: backends/awg/editor/awgwidget.cpp:374 backends/sb/editor/anytlswidget.cpp:26
-#: backends/sb/editor/hysteria2widget.cpp:127
-#: backends/sb/editor/shadowtlswidget.cpp:142
-#: backends/sb/editor/tuicwidget.cpp:117
-#: backends/xray/editor/vlesswidget.cpp:271
-#, kde-format
-msgctxt "@title:group"
-msgid "Protection"
-msgstr "Защита"
 
 #: backends/awg/editor/awgwidget.cpp:375 backends/sb/editor/anytlswidget.cpp:27
 #: backends/sb/editor/hysteria2widget.cpp:128
@@ -139,10 +129,30 @@ msgstr "Защита"
 #: backends/xray/editor/vlesswidget.cpp:272
 #, kde-format
 msgctxt "@title:group"
+msgid "Protection"
+msgstr "Защита"
+
+#: backends/awg/editor/awgwidget.cpp:376 backends/sb/editor/anytlswidget.cpp:28
+#: backends/sb/editor/hysteria2widget.cpp:129
+#: backends/sb/editor/shadowtlswidget.cpp:144
+#: backends/sb/editor/tuicwidget.cpp:119
+#: backends/xray/editor/vlesswidget.cpp:273
+#, kde-format
+msgctxt "@title:group"
+msgid "Routing"
+msgstr "Маршрутизация"
+
+#: backends/awg/editor/awgwidget.cpp:377 backends/sb/editor/anytlswidget.cpp:29
+#: backends/sb/editor/hysteria2widget.cpp:130
+#: backends/sb/editor/shadowtlswidget.cpp:145
+#: backends/sb/editor/tuicwidget.cpp:120
+#: backends/xray/editor/vlesswidget.cpp:274
+#, kde-format
+msgctxt "@title:group"
 msgid "Advanced"
 msgstr "Дополнительно"
 
-#: backends/awg/editor/awgwidget.cpp:389
+#: backends/awg/editor/awgwidget.cpp:391
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -152,7 +162,7 @@ msgstr ""
 "Разрешённые IP включают ::/0, но не 0.0.0.0/0, поэтому не весь трафик IPv4 "
 "идёт через VPN"
 
-#: backends/awg/editor/awgwidget.cpp:390
+#: backends/awg/editor/awgwidget.cpp:392
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -160,115 +170,115 @@ msgid ""
 msgstr ""
 "Разрешённые IP не включают 0.0.0.0/0, поэтому не весь трафик идёт через VPN"
 
-#: backends/sb/editor/anytlswidget.cpp:23
-#: backends/sb/editor/hysteria2widget.cpp:122
-#: backends/sb/editor/shadowtlswidget.cpp:137
-#: backends/sb/editor/tuicwidget.cpp:110
-#: backends/xray/editor/vlesswidget.cpp:263
+#: backends/sb/editor/anytlswidget.cpp:24
+#: backends/sb/editor/hysteria2widget.cpp:123
+#: backends/sb/editor/shadowtlswidget.cpp:138
+#: backends/sb/editor/tuicwidget.cpp:111
+#: backends/xray/editor/vlesswidget.cpp:264
 #, kde-format
 msgctxt "@title:group"
 msgid "Server"
 msgstr "Сервер"
 
-#: backends/sb/editor/anytlswidget.cpp:24
-#: backends/sb/editor/hysteria2widget.cpp:123
-#: backends/sb/editor/tuicwidget.cpp:111
-#: backends/xray/editor/vlesswidget.cpp:264
+#: backends/sb/editor/anytlswidget.cpp:25
+#: backends/sb/editor/hysteria2widget.cpp:124
+#: backends/sb/editor/tuicwidget.cpp:112
+#: backends/xray/editor/vlesswidget.cpp:265
 #, kde-format
 msgctxt "@title:group"
 msgid "Authentication"
 msgstr "Аутентификация"
 
-#: backends/sb/editor/anytlswidget.cpp:24
-#: backends/sb/editor/anytlswidget.cpp:35
-#: backends/sb/editor/hysteria2widget.cpp:123
-#: backends/sb/editor/hysteria2widget.cpp:141
-#: backends/sb/editor/shadowtlswidget.cpp:82
-#: backends/sb/editor/shadowtlswidget.cpp:139
-#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:127
+#: backends/sb/editor/anytlswidget.cpp:25
+#: backends/sb/editor/anytlswidget.cpp:37
+#: backends/sb/editor/hysteria2widget.cpp:124
+#: backends/sb/editor/hysteria2widget.cpp:143
+#: backends/sb/editor/shadowtlswidget.cpp:83
+#: backends/sb/editor/shadowtlswidget.cpp:140
+#: backends/sb/editor/tuicwidget.cpp:114 backends/sb/editor/tuicwidget.cpp:129
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Password:"
 msgstr "Пароль:"
 
-#: backends/sb/editor/anytlswidget.cpp:25
-#: backends/sb/editor/hysteria2widget.cpp:125
-#: backends/sb/editor/tuicwidget.cpp:114
+#: backends/sb/editor/anytlswidget.cpp:26
+#: backends/sb/editor/hysteria2widget.cpp:126
+#: backends/sb/editor/tuicwidget.cpp:115
 #, kde-format
 msgctxt "@title:group"
 msgid "TLS"
 msgstr "TLS"
 
-#: backends/sb/editor/hysteria2widget.cpp:33
+#: backends/sb/editor/hysteria2widget.cpp:34
 #, kde-format
 msgctxt "@item:inlistbox no obfuscation"
 msgid "None"
 msgstr "Нет"
 
-#: backends/sb/editor/hysteria2widget.cpp:36
-#: backends/sb/editor/tuicwidget.cpp:48
+#: backends/sb/editor/hysteria2widget.cpp:37
+#: backends/sb/editor/tuicwidget.cpp:49
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Seconds; the core's default when empty"
 msgstr "Секунды; пусто — значение ядра по умолчанию"
 
-#: backends/sb/editor/hysteria2widget.cpp:39
 #: backends/sb/editor/hysteria2widget.cpp:40
+#: backends/sb/editor/hysteria2widget.cpp:41
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Not set"
 msgstr "Не задано"
 
-#: backends/sb/editor/hysteria2widget.cpp:43
+#: backends/sb/editor/hysteria2widget.cpp:44
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Obfuscation:"
 msgstr "Обфускация:"
 
-#: backends/sb/editor/hysteria2widget.cpp:44
-#: backends/sb/editor/hysteria2widget.cpp:142
+#: backends/sb/editor/hysteria2widget.cpp:45
+#: backends/sb/editor/hysteria2widget.cpp:144
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Obfuscation password:"
 msgstr "Пароль обфускации:"
 
-#: backends/sb/editor/hysteria2widget.cpp:46
+#: backends/sb/editor/hysteria2widget.cpp:47
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Port hopping interval:"
 msgstr "Интервал смены портов:"
 
-#: backends/sb/editor/hysteria2widget.cpp:47
+#: backends/sb/editor/hysteria2widget.cpp:48
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Upload, Mbit/s:"
 msgstr "Отдача, Мбит/с:"
 
-#: backends/sb/editor/hysteria2widget.cpp:48
+#: backends/sb/editor/hysteria2widget.cpp:49
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Download, Mbit/s:"
 msgstr "Загрузка, Мбит/с:"
 
-#: backends/sb/editor/hysteria2widget.cpp:109
+#: backends/sb/editor/hysteria2widget.cpp:110
 #, kde-format
 msgctxt "@label"
 msgid "Obfuscation"
 msgstr "Обфускация"
 
-#: backends/sb/editor/hysteria2widget.cpp:126
+#: backends/sb/editor/hysteria2widget.cpp:127
 #, kde-format
 msgctxt "@title:group"
 msgid "Obfuscation, port hopping"
 msgstr "Обфускация, смена портов"
 
-#: backends/sb/editor/shadowtlswidget.cpp:46
+#: backends/sb/editor/shadowtlswidget.cpp:47
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Version:"
 msgstr "Версия:"
 
-#: backends/sb/editor/shadowtlswidget.cpp:74
+#: backends/sb/editor/shadowtlswidget.cpp:75
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -280,37 +290,37 @@ msgstr ""
 "другие серверы Shadowsocks UDP не работает, и соединение сдаётся, когда не "
 "проходит проверку."
 
-#: backends/sb/editor/shadowtlswidget.cpp:81
+#: backends/sb/editor/shadowtlswidget.cpp:82
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Method:"
 msgstr "Метод:"
 
-#: backends/sb/editor/shadowtlswidget.cpp:136
+#: backends/sb/editor/shadowtlswidget.cpp:137
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The cover site, for example www.example.com"
 msgstr "Сайт прикрытия, например www.example.com"
 
-#: backends/sb/editor/shadowtlswidget.cpp:155
+#: backends/sb/editor/shadowtlswidget.cpp:157
 #, kde-format
 msgctxt "@label:textbox"
 msgid "ShadowTLS password:"
 msgstr "Пароль ShadowTLS:"
 
-#: backends/sb/editor/shadowtlswidget.cpp:156
+#: backends/sb/editor/shadowtlswidget.cpp:158
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Shadowsocks password:"
 msgstr "Пароль Shadowsocks:"
 
-#: backends/sb/editor/tuicwidget.cpp:32
+#: backends/sb/editor/tuicwidget.cpp:33
 #, kde-format
 msgctxt "@option:check"
 msgid "0-RTT handshake"
 msgstr "Рукопожатие 0-RTT"
 
-#: backends/sb/editor/tuicwidget.cpp:45
+#: backends/sb/editor/tuicwidget.cpp:46
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -320,171 +330,171 @@ msgstr ""
 "Данные первого обмена может повторить любой, кто их записал: включайте, "
 "только если приложения на сервере это допускают."
 
-#: backends/sb/editor/tuicwidget.cpp:51
+#: backends/sb/editor/tuicwidget.cpp:52
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Congestion control:"
 msgstr "Управление перегрузкой:"
 
-#: backends/sb/editor/tuicwidget.cpp:52
+#: backends/sb/editor/tuicwidget.cpp:53
 #, kde-format
 msgctxt "@label:listbox"
 msgid "UDP relay mode:"
 msgstr "Режим передачи UDP:"
 
-#: backends/sb/editor/tuicwidget.cpp:53
+#: backends/sb/editor/tuicwidget.cpp:54
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Heartbeat:"
 msgstr "Heartbeat:"
 
-#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/tuicwidget.cpp:127
-#: backends/xray/editor/vlesswidget.cpp:265
-#: backends/xray/editor/vlesswidget.cpp:282
+#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:129
+#: backends/xray/editor/vlesswidget.cpp:266
+#: backends/xray/editor/vlesswidget.cpp:284
 #, kde-format
 msgctxt "@label:textbox"
 msgid "UUID:"
 msgstr "UUID:"
 
-#: backends/xray/editor/vlesswidget.cpp:62
+#: backends/xray/editor/vlesswidget.cpp:63
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "none, or a VLESS Encryption (ML-KEM) key"
 msgstr "none или ключ VLESS Encryption (ML-KEM)"
 
-#: backends/xray/editor/vlesswidget.cpp:66
+#: backends/xray/editor/vlesswidget.cpp:67
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Encryption:"
 msgstr "Шифрование:"
 
-#: backends/xray/editor/vlesswidget.cpp:97
+#: backends/xray/editor/vlesswidget.cpp:98
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The site the server borrows its TLS from"
 msgstr "Сайт, у которого сервер заимствует TLS"
 
-#: backends/xray/editor/vlesswidget.cpp:98
+#: backends/xray/editor/vlesswidget.cpp:99
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server's public key, base64url"
 msgstr "Открытый ключ сервера, base64url"
 
-#: backends/xray/editor/vlesswidget.cpp:99
+#: backends/xray/editor/vlesswidget.cpp:100
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Hex, up to 16 digits; may be empty"
 msgstr "Hex, до 16 цифр; может быть пустым"
 
-#: backends/xray/editor/vlesswidget.cpp:102 common/widgets/*.ui:30
+#: backends/xray/editor/vlesswidget.cpp:103 common/widgets/*.ui:30
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Server name (SNI):"
 msgstr "Имя сервера (SNI):"
 
-#: backends/xray/editor/vlesswidget.cpp:104
+#: backends/xray/editor/vlesswidget.cpp:105
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Short ID:"
 msgstr "Short ID:"
 
-#: backends/xray/editor/vlesswidget.cpp:105
+#: backends/xray/editor/vlesswidget.cpp:106
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Spider path:"
 msgstr "Путь spider:"
 
-#: backends/xray/editor/vlesswidget.cpp:106 common/widgets/*.ui:38
+#: backends/xray/editor/vlesswidget.cpp:107 common/widgets/*.ui:38
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Fingerprint:"
 msgstr "Отпечаток:"
 
-#: backends/xray/editor/vlesswidget.cpp:146
+#: backends/xray/editor/vlesswidget.cpp:147
 #, kde-format
 msgctxt "@item:inlistbox VLESS transport"
 msgid "XHTTP"
 msgstr "XHTTP"
 
-#: backends/xray/editor/vlesswidget.cpp:147
+#: backends/xray/editor/vlesswidget.cpp:148
 #, kde-format
 msgctxt "@item:inlistbox VLESS transport"
 msgid "TCP"
 msgstr "TCP"
 
-#: backends/xray/editor/vlesswidget.cpp:148
+#: backends/xray/editor/vlesswidget.cpp:149
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "None"
 msgstr "Нет"
 
-#: backends/xray/editor/vlesswidget.cpp:149
+#: backends/xray/editor/vlesswidget.cpp:150
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "Vision (xtls-rprx-vision)"
 msgstr "Vision (xtls-rprx-vision)"
 
-#: backends/xray/editor/vlesswidget.cpp:150
+#: backends/xray/editor/vlesswidget.cpp:151
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "Vision, UDP 443 too (xtls-rprx-vision-udp443)"
 msgstr "Vision, и UDP 443 тоже (xtls-rprx-vision-udp443)"
 
-#: backends/xray/editor/vlesswidget.cpp:153
+#: backends/xray/editor/vlesswidget.cpp:154
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Transport:"
 msgstr "Транспорт:"
 
-#: backends/xray/editor/vlesswidget.cpp:155
+#: backends/xray/editor/vlesswidget.cpp:156
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Flow:"
 msgstr "Поток:"
 
-#: backends/xray/editor/vlesswidget.cpp:207 common/widgets/*.ui:32
+#: backends/xray/editor/vlesswidget.cpp:208 common/widgets/*.ui:32
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server address"
 msgstr "Адрес сервера"
 
-#: backends/xray/editor/vlesswidget.cpp:208
+#: backends/xray/editor/vlesswidget.cpp:209
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
 msgstr "Настройки XHTTP, например {\"xPaddingBytes\": \"100-1000\"}"
 
-#: backends/xray/editor/vlesswidget.cpp:210
+#: backends/xray/editor/vlesswidget.cpp:211 common/widgets/routingblock.cpp:62
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Mode:"
 msgstr "Режим:"
 
-#: backends/xray/editor/vlesswidget.cpp:211
+#: backends/xray/editor/vlesswidget.cpp:212
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Path:"
 msgstr "Путь:"
 
-#: backends/xray/editor/vlesswidget.cpp:212
+#: backends/xray/editor/vlesswidget.cpp:213
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Host:"
 msgstr "Хост:"
 
-#: backends/xray/editor/vlesswidget.cpp:213
+#: backends/xray/editor/vlesswidget.cpp:214
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Additional XHTTP parameters (JSON):"
 msgstr "Дополнительные параметры XHTTP (JSON):"
 
-#: backends/xray/editor/vlesswidget.cpp:266
+#: backends/xray/editor/vlesswidget.cpp:267
 #, kde-format
 msgctxt "@title:group"
 msgid "Reality"
 msgstr "Reality"
 
-#: backends/xray/editor/vlesswidget.cpp:270
+#: backends/xray/editor/vlesswidget.cpp:271
 #, kde-format
 msgctxt "@title:group"
 msgid "Transport"
@@ -1160,6 +1170,379 @@ msgstr "%1: запись %2 охватывает все адреса; вмест
 msgctxt "@info"
 msgid "%1: AmneziaWG routes by address only; list subnets instead"
 msgstr "%1: AmneziaWG маршрутизирует только по адресам; укажите подсети"
+
+#: common/widgets/messages.cpp:90
+msgctxt "@info"
+msgid ""
+"The provider's routing rules were not imported: choose the mode and your "
+"lists under Routing"
+msgstr "Правила маршрутизации провайдера не импортированы: выберите режим и свои списки в группе «Маршрутизация»"
+
+#: common/widgets/routingblock.cpp:50
+#, kde-format
+msgctxt "@action:button"
+msgid "Edit Lists…"
+msgstr "Изменить списки…"
+
+#: common/widgets/routingblock.cpp:53
+#, kde-format
+msgctxt "@item:inlistbox routing mode"
+msgid "All traffic through the VPN"
+msgstr "Весь трафик через VPN"
+
+#: common/widgets/routingblock.cpp:54
+#, kde-format
+msgctxt "@item:inlistbox routing mode"
+msgid "All except Russian sites"
+msgstr "Всё, кроме российских сайтов"
+
+#: common/widgets/routingblock.cpp:55
+#, kde-format
+msgctxt "@item:inlistbox routing mode"
+msgid "Only blocked sites"
+msgstr "Только заблокированное"
+
+#: common/widgets/routingblock.cpp:58
+#, kde-format
+msgctxt "@info accessible name"
+msgid "Your lists used by this connection"
+msgstr "Ваши списки, которые использует это подключение"
+
+#: common/widgets/routingblock.cpp:66
+#, kde-format
+msgctxt "@info"
+msgid ""
+"AmneziaWG matches addresses only: Russian sites go directly by their "
+"addresses, and the domains in your lists are not used."
+msgstr "AmneziaWG сопоставляет только адреса: российские сайты идут напрямую по своим адресам, а домены из ваших списков не используются."
+
+#: common/widgets/routingblock.cpp:69
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Your lists:"
+msgstr "Ваши списки:"
+
+#: common/widgets/routingblock.cpp:74
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The mode applies only while this connection carries all traffic: with “Use "
+"only for resources on this connection” on the IPv4 tab it is ignored."
+msgstr "Режим действует, только пока через это подключение идёт весь трафик: с флажком «Использовать только для ресурсов этого соединения» на вкладке IPv4 он не применяется."
+
+#: common/widgets/routingblock.cpp:77
+#, kde-format
+msgctxt "@info"
+msgid ""
+"If this connection is available to all users, they can read the entries of "
+"your lists it holds."
+msgstr "Если подключение доступно всем пользователям, они могут прочитать записи ваших списков, которые в нём хранятся."
+
+#: common/widgets/routingblock.cpp:100
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Everything goes through the VPN: your provider sees only the connection to "
+"the VPN server. Your lists are not used in this mode."
+msgstr "Всё идёт через VPN: провайдер видит только соединение с VPN-сервером. В этом режиме ваши списки не используются."
+
+#: common/widgets/routingblock.cpp:113
+#, kde-format
+msgctxt "@info source and license of a list"
+msgid "Source: %1, license %2."
+msgstr "Источник: %1, лицензия %2."
+
+#: common/widgets/routingblock.cpp:116
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The list is not downloaded yet: the first connection goes entirely through "
+"the VPN, downloads it through the tunnel and then applies it."
+msgstr "Список ещё не загружен: первое подключение идёт целиком через VPN, загружает его через туннель и затем применяет."
+
+#: common/widgets/routingblock.cpp:123
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The list of %1 is older than %2 days: connections go entirely through the "
+"VPN until a newer one is downloaded."
+msgstr "Список от %1 старше %2 дней: подключения идут целиком через VPN, пока не загрузится более новый."
+
+#: common/widgets/routingblock.cpp:128
+#, kde-format
+msgctxt "@info list size"
+msgid "%1 domain"
+msgid_plural "%1 domains"
+msgstr[0] "%1 домен"
+msgstr[1] "%1 домена"
+msgstr[2] "%1 доменов"
+
+#: common/widgets/routingblock.cpp:129 common/widgets/routingblock.cpp:130
+#, kde-format
+msgctxt "@info list size"
+msgid "%1 address range"
+msgid_plural "%1 address ranges"
+msgstr[0] "%1 диапазон адресов"
+msgstr[1] "%1 диапазона адресов"
+msgstr[2] "%1 диапазонов адресов"
+
+#: common/widgets/routingblock.cpp:131
+#, kde-format
+msgctxt "@info list date and size"
+msgid "List of %1: %2."
+msgstr "Список от %1: %2."
+
+#: common/widgets/routingblock.cpp:138
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Russian sites and your direct lists go directly, everything else through the "
+"VPN. Your provider sees which Russian sites you open."
+msgstr "Российские сайты и ваши списки «напрямую» идут напрямую, всё остальное — через VPN. Провайдер видит, какие российские сайты вы открываете."
+
+#: common/widgets/routingblock.cpp:141
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Sites blocked in Russia and your VPN lists go through the VPN, everything "
+"else directly. Your provider sees the sites you open, except the blocked "
+"ones."
+msgstr "Заблокированные в России сайты и ваши списки «через VPN» идут через VPN, всё остальное — напрямую. Провайдер видит открываемые сайты, кроме заблокированных."
+
+#: common/widgets/routingblock.cpp:156
+#, kde-format
+msgctxt "@item list name and purpose"
+msgid "%1 (directly)"
+msgstr "%1 (напрямую)"
+
+#: common/widgets/routingblock.cpp:157
+#, kde-format
+msgctxt "@item list name and purpose"
+msgid "%1 (through the VPN)"
+msgstr "%1 (через VPN)"
+
+#: common/widgets/routingblock.cpp:165
+#, kde-format
+msgctxt "@item list name"
+msgid "%1 (not in your lists)"
+msgstr "%1 (нет в ваших списках)"
+
+#: common/widgets/routingblock.cpp:171
+#, kde-format
+msgctxt "@item"
+msgid "No lists yet: add them with Edit Lists…"
+msgstr "Списков пока нет: добавьте их кнопкой «Изменить списки…»"
+
+#: common/widgets/routingblock.cpp:217
+#, kde-format
+msgctxt "@info"
+msgid ""
+"This connection also holds %1 entry of its own (from a subscription, set by "
+"hand or from a list you do not have); it stays."
+msgid_plural ""
+"This connection also holds %1 entries of its own (from a subscription, set "
+"by hand or from lists you do not have); they stay."
+msgstr[0] "В подключении есть ещё %1 собственная запись (из подписки, заданная вручную или из списка, которого у вас нет); она сохраняется."
+msgstr[1] "В подключении есть ещё %1 собственные записи (из подписки, заданные вручную или из списков, которых у вас нет); они сохраняются."
+msgstr[2] "В подключении есть ещё %1 собственных записей (из подписки, заданных вручную или из списков, которых у вас нет); они сохраняются."
+
+#: common/widgets/routingblock.cpp:248
+#, kde-format
+msgctxt "@label routing field"
+msgid "Mode"
+msgstr "Режим"
+
+#: common/widgets/routingblock.cpp:249
+#, kde-format
+msgctxt "@label routing field"
+msgid "Direct subnets of your lists"
+msgstr "Подсети ваших списков «напрямую»"
+
+#: common/widgets/routingblock.cpp:250
+#, kde-format
+msgctxt "@label routing field"
+msgid "VPN subnets of your lists"
+msgstr "Подсети ваших списков «через VPN»"
+
+#: common/widgets/routingblock.cpp:251
+#, kde-format
+msgctxt "@label routing field"
+msgid "Your lists"
+msgstr "Ваши списки"
+
+#: common/widgets/routingblock.cpp:253
+#, kde-format
+msgctxt "@label routing field"
+msgid "Direct domains of your lists"
+msgstr "Домены ваших списков «напрямую»"
+
+#: common/widgets/routingblock.cpp:254
+#, kde-format
+msgctxt "@label routing field"
+msgid "VPN domains of your lists"
+msgstr "Домены ваших списков «через VPN»"
+
+#: common/widgets/routinglistsdialog.cpp:39
+#, kde-format
+msgctxt "@title:window"
+msgid "Your Routing Lists"
+msgstr "Ваши списки маршрутизации"
+
+#: common/widgets/routinglistsdialog.cpp:41
+#, kde-format
+msgctxt "@info accessible name"
+msgid "Your lists"
+msgstr "Ваши списки"
+
+#: common/widgets/routinglistsdialog.cpp:44
+#, kde-format
+msgctxt "@item:inlistbox list purpose"
+msgid "Directly"
+msgstr "Напрямую"
+
+#: common/widgets/routinglistsdialog.cpp:45
+#, kde-format
+msgctxt "@item:inlistbox list purpose"
+msgid "Through the VPN"
+msgstr "Через VPN"
+
+#: common/widgets/routinglistsdialog.cpp:47
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "One domain a line, e.g. bank.example; its subdomains are included"
+msgstr "По домену в строке, например bank.example; поддомены входят"
+
+#: common/widgets/routinglistsdialog.cpp:50
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "One address or subnet a line, e.g. 192.0.2.0/24"
+msgstr "По адресу или подсети в строке, например 192.0.2.0/24"
+
+#: common/widgets/routinglistsdialog.cpp:55
+#, kde-format
+msgctxt "@action:button"
+msgid "Add"
+msgstr "Добавить"
+
+#: common/widgets/routinglistsdialog.cpp:56
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Удалить"
+
+#: common/widgets/routinglistsdialog.cpp:72
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Name:"
+msgstr "Имя:"
+
+#: common/widgets/routinglistsdialog.cpp:73
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Goes:"
+msgstr "Направление:"
+
+#: common/widgets/routinglistsdialog.cpp:74
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Domains:"
+msgstr "Домены:"
+
+#: common/widgets/routinglistsdialog.cpp:75
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Addresses and subnets:"
+msgstr "Адреса и подсети:"
+
+#: common/widgets/routinglistsdialog.cpp:76
+#, kde-format
+msgctxt "@info"
+msgid "AmneziaWG connections use only the addresses and subnets of a list."
+msgstr "Подключения AmneziaWG используют только адреса и подсети списка."
+
+#: common/widgets/routinglistsdialog.cpp:93
+#, kde-format
+msgctxt "@item default name of a new list"
+msgid "New list"
+msgstr "Новый список"
+
+#: common/widgets/routinglistsdialog.cpp:98
+#, kde-format
+msgctxt "@item default name of a new list"
+msgid "New list %1"
+msgstr "Новый список %1"
+
+#: common/widgets/routinglistsdialog.cpp:137
+#, kde-format
+msgctxt "@info"
+msgid "Your lists file cannot be read (%1); nothing is saved."
+msgstr "Файл ваших списков не читается (%1); ничего не сохраняется."
+
+#: common/widgets/routinglistsdialog.cpp:180
+#, kde-format
+msgctxt "@info a list without a name"
+msgid "A list"
+msgstr "Список"
+
+#: common/widgets/routinglistsdialog.cpp:183
+#, kde-format
+msgctxt "@info"
+msgid "A list needs a name."
+msgstr "У списка должно быть имя."
+
+#: common/widgets/routinglistsdialog.cpp:185
+#, kde-format
+msgctxt "@info"
+msgid "%1: a name has at most 64 characters and no commas."
+msgstr "%1: имя — не длиннее 64 символов и без запятых."
+
+#: common/widgets/routinglistsdialog.cpp:187
+#, kde-format
+msgctxt "@info"
+msgid "%1: two lists have this name."
+msgstr "%1: это имя у двух списков."
+
+#: common/widgets/routinglistsdialog.cpp:193
+#, kde-format
+msgctxt "@label"
+msgid "%1, domains"
+msgstr "%1, домены"
+
+#: common/widgets/routinglistsdialog.cpp:194
+#, kde-format
+msgctxt "@label"
+msgid "%1, addresses and subnets"
+msgstr "%1, адреса и подсети"
+
+#: common/widgets/routinglistsdialog.cpp:228
+#, kde-format
+msgctxt "@info"
+msgid "Your lists could not be saved: %1"
+msgstr "Ваши списки не сохранились: %1"
+
+#: common/widgets/routinglistsdialog.cpp:240
+#: common/widgets/routinglistsdialog.cpp:249
+#, kde-format
+msgctxt "@title:window"
+msgid "Update Connections"
+msgstr "Обновить подключения"
+
+#: common/widgets/routinglistsdialog.cpp:241
+#, kde-format
+msgctxt "@info"
+msgid "The connection %2 uses a list you changed. Update it now?"
+msgid_plural "%1 connections use lists you changed: %2. Update them now?"
+msgstr[0] "%1 подключение использует изменённые списки: %2. Обновить его сейчас?"
+msgstr[1] "%1 подключения используют изменённые списки: %2. Обновить их сейчас?"
+msgstr[2] "%1 подключений используют изменённые списки: %2. Обновить их сейчас?"
+
+#: common/widgets/routinglistsdialog.cpp:250
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Not updated: %1. They also use lists you do not have, or NetworkManager "
+"refused the change."
+msgstr "Не обновлены: %1. Они используют ещё и списки, которых у вас нет, или NetworkManager отклонил изменение."
 
 #: common/widgets/serverblock.cpp:16
 #, kde-format

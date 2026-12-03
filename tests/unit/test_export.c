@@ -240,6 +240,24 @@ static void test_asked_secrets(void)
     g_assert_null(pnv_export("org.example.unknown", data, NULL, NULL, NULL));
 }
 
+/* The mode and the lists are the user's: no link format carries them (9.15). */
+static void test_routing_lost(void)
+{
+    const char *const data_pairs[] = {"server", "h.example", "ports", "443", "schema", "3", "routing", "except-ru",
+                                      "direct-subnets", "5.255.255.0/24", "routing-lists", "Банки", NULL};
+    const char *const secret_pairs[] = {"password", "x", NULL};
+    g_autoptr(GHashTable) data = table(data_pairs), secrets = table(secret_pairs);
+    g_autoptr(GArray) warnings = g_array_new(FALSE, TRUE, sizeof(PnvProblem));
+    g_autofree char *text = NULL, *w = NULL;
+
+    g_array_set_clear_func(warnings, clear_warning);
+    text = pnv_export(PNV_SERVICE_HYSTERIA2, data, secrets, NULL, warnings);
+    w = names(warnings);
+    g_assert_nonnull(text);
+    g_assert_nonnull(strstr(w, "export-lost:routing"));
+    g_assert_nonnull(strstr(w, "export-lost:direct-subnets"));
+}
+
 static void test_tuic(void)
 {
     static const char *const data[] = {"server", "2001:db8::1", "port", "8443", "tls-sni", "srv.example.com",
@@ -309,6 +327,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/vless-vision", test_vless_vision);
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
+    g_test_add_func("/export/routing-lost", test_routing_lost);
     g_test_add_func("/export/tuic", test_tuic);
     g_test_add_func("/export/anytls", test_anytls);
     g_test_add_func("/export/codes-named", test_codes_named);

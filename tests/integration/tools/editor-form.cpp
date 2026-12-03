@@ -4,8 +4,9 @@
 // does. Test build only, run offscreen.
 //   editor-form <service> new <name> [<object>=<value> | <field>:option=<option> ...]
 //   editor-form <service> edit <uuid> [...]
+//   editor-form <service> update-lists <name>[,<name>...]
 // A value goes into the QLineEdit, QPlainTextEdit, PasswordField, QCheckBox (yes/no) or QComboBox (item data) of
-// that name; click=<button> presses a button; importFile=<path> imports a file; exportFile=<path> and
+// that name, or checks the items of a QListWidget named by their data (a, b); click=<button> presses a button; importFile=<path> imports a file; exportFile=<path> and
 // exportSecretsFile=<path> export to a file. Options: user, all, ask, none.
 // Prints one JSON line: valid, problems, uuid, and the import and banner messages when shown.
 #include <NetworkManagerQt/Connection>
@@ -23,12 +24,14 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPlainTextEdit>
 
 #include <iostream>
 
 #include "importwidget.h"
 #include "passwordfield.h"
+#include "routinglists.h"
 #include "vpnuiplugin.h"
 
 static int fail(const QString &why)
@@ -69,6 +72,19 @@ static bool set(QWidget *form, const QString &name, const QString &value)
         const int index = b->findData(value);
         return index >= 0 && (b->setCurrentIndex(index), true);
     }
+    // A checkable list (the routing group's lists, 9.15): exactly the items named, comma-separated, are checked.
+    if (auto *l = form->findChild<QListWidget *>(name)) {
+        const QStringList wanted = value.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        int found = 0;
+        for (int i = 0; i < l->count(); i++) {
+            QListWidgetItem *item = l->item(i);
+            const bool on = wanted.contains(item->data(Qt::UserRole).toString());
+            found += on;
+            if (item->flags() & Qt::ItemIsEnabled)
+                item->setCheckState(on ? Qt::Checked : Qt::Unchecked);
+        }
+        return found == wanted.size();
+    }
     return false;
 }
 
@@ -92,6 +108,16 @@ int main(int argc, char **argv)
     qDBusRegisterMetaType<NMStringMap>();
     qDBusRegisterMetaType<NMVariantMapMap>();
     const QStringList args = app.arguments();
+    // update-lists <names>: what the routing lists dialog does after saving the user's file (9.15).
+    if (args.size() == 4 && args[2] == QLatin1String("update-lists")) {
+        QStringList skipped;
+        const QStringList updated = PnvRoutingLists::updateProfiles(PnvRoutingLists::load(), args[3].split(QLatin1Char(',')),
+                                                                    &skipped);
+        const QJsonObject result{{QStringLiteral("updated"), QJsonArray::fromStringList(updated)},
+                                 {QStringLiteral("skipped"), QJsonArray::fromStringList(skipped)}};
+        std::cout << QJsonDocument(result).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+        return 0;
+    }
     if (args.size() < 4 || (args[2] != QLatin1String("new") && args[2] != QLatin1String("edit")))
         return fail(QStringLiteral("usage: editor-form <service> new <name> | edit <uuid> [<object>=<value> ...]"));
     const QString service = args[1];

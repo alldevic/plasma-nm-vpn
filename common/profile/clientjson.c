@@ -226,6 +226,13 @@ static void take_dns(PnvImport *import, JsonObject *root)
 
 /* ---- xray ---- */
 
+/* A provider's routing is not taken over (9.15): the profile routes by the user's mode and lists. */
+static void routing_skipped(PnvImport *import, JsonArray *rules)
+{
+    if (rules && json_array_get_length(rules))
+        warn(import, PNV_W_ROUTING_NOT_IMPORTED, NULL, NULL);
+}
+
 static gboolean xray_proxy(JsonObject *o)
 {
     g_autofree char *protocol = pnv_json_scalar(o, "protocol");
@@ -368,6 +375,7 @@ PnvImport *pnv_import_xray(JsonObject *root, const char *prefer, const PnvList *
         }
     }
     take_dns(import, root);
+    routing_skipped(import, array(pnv_json_object(root, "routing"), "rules"));
     return import;
 }
 
@@ -707,6 +715,11 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
         }
     }
     take_dns(import, root);
+    {
+        JsonObject *route = pnv_json_object(root, "route");
+        JsonArray *rules = array(route, "rules");
+        routing_skipped(import, rules && json_array_get_length(rules) ? rules : array(route, "rule_set"));
+    }
     return import;
 }
 
