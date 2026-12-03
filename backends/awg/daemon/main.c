@@ -65,6 +65,15 @@ static void remove_socket(PnvSession *session)
     g_unlink(sock);
 }
 
+/* awg talks to the core over its UAPI socket; without one it turns to the kernel's genetlink family, and that
+ * loads an installed AmneziaWG kernel module, of whatever version (9.23). So awg runs only while the socket is there:
+ * a core gone between the check and the call leaves a window of milliseconds. */
+static gboolean uapi_present(const char *tun)
+{
+    g_autofree char *sock = pnv_uapi_socket(tun);
+    return g_file_test(sock, G_FILE_TEST_EXISTS);
+}
+
 /* The latest handshake of the (single) peer, seconds since the epoch; 0 for none, -1 if awg fails. */
 static gint64 pnv_awg_latest_handshake(const char *tun)
 {
@@ -73,7 +82,8 @@ static gint64 pnv_awg_latest_handshake(const char *tun)
     const char *tab;
     int status;
 
-    if (!g_spawn_sync(NULL, (char **)argv, NULL, G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, &status, NULL) ||
+    if (!uapi_present(tun) ||
+        !g_spawn_sync(NULL, (char **)argv, NULL, G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, &status, NULL) ||
         !g_spawn_check_wait_status(status, NULL) || !(tab = strchr(out, '\t')))
         return -1;
     return g_ascii_strtoll(tab + 1, NULL, 10);
@@ -183,6 +193,10 @@ static gboolean setconf(PnvSession *session, GError **error)
     g_autofree char *err = NULL;
     gboolean ok;
 
+    if (!uapi_present(pnv_session_tun(session))) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "the core's UAPI socket is gone");
+        return FALSE;
+    }
     /* The config with the private key goes through a pipe, never to disk. */
     awg = g_subprocess_new(G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_SILENCE |
                                G_SUBPROCESS_FLAGS_STDERR_PIPE,

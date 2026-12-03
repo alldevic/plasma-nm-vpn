@@ -634,7 +634,25 @@ Decided for 0.3.0 (2026-12-02, after research and two rounds of three independen
   - Trust: the provider and anyone who can tamper with its responses are adversaries. HTTPS only; redirects never to loopback or private addresses, custom headers never sent to another origin; URL-changing headers shown, never followed; provider text shown as plain text; every server passes the import validators; DNS, routes, rules, scripts and paths are never taken; the leak keys (kill switch, allow-lan, IPv6, never-default, AllowedIPs `0.0.0.0/0`) come from the subscription's defaults and the user; `tls-insecure`, pinned certificates and Reality keys are never relaxed or changed silently by an update; new connections have autoconnect off; the updater manages only the connections in its own state.
   - HWID (`x-hwid`, `x-device-os`) is opt-in per subscription, a random ID per subscription kept across reinstalls. The subscription URL is a secret: a 0600 state file, never logged, never on the connections, which carry no marker (9.8).
   - Merging: never wiped on a failed or empty fetch; servers matched by protocol, host, port and credential, then by remark; updated in place; the user's changes kept; deleted servers stay deleted.
-- **The AmneziaWG kernel module** (9.23) is a prototype only; amneziawg-go stays the default. Found on 2026-12-02: it has every AWG 3.1 parameter as a netlink attribute, but an advisory with possible privilege escalation fixed only in `v3.1.20261113-02`, an open handshake failure with amneziawg-go servers using HeaderProtectionKey (#222), builds that break on distribution kernels for weeks, no Debian package, and Secure Boot needs a MOK enrolled by hand. Go for stage 10 only if it builds on forky's 7.3 kernel with headers alone, #222 and #227 are fixed upstream, and it gives a measured gain; we would use an installed module of a minimum version, never ship one.
+- **The AmneziaWG kernel module** (9.23) is a prototype only; amneziawg-go stays the default. Found on 2026-12-02: it has every AWG 3.1 parameter as a netlink attribute, but an advisory with possible privilege escalation fixed only in `v3.1.20261113-02`, an open handshake failure with amneziawg-go servers using HeaderProtectionKey (#222), builds that break on distribution kernels for weeks, no Debian package, and Secure Boot needs a MOK enrolled by hand. Go for stage 10 only if it builds on forky's 7.3 kernel with headers alone, #222 and #227 are fixed upstream, and it gives a measured gain; we would use an installed module of a minimum version, never ship one. **No-go for stage 10** (9.23, 2026-12-03), checked in the VM:
+  - Built with DKMS from `v3.1.20261113-02` on forky's 7.3.6 with its headers alone, in 6 s. DKMS signs it with a key of its own, which Secure Boot accepts only once it is enrolled as a MOK.
+  - Against the bench's amneziawg-go v3.1.20261116 server it shook hands and carried traffic with HeaderProtectionKey, I1–I5 (chains of 800–1,200 bytes), the H1–H4 ranges, padding, RandomTrailers and the timer ranges. Packets up to the 1,420-byte MTU passed. `awg show` printed the large chains.
+  - #222 did not reproduce on the bench, but #222, #226, #227 and #228 stay open upstream, and no release followed `v3.1.20261113-02`.
+  - No gain, measured with iperf3 on one flow over the bench's veth, both ends of each pair in the same implementation:
+
+    | Pair | Throughput, Gbit/s | Guest CPU |
+    |---|---|---|
+    | Kernel module ↔ kernel module | 4.5–4.9 | 76–79 % |
+    | amneziawg-go ↔ amneziawg-go | 5.2–5.5 | 72 % |
+
+  - Its attack surface reaches every local user. Once installed, an unprivileged user loads it by creating a link in a user namespace of their own, and configures it there over genetlink. Any bug of an installed version, like the advisory fixed in `-02`, is open to them. `install amneziawg /bin/false` in modprobe.d stops the autoload.
+  - `awg` run as root turns to that genetlink family when an interface has no UAPI socket, which loads the module. Our daemon now runs `awg` only while the core's socket exists (`uapi_present()`), so a crashed core no longer makes our liveness check load a user's module.
+  - How a kernel backend would be built, for when the conditions hold:
+    - the daemon creates the link (`ip link add pnv-<uuid8> type amneziawg`) instead of the TUN, configures it with `awg setconf` after checking `/sys/module/amneziawg/version` against the minimum;
+    - after a daemon crash the link outlives it as the TUN does, and the next session or `--daemon-gone` adopts it by name or deletes it;
+    - the guard and the kill switch match the interface by name, unchanged;
+    - suspend and resume are the kernel's, with no core process to restart.
+  - Go again only with a release that fixes #222 and #227, a measured gain on the bench or on hardware, and the module installed by the user in a version at or above the minimum. It is never shipped by us.
 - **The desktop checks** (9.3, 9.22): a prototype decides whether Plasma in the VM can be driven by scripts (AT-SPI or QEMU input and screenshots) as a local release check; only 9.22 depends on it.
 
 Risks:
