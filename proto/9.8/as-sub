@@ -1,0 +1,3 @@
+#!/bin/bash
+# as-sub CMD: run CMD in a logind session of user "sub" (an ssh login to localhost), as a user's process would.
+exec ssh -q -i /root/.ssh/sub -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null sub@127.0.0.1 "$@"

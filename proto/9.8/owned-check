@@ -1,0 +1,29 @@
+#!/bin/bash
+# owned-check: a user-owned Hysteria2 profile made by "sub" itself (nmcli in its own session: polkit
+# settings.modify.own), secrets in NM's keyfile (flags 0). Who sees it, who reads its secrets, connecting as sub,
+# and what a logout and a new login do to it. Run as root in the VM after owned-setup and bench-direct.
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+for c in $(nmcli -g NAME,TYPE connection show --active | awk -F: '$2 == "vpn" {print $1}'); do nmcli connection down "$c" >/dev/null; done
+read -r data secrets < <(cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c '
+from test_32_network import bench_secrets
+s = bench_secrets()
+print("server=srv.stand.test,ports=443,obfs=salamander,tls-insecure=yes,tls-alpn=h3,dns=203.0.113.1,password-flags=0,obfs-password-flags=0",
+      "password=" + s["HY2_PASSWORD"] + ",obfs-password=" + s["HY2_OBFS"])')
+nmcli connection delete sub1 >/dev/null 2>&1
+"$here/as-sub" "nmcli connection add type vpn con-name sub1 autoconnect no connection.permissions user:sub \
+  vpn-type org.freedesktop.NetworkManager.pnv.hysteria2 vpn.data '${data//,/, }' vpn.secrets '${secrets//,/, }'" | tail -1
+f=$(grep -l "^id=sub1$" /etc/NetworkManager/system-connections/*.nmconnection)
+echo "keyfile: $(stat -c '%a %U' "$f"), permissions $(sed -n 's/^permissions=//p' "$f"), password in file: $(grep -c '^password=' "$f")"
+echo "pnv sees it:          $(runuser -u pnv -- nmcli -g NAME connection show | grep -c '^sub1$')"
+echo "sub sees it:          $("$here/as-sub" "nmcli -g NAME connection show" | grep -c '^sub1$')"
+echo "sub reads secrets:    $("$here/as-sub" "nmcli -s -g vpn.secrets connection show sub1" | grep -c password)"
+echo "root reads secrets:   $(nmcli -s -g vpn.secrets connection show sub1 | grep -c password)"
+echo "pnv activates it:     $(runuser -u pnv -- nmcli --wait 20 connection up sub1 2>&1 | tail -1 | cut -c1-90)"
+echo "sub activates it:     $("$here/as-sub" "nmcli --wait 30 connection up sub1" 2>&1 | tail -1 | cut -c1-90)"
+echo "traffic:              $(curl -s -m 5 http://stand.test/)"
+echo "sessions of sub:      $(loginctl list-sessions --no-legend | awk '$3 == "sub"' | wc -l) (each as-sub call is a session that ends)"
+sleep 3
+echo "after the logout:     $(nmcli -g GENERAL.STATE connection show sub1 2>&1 | head -1), $(curl -s -m 5 http://stand.test/ || echo "no traffic")"
+echo "linger off; sub logs in again:"
+"$here/as-sub" "sleep 2; nmcli -g GENERAL.STATE connection show sub1; nmcli -g NAME connection show --active | grep -c sub1" | xargs echo " "

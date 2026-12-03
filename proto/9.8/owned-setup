@@ -1,0 +1,23 @@
+#!/bin/bash
+# owned-setup: let NM 1.58 activate user-owned (private) profiles of our plugins: the .name files declare
+# supports-safe-private-file-access (our plugins never open a file named in a profile); a second local user
+# "sub" with an ssh key, for logins and logouts by script. Run as root in the VM.
+set -euo pipefail
+for f in /usr/lib/NetworkManager/VPN/plasma-nm-vpn-*.name; do
+  grep -q supports-safe-private-file-access "$f" ||
+    sed -i 's/^supports-multiple-connections=true$/&\nsupports-safe-private-file-access=true/' "$f"
+done
+systemctl restart NetworkManager
+id sub >/dev/null 2>&1 || useradd -m -s /bin/bash sub
+install -d -m 700 -o sub -g sub ~sub/.ssh
+[ -f /root/.ssh/sub ] || ssh-keygen -q -t ed25519 -N "" -f /root/.ssh/sub
+install -m 600 -o sub -g sub /root/.ssh/sub.pub ~sub/.ssh/authorized_keys
+# polkit counts an ssh login as "any" (auth_self_keep for settings.modify.own); a user at the Plasma session is
+# "active" and allowed. The test gives sub what an active session has.
+cat > /etc/polkit-1/rules.d/49-pnv-sub.rules <<'R'
+polkit.addRule(function(a, s) {
+    if (s.user == "sub" && (a.id == "org.freedesktop.NetworkManager.settings.modify.own" ||
+                            a.id == "org.freedesktop.NetworkManager.network-control")) return polkit.Result.YES;
+});
+R
+nm-online -q -t 30 || true
