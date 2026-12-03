@@ -384,6 +384,28 @@ static gboolean json(Reader *r, const char *text, gsize length)
     return TRUE;
 }
 
+/* Clash and Mihomo (9.17): the proxies, each by the same import rules. */
+static gboolean clash(Reader *r, const char *text)
+{
+    gboolean rules = FALSE;
+    g_autoptr(GPtrArray) proxies = pnv_clash_proxies(text, strlen(text), &rules);
+
+    if (!proxies)
+        return FALSE;
+    if (rules)
+        r->sub->routing_ignored = TRUE;
+    for (guint i = 0; i < proxies->len; i++) {
+        const PnvClashProxy *proxy = proxies->pdata[i];
+        if (!counted(r))
+            break;
+        if (proxy->unsupported)
+            skip(r, proxy->service ? PNV_SKIP_UNSUPPORTED : PNV_SKIP_PROTOCOL, proxy->unsupported, proxy->remark);
+        else
+            take(r, proxy->config, proxy->service, proxy->remark);
+    }
+    return TRUE;
+}
+
 /* A body without "://" that is base64 (standard or URL-safe, padded or not, wrapped or not): its text. */
 static char *unbase64(const char *body)
 {
@@ -460,6 +482,9 @@ PnvSubscription *pnv_subscription_parse(const char *body, gsize length, const ch
         return fail(p, PNV_E_SUB_ENCRYPTED, 0), NULL;
     if (*text == '{' || *text == '[') {
         if (!json(&r, text, strlen(text)))
+            return fail(p, PNV_E_IMPORT_FORMAT, 0), NULL;
+    } else if (pnv_clash_detect(text)) {
+        if (!clash(&r, text))
             return fail(p, PNV_E_IMPORT_FORMAT, 0), NULL;
     } else {
         if (!strstr(text, "://") && (decoded = unbase64(text)))

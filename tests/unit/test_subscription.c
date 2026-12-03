@@ -117,6 +117,7 @@ static void test_panels(void)
     } panels[] = {
         {"marzban", ".txt", 3, 6},       {"remnawave", ".txt", 8, 8},       {"3x-ui", ".txt", 3, 5},
         {"hiddify", ".txt", 6, 11},      {"hiddify-singbox", ".json", 4, 5}, {"remnawave-xray", ".json", 2, 2},
+        {"mihomo", ".yaml", 8, 10},
     };
     guint usable = 0, all = 0;
 
@@ -165,6 +166,35 @@ static void test_headers(void)
     g_assert_cmpuint(xui->update_hours, ==, 1);
 }
 
+/* Clash and Mihomo (9.17): proxies: only; the groups, rules and DNS never read, the rules said ignored. */
+static void test_clash(void)
+{
+    g_autoptr(PnvSubscription) sub = fixture("mihomo", ".yaml");
+    const PnvSubServer *hy2 = NULL, *stls = NULL;
+
+    g_assert_true(sub->routing_ignored);
+    for (guint i = 0; i < sub->servers->len; i++) {
+        const PnvSubServer *s = sub->servers->pdata[i];
+        if (g_str_equal(s->import->service, PNV_SERVICE_HYSTERIA2))
+            hy2 = s;
+        if (g_str_equal(s->import->service, PNV_SERVICE_SHADOWTLS))
+            stls = s;
+    }
+    g_assert_nonnull(hy2);
+    g_assert_cmpstr(g_hash_table_lookup(hy2->import->data, "ports"), ==, "20000-30000");
+    g_assert_cmpstr(hy2->remark, ==, "🇩🇪 Hysteria2");
+    g_assert_nonnull(stls);
+    g_assert_cmpstr(g_hash_table_lookup(stls->import->data, "tls-sni"), ==, "www.cover.example");
+    {
+        /* A document of aliases expands nothing: the parser reads fixed paths only. */
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvSubscription) bomb = parse("a: &a [x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a]\n"
+                                                "c: &c [*b, *b, *b, *b, *b, *b, *b, *b]\nproxies: [*c]\n", NULL, NULL, &p);
+        g_assert_nonnull(bomb);
+        g_assert_cmpuint(bomb->servers->len, ==, 0);
+    }
+}
+
 static void test_refused(void)
 {
     static const struct {
@@ -175,7 +205,7 @@ static void test_refused(void)
         {"happ://crypt2/AAAA\nhapp://crypt/BBBB\n", PNV_E_SUB_HAPP},
         {"hello world", PNV_E_IMPORT_FORMAT},
         {"{\"outbounds\": [", PNV_E_IMPORT_FORMAT},
-        {"proxies:\n  - name: a\n", PNV_E_IMPORT_FORMAT},
+        {"proxies: [\n", PNV_E_IMPORT_FORMAT},
     };
     for (guint i = 0; i < G_N_ELEMENTS(cases); i++) {
         g_auto(PnvProblem) p = {0};
@@ -241,6 +271,7 @@ int main(int argc, char **argv)
     lists = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, (GDestroyNotify)pnv_list_free);
     g_test_add_func("/subscription/panels", test_panels);
     g_test_add_func("/subscription/headers", test_headers);
+    g_test_add_func("/subscription/clash", test_clash);
     g_test_add_func("/subscription/refused", test_refused);
     g_test_add_func("/subscription/never-taken", test_never_taken);
     g_test_add_func("/subscription/limit", test_limit);

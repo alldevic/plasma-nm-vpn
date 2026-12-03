@@ -27,4 +27,16 @@ PnvImport *pnv_import_client_json(const char *text, const char *prefer, const Pn
 /* vpn:// and its JSON (8.18), before the validators. */
 PnvImport *pnv_import_amnezia(const char *text, const char *prefer, const PnvList *lists, PnvProblem *problem);
 
+/* Clash and Mihomo YAML (clash.c, 9.17): whether the body looks like it, and its proxies: entries. */
+typedef struct {
+    char *config;      /* a one-server sing-box or xray configuration for pnv_import() */
+    const char *service;
+    char *remark;      /* its name */
+    char *unsupported; /* why it cannot be one (its type, a transport, a plugin); NULL when it can */
+} PnvClashProxy;
+
+gboolean pnv_clash_detect(const char *body);
+/* NULL when it is not a YAML document with a proxies: sequence within the limits; rules: it carries routing rules. */
+GPtrArray *pnv_clash_proxies(const char *body, gsize length, gboolean *rules);
+
 #endif

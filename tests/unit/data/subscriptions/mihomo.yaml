@@ -1,0 +1,108 @@
+# A Mihomo subscription as panels give it to Clash Verge Rev and FlClash (reconstructed in the format): the proxies
+# of the four panels' kinds, with the groups, rules, DNS and rule providers that the parser does not read.
+mixed-port: 7890
+allow-lan: false
+mode: rule
+dns:
+  enable: true
+  nameserver: [https://dns.example/dns-query]
+  fake-ip-range: 198.18.0.1/16
+proxies:
+  - name: "🇳🇱 Reality"
+    type: vless
+    server: nl.mh.example
+    port: 443
+    uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.microsoft.com
+    reality-opts: {public-key: 6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA, short-id: b229853aa7dfca4f}
+    client-fingerprint: chrome
+  - name: "🇳🇱 XHTTP"
+    type: vless
+    server: nl.mh.example
+    port: 8443
+    uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
+    network: xhttp
+    tls: true
+    servername: www.microsoft.com
+    reality-opts: {public-key: 6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA, short-id: b229853aa7dfca4f}
+    xhttp-opts: {path: /xh, mode: auto}
+    client-fingerprint: chrome
+  - name: "🇩🇪 Hysteria2"
+    type: hysteria2
+    server: de.mh.example
+    port: 443
+    ports: 20000-30000
+    password: hy2pass
+    obfs: salamander
+    obfs-password: obfspass
+    sni: de.mh.example
+    skip-cert-verify: false
+  - name: "🇩🇪 TUIC"
+    type: tuic
+    server: de.mh.example
+    port: 3443
+    uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
+    password: tuicpass
+    congestion-controller: bbr
+    udp-relay-mode: native
+    alpn: [h3]
+    sni: de.mh.example
+  - name: "🇫🇮 Trojan WS"
+    type: trojan
+    server: fi.mh.example
+    port: 443
+    password: trpass
+    network: ws
+    sni: fi.mh.example
+    ws-opts: {path: /tr, headers: {Host: cdn.example}}
+  - name: "🇫🇮 Trojan gRPC"
+    type: trojan
+    server: fi.mh.example
+    port: 443
+    password: trpass
+    network: grpc
+    sni: fi.mh.example
+    grpc-opts: {grpc-service-name: tg}
+  - name: "🇫🇮 SS2022"
+    type: ss
+    server: fi.mh.example
+    port: 8388
+    cipher: 2022-blake3-aes-128-gcm
+    password: MTIzNDU2Nzg5MDEyMzQ1Ng==
+    udp-over-tcp: true
+  - name: "🇫🇮 ShadowTLS"
+    type: ss
+    server: fi.mh.example
+    port: 8443
+    cipher: 2022-blake3-aes-128-gcm
+    password: MTIzNDU2Nzg5MDEyMzQ1Ng==
+    plugin: shadow-tls
+    plugin-opts: {host: www.cover.example, password: stlspass, version: 3}
+  - name: "🇫🇮 SS obfs"
+    type: ss
+    server: fi.mh.example
+    port: 8389
+    cipher: aes-128-gcm
+    password: p
+    plugin: obfs
+    plugin-opts: {mode: http}
+  - name: "🇺🇸 VMess"
+    type: vmess
+    server: us.mh.example
+    port: 443
+    uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
+    alterId: 0
+    cipher: auto
+proxy-groups:
+  - {name: Proxy, type: select, proxies: ["🇳🇱 Reality", "🇩🇪 Hysteria2"]}
+  - {name: Auto, type: url-test, proxies: ["🇳🇱 Reality", "🇩🇪 TUIC"], url: "http://www.gstatic.com/generate_204", interval: 300}
+rule-providers:
+  ru: {type: http, behavior: domain, url: "https://rules.example/ru.yaml", path: ./ru.yaml, interval: 86400}
+rules:
+  - RULE-SET,ru,DIRECT
+  - GEOIP,RU,DIRECT
+  - MATCH,Proxy
