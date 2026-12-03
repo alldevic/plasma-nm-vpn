@@ -270,6 +270,9 @@ EOF
   mkdir -p /etc/netns/stand
   echo "nameserver 203.0.113.1" > /etc/netns/stand/resolv.conf
 
+  # ech.stand.test's HTTPS record (9.22): ALPN h2 and an ECHConfig whose outer name is ech-public.ru, for a browser's
+  # ECH; nothing decrypts it, the checks look only at where the flow goes.
+  local ech_https=00010000010003026832000500420040fe0d003c01002000200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20000400010001000d6563682d7075626c69632e72750000
   local dns=(dnsmasq --conf-file=/dev/null --keep-in-foreground --log-facility=- --log-queries
     --no-resolv --no-hosts --bind-interfaces --user=nobody --group=nogroup --pid-file=)
   start dns-isp "${dns[@]}" --listen-address=192.0.2.1,2001:db8:1::1 \
@@ -283,7 +286,8 @@ EOF
     --host-record=blocked.stand.test,203.0.113.1,2001:db8:113::1 \
     --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=lists.stand.test,203.0.113.10 \
     --host-record=panel.stand.test,203.0.113.11 --host-record=other.panel.stand.test,203.0.113.12 \
-    --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1
+    --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
+    --host-record=ech.stand.test,203.0.113.1 --dns-rr=ech.stand.test,65,$ech_https
 
   mkdir -p "$run/www-inet" "$run/www-lan"
   echo "pnv stand: internet" > "$run/www-inet/index.html"

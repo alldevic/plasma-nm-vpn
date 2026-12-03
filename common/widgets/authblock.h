@@ -5,6 +5,10 @@
 
 #include <functional>
 
+// A secret field (plasma-nm's PasswordField: a line edit and a storage choice in one widget) named after its label
+// for screen readers, whose buddy label names only the container (9.22); the storage choice is described.
+PNV_WIDGETS_EXPORT void pnvNameSecretField(QWidget *field, const QString &label);
+
 // "Authentication": a label and the secret field. The field is plasma-nm's PasswordField, which the editor in the
 // core package creates and passes in, so the block writes no vpn.data keys; given the secret's key and a way to
 // read the field, it checks the value with the 2.2 validators (the editor calls secretChanged() on each change).

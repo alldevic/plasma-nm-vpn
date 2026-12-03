@@ -43,6 +43,8 @@ QLabel *pnvBuddyLabel(const QString &text, QWidget *buddy)
 {
     auto *label = new QLabel(text);
     label->setBuddy(buddy);
+    if (qobject_cast<PasswordField *>(buddy))
+        pnvNameSecretField(buddy, text);
     return label;
 }
 
@@ -53,6 +55,7 @@ PnvEditorWidget::PnvEditorWidget(const QString &service, const NetworkManager::V
     // plasma-nm's dialog does not grow with the form: the groups scroll instead of being squeezed.
     m_scroll = new QScrollArea(this);
     m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setFocusPolicy(Qt::NoFocus); // no Tab stop of its own before the first field
     m_scroll->setWidgetResizable(true);
     auto *content = new QWidget(m_scroll);
     m_scroll->setWidget(content);

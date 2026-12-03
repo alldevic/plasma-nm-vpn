@@ -7,7 +7,7 @@ here=$(dirname "$(readlink -f "$0")")
 vm=$here/../vm/ssh name=$1 n=${2:-10} ok=0
 E='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus;'
 scp -q -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-  "$here/ui.py" "$here/fill.py" pnv@127.0.0.1:
+  "$here/../../tests/desktop/ui.py" "$here/../../tests/desktop/fill.py" pnv@127.0.0.1:
 uuid=$($vm "nmcli -g connection.uuid connection show $name")
 for i in $(seq "$n"); do
   pw=ap-$i-$RANDOM t0=$(date +%s%N)

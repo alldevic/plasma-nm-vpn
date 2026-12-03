@@ -3,6 +3,8 @@ click:[PARENT/]NAME   press the showing accessible NAME (inside the showing butt
 focus:[PARENT/]NAME   give it the keyboard focus (QML buttons of the applet ignore a press)
 open:BUTTON:ITEM      press BUTTON unless ITEM shows, then wait for ITEM
 text:N:VALUE          set the N-th showing editable text or password field
+search:VALUE          set the showing editable text named "Search" (the applet's filter: its list creates rows
+                      only near the view)
 dump                  print the showing accessibles that have a name
 wait:SECONDS
 Run in the session: XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus."""
@@ -66,6 +68,11 @@ for step in sys.argv[2:]:
         fields = all_(root, lambda a: a.getRole() in roles and showing(a)
                       and a.getState().contains(pyatspi.STATE_EDITABLE), [])
         fields[int(n)].queryEditableText().setTextContents(value)
+    elif kind == "search":
+        field = next(a for a in all_(root, lambda a: a.name == "Search" and showing(a)
+                                     and a.getState().contains(pyatspi.STATE_EDITABLE), []))
+        field.queryEditableText().setTextContents(arg)
+        time.sleep(0.5)
     elif kind == "dump":
         for a in all_(root, lambda a: showing(a) and a.name, []):
             print(a.getRoleName(), repr(a.name))

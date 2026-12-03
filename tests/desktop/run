@@ -1,0 +1,465 @@
+#!/bin/bash
+# run CHECK...: the desktop checks (9.22), from the host, against the VM's Plasma session (tests/desktop/setup done,
+# the bench up, the build under test installed). AT-SPI reads and fills the session's widgets; QEMU presses the
+# keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
+# Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
+# banner, browser; each says what it checks above its function. The bench needs stand-up's ECH record (9.22).
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+vm=$here/../../proto/vm/ssh
+domain=${PNV_DOMAIN:-pnv-forky}
+E='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus;'
+G='cd ~/plasma-nm-vpn/tests/integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py'
+PROTOCOLS=(hysteria2 tuic anytls shadowtls trojan shadowsocks vless amneziawg)
+passed=0 total=0
+
+# result ITEM ok|known:WHAT|WHAT-FAILED: "known" is an upstream issue with its workaround checked.
+result() {
+  total=$((total + 1))
+  case $2 in
+    ok) passed=$((passed + 1)); echo "PASS $1" ;;
+    known:*) passed=$((passed + 1)); echo "KNOWN $1: ${2#known:}" ;;
+    *) echo "FAIL $1: $2" ;;
+  esac
+}
+
+qmp() { virsh qemu-monitor-command "$domain" "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[$1]}}" >/dev/null; }
+
+# The pointer to X Y on the 1280x800 screen (QEMU's absolute pointer).
+point() {
+  qmp "{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$(($1 * 32767 / 1279))}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$(($2 * 32767 / 799))}}"
+  sleep 0.15
+}
+
+button() {
+  qmp "{\"type\":\"btn\",\"data\":{\"down\":true,\"button\":\"$1\"}}"; sleep 0.08
+  qmp "{\"type\":\"btn\",\"data\":{\"down\":false,\"button\":\"$1\"}}"; sleep 0.08
+}
+
+# Make ITEM current in the combo box of WINDOW in APP that offers OTHER and ITEM: its popup opened by AT-SPI, the
+# item taken with QEMU's keys, until AT-SPI reads it back.
+choose() {
+  local n key i
+  for i in 1 2 3; do
+    n=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py '$1' '$2' 'open:$3=$4'" 2>/dev/null) || return 1
+    [[ $n =~ ^-?[0-9]+$ ]] || return 1
+    [ "$n" = 0 ] && return 0
+    sleep 0.3
+    key=KEY_DOWN; [ "$n" -lt 0 ] && key=KEY_UP n=$((-n))
+    for ((; n > 0; n--)); do virsh send-key "$domain" $key >/dev/null; sleep 0.1; done
+    virsh send-key "$domain" KEY_ENTER >/dev/null; sleep 0.5
+  done
+  return 1
+}
+
+# Show NAME (of ROLE) in WINDOW of APP, scrolling the view under the pointer; its screen point is in $at.
+locate() {
+  local app=$1 window=$2 name=$3 role=${4:-} i
+  for i in $(seq 60); do
+    at=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 where.py '$app' '$window' '$name' '$role'" 2>/dev/null)
+    case $at in
+      [0-9]*) return 0 ;;
+      # A widget window scrolls by its scroll bar; a QML view (none there) by the wheel.
+      above) $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py '$app' '$window' scroll:up" >/dev/null 2>&1 || button wheel-up ;;
+      *) $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py '$app' '$window' scroll:down" >/dev/null 2>&1 || button wheel-down ;;
+    esac
+    sleep 0.2
+  done
+  return 1
+}
+
+pick() {
+  locate "$@" && point $at && button left
+}
+
+# Connect NAME from the applet: AT-SPI opens it, filters it to NAME and focuses the row's Connect, QEMU presses Enter.
+applet_connect() {
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py plasmashell 'open:Networks:Scan Wi-Fi QR Code' 'search:$1' 'focus:$1/Connect'" \
+    2>/dev/null || return 1
+  virsh send-key "$domain" KEY_ENTER >/dev/null
+}
+
+activated() {
+  $vm "for _ in \$(seq 60); do [ \"\$(nmcli -g GENERAL.STATE connection show uuid $1)\" = activated ] && echo yes && break; sleep 0.25; done" 2>/dev/null
+}
+
+# kded6 asks for the wallet's password before any prompt while it is locked (9.3); the VM's wallet password is pnv.
+unlock() {
+  $vm "$E locked() { busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/kdewallet \
+      org.freedesktop.Secret.Collection Locked; }
+    [ \"\$(locked)\" = 'b false' ] && exit 0
+    busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet open sxs kdewallet 0 pnv-desktop >/dev/null &
+    sleep 2; python3 ~/plasma-nm-vpn/tests/desktop/ui.py ksecretd text:0:pnv click:OK wait:2; wait
+    [ \"\$(locked)\" = 'b false' ]" 2>/dev/null
+}
+
+check_prompts() {
+  local p name json uuid secret r
+  for p in "${PROTOCOLS[@]}"; do
+    name=pnv-d-$p
+    json=$($vm "$G prompt $p $name" 2>/dev/null | tail -1)
+    uuid=$(jq -r .uuid <<<"$json") secret=$(jq -r .secret <<<"$json")
+    if [ -z "$uuid" ] || [ "$uuid" = null ]; then result "prompt $p" "no profile"; continue; fi
+    if ! applet_connect "$name"; then result "prompt $p" "no Connect in the applet"; $vm "$G delete $name" >/dev/null 2>&1; continue; fi
+    r=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/fill.py '$secret'" 2>&1 | tail -1)
+    if [ -n "$r" ]; then
+      result "prompt $p" "$r"
+    elif [ "$(activated "$uuid")" = yes ]; then
+      result "prompt $p" ok
+    else
+      result "prompt $p" "not activated"
+    fi
+    $vm "sudo nmcli -w 10 connection down uuid $uuid >/dev/null 2>&1; $G delete $name" >/dev/null 2>&1
+  done
+}
+
+"$here/../../proto/vm/sync" >/dev/null
+# plasma-nm's entry for a VPN profile: "{uuid};vpn" in the folder "Network Management".
+in_wallet() {
+  $vm "$E h=\$(busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet open sxs kdewallet 0 pnv-desktop | cut -d' ' -f2)
+    for _ in \$(seq 40); do
+      [ \"\$(busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet hasEntry isss \$h 'Network Management' '{$1};vpn' pnv-desktop)\" = 'b true' ] && echo yes && break
+      sleep 0.25
+    done" 2>/dev/null
+}
+
+check_keychain() {
+  local p name json uuid key secrets
+  for p in "${PROTOCOLS[@]}"; do
+    name=pnv-k-$p
+    json=$($vm "$G prompt $p $name" 2>/dev/null | tail -1)
+    uuid=$(jq -r .uuid <<<"$json") key=$(jq -r .key <<<"$json") secrets=$(jq -r .secrets <<<"$json")
+    # Saved by the user, as the editor saves the whole profile: NM hands the agent-owned secret to the user's
+    # agent, kded6, and keeps the others.
+    $vm "nmcli connection modify uuid $uuid +vpn.data '$key-flags=1' vpn.secrets '$secrets'" >/dev/null 2>&1
+    if $vm "sudo sed -n '/^\[vpn-secrets\]/,/^\[/p' /etc/NetworkManager/system-connections/$name.nmconnection | grep -q '^$key='" 2>/dev/null; then
+      result "keychain $p" "the secret is in the profile"
+    elif [ "$(in_wallet "$uuid")" != yes ]; then
+      result "keychain $p" "not in KWallet"
+    elif ! applet_connect "$name"; then
+      result "keychain $p" "no Connect in the applet"
+    elif [ "$(activated "$uuid")" = yes ]; then
+      result "keychain $p" ok
+    else
+      result "keychain $p" "not activated (a prompt: $($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/fill.py x" 2>&1 | tail -1))"
+    fi
+    $vm "sudo nmcli -w 10 connection down uuid $uuid >/dev/null 2>&1; $G delete $name" >/dev/null 2>&1
+  done
+}
+
+# The Connections module, fresh: it loads the editor plugins when it starts.
+connections_module() {
+  $vm "pkill -x kcmshell6; sleep 1; $E export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+    (setsid kcmshell6 kcm_networkmanagement >/dev/null 2>&1 &)
+    for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Add new connection' && exit 0; sleep 0.25; done
+    exit 1" 2>/dev/null
+}
+
+TYPES=("AmneziaWG" "AnyTLS" "Hysteria2" "Shadowsocks" "ShadowTLS" "Trojan" "TUIC" "VLESS XHTTP Reality")
+CHOOSER="Choose a Connection Type"
+
+# "+" lists every type of ours (in the list's order: the view only scrolls on); a profile of each new type (0.3.0) is made in its form from a link, its secret
+# kept "for this user only", and connects from the applet with no prompt (#6: plasma-nm before 6.7.5 asked).
+check_create() {
+  local t p name uuid r
+  connections_module || { result "create" "no Connections module"; return; }
+  # A fresh kded6: after an earlier prompt its agent (plasma-nm 6.7.4) may stop storing new profiles' secrets.
+  $vm "$E systemctl --user restart plasma-kded6; sleep 4" >/dev/null 2>&1
+  unlock
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  point 640 400
+  for t in "${TYPES[@]}"; do
+    if locate kcmshell6 "$CHOOSER" "$t" "list item"; then result "\"+\" lists $t" ok; else result "\"+\" lists $t" "not listed"; fi
+  done
+  virsh send-key "$domain" KEY_ESC >/dev/null
+  for p in trojan shadowsocks; do
+    name=pnv-c-$p t=${p^}
+    $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+    sleep 1; point 640 400
+    if ! pick kcmshell6 "$CHOOSER" "$t" "list item"; then result "create $p" "not in the chooser"; continue; fi
+    sleep 1.5
+    r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN ($p)' \
+      \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link $p)\" \
+      click:Import 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name' click:Save wait:2" 2>&1 | tail -1)
+    uuid=$($vm "nmcli -g connection.uuid connection show $name" 2>/dev/null)
+    if [ -z "$uuid" ]; then result "create $p" "not saved${r:+: $r}"; continue; fi
+    if $vm "sudo sed -n '/^\[vpn-secrets\]/,/^\[/p' /etc/NetworkManager/system-connections/$name.nmconnection | grep -q '^password='" 2>/dev/null; then
+      result "create $p" "the secret is in the profile, not in KWallet"
+    elif [ "$(in_wallet "$uuid")" != yes ]; then
+      result "create $p" "not in KWallet"
+    elif ! applet_connect "$name"; then
+      result "create $p" "no Connect in the applet"
+    elif [ "$(activated "$uuid")" = yes ]; then
+      result "create $p" ok
+    elif $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kded6 dump" 2>/dev/null | grep -q "VPN secrets"; then
+      # #6: plasma-nm before 6.7.5 asks right after a new profile is saved; README's workaround restarts kded6.
+      $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kded6 click:Cancel; sudo nmcli -w 10 connection down uuid $uuid
+        systemctl --user restart plasma-kded6; sleep 4" >/dev/null 2>&1
+      unlock
+      if applet_connect "$name" && [ "$(activated "$uuid")" = yes ]; then
+        result "create $p" "known:#6, plasma-nm $plasma_nm asked once; connected with no prompt after restarting kded6"
+      else
+        result "create $p" "#6's workaround did not help"
+      fi
+    else
+      result "create $p" "not activated"
+    fi
+    [ -n "${PNV_KEEP:-}" ] || $vm "sudo nmcli -w 10 connection down uuid $uuid >/dev/null 2>&1; sudo nmcli connection delete uuid $uuid" >/dev/null 2>&1
+  done
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+}
+
+# An https:// address pasted into a form's import field: no import, "Open VPN Subscriptions" opens System Settings on
+# the module with the address filled in; the module's Remove… asks, naming the subscription, with both choices.
+check_open_module() {
+  local url=https://panel.stand.test/sub/dyn W="New Connection (vpn)" got q
+  no_subscriptions
+  $vm "$G panel 2; pkill -x systemsettings" >/dev/null 2>&1
+  connections_module || { result "open module" "no Connections module"; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "open module" "no Trojan in the chooser"; return; }
+  sleep 1.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)' \
+    'text:Link or configuration to import=$url' click:Import 'click:Open VPN Subscriptions'" >/dev/null 2>&1
+  got=$($vm "$E for _ in \$(seq 60); do t=\$(python3 ~/plasma-nm-vpn/tests/desktop/read.py systemsettings 'Address of a subscription to add' 2>/dev/null) && [ -n \"\$t\" ] && echo \"\$t\" && exit; sleep 0.25; done" 2>/dev/null)
+  [ "$got" = "$url" ] && result "open module: the address filled in" ok || result "open module: the address filled in" "${got:-no module}"
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 ui.py systemsettings click:Add" >/dev/null 2>&1
+  $vm "for _ in \$(seq 40); do nmcli -g NAME connection show | grep -q '^Стенд – S1' && exit; sleep 0.25; done" >/dev/null 2>&1
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py systemsettings 'click:Remove…'" >/dev/null 2>&1
+  sleep 1
+  q=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 read.py systemsettings 'Remove the subscription'; python3 ui.py systemsettings dump | grep -c -E \"button '(Remove With Its Connections|Keep the Connections|Cancel)'\"" 2>/dev/null)
+  [[ $q == *"Remove the subscription “Стенд”?"*3 ]] && result "open module: Remove… asks" ok || result "open module: Remove… asks" "$q"
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py systemsettings 'click:Remove With Its Connections'; sleep 2; pkill -x systemsettings" >/dev/null 2>&1
+}
+
+# Tab from START in WINDOW of APP, N times: the focused control after each press, with the label a screen reader
+# reads for it (focused.py).
+tab_walk() {
+  local app=$1 window=$2 start=$3 n=$4 i
+  pick "$app" "$window" "$start" text; sleep 0.3
+  for ((i = 0; i <= n; i++)); do
+    [ "$i" -gt 0 ] && { virsh send-key "$domain" KEY_TAB >/dev/null; sleep 0.25; }
+    $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/focused.py '$app' '$window'" 2>/dev/null
+  done
+}
+
+# compare ITEM EXPECTED GOT: one result for a Tab walk.
+compare() {
+  if [ "$2" = "$3" ]; then result "$1" ok; else result "$1" "$(diff <(echo "$2") <(echo "$3") | grep '^[<>]' | tr '\n' ' ')"; fi
+}
+
+# Accessibility on the desktop: the order Tab takes through the routing group and the subscriptions module, with
+# the names and labels a screen reader announces; the secret field named after its label.
+check_a11y() {
+  local W="New Connection (vpn)" M="VPN Subscriptions"
+  connections_module || { result "a11y" "no Connections module"; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "a11y" "no Trojan in the chooser"; return; }
+  sleep 1.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)'" >/dev/null 2>&1
+  compare "a11y: Tab through the secret field" "text:Port: [Port:] (443)
+password text:Password
+combo box:Store password for this user only (encrypted) (Password storage)" "$(tab_walk kcmshell6 "$W" "Port:" 2)"
+  compare "a11y: Tab through the routing group" "text:DNS servers: [DNS servers:] (1.1.1.1, 9.9.9.9 when all traffic goes through the VPN)
+combo box:All traffic through the VPN [Mode:]
+list:Your lists used by this connection [Your lists:]
+button:Edit Lists…" "$(tab_walk kcmshell6 "$W" "DNS servers:" 3)"
+  no_subscriptions
+  $vm "pkill -x kcmshell6; $G panel 2; $E export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+    (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &); sleep 4
+    cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$M' 'text:Address of a subscription to add=https://panel.stand.test/sub/dyn' click:Add wait:4" >/dev/null 2>&1
+  compare "a11y: Tab through the subscriptions module" "text:Address of a subscription to add (https:// address of a subscription)
+button:Add
+button:Remove…
+button:Update Now [State]
+button:Paste a Saved Response… [State]
+combo box:Share links [Ask for:, Fetching]
+check box:Send a device ID (HWID) [Fetching]
+button:Reset Device ID [Fetching]
+combo box:All traffic through the VPN [Mode:, New connections]
+list:Your lists for new connections [Your lists:, New connections]
+check box:Block traffic outside the VPN (kill switch) [New connections]
+check box:Allow the local network while blocked [New connections]
+check box:Send IPv6 through the VPN [New connections]
+text:DNS servers: [DNS servers:, New connections] (1.1.1.1 and 9.9.9.9 when empty)
+button:Apply to the Connections [New connections]
+text:Filter the servers [Servers] (Filter by name or protocol)
+tree:Servers of the subscription [Servers]
+button:Use the Checked Servers [Servers]
+button:Close (Close the current window or document)
+list:Subscriptions
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 20)"
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+  no_subscriptions
+}
+
+# The kill switch block banner on the desktop: with a block left by a killed daemon, a form opened from System
+# Settings shows "Kill switch block active" naming the blocked profile (an editor cannot tell which profile it edits,
+# so it lists every block).
+check_banner() {
+  local name=pnv-k-banner uuid text
+  uuid=$($vm "$G block $name" 2>/dev/null | tail -1)
+  if [[ ! $uuid =~ ^[0-9a-f-]{36}$ ]]; then result "banner" "no block: $uuid"; $vm "$G unblock $name" >/dev/null 2>&1; return; fi
+  connections_module || { result "banner" "no Connections module"; $vm "$G unblock $name" >/dev/null 2>&1; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item"
+  sleep 1.5
+  text=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' wait:1 && python3 ui.py kcmshell6 dump" 2>/dev/null | grep -m1 "Kill switch block active")
+  [[ $text == *$name* ]] && result "banner" ok || result "banner" "${text:-no banner}"
+  $vm "pkill -x kcmshell6; $G unblock $name" >/dev/null 2>&1
+}
+
+USER_LISTS='{"version": 1, "lists": [{"name": "Через VPN", "purpose": "proxied", "domains": ["ya.ru"], "subnets": []}]}'
+
+# "Edit Lists…" from a form: the dialog opens over the editor; a changed list brings the question naming the
+# connection that uses it, and "Yes" updates that connection.
+check_lists() {
+  local name=pnv-l-hy2 L="Your Routing Lists" q
+  $vm "mkdir -p ~/.config/plasma-nm-vpn && printf '%s' '$USER_LISTS' > ~/.config/plasma-nm-vpn/routing-lists.json; $G listed $name" >/dev/null 2>&1
+  connections_module || { result "lists" "no Connections module"; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "lists" "no Trojan in the chooser"; return; }
+  sleep 1.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' 'click:Edit Lists…' wait:1" >/dev/null 2>&1
+  if ! $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "dialog '$L'"; then
+    result "lists: the dialog opens" "not shown"; return
+  fi
+  result "lists: the dialog opens" ok
+  pick kcmshell6 "$L" "Через VPN" "list item"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Domains:=ya.ru
+mail.ru' click:Save wait:1" >/dev/null 2>&1
+  q=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -A3 "Update Connections" | grep -o "The connection.*")
+  if [[ $q == *$name* ]]; then result "lists: the question names the connection" ok; else result "lists: the question names the connection" "${q:-no question}"; fi
+  # The question runs inside Save's handler: AT-SPI's press is not taken there, focus and Enter are.
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 focus:Yes" >/dev/null 2>&1
+  virsh send-key "$domain" KEY_ENTER >/dev/null
+  if $vm "for _ in \$(seq 40); do nmcli -g vpn.data connection show $name | grep -q 'proxied-domains = ya.ru.*mail.ru' && exit 0; sleep 0.25; done; exit 1" 2>/dev/null; then
+    result "lists: the connection updated" ok
+  else
+    result "lists: the connection updated" "$($vm "nmcli -g vpn.data connection show $name" 2>/dev/null)"
+  fi
+  $vm "pkill -x kcmshell6; $G delete $name" >/dev/null 2>&1
+}
+
+# The routing group end to end: a Trojan profile made in its form with "Only blocked sites" and the user's list
+# through the VPN routes as the bench's oracle says, once connected from the applet.
+check_routing() {
+  local name=pnv-r-trojan uuid r
+  $vm "mkdir -p ~/.config/plasma-nm-vpn && printf '%s' '$USER_LISTS' > ~/.config/plasma-nm-vpn/routing-lists.json; $G lists on" >/dev/null 2>&1
+  connections_module || { result "routing" "no Connections module"; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "routing" "no Trojan in the chooser"; return; }
+  sleep 1.5
+  r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' \
+    \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link trojan)\" \
+    click:Import 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name'" 2>&1 | tail -1)
+  choose kcmshell6 'New Connection (vpn)' 'Ask for this password every time' 'Store password for all users (not encrypted)'
+  choose kcmshell6 'New Connection (vpn)' 'All except Russian sites' 'Only blocked sites'
+  # The lists take a check only in a mode that uses them; Space checks one, as AT-SPI's Toggle does not.
+  pick kcmshell6 'New Connection (vpn)' 'Через VPN (through the VPN)' 'list item' && sleep 0.5 && virsh send-key "$domain" KEY_SPACE >/dev/null
+  sleep 0.5
+  r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' click:Save wait:2" 2>&1 | tail -1)
+  uuid=$($vm "nmcli -g connection.uuid connection show $name" 2>/dev/null)
+  if [ -z "$uuid" ]; then
+    result "routing" "not saved${r:+: $r}"
+  elif ! $vm "nmcli -g vpn.data connection show $name" 2>/dev/null | grep -q 'proxied-domains = ya.ru'; then
+    result "routing" "the list is not in the profile: $($vm "nmcli -g vpn.data connection show $name" 2>/dev/null)"
+  elif ! applet_connect "$name"; then
+    result "routing" "no Connect in the applet"
+  else
+    r=$($vm "$G routed $name blocked" 2>&1 | tail -1)
+    result "routing" "$r"
+  fi
+  [ -n "${PNV_KEEP:-}" ] || $vm "sudo nmcli -w 10 connection down $name >/dev/null 2>&1; $G delete $name; $G lists off" >/dev/null 2>&1
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+}
+
+# No subscription and none of their connections: each check that adds one starts clean.
+no_subscriptions() {
+  $vm "$E for id in \$(busctl --user --json=short call io.github.alldevic.PlasmaNmVpn /Subscriptions \
+      io.github.alldevic.PlasmaNmVpn.Subscriptions List | python3 -c 'import json,sys; [print(s[\"id\"]) for s in json.loads(json.load(sys.stdin)[\"data\"][0])]'); do
+      busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Remove sb \$id true
+    done
+    nmcli -g NAME,TYPE connection show | grep '^Стенд – .*:vpn\$' | cut -d: -f1 | while read -r n; do sudo nmcli connection delete \"\$n\"; done" >/dev/null 2>&1
+}
+
+# The subscriptions module end to end, as the user: the bench panel's 12 servers (more than the largest panel
+# fixture's 8 usable ones), the first 10 made at once, the other two checked by the user; the applet lists all 12
+# and connects the last; removal with the connections takes them all.
+check_subscription() {
+  local W="VPN Subscriptions" n
+  no_subscriptions
+  $vm "$G panel 12; pkill -x kcmshell6; sleep 1; $E export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+    (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
+    for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Address of a subscription' && exit 0; sleep 0.25; done
+    exit 1" >/dev/null 2>&1 || { result "subscription" "no module"; return; }
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'text:Address of a subscription to add=https://panel.stand.test/sub/dyn' click:Add" >/dev/null 2>&1
+  n=0
+  for _ in $(seq 30); do
+    n=$($vm "nmcli -g NAME,TYPE connection show | grep -c '^Стенд – .*:vpn\$'" 2>/dev/null); [ "$n" = 10 ] && break; sleep 1
+  done
+  if ! $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "12 of 12 servers usable"; then
+    result "subscription: state in the module" "no “12 of 12 servers usable”"
+  else
+    result "subscription: state in the module" ok
+  fi
+  [ "$n" = 10 ] && result "subscription: first pick" ok || result "subscription: first pick" "$n connections"
+  # The filter leaves the row alone in the view; Space checks it.
+  for s in S10 S11; do
+    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'text:Filter the servers=$s'" >/dev/null 2>&1
+    pick kcmshell6 "$W" "$s" "table cell" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
+  done
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'text:Filter the servers='" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:Use the Checked Servers' wait:3" >/dev/null 2>&1
+  n=$($vm "nmcli -g NAME,TYPE connection show | grep -c '^Стенд – .*:vpn\$'" 2>/dev/null)
+  [ "$n" = 12 ] && result "subscription: servers checked by the user" ok || result "subscription: servers checked by the user" "$n connections"
+  if applet_connect "Стенд – S11"; then
+    result "subscription: connected from the applet" "$($vm "$G internet 'Стенд – S11'" 2>&1 | tail -1)"
+  else
+    result "subscription: connected from the applet" "no Connect in the applet"
+  fi
+  $vm "sudo nmcli -w 10 connection down 'Стенд – S11'" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:Remove…'" >/dev/null 2>&1
+  sleep 1
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Remove With Its Connections'" >/dev/null 2>&1
+  sleep 3
+  n=$($vm "nmcli -g NAME,TYPE connection show | grep -c '^Стенд – .*:vpn\$'" 2>/dev/null)
+  [ "$n" = 0 ] && result "subscription: removed with its connections" ok || result "subscription: removed with its connections" "$n left"
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+}
+
+# The browser against the bench (9.12's items): Chromium's split QUIC Initial sniffed (only the name sends ya.ru
+# through the VPN), its own DoH through the VPN, and ECH routed by its outer name, in both modes.
+check_browser() {
+  local mode j
+  $vm "$G lists on" >/dev/null 2>&1
+  for mode in blocked except-ru; do
+    j=$($vm "$G browser $mode" 2>/dev/null | tail -1)
+    if ! jq -e . >/dev/null 2>&1 <<<"$j"; then result "browser $mode" "no result"; continue; fi
+    jq -e '."quic direct" == 0 and ."quic tunnel" > 0 and ([."quic first lengths"[] | select(. >= 1200)] | length) >= 2' \
+      >/dev/null <<<"$j" && result "browser $mode: split QUIC Initial by its name" ok || result "browser $mode: split QUIC Initial by its name" "$j"
+    jq -e '."doh direct" == 0 and ."doh tunnel" > 0' >/dev/null <<<"$j" \
+      && result "browser $mode: its own DoH" ok || result "browser $mode: its own DoH" "$j"
+    if [ "$mode" = blocked ]; then
+      jq -e '."ech outer name" and (."ech inner name in clear" | not) and ."ech direct" == 0 and ."ech tunnel" > 0' >/dev/null <<<"$j"
+    else
+      jq -e '."ech outer name" and (."ech inner name in clear" | not) and ."ech direct" > 0' >/dev/null <<<"$j"
+    fi && result "browser $mode: ECH by its outer name" ok || result "browser $mode: ECH by its outer name" "$j"
+  done
+  $vm "$G lists off" >/dev/null 2>&1
+}
+
+unlock || { echo "the wallet stays locked" >&2; exit 1; }
+plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser
+for check in "$@"; do
+  "check_$check"
+done
+echo "$passed/$total"
+[ "$passed" = "$total" ]

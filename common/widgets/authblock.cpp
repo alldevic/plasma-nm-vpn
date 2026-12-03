@@ -1,8 +1,24 @@
 // SPDX-License-Identifier: MIT
 #include "authblock.h"
 
+#include <KLocalizedString>
+#include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QLineEdit>
+
+void pnvNameSecretField(QWidget *field, const QString &label)
+{
+    QString name = label;
+    name.remove(QLatin1Char('&'));
+    if (name.endsWith(QLatin1Char(':')))
+        name.chop(1);
+    if (auto *edit = field->findChild<QLineEdit *>())
+        edit->setAccessibleName(name);
+    // On Linux Qt names a combo box by its current item and takes its label from a buddy; this one has none.
+    if (auto *storage = field->findChild<QComboBox *>())
+        storage->setAccessibleDescription(i18nc("@info accessible description of a secret's storage choice", "%1 storage", name));
+}
 
 PnvAuthBlock::PnvAuthBlock(const QString &service, const QString &label, QWidget *secret, const QString &key,
                            std::function<QString()> text, QWidget *parent)
@@ -15,6 +31,7 @@ PnvAuthBlock::PnvAuthBlock(const QString &service, const QString &label, QWidget
     name->setObjectName(QStringLiteral("secretLabel"));
     name->setBuddy(secret);
     form->addRow(name, secret);
+    pnvNameSecretField(secret, label);
     m_label = label.endsWith(QLatin1Char(':')) ? label.chopped(1) : label;
     auto *problems = new QLabel(this);
     problems->setObjectName(QStringLiteral("problems"));

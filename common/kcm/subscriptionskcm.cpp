@@ -94,6 +94,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_url = new QLineEdit(w);
     m_url->setObjectName(QStringLiteral("url"));
     m_url->setPlaceholderText(i18nc("@info:placeholder", "https:// address of a subscription"));
+    m_url->setAccessibleName(i18nc("@info accessible name", "Address of a subscription to add"));
     if (const QString url = args.value(0).toString(); url.startsWith(QLatin1String("https://")))
         m_url->setText(url);
     auto *addButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:button", "Add"), w);
@@ -114,6 +115,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *scroll = new QScrollArea(w);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setFocusPolicy(Qt::NoFocus); // no Tab stop of its own between the list and the details
     m_details = new QWidget(scroll);
     scroll->setWidget(m_details);
     layout->addWidget(scroll, 2);
@@ -210,6 +212,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_filter->setObjectName(QStringLiteral("filter"));
     m_filter->setPlaceholderText(i18nc("@info:placeholder", "Filter by name or protocol"));
     m_filter->setClearButtonEnabled(true);
+    m_filter->setAccessibleName(i18nc("@info accessible name", "Filter the servers"));
     m_servers = new QTreeWidget(servers);
     m_servers->setObjectName(QStringLiteral("servers"));
     m_servers->setAccessibleName(i18nc("@info accessible name", "Servers of the subscription"));

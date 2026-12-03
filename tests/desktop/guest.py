@@ -1,0 +1,183 @@
+"""guest.py COMMAND...: the desktop checks' steps that need root, on the guest, with the integration cases' helpers.
+  prompt PROTOCOL NAME   a bench profile whose first secret is asked every time; prints {uuid, key, secret,
+                         secrets: all of them as nmcli's vpn.secrets value}
+  link PROTOCOL          a share link to the bench's server (trojan, shadowsocks, hysteria2)
+  make PROTOCOL NAME     a bench profile without kill switch; prints its UUID
+  lists on|off           the bench's mirror as the rule lists' source (as the routing cases have it), or not
+  routed NAME MODE       wait for the session to route by MODE's list, then ask the bench's oracle; prints "ok"
+  panel N                the bench panel's /sub/dyn with N Hysteria2 servers (S0...; the port-hopping range)
+  internet NAME          prints "ok" once NAME is activated and the bench internet answers through it
+  browser MODE           Chromium against the bench through a Hysteria2 session in MODE with the user's list
+                         through the VPN holding ya.ru; prints where its flows went, as JSON
+  listed NAME            a Hysteria2 profile in "blocked" using the user's list "Через VPN" (ya.ru); prints its UUID
+  block NAME             a Hysteria2 session with the kill switch (and the local network allowed: ssh comes from
+                         QEMU's private network) whose daemon is killed after success: its block stays
+  unblock NAME           the block cleared, the profile gone
+  delete NAME...         the profiles go
+Run as root from tests/integration/cases (PYTHONPATH=.:..)."""
+import base64
+import configparser
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+from conftest import sh
+from helpers import fetch, serve_lists, wait_for
+from test_32_network import bench_secrets
+from test_60_killswitch import make
+
+PATH = "/etc/NetworkManager/system-connections/{}.nmconnection"
+
+
+def prompt(protocol, name):
+    uuid = make(protocol, name, kill_switch="no")
+    path = PATH.format(name)
+    keyfile = configparser.RawConfigParser(interpolation=None)
+    keyfile.optionxform = str
+    keyfile.read(path)
+    secrets = dict(keyfile["vpn-secrets"].items())
+    key, secret = next(iter(secrets.items()))
+    keyfile.remove_option("vpn-secrets", key)
+    keyfile["vpn"][f"{key}-flags"] = "2"
+    with open(path, "w") as f:
+        keyfile.write(f, space_around_delimiters=False)
+    os.chmod(path, 0o600)
+    sh(f"nmcli connection load {path}")
+    print(json.dumps({"uuid": uuid, "key": key, "secret": secret,
+                      "secrets": ", ".join(f"{k}={v}" for k, v in secrets.items())}))
+
+
+def link(protocol):
+    s = bench_secrets()
+    return {
+        "trojan": f"trojan://{s['TROJAN_PASSWORD']}@198.51.100.1:8449?security=tls&type=tcp&sni=srv.stand.test"
+                  "&allowInsecure=1#Bench",
+        "shadowsocks": "ss://" + base64.urlsafe_b64encode(f"chacha20-ietf-poly1305:{s['SS_AEAD_PASSWORD']}".encode())
+                       .decode().rstrip("=") + "@198.51.100.1:8454#Bench",
+        "hysteria2": f"hy2://{s['HY2_PASSWORD']}@198.51.100.1:443?obfs=salamander&obfs-password={s['HY2_OBFS']}"
+                     "&sni=srv.stand.test&insecure=1#Bench",
+    }[protocol]
+
+
+POLICY = "/etc/chromium/policies/managed/pnv-doh.json"
+
+
+def captured(interface, expr, seconds, payload=False):
+    return subprocess.Popen(["timeout", str(seconds), "tcpdump", "-n", "-l", "-q", *(["-A"] if payload else []),
+                             "-i", interface, expr],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+
+
+def chromium(profile, *args):
+    return subprocess.run(["sudo", "-u", "pnv", "env", "HOME=/home/pnv", "timeout", "25", "chromium", "--headless=new",
+                           "--disable-gpu", f"--user-data-dir={profile}", *args], capture_output=True, text=True)
+
+
+def browser(mode):
+    """Chromium through a Hysteria2 session in MODE whose user's list sends ya.ru through the VPN. ya.ru's address
+    (5.255.255.77) is Russian and in no blocked list, so only its name, sniffed from Chromium's QUIC Initial (post-
+    quantum, so it spans packets), takes it through the VPN in either mode. Then the browser's own DoH, to 1.1.1.1 by
+    policy, for a name the bench DNS does not know. Last ECH: the bench's HTTPS record gives ech.stand.test (an
+    address blocked by the list, reached only through the VPN) the outer name ech-public.ru, which is all a sniff
+    sees: "except-ru" sends it directly, "blocked" by its address through the VPN."""
+    import test_61_routing
+    name = "pnv-b-" + mode
+    uuid = test_61_routing.routed(name, mode, proxied_domains="ya.ru")
+    try:
+        test_61_routing.routing_up(name, uuid, mode)
+        flows = "(udp port 443 or tcp port 443) and not host 198.51.100.1"
+        out = {}
+        for check in ("quic", "doh", "ech"):
+            cli, inside = captured("stand-cli", flows, 40), captured("pnv-" + uuid[:8], flows, 40, check == "ech")
+            time.sleep(1)
+            profile = tempfile.mkdtemp(prefix="pnv-chromium-", dir="/tmp")
+            os.chown(profile, 1000, 1000)
+            if check == "quic":
+                # Its IPv4 address: the session has no IPv6, whose flows are refused before any sniff.
+                chromium(profile, "--enable-quic", "--origin-to-force-quic-on=ya.ru:443",
+                         "--host-resolver-rules=MAP ya.ru 5.255.255.77", "--dump-dom", "https://ya.ru/")
+            elif check == "ech":
+                chromium(profile, "--dump-dom", "https://ech.stand.test/")
+            else:
+                os.makedirs(os.path.dirname(POLICY), exist_ok=True)
+                with open(POLICY, "w") as f:
+                    json.dump({"DnsOverHttpsMode": "secure", "DnsOverHttpsTemplates": "https://1.1.1.1/dns-query"}, f)
+                try:
+                    chromium(profile, "--dump-dom", "https://doh-check.stand.test/")
+                finally:
+                    os.remove(POLICY)
+            for where, p in (("direct", cli), ("tunnel", inside)):
+                p.terminate()
+                lines = p.communicate()[0].splitlines()
+                target = {"quic": "5.255.255.77.443: UDP", "doh": "1.1.1.1.443: tcp", "ech": "203.0.113.1.443: tcp"}[check]
+                hits = [l for l in lines if target in l]
+                if check == "ech" and where == "tunnel":
+                    out["ech outer name"] = any("ech-public.ru" in l for l in lines)
+                    out["ech inner name in clear"] = any("ech.stand.test" in l for l in lines)
+                out[f"{check} {where}"] = len(hits)
+                if check == "quic" and where == "tunnel":
+                    out["quic first lengths"] = [int(l.rsplit(" ", 1)[1]) for l in hits[:3]]
+        print(json.dumps(out))
+    finally:
+        sh(f"nmcli -w 10 connection down {name}", check=False)
+        sh(f"nmcli connection delete {name}", check=False)
+
+
+if sys.argv[1] == "prompt":
+    prompt(sys.argv[2], sys.argv[3])
+elif sys.argv[1] == "link":
+    print(link(sys.argv[2]))
+elif sys.argv[1] == "make":
+    print(make(sys.argv[2], sys.argv[3], kill_switch="no"))
+elif sys.argv[1] == "lists":
+    conf = "/etc/plasma-nm-vpn/plasma-nm-vpn.conf"
+    if sys.argv[2] == "on":
+        sh(f"mkdir -p /etc/plasma-nm-vpn && printf '[lists]\\napi=https://lists.stand.test\\n"
+           f"download=https://lists.stand.test\\nca-file=/run/pnv-stand/lists.crt\\n' > {conf}")
+        serve_lists("good")
+    else:
+        sh(f"rm -f {conf}")
+elif sys.argv[1] == "routed":
+    from test_61_routing import DIRECT
+    name, mode = sys.argv[2], sys.argv[3]
+    uuid = sh(f"nmcli -g connection.uuid connection show {name}").strip()
+    list_ = "ru" if mode == "except-ru" else "blocked"
+    if not wait_for(lambda: f"[{uuid}] routing: {mode}, list {list_}" in sh("journalctl --sync; journalctl -b --no-pager -o cat GLIB_DOMAIN=plasma-nm-vpn"),
+                    timeout=180):
+        sys.exit("no routing by the list")
+    wait_for(lambda: sh(f"nmcli -g GENERAL.STATE connection show {name}").strip() == "activated", timeout=30)
+    # "blocked" with the user's list through the VPN holding ya.ru (as run writes it): ya.ru through the server,
+    # other.stand.test (a Russian address, in no list) directly.
+    ya, other = fetch("http://ya.ru/", timeout=5), fetch("http://other.stand.test/", timeout=5)
+    if mode == "blocked" and not (DIRECT not in ya and DIRECT in other):
+        sys.exit(f"not routed: ya.ru {ya!r}, other.stand.test {other!r}")
+    if mode == "except-ru" and not DIRECT in ya:
+        sys.exit(f"not routed: ya.ru {ya!r}")
+    print("ok")
+elif sys.argv[1] == "panel":
+    from test_67_subscription_merge import link, serve
+    serve([link(20000 + i, f"S{i}") for i in range(int(sys.argv[2]))])
+elif sys.argv[1] == "internet":
+    up = wait_for(lambda: sh(f"nmcli -g GENERAL.STATE connection show '{sys.argv[2]}'").strip() == "activated", 40)
+    print("ok" if up and "pnv stand: internet" in fetch("http://stand.test/", timeout=5) else "no internet")
+elif sys.argv[1] == "browser":
+    browser(sys.argv[2])
+elif sys.argv[1] == "listed":
+    import test_61_routing
+    print(test_61_routing.routed(sys.argv[2], "blocked", proxied_domains="ya.ru", routing_lists="Через VPN"))
+elif sys.argv[1] == "block":
+    from test_60_killswitch import connect, daemon_of, entry
+    uuid = make("hysteria2", sys.argv[2], kill_switch="yes", allow_lan="yes")
+    connect(sys.argv[2])
+    sh(f"kill -9 {daemon_of(uuid)}")
+    print(uuid if wait_for(lambda: entry(uuid), timeout=20) else "no block")
+elif sys.argv[1] == "unblock":
+    uuid = sh(f"nmcli -g connection.uuid connection show {sys.argv[2]}").strip()
+    sh(f"plasma-nm-vpn-guard --clear {uuid}", check=False)
+    sh(f"nmcli connection delete {sys.argv[2]}", check=False)
+elif sys.argv[1] == "delete":
+    for name in sys.argv[2:]:
+        sh(f"nmcli connection delete {name}", check=False)

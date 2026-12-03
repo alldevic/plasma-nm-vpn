@@ -27,6 +27,7 @@ PnvImportWidget::PnvImportWidget(const QString &service, const QList<ListFile> &
 {
     m_paste->setObjectName(QStringLiteral("importText"));
     m_paste->setPlaceholderText(i18nc("@info:placeholder", "Paste a link or a configuration here"));
+    m_paste->setAccessibleName(i18nc("@info accessible name", "Link or configuration to import"));
     m_paste->setMaximumHeight(m_paste->fontMetrics().lineSpacing() * 4);
     auto *importButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-import")),
                                          i18nc("@action:button", "Import"), this);
