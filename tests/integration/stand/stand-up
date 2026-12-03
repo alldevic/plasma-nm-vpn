@@ -38,6 +38,7 @@ secrets() {
       printf 'SHADOWTLS_PASSWORD=%s\nSS_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -base64 16)" >> "$sec/env"
     # 0.3.0 (9.16a).
     grep -q '^TROJAN_PASSWORD=' "$sec/env" || printf 'TROJAN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> "$sec/env"
+    grep -q '^SS_AEAD_PASSWORD=' "$sec/env" || printf 'SS_AEAD_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> "$sec/env"
   fi
   [ -f "$sec/env" ] && return
   mkdir -p "$sec"
@@ -74,6 +75,7 @@ ANYTLS_PASSWORD=$(openssl rand -hex 16)
 SHADOWTLS_PASSWORD=$(openssl rand -hex 16)
 SS_PASSWORD=$(openssl rand -base64 16)
 TROJAN_PASSWORD=$(openssl rand -hex 16)
+SS_AEAD_PASSWORD=$(openssl rand -hex 16)
 EOF
 }
 
@@ -126,7 +128,11 @@ ContentPaddingAddition = 0-32"
     {\"type\": \"trojan\", \"listen\": \"$a\", \"listen_port\": 8452, \"users\": [{\"name\": \"pnv\", \"password\": \"$TROJAN_PASSWORD\"}],
      \"tls\": {\"enabled\": true, \"server_name\": \"www.stand.test\", \"reality\": {\"enabled\": true,
        \"handshake\": {\"server\": \"127.0.0.1\", \"server_port\": 8443}, \"private_key\": \"$REALITY_PRIVATE\",
-       \"short_id\": [\"$VLESS_SHORT_ID\"]}}},"; done)
+       \"short_id\": [\"$VLESS_SHORT_ID\"]}}},
+    {\"type\": \"shadowsocks\", \"listen\": \"$a\", \"listen_port\": 8453, \"method\": \"2022-blake3-aes-128-gcm\",
+     \"password\": \"$SS_PASSWORD\"},
+    {\"type\": \"shadowsocks\", \"listen\": \"$a\", \"listen_port\": 8454, \"method\": \"chacha20-ietf-poly1305\",
+     \"password\": \"$SS_AEAD_PASSWORD\"},"; done)
     {"type": "shadowsocks", "tag": "ss-in", "listen": "127.0.0.1", "listen_port": 8446,
      "method": "2022-blake3-aes-128-gcm", "password": "$SS_PASSWORD"}
   ],
@@ -378,7 +384,7 @@ servers() {
     wait_port udp 8443
     wait_port tcp 8444
     wait_port tcp 8445
-    for port in 8449 8450 8451 8452; do wait_port tcp $port; done
+    for port in 8449 8450 8451 8452 8453 8454; do wait_port tcp $port; done
     touch "$run/hy2.up"
   fi
   if [[ $what == vless || $what == all ]] && [ ! -f "$run/vless.up" ]; then

@@ -38,6 +38,8 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_SHADOWTLS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
         {PNV_SERVICE_TROJAN, "extra/", "backends/sb/data/trojan-extra.list"},
         {PNV_SERVICE_TROJAN, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
+        {PNV_SERVICE_SHADOWSOCKS, "extra/", "backends/sb/data/shadowsocks-extra.list"},
+        {PNV_SERVICE_SHADOWSOCKS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -322,7 +324,7 @@ static void test_vectors(void)
     import_fails(long_link, PNV_E_TOO_LONG);
     import_fails("hy2://x@h.example:443?sni=\xff", PNV_E_NOT_UTF8);
     /* Neither format. */
-    import_fails("ss://whatever", PNV_E_IMPORT_FORMAT);
+    import_fails("ssr://whatever", PNV_E_IMPORT_FORMAT);
     import_fails("", PNV_E_IMPORT_FORMAT);
     g_assert_null(pnv_import_service("vmess://x@h:1"));
 }
@@ -734,7 +736,8 @@ static void test_client_refused(void)
     client_fails("sb-chain.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-cycle.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-shadowtls-vmess.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
-    client_fails("sb-shadowsocks.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
+    /* Shadowsocks alone is a service of its own since 9.16b. */
+    client_fails("sb-shadowsocks.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_OTHER_SERVICE);
     client_fails("sb-tuic.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_OTHER_SERVICE);
     /* Found by fuzz-import-amnezia (8.19): a member named "" overran the path split. */
     {
@@ -796,6 +799,33 @@ static void test_trojan_links(void)
     import_fails("trojan://pw@h.example:443?type=ws&path=nopath", PNV_E_BAD_PATH);
 }
 
+/* ss:// as the panels write it (9.16b): base64 userinfo, plain 2022 userinfo, the old all-base64 form; plugins refused. */
+static void test_shadowsocks_links(void)
+{
+    g_autoptr(PnvImport) aead = import_ok("ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpTc1Bhc3M=@h.example:1080#name");
+    g_autoptr(PnvImport) plain = import_ok("ss://2022-blake3-aes-128-gcm:MTIzNDU2Nzg5MDEyMzQ1Ng%3D%3D@h.example:8388?type=tcp");
+    g_autoptr(PnvImport) legacy = import_ok("ss://YWVzLTI1Ni1nY206cGFzc0BoLmV4YW1wbGU6ODM4OA#old");
+    g_autoptr(PnvList) ss_lists = lists_for(PNV_SERVICE_SHADOWSOCKS);
+    g_auto(PnvProblem) jp = {0};
+    /* A configuration's service shows only once parsed: an editor passes its own lists. */
+    g_autoptr(PnvImport) json = pnv_import("{\"outbounds\": [{\"type\": \"shadowsocks\", \"server\": \"h.example\", "
+                                           "\"server_port\": 8388, \"method\": \"aes-128-gcm\", \"password\": \"p\", "
+                                           "\"udp_over_tcp\": true}]}",
+                                           PNV_SERVICE_SHADOWSOCKS, ss_lists, &jp);
+
+    g_assert_cmpstr(aead->service, ==, PNV_SERVICE_SHADOWSOCKS);
+    g_assert_cmpstr(data(aead, "ss-method"), ==, "chacha20-ietf-poly1305");
+    g_assert_cmpstr(secret(aead, "password"), ==, "SsPass");
+    g_assert_cmpstr(secret(plain, "password"), ==, "MTIzNDU2Nzg5MDEyMzQ1Ng==");
+    g_assert_cmpstr(data(legacy, "server"), ==, "h.example");
+    g_assert_cmpstr(data(legacy, "ss-method"), ==, "aes-256-gcm");
+    g_assert_nonnull(json);
+    g_assert_cmpstr(data(json, "udp-over-tcp"), ==, "yes");
+    import_fails("ss://YWVzLTEyOC1nY206cA@h.example:8388?plugin=obfs-local%3Bobfs%3Dhttp", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("ss://2022-blake3-aes-128-gcm:short@h.example:8388", PNV_E_BAD_LENGTH);
+    import_fails("ss://rc4-md5:p@h.example:8388", PNV_E_BAD_ENUM);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -820,6 +850,7 @@ int main(int argc, char **argv)
     g_test_add_func("/import/client-refused", test_client_refused);
     g_test_add_func("/import/anytls-links", test_anytls_links);
     g_test_add_func("/import/trojan-links", test_trojan_links);
+    g_test_add_func("/import/shadowsocks-links", test_shadowsocks_links);
     g_test_add_func("/import/codes-named", test_codes_named);
     return g_test_run();
 }

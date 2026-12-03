@@ -42,7 +42,7 @@ static const struct {
     [PNV_E_BAD_PATH] = {"bad-path", "%K is not a path that starts with / and has no spaces"},
     [PNV_E_BAD_ENCRYPTION] = {"bad-encryption", "%K is neither none nor a VLESS Encryption key"},
     [PNV_E_BAD_CHAIN] = {"bad-chain", "%K has a character a tag chain cannot hold"},
-    [PNV_E_IMPORT_FORMAT] = {"import-format", "not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// link nor an AmneziaWG, xray or sing-box configuration"},
+    [PNV_E_IMPORT_FORMAT] = {"import-format", "not a hysteria2://, hy2://, vless://, tuic://, anytls://, trojan://, ss:// or vpn:// link nor an AmneziaWG, xray or sing-box configuration"},
     [PNV_E_IMPORT_TOO_LARGE] = {"import-too-large", "the text to import is larger than %X bytes"},
     [PNV_E_IMPORT_UNSUPPORTED] = {"import-unsupported", "%D is not supported in this version"},
     [PNV_E_IMPORT_BAD_LINK] = {"import-bad-link", "the link has a malformed %D"},

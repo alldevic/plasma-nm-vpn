@@ -340,6 +340,29 @@ static void test_trojan(void)
     g_assert_cmpstr(g_hash_table_lookup(back->secrets, "password"), ==, "p@ss");
 }
 
+/* ss:// back as it came (9.16b): a 2022 key in plain, an AEAD password in base64url. */
+static void test_shadowsocks(void)
+{
+    const char *const k2022[] = {"server", "h.example", "port", "8388", "schema", "3", "ss-method",
+                                 "2022-blake3-aes-128-gcm", "udp-over-tcp", "yes", NULL};
+    const char *const kaead[] = {"server", "2001:db8::1", "port", "1080", "schema", "3", "ss-method",
+                                 "chacha20-ietf-poly1305", NULL};
+    const char *const s2022[] = {"password", "MTIzNDU2Nzg5MDEyMzQ1Ng==", NULL}, *const saead[] = {"password", "SsPass", NULL};
+    g_autoptr(GHashTable) d1 = table(k2022), x1 = table(s2022), d2 = table(kaead), x2 = table(saead);
+    g_autofree char *a = pnv_export(PNV_SERVICE_SHADOWSOCKS, d1, x1, NULL, NULL);
+    g_autofree char *b = pnv_export(PNV_SERVICE_SHADOWSOCKS, d2, x2, NULL, NULL);
+    g_auto(PnvProblem) p = {0};
+    g_autoptr(PnvImport) back = NULL;
+
+    g_assert_cmpstr(a, ==, "ss://2022-blake3-aes-128-gcm:MTIzNDU2Nzg5MDEyMzQ1Ng%3D%3D@h.example:8388?uot=1");
+    g_assert_cmpstr(b, ==, "ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpTc1Bhc3M@[2001:db8::1]:1080");
+    g_autoptr(PnvList) methods = pnv_list_parse("chacha20-ietf-poly1305\n", "methods", NULL), lists = pnv_list_new();
+    pnv_list_merge(lists, methods, "ss-method/");
+    back = pnv_import(b, NULL, lists, &p);
+    g_assert_nonnull(back);
+    g_assert_cmpstr(g_hash_table_lookup(back->secrets, "password"), ==, "SsPass");
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -354,6 +377,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
     g_test_add_func("/export/routing-lost", test_routing_lost);
     g_test_add_func("/export/trojan", test_trojan);
+    g_test_add_func("/export/shadowsocks", test_shadowsocks);
     g_test_add_func("/export/tuic", test_tuic);
     g_test_add_func("/export/anytls", test_anytls);
     g_test_add_func("/export/codes-named", test_codes_named);

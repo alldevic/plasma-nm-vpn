@@ -5,3 +5,4 @@ org.freedesktop.NetworkManager.pnv.tuic
 org.freedesktop.NetworkManager.pnv.anytls
 org.freedesktop.NetworkManager.pnv.shadowtls
 org.freedesktop.NetworkManager.pnv.trojan
+org.freedesktop.NetworkManager.pnv.shadowsocks

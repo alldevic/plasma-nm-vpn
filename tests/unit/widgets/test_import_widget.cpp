@@ -106,7 +106,7 @@ private Q_SLOTS:
         QTest::addColumn<QString>("expected");
         QTest::newRow("gecko") << "hy2://x@h.example:443?obfs=gecko" << "gecko is not supported in this version";
         QTest::newRow("realm") << "hysteria2+realm://x@h.example:443" << "hysteria2+realm is not supported";
-        QTest::newRow("format") << "ss://x" << "This is not a hysteria2://";
+        QTest::newRow("format") << "ssr://x" << "This is not a hysteria2://";
         QTest::newRow("validator") << "hy2://x@h.example:99999" << "not a list of ports";
     }
 

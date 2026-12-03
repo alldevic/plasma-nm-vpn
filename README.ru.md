@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-VPN-плагины NetworkManager и редакторы KDE Plasma для семи протоколов, устойчивых к блокировкам, с kill switch и
+VPN-плагины NetworkManager и редакторы KDE Plasma для восьми протоколов, устойчивых к блокировкам, с kill switch и
 IPv6 через туннель:
 
 | Протокол | Пакет | Ядро |
@@ -12,6 +12,7 @@ IPv6 через туннель:
 | AnyTLS | `plasma-nm-vpn-sb` | sing-box |
 | ShadowTLS v3 с Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
 | Trojan поверх TCP, WebSocket или gRPC, с TLS или Reality | `plasma-nm-vpn-sb` | sing-box |
+| Shadowsocks (методы 2022 и AEAD) | `plasma-nm-vpn-sb` | sing-box |
 | VLESS XHTTP Reality (с VLESS Encryption) | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go и awg |
 
@@ -62,9 +63,9 @@ sudo rm /var/lib/apt/lists/partial/*plasma-nm-vpn*
 ## Создание профиля
 
 Параметры системы → Wi-Fi и сеть (или сетевой апплет → Настроить) → **+** → выберите **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **Trojan**, **VLESS XHTTP Reality** или **AmneziaWG** в разделе «VPN-соединения» →
+**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VLESS XHTTP Reality** или **AmneziaWG** в разделе «VPN-соединения» →
 заполните его вкладку, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (trojan)**,
-**VPN (vless)** или
+**VPN (shadowsocks)**, **VPN (vless)** или
 **VPN (amneziawg)** → **Сохранить**. Подключайтесь из сетевого апплета.
 
 **ShadowTLS** требует сервера на sing-box: UDP (включая DNS) идёт через UDP поверх TCP у Shadowsocks, которого у
@@ -93,7 +94,7 @@ VPN, используются 1.1.1.1 (Cloudflare) и 9.9.9.9 (Quad9). Проф�
 
 ### IPv6
 
-- Hysteria2, TUIC, AnyTLS, ShadowTLS, Trojan и VLESS: отметьте **Пропускать IPv6 через VPN** в группе **Защита**. У самого
+- Hysteria2, TUIC, AnyTLS, ShadowTLS, Trojan, Shadowsocks и VLESS: отметьте **Пропускать IPv6 через VPN** в группе **Защита**. У самого
   сервера должен быть доступ к IPv6; без него сайты по IPv6 не открываются, а IPv4 работает. Без отметки IPv6
   блокируется, пока весь трафик идёт через VPN, так что мимо туннеля он не уходит.
 - AmneziaWG: IPv6 идёт через туннель, когда в профиле есть IPv6 в **Адрес** и `::/0` (или подсети IPv6) в
@@ -106,7 +107,7 @@ VPN, используются 1.1.1.1 (Cloudflare) и 9.9.9.9 (Quad9). Проф�
 В каждом редакторе вверху есть группа **Импорт и экспорт** (у ShadowTLS — только **Импорт**):
 
 - Вставьте в поле и нажмите **Импортировать** — или нажмите **Открыть файл…**:
-  - ссылки: `hysteria2://` или `hy2://`, `tuic://`, `anytls://`, `trojan://`, `vless://`;
+  - ссылки: `hysteria2://` или `hy2://`, `tuic://`, `anytls://`, `trojan://`, `ss://`, `vless://`;
   - `.conf` AmneziaWG;
   - ключ `vpn://` из AmneziaVPN («Поделиться» → подключение) с протоколом AmneziaWG или Xray (XHTTP с Reality);
   - клиентскую конфигурацию xray или sing-box (JSON). Только так импортируется ShadowTLS: формата ссылок у него нет.
@@ -123,7 +124,7 @@ VPN, используются 1.1.1.1 (Cloudflare) и 9.9.9.9 (Quad9). Проф�
 Не поддерживаются, и импорт сообщит об этом:
 
 - ссылки Hysteria2 с `obfs=gecko`, `pinSHA256` или `ech`, `hysteria2+realm://`; ссылки TUIC v4; AnyTLS с Reality; Trojan
-  с транспортом не TCP, WebSocket или gRPC или без TLS;
+  с транспортом не TCP, WebSocket или gRPC или без TLS; Shadowsocks с плагином или с методом не из 2022 и AEAD;
   ссылки `vless://` и протоколы Xray с транспортом не XHTTP или защитой не Reality; файлы AmneziaWG с несколькими
   `[Peer]`;
 - из AmneziaVPN: ключи с полным доступом к серверу (поделитесь подключением), ключи подписки собственного сервиса

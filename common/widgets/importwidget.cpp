@@ -73,6 +73,8 @@ QString PnvImportWidget::entryName(const QString &service)
         return QStringLiteral("ShadowTLS");
     if (service == QLatin1String(PNV_SERVICE_TROJAN))
         return QStringLiteral("Trojan");
+    if (service == QLatin1String(PNV_SERVICE_SHADOWSOCKS))
+        return QStringLiteral("Shadowsocks");
     return service;
 }
 

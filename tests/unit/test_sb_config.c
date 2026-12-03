@@ -21,6 +21,7 @@ static const struct {
     {"anytls", PNV_SERVICE_ANYTLS, pnv_sb_anytls_config},
     {"shadowtls", PNV_SERVICE_SHADOWTLS, pnv_sb_shadowtls_config},
     {"trojan", PNV_SERVICE_TROJAN, pnv_sb_trojan_config},
+    {"shadowsocks", PNV_SERVICE_SHADOWSOCKS, pnv_sb_shadowsocks_config},
 };
 
 static int protocol_of(const char *file)
@@ -58,6 +59,11 @@ static PnvList *protocol_lists(int protocol)
     {
         g_autofree char *fingerprints = g_build_filename(data_dir, "tls-fingerprint.list", NULL);
         g_assert_true(pnv_list_merge_file(lists, fingerprints, "tls-fingerprint/", NULL));
+    }
+    /* Shadowsocks takes ShadowTLS's method list (9.16b). */
+    if (g_str_equal(protocols[protocol].name, "shadowsocks")) {
+        g_autofree char *methods = g_build_filename(data_dir, "shadowtls-ss-method.list", NULL);
+        g_assert_true(pnv_list_merge_file(lists, methods, "ss-method/", NULL));
     }
     return lists;
 }

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /* The daemon for the protocols of the sing-box core: Hysteria2, TUIC (8.13), AnyTLS (8.14), ShadowTLS (8.15),
- * Trojan (9.16a). */
+ * Trojan (9.16a), Shadowsocks (9.16b). */
 #include <linux/capability.h>
 #include <string.h>
 
@@ -62,6 +62,11 @@ static gboolean trojan_connect(PnvSession *session, GError **error)
     return start_core(session, TEMPLATE_DIR "/trojan.json", pnv_sb_trojan_config, error);
 }
 
+static gboolean shadowsocks_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/shadowsocks.json", pnv_sb_shadowsocks_config, error);
+}
+
 static gboolean anytls_connect(PnvSession *session, GError **error)
 {
     return start_core(session, TEMPLATE_DIR "/anytls.json", pnv_sb_anytls_config, error);
@@ -101,6 +106,16 @@ static const PnvProtocol trojan = {
     .connect = trojan_connect,
 };
 
+static const PnvProtocol shadowsocks = {
+    .service = PNV_SERVICE_SHADOWSOCKS,
+    .name = "shadowsocks",
+    .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/shadowsocks-extra.list"},
+                                   {"ss-method/", TEMPLATE_DIR "/shadowtls-ss-method.list"},
+                                   {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/shadowsocks.json", NULL},
+    .connect = shadowsocks_connect,
+};
+
 static const PnvProtocol anytls = {
     .service = PNV_SERVICE_ANYTLS,
     .name = "anytls",
@@ -122,7 +137,7 @@ static const PnvProtocol shadowtls = {
     .connect = shadowtls_connect,
 };
 
-static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, NULL};
+static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, &shadowsocks, NULL};
 
 int main(int argc, char **argv)
 {

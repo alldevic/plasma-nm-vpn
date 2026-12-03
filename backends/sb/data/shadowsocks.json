@@ -1,0 +1,28 @@
+{
+  "log": {
+    "level": "info",
+    "timestamp": false
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "",
+      "address": [],
+      "auto_route": false,
+      "stack": "system"
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "shadowsocks",
+      "tag": "proxy",
+      "server": "",
+      "method": "",
+      "password": ""
+    }
+  ],
+  "route": {
+    "final": "proxy"
+  }
+}

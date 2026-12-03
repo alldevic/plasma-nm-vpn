@@ -135,7 +135,7 @@ if(BUILD_EDITORS)
                                               ${locpath}/ru_RU.UTF-8/LC_MESSAGES/SYS_LC_MESSAGES)
     set(modules plasmanetworkmanagement_pnv_hysteria2ui plasmanetworkmanagement_pnv_tuicui
         plasmanetworkmanagement_pnv_anytlsui plasmanetworkmanagement_pnv_shadowtlsui plasmanetworkmanagement_pnv_vlessui
-        plasmanetworkmanagement_pnv_amneziawgui plasmanetworkmanagement_pnv_trojanui)
+        plasmanetworkmanagement_pnv_amneziawgui plasmanetworkmanagement_pnv_trojanui plasmanetworkmanagement_pnv_shadowsocksui)
     add_executable(test-editor-plugins editors/test_editor_plugins.cpp)
     add_dependencies(test-editor-plugins test-catalog-ru ${modules})
     target_compile_definitions(test-editor-plugins PRIVATE PNV_LOCALE_DIR="${locale}" PNV_LOCPATH="${locpath}")

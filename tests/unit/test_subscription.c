@@ -34,6 +34,8 @@ static const PnvList *lists_for(const char *service, gpointer data)
         {PNV_SERVICE_SHADOWTLS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
         {PNV_SERVICE_TROJAN, "extra/", "backends/sb/data/trojan-extra.list"},
         {PNV_SERVICE_TROJAN, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
+        {PNV_SERVICE_SHADOWSOCKS, "extra/", "backends/sb/data/shadowsocks-extra.list"},
+        {PNV_SERVICE_SHADOWSOCKS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
     };
     const char *const *installed = data;
     PnvList *l;
@@ -113,8 +115,8 @@ static void test_panels(void)
         const char *name, *extension;
         guint servers, total;
     } panels[] = {
-        {"marzban", ".txt", 2, 6},       {"remnawave", ".txt", 6, 8},       {"3x-ui", ".txt", 2, 5},
-        {"hiddify", ".txt", 5, 11},      {"hiddify-singbox", ".json", 4, 5}, {"remnawave-xray", ".json", 2, 2},
+        {"marzban", ".txt", 3, 6},       {"remnawave", ".txt", 8, 8},       {"3x-ui", ".txt", 3, 5},
+        {"hiddify", ".txt", 6, 11},      {"hiddify-singbox", ".json", 4, 5}, {"remnawave-xray", ".json", 2, 2},
     };
     guint usable = 0, all = 0;
 

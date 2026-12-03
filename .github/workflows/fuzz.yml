@@ -46,7 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [profile, extra, import-hysteria2, import-vless, import-amneziawg, import-tuic, import-anytls, import-amnezia,
-                 import-client-json, import-trojan, lists, subscription]
+                 import-client-json, import-trojan, import-shadowsocks, lists, subscription]
     steps:
       - name: Install tools
         run: |

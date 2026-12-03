@@ -84,6 +84,8 @@ const char *pnv_import_service(const char *text)
         return PNV_SERVICE_ANYTLS;
     if (has_prefix_ci(text, "trojan://"))
         return PNV_SERVICE_TROJAN;
+    if (has_prefix_ci(text, "ss://"))
+        return PNV_SERVICE_SHADOWSOCKS;
     if (has_prefix_ci(text, PNV_IMPORT_AMNEZIA))
         return PNV_IMPORT_AMNEZIA;
     /* AmneziaVPN's JSON pasted as it is, including what 8.19 refuses by name. */
@@ -451,6 +453,77 @@ static PnvImport *import_tuic(const char *text, const PnvList *lists, PnvProblem
     if (stream && relay)
         return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "udp_over_stream with udp_relay_mode", 0, 0), NULL;
     put(import->data, "udp-relay-mode", stream ? "stream" : relay);
+    put_extra(import, extra);
+    return g_steal_pointer(&import);
+}
+
+/* Base64, standard or URL-safe, padded or not, as text; NULL if it is neither or not UTF-8 without NUL. */
+static char *base64_text(const char *text, gsize length)
+{
+    g_autoptr(GString) b64 = g_string_new_len(text, length);
+    g_autofree guchar *raw = NULL;
+    gsize size;
+
+    for (gsize i = 0; i < b64->len; i++) {
+        char c = b64->str[i];
+        if (!g_ascii_isalnum(c) && !strchr("+/=-_", c))
+            return NULL;
+        b64->str[i] = c == '-' ? '+' : c == '_' ? '/' : c;
+    }
+    while (b64->len % 4)
+        g_string_append_c(b64, '=');
+    raw = g_base64_decode(b64->str, &size);
+    if (!raw || !size || memchr(raw, '\0', size) || !g_utf8_validate((const char *)raw, size, NULL))
+        return NULL;
+    return g_strndup((const char *)raw, size);
+}
+
+/* ss:// per SIP002 (9.16b): the userinfo base64url(method:password), or method:password percent-encoded as the 2022
+ * methods require; and the older form with everything before the name in base64. A plugin runs a program on the
+ * client, so a link with one is refused by name. */
+static PnvImport *import_shadowsocks(const char *text, const PnvList *lists, PnvProblem *p)
+{
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_SHADOWSOCKS);
+    g_autoptr(JsonObject) extra = json_object_new();
+    g_auto(Link) l = {0};
+    const char *rest = strstr(skip_space(text), "://") + 3, *hash = strchr(rest, '#');
+    const char *end = hash ? hash : rest + strlen(rest), *colon, *b;
+    g_autofree char *legacy = NULL, *credentials = NULL;
+
+    if (!memchr(rest, '@', end - rest)) {
+        g_autofree char *decoded = base64_text(rest, end - rest);
+        if (!decoded)
+            return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "encoding", 0, 0), NULL;
+        rest = legacy = g_strconcat(decoded, hash ? hash : "", NULL);
+    }
+    if (!parse_link(rest, &l, p))
+        return NULL;
+    if (!l.userinfo || !l.port)
+        return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, l.userinfo ? "port" : "userinfo", 0, 0), NULL;
+    credentials = strchr(l.userinfo, ':') ? g_strdup(l.userinfo) : base64_text(l.userinfo, strlen(l.userinfo));
+    if (!credentials || !(colon = strchr(credentials, ':')))
+        return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "userinfo", 0, 0), NULL;
+    put(import->data, "server", l.host);
+    put(import->data, "port", l.port);
+    *(char *)colon = '\0';
+    put(import->data, "ss-method", credentials);
+    put(import->secrets, "password", colon + 1);
+    for (guint i = 0; i < l.order->len; i++) {
+        const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
+
+        if (g_str_equal(name, "plugin") && *value) {
+            g_autofree char *what = g_strdup_printf("shadowsocks with the plugin %.*s", (int)strcspn(value, ";"), value);
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+        } else if (g_str_equal(name, "uot") || g_str_equal(name, "udp-over-tcp")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
+            put(import->data, "udp-over-tcp", b);
+        } else if (!*value || g_str_equal(name, "type") || g_str_equal(name, "plugin")) {
+            /* type=tcp from 3x-ui: plain Shadowsocks carries both. */
+        } else {
+            unknown_param(import, name, value, lists, extra);
+        }
+    }
     put_extra(import, extra);
     return g_steal_pointer(&import);
 }
@@ -860,6 +933,8 @@ PnvImport *pnv_import(const char *text, const char *prefer, const PnvList *lists
         import = import_anytls(link, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_TROJAN))
         import = import_trojan(link, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_SHADOWSOCKS))
+        import = import_shadowsocks(link, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_AMNEZIA))
         import = pnv_import_amnezia(link, prefer, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_JSON))

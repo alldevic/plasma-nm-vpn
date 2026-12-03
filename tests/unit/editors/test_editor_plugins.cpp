@@ -89,7 +89,8 @@ private Q_SLOTS:
             services << KPluginMetaData(module).value(QStringLiteral("X-NetworkManager-Services"));
         services.sort();
         QCOMPARE(services, QStringList({QStringLiteral(PNV_SERVICE_AMNEZIAWG), QStringLiteral(PNV_SERVICE_ANYTLS),
-                                        QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral(PNV_SERVICE_SHADOWTLS),
+                                        QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral(PNV_SERVICE_SHADOWSOCKS),
+                                        QStringLiteral(PNV_SERVICE_SHADOWTLS),
                                         QStringLiteral(PNV_SERVICE_TROJAN), QStringLiteral(PNV_SERVICE_TUIC),
                                         QStringLiteral(PNV_SERVICE_VLESS)}));
     }

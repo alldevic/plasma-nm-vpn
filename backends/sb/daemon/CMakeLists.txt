@@ -7,7 +7,7 @@ target_link_libraries(plasma-nm-vpn-service-sb PRIVATE pnv-daemon pnv-sb-config)
 install(TARGETS plasma-nm-vpn-service-sb DESTINATION lib/plasma-nm-vpn)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-hysteria2.name ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-tuic.name
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-anytls.name ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-shadowtls.name
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-trojan.name
+        ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-trojan.name ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-shadowsocks.name
         DESTINATION lib/NetworkManager/VPN)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-sb.conf DESTINATION share/dbus-1/system.d)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2-extra.list
@@ -17,6 +17,7 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2.json ${CMAKE_CURRENT
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/tuic-udp-relay-mode.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/anytls.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/anytls-extra.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/trojan.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/trojan-extra.list
+        ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowsocks.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowsocks-extra.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-extra.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-ss-method.list
         DESTINATION ${PNV_SHARE}/sb)

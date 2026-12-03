@@ -438,6 +438,29 @@ char *pnv_sb_trojan_config(JsonNode *template, const PnvProfile *profile, const 
     return finish(root, outbound, outbound, profile, target);
 }
 
+/* Shadowsocks (9.16b): the method and its password; UDP over TCP when the profile asks for it. */
+char *pnv_sb_shadowsocks_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,
+                                GError **error)
+{
+    const PnvShadowsocks *ss = &profile->shadowsocks;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *outbound;
+
+    if (!(root = start(template, target, &outbound, error)))
+        return NULL;
+    set_string(outbound, "server", target->server_ip);
+    json_object_set_int_member(outbound, "server_port", ss->port);
+    set_string(outbound, "method", ss->method);
+    set_string(outbound, "password", ss->password);
+    if (ss->udp_over_tcp) {
+        JsonObject *uot = json_object_new();
+        json_object_set_boolean_member(uot, "enabled", TRUE);
+        json_object_set_int_member(uot, "version", 2);
+        json_object_set_object_member(outbound, "udp_over_tcp", uot);
+    }
+    return finish(root, outbound, outbound, profile, target);
+}
+
 /* ShadowTLS (8.15): the Shadowsocks outbound, tagged proxy, detours through the ShadowTLS one, which dials the server
  * and takes extra; UDP over TCP is in the template, as UDP and the liveness check need it. */
 char *pnv_sb_shadowtls_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,

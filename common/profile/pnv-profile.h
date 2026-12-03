@@ -17,6 +17,7 @@ G_BEGIN_DECLS
 #define PNV_SERVICE_TUIC "org.freedesktop.NetworkManager.pnv.tuic"
 #define PNV_SERVICE_ANYTLS "org.freedesktop.NetworkManager.pnv.anytls"
 #define PNV_SERVICE_TROJAN "org.freedesktop.NetworkManager.pnv.trojan"
+#define PNV_SERVICE_SHADOWSOCKS "org.freedesktop.NetworkManager.pnv.shadowsocks"
 #define PNV_SERVICE_SHADOWTLS "org.freedesktop.NetworkManager.pnv.shadowtls"
 
 /* Stable message codes: the daemon renders them for the journal, the editors through ki18n. Append only. */
@@ -260,6 +261,14 @@ typedef struct {
     char *password;
 } PnvTrojan;
 
+/* Shadowsocks (0.3.0, 9.16b): the 2022 and AEAD methods of ShadowTLS's list, no plugins. */
+typedef struct {
+    guint16 port;
+    char *method;
+    gboolean udp_over_tcp;
+    char *password; /* for a 2022 method a base64 key of the method's length */
+} PnvShadowsocks;
+
 /* ShadowTLS v3 (v2 accepted) over Shadowsocks, UDP over TCP always on (0.2.0, 8.15). */
 typedef struct {
     guint16 port;
@@ -297,6 +306,7 @@ typedef struct {
     PnvAnytls anytls;
     PnvShadowtls shadowtls;
     PnvTrojan trojan;
+    PnvShadowsocks shadowsocks;
 } PnvProfile;
 
 /* The secrets of a service type, for need_secrets and the auth dialog. A secret with `when` is needed only if

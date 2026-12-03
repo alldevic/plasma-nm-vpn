@@ -399,12 +399,33 @@ static PnvImport *xray_trojan(JsonObject *out, const PnvList *lists, PnvProblem 
     return g_steal_pointer(&import);
 }
 
+/* xray's Shadowsocks (9.16b): servers[0] over plain TCP and UDP. */
+static PnvImport *xray_shadowsocks(JsonObject *out, PnvProblem *p)
+{
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_SHADOWSOCKS);
+    JsonObject *server = element(array(pnv_json_object(out, "settings"), "servers"), 0);
+    JsonObject *stream = pnv_json_object(out, "streamSettings");
+    g_autofree char *network = pnv_json_scalar(stream, "network"), *security = pnv_json_scalar(stream, "security");
+
+    if ((network && !g_str_equal(network, "tcp") && !g_str_equal(network, "raw")) ||
+        (security && !g_str_equal(security, "none")))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "shadowsocks over a transport", 0, 0), NULL;
+    put(import->data, "server", pnv_json_scalar(server, "address"));
+    put(import->data, "port", pnv_json_scalar(server, "port"));
+    put(import->data, "ss-method", pnv_json_scalar(server, "method"));
+    put(import->secrets, "password", pnv_json_scalar(server, "password"));
+    if (is_true(server, "uot"))
+        put(import->data, "udp-over-tcp", g_strdup("yes"));
+    return g_steal_pointer(&import);
+}
+
 PnvImport *pnv_import_xray(JsonObject *root, const char *prefer, const PnvList *lists, PnvProblem *p)
 {
     JsonArray *outbounds = array(root, "outbounds");
     guint length = outbounds ? json_array_get_length(outbounds) : 0;
     JsonObject *out = element(outbounds, 0), *stream;
     g_autofree char *protocol = NULL, *chain = NULL;
+    const char *service;
     PnvImport *import;
 
     /* xray's default route is its first outbound; a direct or blocking one first means the proxy is elsewhere. */
@@ -413,20 +434,24 @@ PnvImport *pnv_import_xray(JsonObject *root, const char *prefer, const PnvList *
     if (!out || !xray_proxy(out))
         return fail(p, PNV_E_MISSING, "outbounds", NULL, 0, 0), NULL;
     protocol = pnv_json_scalar(out, "protocol");
-    if (!g_str_equal(protocol, "vless") && !g_str_equal(protocol, "trojan")) {
+    if (!g_str_equal(protocol, "vless") && !g_str_equal(protocol, "trojan") && !g_str_equal(protocol, "shadowsocks")) {
         g_autofree char *what = g_strconcat("xray ", protocol, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
     }
-    if (prefer && !g_str_equal(prefer, g_str_equal(protocol, "trojan") ? PNV_SERVICE_TROJAN : PNV_SERVICE_VLESS))
-        return fail(p, PNV_E_IMPORT_OTHER_SERVICE, NULL,
-                    g_str_equal(protocol, "trojan") ? PNV_SERVICE_TROJAN : PNV_SERVICE_VLESS, 0, 0), NULL;
+    service = g_str_equal(protocol, "trojan")        ? PNV_SERVICE_TROJAN
+              : g_str_equal(protocol, "shadowsocks") ? PNV_SERVICE_SHADOWSOCKS
+                                                     : PNV_SERVICE_VLESS;
+    if (prefer && !g_str_equal(prefer, service))
+        return fail(p, PNV_E_IMPORT_OTHER_SERVICE, NULL, service, 0, 0), NULL;
     stream = pnv_json_object(out, "streamSettings");
     chain = pnv_json_scalar(pnv_json_object(stream, "sockopt"), "dialerProxy");
     if (!chain)
         chain = pnv_json_scalar(pnv_json_object(out, "proxySettings"), "tag");
     if (chain)
         return fail(p, PNV_E_IMPORT_CHAIN, NULL, chain, 0, 0), NULL;
-    if (!(import = g_str_equal(protocol, "trojan") ? xray_trojan(out, lists, p) : xray_vless(out, lists, p)))
+    if (!(import = g_str_equal(service, PNV_SERVICE_TROJAN)        ? xray_trojan(out, lists, p)
+                   : g_str_equal(service, PNV_SERVICE_SHADOWSOCKS) ? xray_shadowsocks(out, p)
+                                                                   : xray_vless(out, lists, p)))
         return NULL;
     for (guint i = 0; i < length; i++) {
         JsonObject *o = element(outbounds, i);
@@ -625,6 +650,29 @@ static PnvImport *sb_tuic(JsonObject *o, const PnvList *lists, PnvProblem *p)
     return g_steal_pointer(&import);
 }
 
+/* sing-box's Shadowsocks alone (9.16b); a plugin runs a program, so it is refused. */
+static PnvImport *sb_shadowsocks(JsonObject *o, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const known[] = {"type", "tag", "server", "server_port", "method", "password", "udp_over_tcp",
+                                        NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_SHADOWSOCKS);
+    g_autoptr(JsonObject) extra = json_object_new();
+    JsonNode *uot = json_object_get_member(o, "udp_over_tcp");
+
+    if (json_object_has_member(o, "plugin"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "shadowsocks with a plugin", 0, 0), NULL;
+    sb_server(import, o);
+    put(import->data, "ss-method", pnv_json_scalar(o, "method"));
+    put(import->secrets, "password", pnv_json_scalar(o, "password"));
+    /* udp_over_tcp is true or an object with enabled. */
+    if (uot && ((JSON_NODE_HOLDS_VALUE(uot) && json_node_get_value_type(uot) == G_TYPE_BOOLEAN && json_node_get_boolean(uot)) ||
+                (JSON_NODE_HOLDS_OBJECT(uot) && is_true(json_node_get_object(uot), "enabled"))))
+        put(import->data, "udp-over-tcp", g_strdup("yes"));
+    rest_to_extra(import, extra, o, NULL, known, lists);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
 /* sing-box's Trojan (9.16a): TLS or Reality; no transport, ws or grpc. */
 static PnvImport *sb_trojan(JsonObject *o, const PnvList *lists, PnvProblem *p)
 {
@@ -780,8 +828,9 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
         g_autofree char *what = g_strconcat("shadowtls with ", type, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
     }
+    /* Shadowsocks alone (9.16b), or under ShadowTLS. */
     if (g_str_equal(type, "shadowsocks") && !(via && sb_is(via, "shadowtls")))
-        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "shadowsocks without shadowtls", 0, 0), NULL;
+        service = PNV_SERVICE_SHADOWSOCKS;
     if (!service) {
         g_autofree char *what = g_strconcat("sing-box ", type, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
@@ -803,6 +852,8 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
         import = sb_anytls(o, lists);
     else if (g_str_equal(service, PNV_SERVICE_TROJAN))
         import = sb_trojan(o, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_SHADOWSOCKS))
+        import = sb_shadowsocks(o, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_VLESS))
         import = sb_vless(o, lists, p);
     else

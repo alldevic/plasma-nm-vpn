@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 10:48+0000\n"
+"POT-Creation-Date: 2026-12-03 11:10+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -124,6 +124,7 @@ msgstr "Ключ защиты заголовков:"
 
 #: backends/awg/editor/awgwidget.cpp:375 backends/sb/editor/anytlswidget.cpp:27
 #: backends/sb/editor/hysteria2widget.cpp:128
+#: backends/sb/editor/shadowsockswidget.cpp:106
 #: backends/sb/editor/shadowtlswidget.cpp:143
 #: backends/sb/editor/trojanwidget.cpp:172
 #: backends/sb/editor/tuicwidget.cpp:118
@@ -135,6 +136,7 @@ msgstr "Защита"
 
 #: backends/awg/editor/awgwidget.cpp:376 backends/sb/editor/anytlswidget.cpp:28
 #: backends/sb/editor/hysteria2widget.cpp:129
+#: backends/sb/editor/shadowsockswidget.cpp:107
 #: backends/sb/editor/shadowtlswidget.cpp:144
 #: backends/sb/editor/trojanwidget.cpp:173
 #: backends/sb/editor/tuicwidget.cpp:119
@@ -146,6 +148,7 @@ msgstr "Маршрутизация"
 
 #: backends/awg/editor/awgwidget.cpp:377 backends/sb/editor/anytlswidget.cpp:29
 #: backends/sb/editor/hysteria2widget.cpp:130
+#: backends/sb/editor/shadowsockswidget.cpp:108
 #: backends/sb/editor/shadowtlswidget.cpp:145
 #: backends/sb/editor/trojanwidget.cpp:174
 #: backends/sb/editor/tuicwidget.cpp:120
@@ -175,6 +178,7 @@ msgstr ""
 
 #: backends/sb/editor/anytlswidget.cpp:24
 #: backends/sb/editor/hysteria2widget.cpp:123
+#: backends/sb/editor/shadowsockswidget.cpp:104
 #: backends/sb/editor/shadowtlswidget.cpp:138
 #: backends/sb/editor/trojanwidget.cpp:167
 #: backends/sb/editor/tuicwidget.cpp:111
@@ -198,6 +202,8 @@ msgstr "Аутентификация"
 #: backends/sb/editor/anytlswidget.cpp:37
 #: backends/sb/editor/hysteria2widget.cpp:124
 #: backends/sb/editor/hysteria2widget.cpp:143
+#: backends/sb/editor/shadowsockswidget.cpp:44
+#: backends/sb/editor/shadowsockswidget.cpp:116
 #: backends/sb/editor/shadowtlswidget.cpp:83
 #: backends/sb/editor/shadowtlswidget.cpp:140
 #: backends/sb/editor/trojanwidget.cpp:168
@@ -280,6 +286,27 @@ msgctxt "@title:group"
 msgid "Obfuscation, port hopping"
 msgstr "Обфускация, смена портов"
 
+#: backends/sb/editor/shadowsockswidget.cpp:32
+#, kde-format
+msgctxt "@option:check"
+msgid "UDP over TCP"
+msgstr "UDP через TCP"
+
+#: backends/sb/editor/shadowsockswidget.cpp:38
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Only when the server asks for it: it carries UDP inside the TCP connection, "
+"which sing-box servers take."
+msgstr "Только если этого требует сервер: UDP идёт внутри TCP-соединения, так умеют серверы sing-box."
+
+#: backends/sb/editor/shadowsockswidget.cpp:43
+#: backends/sb/editor/shadowtlswidget.cpp:82
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Method:"
+msgstr "Метод:"
+
 #: backends/sb/editor/shadowtlswidget.cpp:47
 #, kde-format
 msgctxt "@label:listbox"
@@ -297,12 +324,6 @@ msgstr ""
 "Сервер должен быть на sing-box, который принимает UDP поверх TCP: через "
 "другие серверы Shadowsocks UDP не работает, и соединение сдаётся, когда не "
 "проходит проверку."
-
-#: backends/sb/editor/shadowtlswidget.cpp:82
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Method:"
-msgstr "Метод:"
 
 #: backends/sb/editor/shadowtlswidget.cpp:137
 #, kde-format
@@ -670,31 +691,31 @@ msgctxt "@item:inlistbox file filter"
 msgid "All files (*)"
 msgstr "Все файлы (*)"
 
-#: common/widgets/importwidget.cpp:113
+#: common/widgets/importwidget.cpp:115
 #, kde-format
 msgctxt "@info"
 msgid "Cannot read %1: %2"
 msgstr "Не удалось прочитать %1: %2"
 
-#: common/widgets/importwidget.cpp:129
+#: common/widgets/importwidget.cpp:131
 #, kde-format
 msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr "Это соединение %1: добавьте его как «%1» в списке типов VPN."
 
-#: common/widgets/importwidget.cpp:151
+#: common/widgets/importwidget.cpp:153
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr "Ничего не импортировано:"
 
-#: common/widgets/importwidget.cpp:171
+#: common/widgets/importwidget.cpp:173
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr "Импортировано. Проверьте поля перед сохранением."
 
-#: common/widgets/importwidget.cpp:173
+#: common/widgets/importwidget.cpp:175
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"
@@ -1005,13 +1026,12 @@ msgstr ""
 "%1: цепочка тегов не может содержать символы # = [ ] и управляющие символы"
 
 #: common/widgets/messages.cpp:55
+
 msgctxt "@info"
 msgid ""
-"This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// "
-"link nor an AmneziaWG, xray or sing-box configuration"
-msgstr ""
-"Это не ссылка hysteria2://, hy2://, vless://, tuic://, anytls:// или vpn:// "
-"и не конфигурация AmneziaWG, xray или sing-box"
+"This is not a hysteria2://, hy2://, vless://, tuic://, anytls://, trojan://, "
+"ss:// or vpn:// link nor an AmneziaWG, xray or sing-box configuration"
+msgstr "Это не ссылка hysteria2://, hy2://, vless://, tuic://, anytls://, trojan://, ss:// или vpn:// и не конфигурация AmneziaWG, xray или sing-box"
 
 #: common/widgets/messages.cpp:56
 #, kde-format

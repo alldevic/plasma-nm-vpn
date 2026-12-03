@@ -73,6 +73,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [x] A `trojan://` link from Marzban, Remnawave, 3x-ui or Hiddify fills the form; one over another transport or without TLS is refused with its message; “Export…” writes the link back. Automated: `test-import`, `test-export`, `test-subscription`.
 - [x] A profile of each transport, and with Reality, made in the form connects. Automated: `test_98_sb_editors.py`, `test_38_trojan.py`.
 
+## Shadowsocks (0.3.0)
+
+- [x] “+” lists “Shadowsocks”; its form has Server, “Shadowsocks” (method from the package's list, password, UDP over TCP with its hint), Protection, Routing, Advanced, “Import and Export”; a 2022 key of the wrong length is refused in the form. Automated: `test-editor-plugins`, `test_98_sb_editors.py`.
+- [x] An `ss://` link in SIP002 (base64 or plain userinfo) or the older all-base64 form fills the form; a link with a plugin is refused by name; “Export…” writes the link back. Automated: `test-import`, `test-export`.
+- [x] A profile of each method family made in the form connects. Automated: `test_98_sb_editors.py`, `test_39_shadowsocks.py`.
+
 ## Import and export
 
 - [x] A link pasted into “Import and Export” and imported fills the form. The paste field is emptied, and “Imported, with these changes:” lists what was dropped (VLESS with `pcs`). The profile then saves and connects from the applet.

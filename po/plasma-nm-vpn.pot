@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-03 10:48+0000\n"
+"POT-Creation-Date: 2026-12-03 11:10+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -125,6 +125,7 @@ msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:375 backends/sb/editor/anytlswidget.cpp:27
 #: backends/sb/editor/hysteria2widget.cpp:128
+#: backends/sb/editor/shadowsockswidget.cpp:106
 #: backends/sb/editor/shadowtlswidget.cpp:143
 #: backends/sb/editor/trojanwidget.cpp:172
 #: backends/sb/editor/tuicwidget.cpp:118
@@ -136,6 +137,7 @@ msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:376 backends/sb/editor/anytlswidget.cpp:28
 #: backends/sb/editor/hysteria2widget.cpp:129
+#: backends/sb/editor/shadowsockswidget.cpp:107
 #: backends/sb/editor/shadowtlswidget.cpp:144
 #: backends/sb/editor/trojanwidget.cpp:173
 #: backends/sb/editor/tuicwidget.cpp:119
@@ -147,6 +149,7 @@ msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:377 backends/sb/editor/anytlswidget.cpp:29
 #: backends/sb/editor/hysteria2widget.cpp:130
+#: backends/sb/editor/shadowsockswidget.cpp:108
 #: backends/sb/editor/shadowtlswidget.cpp:145
 #: backends/sb/editor/trojanwidget.cpp:174
 #: backends/sb/editor/tuicwidget.cpp:120
@@ -173,6 +176,7 @@ msgstr ""
 
 #: backends/sb/editor/anytlswidget.cpp:24
 #: backends/sb/editor/hysteria2widget.cpp:123
+#: backends/sb/editor/shadowsockswidget.cpp:104
 #: backends/sb/editor/shadowtlswidget.cpp:138
 #: backends/sb/editor/trojanwidget.cpp:167
 #: backends/sb/editor/tuicwidget.cpp:111
@@ -196,6 +200,8 @@ msgstr ""
 #: backends/sb/editor/anytlswidget.cpp:37
 #: backends/sb/editor/hysteria2widget.cpp:124
 #: backends/sb/editor/hysteria2widget.cpp:143
+#: backends/sb/editor/shadowsockswidget.cpp:44
+#: backends/sb/editor/shadowsockswidget.cpp:116
 #: backends/sb/editor/shadowtlswidget.cpp:83
 #: backends/sb/editor/shadowtlswidget.cpp:140
 #: backends/sb/editor/trojanwidget.cpp:168
@@ -278,6 +284,27 @@ msgctxt "@title:group"
 msgid "Obfuscation, port hopping"
 msgstr ""
 
+#: backends/sb/editor/shadowsockswidget.cpp:32
+#, kde-format
+msgctxt "@option:check"
+msgid "UDP over TCP"
+msgstr ""
+
+#: backends/sb/editor/shadowsockswidget.cpp:38
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Only when the server asks for it: it carries UDP inside the TCP connection, "
+"which sing-box servers take."
+msgstr ""
+
+#: backends/sb/editor/shadowsockswidget.cpp:43
+#: backends/sb/editor/shadowtlswidget.cpp:82
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Method:"
+msgstr ""
+
 #: backends/sb/editor/shadowtlswidget.cpp:47
 #, kde-format
 msgctxt "@label:listbox"
@@ -291,12 +318,6 @@ msgid ""
 "The server must be sing-box, which takes UDP over TCP: through other "
 "Shadowsocks servers UDP does not work, and the connection gives up when its "
 "check fails."
-msgstr ""
-
-#: backends/sb/editor/shadowtlswidget.cpp:82
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Method:"
 msgstr ""
 
 #: backends/sb/editor/shadowtlswidget.cpp:137
@@ -661,31 +682,31 @@ msgctxt "@item:inlistbox file filter"
 msgid "All files (*)"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:113
+#: common/widgets/importwidget.cpp:115
 #, kde-format
 msgctxt "@info"
 msgid "Cannot read %1: %2"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:129
+#: common/widgets/importwidget.cpp:131
 #, kde-format
 msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:151
+#: common/widgets/importwidget.cpp:153
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:171
+#: common/widgets/importwidget.cpp:173
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:173
+#: common/widgets/importwidget.cpp:175
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"
@@ -997,8 +1018,8 @@ msgstr ""
 #: common/widgets/messages.cpp:55
 msgctxt "@info"
 msgid ""
-"This is not a hysteria2://, hy2://, vless://, tuic://, anytls:// or vpn:// "
-"link nor an AmneziaWG, xray or sing-box configuration"
+"This is not a hysteria2://, hy2://, vless://, tuic://, anytls://, trojan://, "
+"ss:// or vpn:// link nor an AmneziaWG, xray or sing-box configuration"
 msgstr ""
 
 #: common/widgets/messages.cpp:56

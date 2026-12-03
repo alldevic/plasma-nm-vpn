@@ -175,6 +175,34 @@ static char *export_tuic(GHashTable *data, GHashTable *secrets, GArray *warnings
     return g_string_free(link, FALSE);
 }
 
+/* ss:// per SIP002 (9.16b): method:password percent-encoded for a 2022 method, as SIP022 requires, else base64url. */
+static char *export_shadowsocks(GHashTable *data, GHashTable *secrets, GArray *warnings)
+{
+    static const char *const carried[] = {"server", "port", "ss-method", "udp-over-tcp", NULL};
+    const char *password = secret(data, secrets, "password", warnings);
+    const char *method = get(data, "ss-method") ? get(data, "ss-method") : "";
+    g_autofree char *server = host(get(data, "server") ? get(data, "server") : "");
+    GString *link = g_string_new("ss://");
+    gboolean first = TRUE;
+
+    if (g_str_has_prefix(method, "2022-")) {
+        g_autofree char *pass = escape(password ? password : "");
+        g_string_append_printf(link, "%s:%s@", method, pass);
+    } else {
+        g_autofree char *plain = g_strconcat(method, ":", password ? password : "", NULL);
+        g_autofree char *b64 = g_base64_encode((const guchar *)plain, strlen(plain));
+        g_strdelimit(b64, "+", '-');
+        g_strdelimit(b64, "/", '_');
+        g_strdelimit(b64, "=", '\0');
+        g_string_append_printf(link, "%s@", b64);
+    }
+    g_string_append_printf(link, "%s:%s", server, get(data, "port") ? get(data, "port") : "");
+    if (g_strcmp0(get(data, "udp-over-tcp"), "yes") == 0)
+        param(link, &first, "uot", "1");
+    report_lost(data, carried, warnings);
+    return g_string_free(link, FALSE);
+}
+
 /* trojan://password@host:port?type=&security=&... as Xray writes it (9.16a). */
 static char *export_trojan(GHashTable *data, GHashTable *secrets, GArray *warnings)
 {
@@ -308,5 +336,7 @@ char *pnv_export(const char *service, GHashTable *data, GHashTable *secrets, con
         return export_anytls(data, secrets, warnings);
     if (g_strcmp0(service, PNV_SERVICE_TROJAN) == 0)
         return export_trojan(data, secrets, warnings);
+    if (g_strcmp0(service, PNV_SERVICE_SHADOWSOCKS) == 0)
+        return export_shadowsocks(data, secrets, warnings);
     return NULL;
 }

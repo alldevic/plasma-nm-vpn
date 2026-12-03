@@ -23,6 +23,8 @@ def new(protocol, name, **fields):
         "shadowtls": {"server": "198.51.100.1", "port": "8445", "sni": "www.stand.test", "insecure": "yes",
                       "password": s["SHADOWTLS_PASSWORD"], "password:option": "all",
                       "ss-password": s["SS_PASSWORD"], "ss-password:option": "all"},
+        "shadowsocks": {"server": "198.51.100.1", "port": "8453", "ssMethod": "2022-blake3-aes-128-gcm",
+                        "password": s["SS_PASSWORD"], "password:option": "all"},
         "trojan": {"server": "198.51.100.1", "port": "8450", "transport": "ws", "wsPath": "/trojan",
                    "sni": "srv.stand.test", "insecure": "yes", "password": s["TROJAN_PASSWORD"], "password:option": "all"},
     }[protocol]
@@ -81,3 +83,18 @@ def test_trojan_from_the_form_connects(names, transport, fields):
     assert ("reality-pbk" in data) == (transport == "reality")
     assert up("pnv-e-trojan").returncode == 0
     works("pnv-e-trojan")
+
+
+@pytest.mark.parametrize("method,port,secret", [("2022-blake3-aes-128-gcm", "8453", "SS_PASSWORD"),
+                                                 ("chacha20-ietf-poly1305", "8454", "SS_AEAD_PASSWORD")])
+def test_shadowsocks_from_the_form_connects(names, method, port, secret):
+    """Shadowsocks (9.16b): schema 3, the method from the package's list; a 2022 key of the wrong length refused."""
+    names.append("pnv-e-ss")
+    out = new("shadowsocks", "pnv-e-ss", ssMethod=method, port=port, password=bench_secrets()[secret])
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-e-ss", "vpn.data")
+    assert data["schema"] == "3" and data["ss-method"] == method and "password" not in data
+    assert up("pnv-e-ss").returncode == 0
+    works("pnv-e-ss")
+    bad = new("shadowsocks", "pnv-e-ss2", ssMethod="2022-blake3-aes-256-gcm", password=bench_secrets()["SS_PASSWORD"])
+    assert not bad["valid"], bad

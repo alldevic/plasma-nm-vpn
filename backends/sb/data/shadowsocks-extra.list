@@ -1,0 +1,5 @@
+# Keys of the shadowsocks outbound that a profile's extra may set, sing-box 1.14.x (design.md, "Validation"; 9.16b):
+# the network it carries, checked with sing-box check. Not here: what the generator sets (server, server_port, method,
+# password, udp_over_tcp, bind_interface), plugin and plugin_opts (a plugin runs a program), file paths, detour and
+# the dial fields.
+network

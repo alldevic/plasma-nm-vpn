@@ -303,6 +303,44 @@ static gboolean trojan_check(const PnvProfile *profile, const PnvList *lists G_G
     return TRUE;
 }
 
+/* Shadowsocks (9.16b). */
+static const Field shadowsocks_fields[] = {
+    {"port", T_PORT, AT(shadowsocks.port), TRUE},
+    {"ss-method", T_ENUM_LIST, AT(shadowsocks.method), TRUE, .list = "ss-method/"},
+    {"udp-over-tcp", T_BOOL, AT(shadowsocks.udp_over_tcp)},
+    {"ipv6", T_BOOL, AT(ipv6)},
+    {NULL},
+};
+
+static const Field shadowsocks_secret_fields[] = {
+    {"password", T_SECRET, AT(shadowsocks.password), FALSE, 1, 1024},
+    {NULL},
+};
+
+static const PnvSecret shadowsocks_secrets[] = {
+    {"password", "Password", NULL, FALSE},
+    {NULL},
+};
+
+/* A 2022 method's key is base64 of the length its list entry names; an AEAD method takes any password. */
+static gboolean ss_key_check(const char *method, const char *key, const char *secret, const PnvList *lists, PnvProblem *p)
+{
+    g_autofree char *entry = g_strconcat("ss-method/", method, NULL);
+    const char *const *fields = pnv_list_fields(lists, entry);
+    guint length;
+
+    if (!secret || !fields || !fields[0])
+        return TRUE;
+    if (!pnv_parse_uint(key, fields[0], 1, 64, &length, NULL))
+        return fail(p, PNV_E_LIST_ENTRY, NULL, "ss-method", 0, 0);
+    return pnv_parse_base64(key, secret, length, NULL, p);
+}
+
+static gboolean shadowsocks_check(const PnvProfile *profile, const PnvList *lists, PnvProblem *p)
+{
+    return ss_key_check(profile->shadowsocks.method, "password", profile->shadowsocks.password, lists, p);
+}
+
 /* The XHTTP keys only with the XHTTP transport, flow only with raw (9.10). The defaults of xhttp-mode and
  * xhttp-path count as unset. */
 static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
@@ -328,6 +366,8 @@ static const Protocol protocols[] = {
     {PNV_SERVICE_SHADOWTLS, shadowtls_fields, shadowtls_secret_fields, shadowtls_secrets, NULL, TRUE, 2,
      shadowtls_check},
     {PNV_SERVICE_TROJAN, trojan_fields, trojan_secret_fields, trojan_secrets, NULL, TRUE, 3, trojan_check},
+    {PNV_SERVICE_SHADOWSOCKS, shadowsocks_fields, shadowsocks_secret_fields, shadowsocks_secrets, NULL, TRUE, 3,
+     shadowsocks_check},
 };
 
 static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *detail, gint64 min, gint64 max)
@@ -754,6 +794,8 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->trojan.ws_host);
     g_free(profile->trojan.grpc_service);
     wipe(profile->trojan.password);
+    g_free(profile->shadowsocks.method);
+    wipe(profile->shadowsocks.password);
     g_free(profile);
 }
 
