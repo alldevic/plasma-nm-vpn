@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+"""route CONFIG UUID: the 9.5 prototype's split routing, written over a sing-box config the daemon made.
+Mode and lists from /etc/pnv-proto/route.json: {"mode": "except-ru" | "blocked" | "all",
+"direct": {"domain_suffix": [...], "ip_cidr": [...]}, "proxied": {...}, "ipv6": false, "fetch_port": 0, "dns_mode": "proxy" | "hijack"}.
+The lists become a local rule-set in source format next to the config (/run/pnv-proto/<uuid>/), readable
+by the core's dynamic user."""
+import json, os, secrets, sys
+
+path, uuid = sys.argv[1], sys.argv[2]
+cfg = json.load(open(path))
+try:
+    opt = json.load(open("/etc/pnv-proto/route.json"))
+except FileNotFoundError:
+    sys.exit(0)
+mode = opt.get("mode", "all")
+proxy = next(o for o in cfg["outbounds"] if o["tag"] == "proxy")
+parent = proxy.get("bind_interface")
+dns_server = opt.get("dns", "203.0.113.1")
+# Known DoH and DoT endpoints, by name and by address: always through the proxy.
+doh_names = ["dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net", "doh.opendns.com",
+             "dns.adguard-dns.com", "common.dot.dns.yandex.net"]
+doh_ips = ["1.1.1.1/32", "1.0.0.1/32", "8.8.8.8/32", "8.8.4.4/32", "9.9.9.9/32", "149.112.112.112/32",
+           "2606:4700:4700::1111/128", "2001:4860:4860::8888/128", "2620:fe::fe/128"]
+
+cfg["outbounds"].append({"type": "direct", "tag": "direct", "bind_interface": parent})
+cfg["dns"] = {
+    "servers": [{"type": "udp", "tag": "remote", "server": dns_server, "detour": "proxy"}],
+    "final": "remote",
+}
+if opt.get("dns_mode") == "hijack":
+    cfg["dns"]["strategy"] = "prefer_ipv4" if opt.get("ipv6") else "ipv4_only"
+# DNS of applications: as packets through the proxy to the server NM configured (as in 0.2.0), or answered by the
+# core's own resolver through the proxy ("hijack"). Either way before any direct rule.
+dns_rule = {"protocol": "dns", "action": "hijack-dns"} if opt.get("dns_mode") == "hijack" \
+    else {"protocol": "dns", "outbound": "proxy"}
+rules = [
+    {"action": "sniff"},
+    dns_rule,
+    {"port": [53, 853], "outbound": "proxy"},
+    {"domain": doh_names, "outbound": "proxy"},
+    {"ip_cidr": doh_ips, "outbound": "proxy"},
+]
+fetch = opt.get("fetch_port")
+if fetch:
+    user = {"username": "pnv-fetch", "password": secrets.token_hex(16)}
+    cfg["inbounds"].append({"type": "socks", "tag": "fetch-in", "listen": "127.0.0.1", "listen_port": fetch,
+                            "users": [user]})
+    rules.insert(0, {"inbound": "fetch-in", "outbound": "proxy"})
+    os.makedirs("/run/pnv-proto", exist_ok=True)
+    with open(f"/run/pnv-proto/fetch-{uuid}", "w") as f:
+        json.dump(user | {"port": fetch}, f)
+if not opt.get("ipv6"):
+    rules.append({"ip_version": 6, "action": "reject"})
+
+rule_set = []
+store = f"/run/pnv-proto/{uuid}"
+os.makedirs(store, exist_ok=True)
+os.chmod("/run/pnv-proto", 0o755)
+os.chmod(store, 0o755)
+for name in ("direct", "proxied"):
+    lists = opt.get(name)
+    if not lists:
+        continue
+    file = f"{store}/{name}.json"
+    with open(file, "w") as f:
+        json.dump({"version": 3, "rules": [{k: v} for k, v in lists.items() if v]}, f)
+    os.chmod(file, 0o644)
+    rule_set.append({"type": "local", "tag": name, "format": "source", "path": file})
+
+if mode == "except-ru":
+    rules.append({"domain_suffix": ["ru", "su", "xn--p1ai"], "outbound": "direct"})
+    if opt.get("direct"):
+        rules.append({"rule_set": "direct", "outbound": "direct"})
+    final = "proxy"
+elif mode == "blocked":
+    if opt.get("proxied"):
+        rules.append({"rule_set": "proxied", "outbound": "proxy"})
+    final = "direct"
+else:
+    final = "proxy"
+cfg["route"] = {"rules": rules, "rule_set": rule_set, "final": final, "default_domain_resolver": "remote"}
+with open(path, "w") as f:
+    json.dump(cfg, f, indent=2)

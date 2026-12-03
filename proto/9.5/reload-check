@@ -1,0 +1,21 @@
+#!/bin/bash
+# reload-check: a first connect with a list that matches nothing (as with no list yet: the full tunnel), then the
+# list replaced in place the way the root copier would (a new file renamed over the old): does sing-box pick it
+# up without a reconnect, and how fast? Run as root.
+here=$(dirname "$(readlink -f "$0")")
+cat > /tmp/route-empty.json <<J
+{"mode": "except-ru", "direct": {"domain": ["none.invalid"]}, "fetch_port": 10801}
+J
+"$here/try" except-ru /tmp/route-empty.json >/dev/null
+u=$(nmcli -g connection.uuid connection show r1)
+echo "before:  direct.stand.test -> $(curl -s -m 5 http://direct.stand.test/)"
+f=/run/pnv-proto/$u/direct.json
+echo '{"version": 3, "rules": [{"domain_suffix": ["direct.stand.test"]}]}' > "$f.new"
+chmod 644 "$f.new"; mv "$f.new" "$f"; t0=$(date +%s%N)
+for i in $(seq 50); do
+  r=$(curl -s -m 2 http://direct.stand.test/)
+  [[ $r == *192.0.2.2* ]] && break
+  sleep 0.1
+done
+echo "after:   direct.stand.test -> $r ($(( ($(date +%s%N) - t0) / 1000000 )) ms)"
+journalctl -u "plasma-nm-vpn-core-$u.service" -o cat --no-pager | grep -i "rule-set\|reload" | tail -3

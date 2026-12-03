@@ -1,0 +1,26 @@
+#!/bin/bash
+# split UUID [ipv6]: the 9.5 exemption split, in front of the cores rules of the profile's guard and kill switch
+# chains (the real ones come from the templates). Its own core (set cores_<uuid>) may reach its server; DNS
+# (53, 853) to anywhere else is rejected; IPv6 too unless the session carries it; the rest passes as before.
+# Other cores keep the blanket "pnv-cores-2" return, which stays the last cores rule. Run as root.
+set -euo pipefail
+u=$1 hex=${1//-/_} ipv6=${2:-}
+srv=$(sed -n "s/^server-ip=//p" /run/plasma-nm-vpn/$u/state)
+fam=ip type=ipv4_addr; [[ $srv == *:* ]] && fam=ip6 type=ipv6_addr
+own="socket cgroupv2 level 2 @cores_$hex"
+script="add set inet plasma_nm_vpn srv_$hex { type $type; }
+flush set inet plasma_nm_vpn srv_$hex
+add element inet plasma_nm_vpn srv_$hex { $srv }
+"
+for chain in guard-out-$u ks-out-$u; do
+  nft list chain inet plasma_nm_vpn "$chain" >/dev/null 2>&1 || continue
+  rules=("$own $fam daddr @srv_$hex return comment \"pnv-own-server\""
+         "$own udp dport { 53, 853 } counter reject comment \"pnv-own-dns\""
+         "$own tcp dport { 53, 853 } counter reject with tcp reset comment \"pnv-own-dns\"")
+  [ -z "$ipv6" ] && rules+=("$own meta nfproto ipv6 counter reject comment \"pnv-own-ipv6\"")
+  rules+=("$own return comment \"pnv-own\"")
+  # insert puts each rule at the head: insert in reverse so they end up in order.
+  for ((i = ${#rules[@]} - 1; i >= 0; i--)); do script+="insert rule inet plasma_nm_vpn $chain ${rules[i]}
+"; done
+done
+nft -f - <<<"$script"

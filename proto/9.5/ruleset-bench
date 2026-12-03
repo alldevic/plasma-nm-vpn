@@ -1,0 +1,44 @@
+#!/bin/bash
+# ruleset-bench: source JSON against binary .srs at runetfreedom's sizes (made-up entries: 80k domain suffixes,
+# 90k IPv4 and 12k IPv6 CIDRs). File sizes, compile time, sing-box start time and memory with each. Run in the VM.
+set -euo pipefail
+sb=${SB:-/usr/lib/plasma-nm-vpn/bin/sing-box}
+w=$(mktemp -d)
+python3 - "$w" <<'PY'
+import json, random, sys
+random.seed(1)
+w = sys.argv[1]
+words = ["".join(random.choices("abcdefghijklmnopqrstuvwxyz0123456789", k=random.randint(4, 14))) for _ in range(80000)]
+tlds = ["com", "org", "net", "io", "ru", "info", "me", "to"]
+domains = sorted({f"{d}.{random.choice(tlds)}" for d in words})
+v4 = sorted({f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.0/{random.choice([22, 23, 24])}" for _ in range(90000)})
+v6 = sorted({f"2a{random.randint(0, 15):02x}:{random.randint(0, 65535):x}::/{random.choice([29, 32, 48])}" for _ in range(12000)})
+json.dump({"version": 3, "rules": [{"domain_suffix": domains}, {"ip_cidr": v4 + v6}]}, open(f"{w}/list.json", "w"))
+print(f"{len(domains)} domains, {len(v4)} IPv4, {len(v6)} IPv6 CIDRs")
+PY
+t0=$(date +%s%N); $sb rule-set compile -o "$w/list.srs" "$w/list.json"; t1=$(date +%s%N)
+echo "compile: $(( (t1 - t0) / 1000000 )) ms"
+ls -l "$w/list.json" "$w/list.srs" | awk '{printf "%-10s %8.1f KB\n", $NF ~ /srs$/ ? "srs" : "json", $5 / 1024}'
+for fmt in source binary; do
+  f=$w/list.json; [ $fmt = binary ] && f=$w/list.srs
+  cat > "$w/c-$fmt.json" <<J
+{"log": {"level": "info"}, "inbounds": [{"type": "socks", "listen": "127.0.0.1", "listen_port": 19999}],
+ "outbounds": [{"type": "direct", "tag": "direct"}, {"type": "block", "tag": "block"}],
+ "route": {"rules": [{"rule_set": "l", "outbound": "block"}],
+  "rule_set": [{"type": "local", "tag": "l", "format": "$fmt", "path": "$f"}], "final": "direct"}}
+J
+  t0=$(date +%s%N)
+  $sb run -c "$w/c-$fmt.json" > "$w/log-$fmt" 2>&1 & pid=$!
+  until grep -q "sing-box started" "$w/log-$fmt"; do sleep 0.02; done
+  t1=$(date +%s%N); sleep 1
+  rss=$(awk '/VmRSS/{print $2}' /proc/$pid/status)
+  # A rename over the file: reload time until the log says so (or a second passes).
+  cp "$f" "$f.new"; mv "$f.new" "$f"; sleep 1.5
+  kill $pid; wait $pid 2>/dev/null || true
+  printf '%-7s start %5d ms, RSS %6d KB, %s\n' $fmt $(( (t1 - t0) / 1000000 )) "$rss" \
+    "$(grep -ciE 'rule-set|reload' "$w/log-$fmt") log lines on rule-sets"
+done
+echo "empty config RSS for reference:"
+echo '{"inbounds": [{"type": "socks", "listen": "127.0.0.1", "listen_port": 19998}], "outbounds": [{"type": "direct"}]}' > "$w/c0.json"
+$sb run -c "$w/c0.json" >/dev/null 2>&1 & pid=$!; sleep 1.5; awk '/VmRSS/{print "        RSS", $2, "KB"}' /proc/$pid/status; kill $pid
+rm -rf "$w"

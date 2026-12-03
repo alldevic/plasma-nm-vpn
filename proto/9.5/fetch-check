@@ -1,0 +1,12 @@
+#!/bin/bash
+# fetch-check: the fetch inbound of r1 (route hook, fetch_port set) carries a fetch through the proxy even to a
+# direct-listed name and across a redirect to one; without the credentials it refuses. Run as root.
+f=$(ls /run/pnv-proto/fetch-* | head -1)
+read -r port user pass < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["port"], d["username"], d["password"])' "$f")
+via="--socks5-hostname 127.0.0.1:$port --proxy-user $user:$pass"
+echo "direct-listed name:     $(curl -s -m 5 $via http://direct.stand.test/)"
+echo "redirect to ya.ru:      $(curl -s -m 5 -L $via http://direct.stand.test/go/ya.ru)"
+echo "IPv6 through the proxy: $(curl -s -m 5 $via -g 'http://[2001:db8:113::1]/')"
+echo "wrong password:         $(curl -s -m 5 --socks5-hostname 127.0.0.1:$port --proxy-user $user:x http://ya.ru/ || echo "refused ($?)")"
+echo "no credentials:         $(curl -s -m 5 --socks5-hostname 127.0.0.1:$port http://ya.ru/ || echo "refused ($?)")"
+echo "as another user:        $(runuser -u nobody -- curl -s -m 5 $via http://ya.ru/ || echo "fails ($?)")"

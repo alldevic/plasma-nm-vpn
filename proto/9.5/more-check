@@ -1,0 +1,37 @@
+#!/bin/bash
+# more-check: (1) an IPv6 session: a direct-listed IPv6 site goes direct over IPv6; (2) b6, a never-default
+# Hysteria2 profile with an IPv6-only server, connects beside r1's split IPv4-only session (r1's split rejects
+# only its own core's IPv6); (3) a parent change to the emulated Wi-Fi: direct traffic follows the parent.
+# Run as root after bench-direct.
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+py() { (cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c "from test_32_network import hy2; $1"); }
+echo "== IPv6 session"
+cat > /tmp/route-v6.json <<J
+{"mode": "except-ru", "direct": {"domain_suffix": ["direct.stand.test"]}, "ipv6": true}
+J
+nmcli connection down r1 >/dev/null 2>&1
+cp /tmp/route-v6.json /etc/pnv-proto/route.json
+u=$(py "print(hy2('r1', data={'pnv-test-hook': 'route', 'ipv6': 'yes'}))")
+nmcli --wait 30 connection up r1 >/dev/null || echo "r1 failed"
+"$here/split" "$u" ipv6
+echo "  ya.ru over IPv6:        $(curl -6 -s -m 5 http://ya.ru/ || echo "fails ($?)")"
+echo "  stand.test over IPv6:   $(curl -6 -s -m 5 http://stand.test/ || echo "fails ($?)")"
+echo "== IPv6-only server beside an IPv4-only split session"
+nmcli connection down r1 >/dev/null
+"$here/try" except-ru >/dev/null; u=$(nmcli -g connection.uuid connection show r1); "$here/split" "$u"
+py "print(hy2('b6', server='srv6.stand.test', never_default=True))" >/dev/null
+nmcli --wait 30 connection up b6 >/dev/null && echo "  b6 up: $(nmcli -g GENERAL.STATE connection show b6), r1 still: $(curl -s -m 5 http://ya.ru/)" || echo "  b6 failed"
+nmcli connection down b6 >/dev/null 2>&1; nmcli connection delete b6 >/dev/null 2>&1
+echo "== parent change"
+nmcli --wait 30 connection up stand-wifi >/dev/null 2>&1
+echo "  on stand-cli:  $(curl -s -m 5 http://ya.ru/)"
+c=$(journalctl -n 0 --show-cursor | tail -1 | sed 's/-- cursor: //')
+nmcli device disconnect stand-cli >/dev/null
+for _ in $(seq 60); do journalctl --after-cursor "$c" -o cat --no-pager | grep -q "\[$u\] reconnected" && break; sleep 0.5; done
+journalctl --after-cursor "$c" -o cat --no-pager | grep "\[$u\] reconnected" | tail -1
+"$here/split" "$u"
+echo "  on wlan0:      $(curl -s -m 5 http://ya.ru/) | $(curl -s -m 5 http://stand.test/)"
+nmcli --wait 30 connection up stand >/dev/null; nmcli device disconnect wlan0 >/dev/null
+sleep 8; nmcli --wait 30 connection up stand-wifi >/dev/null 2>&1
+echo "  back:          $(curl -s -m 5 http://ya.ru/)"

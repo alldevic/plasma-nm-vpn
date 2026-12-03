@@ -1,0 +1,15 @@
+#!/bin/bash
+# split-check UUID: what the profile's own core may send past the tunnel, before and after split. Run as root.
+here=$(dirname "$(readlink -f "$0")")
+u=$1
+probe() {
+  printf '  DNS to the ISP resolver      %s\n' "$("$here/as-core" "$u" dig +short +time=2 +tries=1 @192.0.2.1 ya.ru 2>&1 | head -1)"
+  printf '  DoT port 853 to the ISP      %s\n' "$("$here/as-core" "$u" timeout 3 bash -c 'echo > /dev/tcp/192.0.2.1/853' 2>&1 | head -1 || true)"
+  printf '  IPv6 direct site             %s\n' "$("$here/as-core" "$u" curl -s -m 3 -g 'http://[2001:db8:77::1]/' 2>&1 || echo "fails ($?)")"
+  printf '  IPv4 direct site             %s\n' "$("$here/as-core" "$u" curl -s -m 3 http://100.77.0.1/ 2>&1 || echo "fails ($?)")"
+  printf '  the tunnel still carries     %s\n' "$(curl -s -m 5 http://stand.test/)"
+}
+echo "before split:"; probe
+"$here/split" "$u"
+echo "after split:"; probe
+nft list chain inet plasma_nm_vpn guard-out-$u | sed -n '3,9p'

@@ -1,0 +1,20 @@
+#!/bin/bash
+# banner-check: does NM publish a changed VPN banner when the daemon's reconnect cycle sends a new Config?
+# Connects r1 (route hook) with banner "first", changes the file to "second", kills the core (the cycle sends
+# Config again) and reads VpnConnection.Banner, watching PropertiesChanged meanwhile. Run as root.
+here=$(dirname "$(readlink -f "$0")")
+echo "first: probe ok" > /etc/pnv-proto/banner
+"$here/try" all >/dev/null
+u=$(nmcli -g connection.uuid connection show r1)
+ac=$(nmcli -g GENERAL.DBUS-PATH connection show r1)
+banner() { busctl -j get-property org.freedesktop.NetworkManager "$ac" org.freedesktop.NetworkManager.VPN.Connection Banner | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"])'; }
+echo "after connect: $(banner)"
+echo "second: IPv6 turned off" > /etc/pnv-proto/banner
+timeout 40 busctl monitor --system --match "type=signal,path=$ac" > /tmp/banner-mon.txt 2>&1 &
+sleep 1
+systemctl kill -s KILL "plasma-nm-vpn-core-$u.service"
+for _ in $(seq 60); do journalctl -n 30 -o cat --no-pager | grep -q "\[$u\] reconnected" && break; sleep 0.5; done
+journalctl -n 40 -o cat --no-pager | grep "\[$u\]" | grep -E "reconnect|Config" | tail -3
+echo "after reconnect: $(banner)"
+sleep 1; pkill -f "busctl monitor"
+grep -c "Banner" /tmp/banner-mon.txt | xargs echo "PropertiesChanged with Banner:"

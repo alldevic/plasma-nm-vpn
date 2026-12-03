@@ -1,0 +1,38 @@
+#!/bin/bash
+# ks-check: direct traffic with the kill switch. ks1 (except-ru, kill switch, route hook) routes ya.ru direct;
+# after a give-up its block keeps everything blocked, direct sites included; then r2 (except-ru, no kill switch)
+# connects beside the block and its direct traffic passes ks1's chains. Run as root after bench-direct.
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+site() { printf '%-30s %s\n' "$1" "$(curl -s -m 4 http://ya.ru/ || echo "ya.ru fails ($?)") | $(curl -s -m 4 http://stand.test/ || echo "stand.test fails ($?)")"; }
+nmcli connection down r1 >/dev/null 2>&1; nmcli connection delete ks1 r2 >/dev/null 2>&1
+cat > /etc/pnv-proto/route.json <<J
+{"mode": "except-ru", "direct": {"domain_suffix": ["direct.stand.test"]}}
+J
+mk() { (cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c "
+from test_32_network import hy2
+print(hy2('$1', server='${3:-srv.stand.test}', data={'pnv-test-hook': 'route', $2}))"); }
+ks=$(mk ks1 "'kill-switch': 'yes'")
+nmcli --wait 30 connection up ks1 >/dev/null || exit 1
+site "ks1 up:"
+"$here/split" "$ks"; site "ks1 up, split:"
+# A give-up after success: the server unreachable, the core killed, the cycle shortened to 3 s.
+echo 3 > /run/pnv-test-cycle-timeout
+ip netns exec stand nft -f - <<'N'
+table inet pnvdrop {
+  chain c {
+    type filter hook prerouting priority -300; ip daddr 198.51.100.1 drop
+  }
+}
+N
+systemctl kill -s KILL "plasma-nm-vpn-core-$ks.service"
+for _ in $(seq 60); do journalctl -n 20 -o cat --no-pager | grep -q "\[$ks\] giving up" && break; sleep 0.5; done
+ip netns exec stand nft delete table inet pnvdrop; rm -f /run/pnv-test-cycle-timeout
+echo "block: $(grep -c "^\[$ks\]" /run/plasma-nm-vpn/guard-status 2>/dev/null) guard-status entry, chain $(nft list chain inet plasma_nm_vpn ks-out-$ks >/dev/null 2>&1 && echo present)"
+site "ks1 blocked:"
+# A new profile cannot resolve its server's name under another's block (0.2.0 as well): an address.
+mk r2 "'kill-switch': 'no'" 198.51.100.1 >/dev/null
+nmcli --wait 30 connection up r2 >/dev/null || echo "r2 failed"
+site "r2 up beside ks1's block:"
+nft list chain inet plasma_nm_vpn ks-out-$ks | grep -E "pnv-cores-2|reject" | head -3
+nmcli connection down r2 >/dev/null; plasma-nm-vpn-guard --clear "$ks"; nmcli connection delete ks1 r2 >/dev/null

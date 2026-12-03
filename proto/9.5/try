@@ -1,0 +1,34 @@
+#!/bin/bash
+# try MODE [ROUTE-JSON]: connect the bench's Hysteria2 profile "r1" with the route hook in MODE (except-ru,
+# blocked, all), fetch each test name, and list the flows the uplink (stand-cli) saw apart from the server's.
+# Run as root in the VM after bench-direct.
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+mode=$1
+mkdir -p /etc/pnv-proto
+if [ -n "${2:-}" ]; then cp "$2" /etc/pnv-proto/route.json; else
+  cat > /etc/pnv-proto/route.json <<J
+{"mode": "$mode",
+ "direct": {"domain_suffix": ["direct.stand.test"], "ip_cidr": []},
+ "proxied": {"domain": ["stand.test"], "domain_suffix": ["blocked.stand.test"], "ip_cidr": []},
+ "fetch_port": 10801}
+J
+fi
+nmcli connection down r1 >/dev/null 2>&1
+uuid=$(cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c '
+from test_32_network import hy2
+print(hy2("r1", data={"pnv-test-hook": "route"}))')
+nmcli --wait 30 connection up r1 >/dev/null || { journalctl -n 20 --no-pager -o cat; exit 1; }
+sleep 1
+tcpdump -i stand-cli -nn -l -q "not host 198.51.100.1 and not host 2001:db8:100::1 and not arp and not icmp6" \
+  > /tmp/uplink.txt 2>/dev/null & cap=$!
+sleep 1
+for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test blocked.stand.test stand.test; do
+  printf '%-24s %-16s %s\n' "$n" "$(getent ahostsv4 $n | awk 'NR==1{print $1}')" \
+    "$(curl -s -m 5 http://$n/ | head -1 || echo FAIL)"
+done
+printf '%-24s %-16s %s\n' "by IP 100.77.0.1" "" "$(curl -s -m 5 http://100.77.0.1/)"
+sleep 1; kill $cap; wait $cap 2>/dev/null
+echo "--- uplink flows (not the server):"
+awk '{print $3, $4, $5}' /tmp/uplink.txt | sed 's/\.[0-9]*\( >\)/\1/; s/\.[0-9]*:$//' | sort | uniq -c

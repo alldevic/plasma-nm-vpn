@@ -1,0 +1,56 @@
+diff --git a/common/daemon/core.c b/common/daemon/core.c
+index 3ed3d0a..15896fa 100644
+--- a/common/daemon/core.c
++++ b/common/daemon/core.c
+@@ -964,6 +964,22 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
+     pnv_tun_flush_rules(s->tun);
+     if (config && !g_file_set_contents_full(config_path, config, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, error))
+         return FALSE;
++#ifdef PNV_TEST_HOOKS
++    /* 9.5 prototype: /opt/pnv-proto/route rewrites the config in place; the core also joins cores_<uuid>
++     * (systemd allows no '-' in a set name). */
++    if (pnv_test_hook(s, "route")) {
++        const char *route[] = {"/opt/pnv-proto/route", config_path, s->uuid, NULL};
++        g_autofree char *hex = g_strdelimit(g_strdup(s->uuid), "-", '_');
++        g_autofree char *set = g_strdup_printf("add set inet plasma_nm_vpn cores_%s { type cgroupsv2; }", hex);
++        int status = 0;
++
++        if (config && (!g_spawn_sync(NULL, (char **)route, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL, &status, error) ||
++                       !g_spawn_check_wait_status(status, error)))
++            return FALSE;
++        if (!pnv_nft_run(set, error))
++            return FALSE;
++    }
++#endif
+     g_ptr_array_add(argv, binary);
+     for (const char *const *a = core->args; a && *a; a++)
+         g_ptr_array_add(argv, (gpointer)*a);
+@@ -986,6 +1002,12 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
+ 
+         g_variant_builder_init(&set, G_VARIANT_TYPE("a(iiss)"));
+         g_variant_builder_add(&set, "(iiss)", NFT_SET_SOURCE_CGROUP, NFPROTO_INET, "plasma_nm_vpn", "cores");
++#ifdef PNV_TEST_HOOKS
++        if (pnv_test_hook(s, "route")) {
++            g_autofree char *own = g_strdelimit(g_strdup_printf("cores_%s", s->uuid), "-", '_');
++            g_variant_builder_add(&set, "(iiss)", NFT_SET_SOURCE_CGROUP, NFPROTO_INET, "plasma_nm_vpn", own);
++        }
++#endif
+         pnv_prop(&p, "DynamicUser", g_variant_new_boolean(TRUE));
+         pnv_prop(&p, "User", g_variant_new_string(user));
+         pnv_prop(&p, "NFTSet", g_variant_builder_end(&set));
+@@ -1091,6 +1113,15 @@ void pnv_session_send_config(PnvSession *s)
+     g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CAN_PERSIST, g_variant_new_boolean(TRUE));
+     if (s->profile->mtu)
+         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));
++#ifdef PNV_TEST_HOOKS
++    /* 9.5 prototype: a banner from /etc/pnv-proto/banner, to see whether NM updates it on a reconnect. */
++    {
++        g_autofree char *banner = NULL;
++
++        if (pnv_test_hook(s, "route") && g_file_get_contents("/etc/pnv-proto/banner", &banner, NULL, NULL))
++            g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_BANNER, g_variant_new_string(g_strstrip(banner)));
++    }
++#endif
+     nm_vpn_service_plugin_set_config(s->plugin, g_variant_builder_end(&b));
+ 
+     g_variant_builder_init(&servers, G_VARIANT_TYPE("au"));

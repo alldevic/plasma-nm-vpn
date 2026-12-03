@@ -1,0 +1,6 @@
+#!/bin/bash
+# as-core UUID CMD...: run CMD in the profile's core unit cgroup, so nft matches it as that core. Run as root.
+set -euo pipefail
+cg=/sys/fs/cgroup/system.slice/plasma-nm-vpn-core-$1.service
+shift
+exec sh -c 'echo $$ > "$0/cgroup.procs" && exec "$@"' "$cg" "$@"

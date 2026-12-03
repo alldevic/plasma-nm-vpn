@@ -1,0 +1,15 @@
+#!/bin/bash
+# probe-path: 9.9's send path. An IPv6 request through r1's fetch inbound needs no address on the TUN, so it can
+# run before Config. Times one request on a live session, and the first answer after the core starts again
+# (the daemon's reconnect writes a new config, with new inbound credentials). Run as root.
+creds() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["port"], d["username"], d["password"])' /run/pnv-proto/fetch-$u; }
+get() { read -r port user pass < <(creds)
+  curl -s -o /dev/null -w "%{http_code} %{time_total}" -m 3 --socks5-hostname 127.0.0.1:$port --proxy-user "$user:$pass" -g "http://[2001:db8:113::1]/"; }
+u=$(nmcli -g connection.uuid connection show r1)
+for i in 1 2 3; do echo "live session: $(get)"; done
+c=$(journalctl -n 0 --show-cursor | tail -1 | sed 's/-- cursor: //')
+systemctl kill -s KILL "plasma-nm-vpn-core-$u.service"
+until journalctl --after-cursor "$c" -o cat --no-pager -u "plasma-nm-vpn-core-$u.service" | grep -q "sing-box started"; do sleep 0.02; done
+t0=$(date +%s%N)
+for i in $(seq 200); do r=$(get); [[ $r == 200* ]] && break; sleep 0.02; done
+echo "after the core started again: $r, first answer $(( ($(date +%s%N) - t0) / 1000000 )) ms after \"sing-box started\""

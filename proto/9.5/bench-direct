@@ -1,0 +1,47 @@
+#!/bin/bash
+# bench-direct: add to the bench (after stand-up) what the split modes need. Run as root in the VM.
+# - "Direct" sites on dummy ru0 in netns stand: 100.77.0.1 and 2001:db8:77::1, reachable directly over stand-srv
+#   (unlike the "internet"), and also through the server. Their HTTP answer is the client address they see, so
+#   a direct flow shows 192.0.2.2 (or 2001:db8:1::2) and a proxied one the server's address.
+# - Names on the tunnel DNS: ya.ru, mail.ru, xn--d1acpjx3f.xn--p1ai (яндекс.рф), direct.stand.test, other.stand.test
+#   (unlisted) -> 100.77.0.1; blocked.stand.test -> 203.0.113.1. The "ISP" DNS answers the same names with
+#   100.77.0.99, so a resolver that leaked shows up as that address.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+run=/run/pnv-stand
+ns() { ip netns exec stand "$@"; }
+names=(ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test)
+
+ns ip link del ru0 2>/dev/null || true
+ns ip link add ru0 type dummy
+ns ip addr add 100.77.0.1/32 dev ru0
+ns ip addr add 2001:db8:77::1/128 dev ru0 nodad
+ns ip link set ru0 up
+
+pkill -f "9.5/echo-http" || true
+for a in 100.77.0.1 2001:db8:77::1; do
+  ns setsid python3 "$here/echo-http" "$a" >"$run/echo-$a.log" 2>&1 </dev/null &
+done
+
+dns=(dnsmasq --conf-file=/dev/null --keep-in-foreground --log-facility=- --log-queries
+  --no-resolv --no-hosts --bind-interfaces --user=nobody --group=nogroup --pid-file=)
+inet=() isp=()
+for n in "${names[@]}"; do
+  inet+=(--host-record="$n,100.77.0.1,2001:db8:77::1")
+  isp+=(--host-record="$n,100.77.0.99")
+done
+pkill -f "listen-address=203.0.113.1" || true
+pkill -f "listen-address=192.0.2.1" || true
+sleep 0.5
+ns setsid "${dns[@]}" --listen-address=192.0.2.1,2001:db8:1::1 \
+  --auth-server=ns.isp.test,192.0.2.1 --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
+  --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
+  "${isp[@]}" >"$run/dns-isp.log" 2>&1 </dev/null &
+ns setsid "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1 \
+  --auth-server=ns.stand.test,203.0.113.1 --auth-zone=. --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
+  --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=blocked.stand.test,203.0.113.1,2001:db8:113::1 \
+  --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
+  "${inet[@]}" >"$run/dns-inet.log" 2>&1 </dev/null &
+sleep 1
+ns dig +short @203.0.113.1 ya.ru other.stand.test blocked.stand.test | xargs echo tunnel DNS:
+ns dig +short @192.0.2.1 ya.ru | xargs echo ISP DNS:
