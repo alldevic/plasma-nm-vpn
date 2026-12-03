@@ -51,6 +51,14 @@ static char *generate(const char *path)
     if (!profile)
         g_error("%s: %s", path, pnv_problem_describe(&problem));
     target.server_ip = ip ? ip : profile->server;
+    target.ipv6 = profile->ipv6;
+    /* The stored list's files as the daemon finds them (9.13). */
+    if (profile->routing) {
+        static const char *const ru[] = {"/var/cache/plasma-nm-vpn/lists/ru-ip.dat", NULL};
+        static const char *const blocked[] = {"/var/cache/plasma-nm-vpn/lists/blocked-ip.dat",
+                                              "/var/cache/plasma-nm-vpn/lists/blocked-site.dat", NULL};
+        target.lists = g_str_equal(profile->routing, "except-ru") ? ru : blocked;
+    }
     return pnv_xray_vless_config(template, profile, &target, NULL);
 }
 
@@ -80,6 +88,105 @@ static void test_golden(void)
         n++;
     }
     g_assert_cmpuint(n, >=, 11);
+}
+
+static gboolean has_member(JsonNode *node, const char *name)
+{
+    if (JSON_NODE_HOLDS_OBJECT(node)) {
+        JsonObjectIter it;
+        const char *key;
+        JsonNode *child;
+        json_object_iter_init(&it, json_node_get_object(node));
+        while (json_object_iter_next(&it, &key, &child))
+            if (g_str_equal(key, name) || has_member(child, name))
+                return TRUE;
+    } else if (JSON_NODE_HOLDS_ARRAY(node)) {
+        JsonArray *a = json_node_get_array(node);
+        for (guint i = 0; i < json_array_get_length(a); i++)
+            if (has_member(json_array_get_element(a, i), name))
+                return TRUE;
+    }
+    return FALSE;
+}
+
+/* 9.6's invariants, walked in every routing config (9.13). */
+static void test_routing_invariants(void)
+{
+    g_autoptr(GDir) dir = g_dir_open(golden_dir, 0, NULL);
+    const char *name;
+    guint n = 0;
+
+    while ((name = g_dir_read_name(dir))) {
+        g_autofree char *path = NULL, *config = NULL;
+        g_autoptr(JsonParser) parser = json_parser_new();
+        JsonObject *root, *routing, *sniffing, *direct = NULL, *last;
+        JsonArray *rules, *outbounds;
+        gint first_direct = -1, last_guard = -1, v6_block = -1;
+        gboolean except_ru = strstr(name, "except-ru") != NULL, ipv6 = strstr(name, "ipv6") != NULL;
+
+        if (!g_str_has_suffix(name, ".profile") || (!except_ru && !strstr(name, "blocked")))
+            continue;
+        path = g_build_filename(golden_dir, name, NULL);
+        config = generate(path);
+        g_assert_true(json_parser_load_from_data(parser, config, -1, NULL));
+        root = json_node_get_object(json_parser_get_root(parser));
+        /* Nothing resolves for routing or answers DNS: no DNS module, no FakeIP, no resolving strategy. */
+        g_assert_false(json_object_has_member(root, "dns"));
+        g_assert_false(has_member(json_parser_get_root(parser), "fakedns"));
+        g_assert_false(has_member(json_parser_get_root(parser), "domainsExcluded"));
+        sniffing = json_object_get_object_member(
+            json_array_get_object_element(json_object_get_array_member(root, "inbounds"), 0), "sniffing");
+        g_assert_true(json_object_get_boolean_member(sniffing, "routeOnly"));
+        routing = json_object_get_object_member(root, "routing");
+        g_assert_cmpstr(json_object_get_string_member(routing, "domainStrategy"), ==, "AsIs");
+        outbounds = json_object_get_array_member(root, "outbounds");
+        for (guint i = 0; i < json_array_get_length(outbounds); i++)
+            if (g_str_equal(json_object_get_string_member(json_array_get_object_element(outbounds, i), "tag"), "direct"))
+                direct = json_array_get_object_element(outbounds, i);
+        g_assert_nonnull(direct);
+        g_assert_cmpstr(json_object_get_string_member(direct, "protocol"), ==, "freedom");
+        g_assert_false(json_object_has_member(direct, "settings"));
+        g_assert_cmpstr(json_object_get_string_member(
+                            json_object_get_object_member(json_object_get_object_member(direct, "streamSettings"),
+                                                          "sockopt"),
+                            "interface"),
+                        ==, "eth0");
+        rules = json_object_get_array_member(routing, "rules");
+        g_assert_cmpstr(json_array_get_string_element(
+                            json_object_get_array_member(json_array_get_object_element(rules, 0), "inboundTag"), 0),
+                        ==, "fetch");
+        g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(rules, 0), "outboundTag"), ==,
+                        "proxy");
+        for (guint i = 0; i < json_array_get_length(rules); i++) {
+            JsonObject *r = json_array_get_object_element(rules, i);
+            const char *out = json_object_get_string_member(r, "outboundTag");
+            g_autofree char *text = json_to_string(json_array_get_element(rules, i), FALSE);
+            gboolean guard = json_object_has_member(r, "port") || strstr(text, "\"domain:dns.google\"") ||
+                             strstr(text, "\"8.8.8.8/32\"");
+
+            if (guard) {
+                g_assert_cmpstr(out, ==, "proxy");
+                last_guard = i;
+            }
+            if (strstr(text, "\"::/0\"")) {
+                g_assert_cmpstr(out, ==, "block");
+                v6_block = i;
+            }
+            if (g_str_equal(out, "direct") && first_direct < 0)
+                first_direct = i;
+        }
+        g_assert_cmpint(last_guard, >, 0);
+        g_assert_true(first_direct < 0 || first_direct > last_guard);
+        if (!ipv6)
+            g_assert_true(v6_block > 0 && (first_direct < 0 || v6_block < first_direct));
+        else
+            g_assert_cmpint(v6_block, <, 0);
+        last = json_array_get_object_element(rules, json_array_get_length(rules) - 1);
+        g_assert_cmpstr(json_array_get_string_element(json_object_get_array_member(last, "inboundTag"), 0), ==, "tun");
+        g_assert_cmpstr(json_object_get_string_member(last, "outboundTag"), ==, except_ru ? "proxy" : "direct");
+        n++;
+    }
+    g_assert_cmpuint(n, >=, 4);
 }
 
 static void test_rejected(void)
@@ -208,6 +315,7 @@ int main(int argc, char **argv)
     data_dir = argv[1];
     golden_dir = argv[2];
     g_test_add_func("/xray/golden", test_golden);
+    g_test_add_func("/xray/routing-invariants", test_routing_invariants);
     g_test_add_func("/xray/rejected", test_rejected);
     g_test_add_func("/xray/transport", test_transport);
     g_test_add_func("/xray/list-is-data", test_list_is_data);

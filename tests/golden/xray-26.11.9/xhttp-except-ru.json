@@ -1,0 +1,202 @@
+{
+  "log" : {
+    "loglevel" : "warning",
+    "access" : "none"
+  },
+  "inbounds" : [
+    {
+      "tag" : "tun",
+      "port" : 0,
+      "protocol" : "tun",
+      "settings" : {
+        "name" : "pnv-5ca1ab1e"
+      },
+      "sniffing" : {
+        "enabled" : true,
+        "destOverride" : [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "routeOnly" : true
+      }
+    },
+    {
+      "tag" : "fetch",
+      "listen" : "127.0.0.1",
+      "port" : 10801,
+      "protocol" : "socks",
+      "settings" : {
+        "auth" : "password",
+        "accounts" : [
+          {
+            "user" : "pnv",
+            "pass" : "golden-fetch"
+          }
+        ]
+      }
+    }
+  ],
+  "outbounds" : [
+    {
+      "tag" : "proxy",
+      "protocol" : "vless",
+      "settings" : {
+        "vnext" : [
+          {
+            "address" : "198.51.100.1",
+            "port" : 443,
+            "users" : [
+              {
+                "id" : "3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c",
+                "encryption" : "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings" : {
+        "network" : "xhttp",
+        "xhttpSettings" : {
+          "host" : "www.stand.test",
+          "path" : "/",
+          "mode" : "auto"
+        },
+        "security" : "reality",
+        "realitySettings" : {
+          "serverName" : "www.stand.test",
+          "fingerprint" : "chrome",
+          "password" : "OkmsNCxt-wKj42ChHHmk1l-F1XTIG5qE7KoKeOtO0U4",
+          "shortId" : "6ba85179e30d4fc2"
+        },
+        "sockopt" : {
+          "interface" : "eth0"
+        }
+      }
+    },
+    {
+      "tag" : "direct",
+      "protocol" : "freedom",
+      "streamSettings" : {
+        "sockopt" : {
+          "interface" : "eth0"
+        }
+      }
+    },
+    {
+      "tag" : "block",
+      "protocol" : "blackhole"
+    }
+  ],
+  "routing" : {
+    "domainStrategy" : "AsIs",
+    "rules" : [
+      {
+        "type" : "field",
+        "inboundTag" : [
+          "fetch"
+        ],
+        "outboundTag" : "proxy"
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "proxy",
+        "port" : "53,853"
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "proxy",
+        "domain" : [
+          "domain:dns.google",
+          "domain:cloudflare-dns.com",
+          "domain:one.one.one.one",
+          "domain:dns.quad9.net",
+          "domain:doh.opendns.com",
+          "domain:dns.adguard-dns.com",
+          "domain:common.dot.dns.yandex.net",
+          "domain:dns.nextdns.io",
+          "domain:doh.mullvad.net"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "proxy",
+        "ip" : [
+          "1.1.1.1/32",
+          "1.0.0.1/32",
+          "8.8.8.8/32",
+          "8.8.4.4/32",
+          "9.9.9.9/32",
+          "149.112.112.112/32",
+          "77.88.8.8/32",
+          "77.88.8.1/32",
+          "2606:4700:4700::1111/128",
+          "2606:4700:4700::1001/128",
+          "2001:4860:4860::8888/128",
+          "2001:4860:4860::8844/128",
+          "2620:fe::fe/128"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "block",
+        "ip" : [
+          "::/0"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "proxy",
+        "domain" : [
+          "domain:news.ru"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "proxy",
+        "ip" : [
+          "95.213.0.0/18"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "direct",
+        "domain" : [
+          "domain:gosuslugi.example",
+          "domain:bank.example"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "direct",
+        "ip" : [
+          "5.255.255.0/24",
+          "2a02:6b8::/32"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "direct",
+        "domain" : [
+          "domain:ru",
+          "domain:su",
+          "domain:xn--p1ai"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "direct",
+        "ip" : [
+          "ext:ru-ip.dat:pnv"
+        ]
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "proxy",
+        "inboundTag" : [
+          "tun"
+        ]
+      }
+    ]
+  }
+}

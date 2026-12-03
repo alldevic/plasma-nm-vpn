@@ -13,6 +13,7 @@ from helpers import (core_pid, cursor, fetch, isolated, journal, lists_mirror, n
 from test_60_killswitch import (PROTOCOLS, SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
                                 succeeded)
 from test_61_routing import DIRECT, routed, routing_up
+from test_62_routing_xray import routed as routed_xray
 from test_70_blocks import N, dead_server, gave_up  # noqa: F401
 from test_92_network import gateway_device, reconnected
 
@@ -223,14 +224,15 @@ def own_dns(uuid):
     return sh(f"sh -c 'echo $$ > {cg}; exec dig +short +time=2 +tries=1 @192.0.2.1 ya.ru' 2>&1 || true")
 
 
-def test_old_session_beside_a_routing_session(names, release):
-    """9.12: the old release's chains let every core through, so the split of a routing session is its own rules
-    and set. The old core's restart, the old session's give-up and its daemon's kill -9 leave them alone."""
+@pytest.mark.parametrize("core", ["sing-box", "xray"])
+def test_old_session_beside_a_routing_session(names, release, core):
+    """9.12, 9.13: the old release's chains let every core through, so the split of a routing session is its own
+    rules and set. The old core's restart, the old session's give-up and its daemon's kill -9 leave them alone."""
     names += ["pnv-u-awg", "pnv-u-route"]
     old, daemon = connected_old("pnv-u-awg", "amneziawg")
     release()
     with lists_mirror():
-        new = routed("pnv-u-route", "except-ru")
+        new = (routed if core == "sing-box" else routed_xray)("pnv-u-route", "except-ru")
         routing_up("pnv-u-route", new, "except-ru")
     tun = f"pnv-{new[:8]}"
 

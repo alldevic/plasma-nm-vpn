@@ -221,6 +221,7 @@ typedef struct {
     guint64 capabilities;                /* ambient and bounding set */
     const char *const *read_write_paths; /* NULL-terminated, or NULL */
     const char *group;                   /* a supplementary group (AmneziaWG: plasma-nm-vpn for /run/amneziawg) */
+    const char *const *environment;      /* NAME=value, NULL-terminated, or NULL */
 } PnvCore;
 
 /* config may be NULL for a core configured otherwise (AmneziaWG over UAPI): no LoadCredential= then. */

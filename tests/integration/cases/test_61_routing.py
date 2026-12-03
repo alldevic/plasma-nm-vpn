@@ -93,7 +93,7 @@ def test_first_connect_without_a_list_then_routes(names):
     assert wait_for(lambda: f"[{uuid}] routing: except-ru, list ru" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"),
                     timeout=180)
     assert wait_for(lambda: DIRECT in fetch("http://ya.ru/", timeout=5), timeout=30)
-    assert banner("pnv-r-first") == ""
+    assert wait_for(lambda: banner("pnv-r-first") == "", timeout=15)
 
 
 def test_except_ru_by_the_oracle(names):

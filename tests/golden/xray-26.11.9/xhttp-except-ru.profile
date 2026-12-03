@@ -1,0 +1,13 @@
+data server=198.51.100.1
+data port=443
+data reality-pbk=OkmsNCxt-wKj42ChHHmk1l-F1XTIG5qE7KoKeOtO0U4
+data reality-sid=6ba85179e30d4fc2
+data tls-sni=www.stand.test
+secret uuid=3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c
+data schema=3
+data routing=except-ru
+data direct-domains=gosuslugi.example,bank.example
+data direct-subnets=5.255.255.0/24,2a02:6b8::/32
+data proxied-domains=news.ru
+data proxied-subnets=95.213.0.0/18
+data routing-lists=Банки

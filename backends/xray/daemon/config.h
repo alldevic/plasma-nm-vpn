@@ -11,6 +11,8 @@ typedef struct {
     /* The fetch inbound (9.9): SOCKS5 on 127.0.0.1:fetch_port, routed only to the proxy; 0: none. */
     guint fetch_port;
     const char *fetch_user, *fetch_password;
+    gboolean ipv6;            /* the session carries IPv6 */
+    const char *const *lists; /* the stored list's .dat files for the profile's mode (9.13); NULL: no routing */
 } PnvXrayTarget;
 
 JsonNode *pnv_xray_load_template(const char *path, GError **error);

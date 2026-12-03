@@ -2,6 +2,8 @@
 /* The xray config for VLESS with Reality over XHTTP or, from 9.10, TCP (raw, optionally with Vision): the template
  * for the pinned xray version, filled from the validated profile and the session. extra goes into the outbound,
  * xhttp-extra into xhttpSettings.extra. */
+#include <arpa/inet.h>
+
 #include "config.h"
 
 static JsonObject *member(JsonObject *parent, const char *name)
@@ -54,6 +56,151 @@ static void add_fetch(JsonObject *config, const PnvXrayTarget *target)
     for (GList *l = old; l; l = l->next)
         json_array_add_element(ordered, json_node_copy(l->data));
     json_object_set_array_member(member(config, "routing"), "rules", ordered);
+}
+
+static JsonObject *field_rule(const char *outbound)
+{
+    JsonObject *rule = json_object_new();
+
+    json_object_set_string_member(rule, "type", "field");
+    json_object_set_string_member(rule, "outboundTag", outbound);
+    return rule;
+}
+
+/* A rule matching any of the values; none: no rule. */
+static void add_rule(JsonArray *rules, const char *match, JsonArray *values, const char *outbound)
+{
+    JsonObject *rule;
+
+    if (!json_array_get_length(values)) {
+        json_array_unref(values);
+        return;
+    }
+    rule = field_rule(outbound);
+    json_object_set_array_member(rule, match, values);
+    json_array_add_object_element(rules, rule);
+}
+
+static void take(JsonArray *array, char *value)
+{
+    json_array_add_string_element(array, value);
+    g_free(value);
+}
+
+/* Domains as xray's suffix matches. */
+static JsonArray *domains(const char *const *names, const GPtrArray *more)
+{
+    JsonArray *out = json_array_new();
+
+    for (const char *const *n = names; n && *n; n++)
+        take(out, g_strdup_printf("domain:%s", *n));
+    for (guint i = 0; more && i < more->len; i++)
+        take(out, g_strdup_printf("domain:%s", (const char *)more->pdata[i]));
+    return out;
+}
+
+static JsonArray *strings(const char *const *values)
+{
+    JsonArray *out = json_array_new();
+
+    for (const char *const *v = values; *v; v++)
+        json_array_add_string_element(out, *v);
+    return out;
+}
+
+static JsonArray *cidrs(const GArray *v4, const GArray *v6)
+{
+    JsonArray *out = json_array_new();
+    char text[INET6_ADDRSTRLEN];
+
+    for (guint i = 0; v4 && i < v4->len; i++) {
+        const PnvCidr4 *c = &g_array_index(v4, PnvCidr4, i);
+        guint32 a = htonl(c->address);
+        take(out, g_strdup_printf("%s/%u", inet_ntop(AF_INET, &a, text, sizeof text),
+                                                           c->prefix));
+    }
+    for (guint i = 0; v6 && i < v6->len; i++) {
+        const PnvCidr6 *c = &g_array_index(v6, PnvCidr6, i);
+        take(out, g_strdup_printf("%s/%u", inet_ntop(AF_INET6, c->address, text, sizeof text),
+                                                           c->prefix));
+    }
+    return out;
+}
+
+/* The same endpoints as sing-box's (9.5): a browser's own resolver never goes direct. */
+static const char *const doh_names[] = {"dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net",
+                                        "doh.opendns.com", "dns.adguard-dns.com", "common.dot.dns.yandex.net",
+                                        "dns.nextdns.io", "doh.mullvad.net", NULL};
+static const char *const doh_ips[] = {"1.1.1.1/32", "1.0.0.1/32", "8.8.8.8/32", "8.8.4.4/32", "9.9.9.9/32",
+                                      "149.112.112.112/32", "77.88.8.8/32", "77.88.8.1/32",
+                                      "2606:4700:4700::1111/128", "2606:4700:4700::1001/128",
+                                      "2001:4860:4860::8888/128", "2001:4860:4860::8844/128", "2620:fe::fe/128",
+                                      NULL};
+static const char *const russian_suffixes[] = {"ru", "su", "xn--p1ai", NULL};
+
+/* The profile's mode (9.6, 9.13): sniffed names for routing only, nothing resolved; DNS and the DoH endpoints to
+ * the proxy before anything goes direct; the user's entries before the list, proxied before direct; direct traffic
+ * bound to the parent device. The fetch rule goes first afterwards (add_fetch). The list's .dat files are read from
+ * the store, xray's asset directory (XRAY_LOCATION_ASSET), at start: a new list applies at the next reconnect. */
+static void add_routing(JsonObject *config, const PnvProfile *profile, const PnvXrayTarget *target)
+{
+    gboolean except_ru = g_str_equal(profile->routing, "except-ru");
+    const char *list_out = except_ru ? "direct" : "proxy";
+    JsonObject *tun = json_array_get_object_element(json_object_get_array_member(config, "inbounds"), 0);
+    JsonObject *sniffing = json_object_new(), *direct = json_object_new(), *block = json_object_new();
+    JsonObject *stream = json_object_new(), *sockopt = json_object_new(), *routing = json_object_new(), *final;
+    JsonArray *outbounds = json_object_get_array_member(config, "outbounds"), *rules = json_array_new();
+    JsonArray *over = json_array_new(), *tun_tag = json_array_new();
+
+    json_object_set_boolean_member(sniffing, "enabled", TRUE);
+    json_array_add_string_element(over, "http");
+    json_array_add_string_element(over, "tls");
+    json_array_add_string_element(over, "quic");
+    json_object_set_array_member(sniffing, "destOverride", over);
+    json_object_set_boolean_member(sniffing, "routeOnly", TRUE);
+    json_object_set_object_member(tun, "sniffing", sniffing);
+
+    json_object_set_string_member(direct, "tag", "direct");
+    json_object_set_string_member(direct, "protocol", "freedom");
+    json_object_set_string_member(sockopt, "interface", target->parent);
+    json_object_set_object_member(stream, "sockopt", sockopt);
+    json_object_set_object_member(direct, "streamSettings", stream);
+    json_array_add_object_element(outbounds, direct);
+    json_object_set_string_member(block, "tag", "block");
+    json_object_set_string_member(block, "protocol", "blackhole");
+    json_array_add_object_element(outbounds, block);
+
+    {
+        JsonObject *dns = field_rule("proxy");
+        json_object_set_string_member(dns, "port", "53,853");
+        json_array_add_object_element(rules, dns);
+    }
+    add_rule(rules, "domain", domains(doh_names, NULL), "proxy");
+    add_rule(rules, "ip", strings(doh_ips), "proxy");
+    if (!target->ipv6) {
+        static const char *const v6[] = {"::/0", NULL};
+        add_rule(rules, "ip", strings(v6), "block");
+    }
+    add_rule(rules, "domain", domains(NULL, profile->proxied_domains), "proxy");
+    add_rule(rules, "ip", cidrs(profile->proxied4, profile->proxied6), "proxy");
+    add_rule(rules, "domain", domains(NULL, profile->direct_domains), "direct");
+    add_rule(rules, "ip", cidrs(profile->direct4, profile->direct6), "direct");
+    if (except_ru)
+        add_rule(rules, "domain", domains(russian_suffixes, NULL), "direct");
+    for (const char *const *path = target->lists; *path; path++) {
+        g_autofree char *file = g_path_get_basename(*path);
+        JsonArray *ext = json_array_new();
+        take(ext, g_strdup_printf("ext:%s:pnv", file));
+        add_rule(rules, g_str_has_suffix(file, "-site.dat") ? "domain" : "ip", ext, list_out);
+    }
+    final = field_rule(except_ru ? "proxy" : "direct");
+    json_array_add_string_element(tun_tag, "tun");
+    json_object_set_array_member(final, "inboundTag", tun_tag);
+    json_array_add_object_element(rules, final);
+
+    json_object_set_string_member(routing, "domainStrategy", "AsIs");
+    json_object_set_array_member(routing, "rules", rules);
+    json_object_set_object_member(config, "routing", routing);
 }
 
 char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const PnvXrayTarget *target,
@@ -111,6 +258,8 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
         json_object_set_string_member(reality, "spiderX", v->reality_spx);
     json_object_set_string_member(member(stream, "sockopt"), "interface", target->parent);
 
+    if (profile->routing && target->lists)
+        add_routing(json_node_get_object(root), profile, target);
     if (target->fetch_port)
         add_fetch(json_node_get_object(root), target);
     if (profile->extra)

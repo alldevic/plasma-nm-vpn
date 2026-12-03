@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* The daemon for the protocols of the xray core: VLESS XHTTP Reality. xray gets the daemon's TUN as fd 3 through
+/* The daemon for the protocols of the xray core: VLESS over XHTTP or TCP with Reality. xray gets the daemon's TUN as fd 3 through
  * plasma-nm-vpn-tun-fd, which holds CAP_NET_ADMIN to attach and drops it before exec: xray runs with no
  * capabilities and leaves the link alone. */
 #include <linux/capability.h>
@@ -7,6 +7,7 @@
 
 #include "config.h"
 #include "pnv-daemon.h"
+#include "pnv-lists.h"
 
 #define DATA_DIR PNV_SHARE_DIR "/xray"
 #define TUN_FD "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-tun-fd"
@@ -15,7 +16,10 @@ static gboolean vless_connect(PnvSession *session, GError **error)
 {
     const char *args[] = {pnv_session_tun(session), "XRAY_TUN_FD", PNV_CORE_DIR "/xray", "run", "-c",
                           "${CREDENTIALS_DIRECTORY}/config.json", NULL};
-    const PnvCore xray = {.binary = TUN_FD, .args = args, .capabilities = 1ULL << CAP_NET_ADMIN};
+    /* ext: files are opened only inside the asset directory: the lists' store (9.6). */
+    static const char *const environment[] = {"XRAY_LOCATION_ASSET=" PNV_LISTS_STORE, NULL};
+    const PnvCore xray = {
+        .binary = TUN_FD, .args = args, .capabilities = 1ULL << CAP_NET_ADMIN, .environment = environment};
     g_autoptr(JsonNode) template = pnv_data_json(DATA_DIR "/vless.json", error);
     PnvXrayTarget target = {
         .tun = pnv_session_tun(session),
@@ -24,6 +28,8 @@ static gboolean vless_connect(PnvSession *session, GError **error)
         .fetch_port = pnv_session_fetch_port(session),
         .fetch_user = PNV_FETCH_USER,
         .fetch_password = pnv_session_fetch_password(session),
+        .ipv6 = pnv_session_tun6_cidr(session) != NULL,
+        .lists = pnv_session_rule_sets(session, ".dat"),
     };
     g_autofree char *config = template ? pnv_xray_vless_config(template, pnv_session_profile(session), &target, error)
                                        : NULL;

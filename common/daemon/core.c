@@ -1084,6 +1084,8 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
     pnv_prop(&p, "PrivateTmp", g_variant_new_boolean(TRUE));
     if (core->read_write_paths)
         pnv_prop(&p, "ReadWritePaths", g_variant_new_strv(core->read_write_paths, -1));
+    if (core->environment)
+        pnv_prop(&p, "Environment", g_variant_new_strv(core->environment, -1));
     /* SIGTERM would let sing-box drop the TUN address and with it NM's routes (0.4). */
     pnv_prop(&p, "KillSignal", g_variant_new_int32(SIGKILL));
     pnv_prop(&p, "BindsTo", strv(s->scope, NULL));

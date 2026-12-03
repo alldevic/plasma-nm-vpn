@@ -16,13 +16,14 @@ static const char *list_of(const PnvProfile *profile)
 
 static int by_chunk(gconstpointer a, gconstpointer b)
 {
-    /* <name>.<k>.<ext>: by k, as numbers. */
+    /* <name>.<k>.<ext>: by k, as numbers; xray's <name>-ip.dat and <name>-site.dat by name. */
     const char *x = *(const char *const *)a, *y = *(const char *const *)b;
     guint64 kx = g_ascii_strtoull(strchr(x, '.') + 1, NULL, 10), ky = g_ascii_strtoull(strchr(y, '.') + 1, NULL, 10);
-    return kx < ky ? -1 : kx > ky;
+    return kx != ky ? (kx < ky ? -1 : 1) : strcmp(x, y);
 }
 
-/* The paths of the list's files of the extension (".srs"), verified; NULL with the reason when they are not usable. */
+/* The paths of the list's files of the extension (sing-box's <list>.<k>.srs, xray's <list>-site.dat and
+ * <list>-ip.dat), verified; NULL with the reason when they are not usable. */
 static GStrv usable(const char *list, const char *ext, char **reason)
 {
     g_autofree char *text = NULL;
@@ -51,9 +52,11 @@ static GStrv usable(const char *list, const char *ext, char **reason)
         return NULL;
     }
     g_hash_table_iter_init(&it, entry->files);
-    while (g_hash_table_iter_next(&it, &name, NULL))
-        if (g_str_has_prefix(name, list) && ((char *)name)[strlen(list)] == '.' && g_str_has_suffix(name, ext))
+    while (g_hash_table_iter_next(&it, &name, NULL)) {
+        char next = g_str_has_prefix(name, list) ? ((char *)name)[strlen(list)] : '\0';
+        if ((next == '.' || next == '-') && g_str_has_suffix(name, ext))
             g_ptr_array_add(names, name);
+    }
     if (!names->len) {
         *reason = g_strdup_printf("the list %s has no %s files", list, ext);
         return NULL;
