@@ -138,6 +138,61 @@ QList<PnvBlock::Field> VlessRealityBlock::fields() const
     return list;
 }
 
+VlessTransportBlock::VlessTransportBlock(QWidget *parent)
+    : PnvBlock(Service, parent)
+    , m_transport(named<QComboBox>("transport", this))
+    , m_flow(named<QComboBox>("flow", this))
+{
+    m_transport->addItem(i18nc("@item:inlistbox VLESS transport", "XHTTP"), QStringLiteral("xhttp"));
+    m_transport->addItem(i18nc("@item:inlistbox VLESS transport", "TCP"), QStringLiteral("raw"));
+    m_flow->addItem(i18nc("@item:inlistbox VLESS flow", "None"), QString());
+    m_flow->addItem(i18nc("@item:inlistbox VLESS flow", "Vision (xtls-rprx-vision)"), QStringLiteral("xtls-rprx-vision"));
+    m_flow->addItem(i18nc("@item:inlistbox VLESS flow", "Vision, UDP 443 too (xtls-rprx-vision-udp443)"),
+                    QStringLiteral("xtls-rprx-vision-udp443"));
+    auto *form = new QFormLayout(this);
+    m_transportLabel = pnvBuddyLabel(i18nc("@label:listbox", "Transport:"), m_transport);
+    form->addRow(m_transportLabel, m_transport);
+    m_flowLabel = pnvBuddyLabel(i18nc("@label:listbox", "Flow:"), m_flow);
+    form->addRow(m_flowLabel, m_flow);
+    connect(m_transport, &QComboBox::currentIndexChanged, this, &VlessTransportBlock::update);
+    connect(m_flow, &QComboBox::currentIndexChanged, this, &VlessTransportBlock::fieldChanged);
+    setProblemLabel(problemLabel(form, this));
+    update();
+}
+
+bool VlessTransportBlock::xhttp() const
+{
+    return m_transport->currentData().toString() == QStringLiteral("xhttp");
+}
+
+void VlessTransportBlock::update()
+{
+    m_flowLabel->setVisible(!xhttp());
+    m_flow->setVisible(!xhttp());
+    Q_EMIT transportChanged(xhttp());
+    Q_EMIT fieldChanged();
+}
+
+void VlessTransportBlock::load(const NMStringMap &data)
+{
+    const QString transport = data.value(QStringLiteral("transport"));
+    m_transport->setCurrentIndex(qMax(0, m_transport->findData(transport.isEmpty() ? QStringLiteral("xhttp") : transport)));
+    m_flow->setCurrentIndex(qMax(0, m_flow->findData(data.value(QStringLiteral("flow")))));
+    update();
+}
+
+void VlessTransportBlock::write(NMStringMap &data) const
+{
+    // XHTTP is the default: left out, so that the profile needs no schema 3.
+    set(data, QStringLiteral("transport"), xhttp() ? QString() : m_transport->currentData().toString());
+    set(data, QStringLiteral("flow"), xhttp() ? QString() : m_flow->currentData().toString());
+}
+
+QList<PnvBlock::Field> VlessTransportBlock::fields() const
+{
+    return {{QStringLiteral("transport"), fieldName(m_transportLabel)}, {QStringLiteral("flow"), fieldName(m_flowLabel)}};
+}
+
 VlessXhttpBlock::VlessXhttpBlock(const QString &modeList, const QString &extraAllowlist, QWidget *parent)
     : PnvBlock(Service, parent)
     , m_mode(named<QComboBox>("mode", this))
@@ -171,8 +226,20 @@ void VlessXhttpBlock::load(const NMStringMap &data)
     m_extra->setPlainText(data.value(QStringLiteral("xhttp-extra")));
 }
 
+void VlessXhttpBlock::setUsed(bool used)
+{
+    m_used = used;
+    setVisible(used);
+    Q_EMIT fieldChanged();
+}
+
 void VlessXhttpBlock::write(NMStringMap &data) const
 {
+    if (!m_used) {
+        for (const char *key : {"xhttp-mode", "xhttp-path", "xhttp-host", "xhttp-extra"})
+            data.remove(QLatin1String(key));
+        return;
+    }
     set(data, QStringLiteral("xhttp-mode"), m_mode->currentData().toString());
     set(data, QStringLiteral("xhttp-path"), m_path->text());
     set(data, QStringLiteral("xhttp-host"), m_host->text());
@@ -197,8 +264,10 @@ VlessWidget::VlessWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget
     addGroup(i18nc("@title:group", "Authentication"),
              {authBlock(i18nc("@label:textbox", "UUID:"), Uuid, uuid), new VlessEncryptionBlock});
     addGroup(i18nc("@title:group", "Reality"), {new VlessRealityBlock(dataDir + QStringLiteral("/tls-fingerprint.list"))});
-    addGroup(i18nc("@title:group", "XHTTP transport"),
-             {new VlessXhttpBlock(dataDir + QStringLiteral("/xhttp-mode.list"), dataDir + QStringLiteral("/xhttp-extra.list"))});
+    auto *transport = new VlessTransportBlock;
+    auto *xhttp = new VlessXhttpBlock(dataDir + QStringLiteral("/xhttp-mode.list"), dataDir + QStringLiteral("/xhttp-extra.list"));
+    connect(transport, &VlessTransportBlock::transportChanged, xhttp, &VlessXhttpBlock::setUsed);
+    addGroup(i18nc("@title:group", "Transport"), {transport, xhttp});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vless-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/vless-extra.list")},

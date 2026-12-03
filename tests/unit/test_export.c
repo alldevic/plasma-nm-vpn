@@ -155,6 +155,22 @@ static void test_vless(void)
     }
 }
 
+/* TCP with Vision (9.10): type=tcp and the flow, no XHTTP fields. */
+static void test_vless_vision(void)
+{
+    const char *const data[] = {"server", "198.51.100.1", "port", "443", "schema", "3", "transport", "raw",
+                                "flow", "xtls-rprx-vision", "reality-pbk", "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA",
+                                "tls-sni", "www.stand.test", NULL};
+    const char *const secrets[] = {"uuid", UUID, NULL};
+    const char *const carried[] = {"server", "port", "transport", "flow", "reality-pbk", "tls-sni", NULL};
+    g_autofree char *text = NULL;
+    g_autofree char *lost = round_trip(PNV_SERVICE_VLESS, data, secrets, TRUE, carried, &text);
+
+    g_assert_cmpstr(lost, ==, "");
+    g_assert_nonnull(strstr(text, "type=tcp&security=reality&encryption=none&flow=xtls-rprx-vision"));
+    g_assert_null(strstr(text, "path="));
+}
+
 static void test_amneziawg(void)
 {
     const char *const data[] = {"server", "198.51.100.1", "port", "51820", "address", "100.64.0.2/24",
@@ -290,6 +306,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/ipv6-server", test_ipv6_server);
     g_test_add_func("/export/ipv6-fields", test_ipv6_fields);
     g_test_add_func("/export/vless", test_vless);
+    g_test_add_func("/export/vless-vision", test_vless_vision);
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
     g_test_add_func("/export/tuic", test_tuic);

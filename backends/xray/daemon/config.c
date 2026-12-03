@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-/* The xray config for VLESS XHTTP Reality: the template for the pinned xray version, filled from the validated
- * profile and the session. extra goes into the outbound, xhttp-extra into xhttpSettings.extra. */
+/* The xray config for VLESS with Reality over XHTTP or, from 9.10, TCP (raw, optionally with Vision): the template
+ * for the pinned xray version, filled from the validated profile and the session. extra goes into the outbound,
+ * xhttp-extra into xhttpSettings.extra. */
 #include "config.h"
 
 static JsonObject *member(JsonObject *parent, const char *name)
@@ -85,14 +86,22 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
     json_object_set_string_member(user, "id", v->uuid);
     json_object_set_string_member(user, "encryption", v->encryption);
 
-    /* SNI and Host stay names even though the address is an IP. */
-    json_object_set_string_member(xhttp, "host", v->xhttp_host ? v->xhttp_host
-                                                 : g_hostname_is_ip_address(profile->server) ? v->tls_sni
-                                                                                             : profile->server);
-    json_object_set_string_member(xhttp, "path", v->xhttp_path);
-    json_object_set_string_member(xhttp, "mode", v->xhttp_mode);
-    if (v->xhttp_extra)
-        json_object_set_object_member(xhttp, "extra", json_object_ref(v->xhttp_extra));
+    if (g_str_equal(v->transport, "raw")) {
+        /* VLESS over TCP (9.10): xray's raw transport, Vision in the user's flow. */
+        json_object_set_string_member(stream, "network", "raw");
+        json_object_remove_member(stream, "xhttpSettings");
+        if (v->flow)
+            json_object_set_string_member(user, "flow", v->flow);
+    } else {
+        /* SNI and Host stay names even though the address is an IP. */
+        json_object_set_string_member(xhttp, "host", v->xhttp_host ? v->xhttp_host
+                                                     : g_hostname_is_ip_address(profile->server) ? v->tls_sni
+                                                                                                 : profile->server);
+        json_object_set_string_member(xhttp, "path", v->xhttp_path);
+        json_object_set_string_member(xhttp, "mode", v->xhttp_mode);
+        if (v->xhttp_extra)
+            json_object_set_object_member(xhttp, "extra", json_object_ref(v->xhttp_extra));
+    }
 
     json_object_set_string_member(reality, "serverName", v->tls_sni);
     json_object_set_string_member(reality, "fingerprint", v->tls_fingerprint);

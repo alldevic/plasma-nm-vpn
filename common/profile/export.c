@@ -107,7 +107,9 @@ static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warning
                   {"extra", "xhttp-extra"}};
     static const char *const carried[] = {"server",      "port",          "encryption", "reality-pbk",
                                           "reality-sid", "reality-spx",   "tls-fingerprint", "tls-sni",
-                                          "xhttp-path",  "xhttp-host",    "xhttp-mode", "xhttp-extra", NULL};
+                                          "xhttp-path",  "xhttp-host",    "xhttp-mode", "xhttp-extra",
+                                          "transport",   "flow",          NULL};
+    gboolean raw = g_strcmp0(get(data, "transport"), "raw") == 0;
     const char *uuid = secret(data, secrets, "uuid", warnings);
     g_autofree char *server = host(get(data, "server") ? get(data, "server") : "");
     GString *link = g_string_new("vless://");
@@ -118,11 +120,15 @@ static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warning
         g_string_append_printf(link, "%s@", id);
     }
     g_string_append_printf(link, "%s:%s", server, get(data, "port") ? get(data, "port") : "443");
-    param(link, &first, "type", "xhttp");
+    /* TCP as v2rayN and the panels write it (9.10), with its flow. */
+    param(link, &first, "type", raw ? "tcp" : "xhttp");
     param(link, &first, "security", "reality");
     /* encryption as stored: none or the ML-KEM client string. */
     param(link, &first, "encryption", get(data, "encryption") ? get(data, "encryption") : "none");
-    for (guint i = 1; i < G_N_ELEMENTS(fields); i++)
+    if (raw)
+        param(link, &first, "flow", get(data, "flow"));
+    /* The XHTTP fields come last, and only for XHTTP: a raw profile has none (the validator refuses them). */
+    for (guint i = 1; i < G_N_ELEMENTS(fields) && (!raw || i < 6); i++)
         param(link, &first, fields[i].param, get(data, fields[i].key));
     report_lost(data, carried, warnings);
     return g_string_free(link, FALSE);

@@ -238,19 +238,20 @@ static char *name_of(JsonObject *o, const char *kind)
     return tag ? tag : pnv_json_scalar(o, kind);
 }
 
-/* The VLESS outbound (xray-core's infra/conf): vnext[0].users[0] or the flat settings of newer Xray; XHTTP with
- * Reality only. */
+/* The VLESS outbound (xray-core's infra/conf): vnext[0].users[0] or the flat settings of newer Xray; Reality over
+ * XHTTP or, from 9.10, over TCP (raw, xray's default network) with its flow. */
 static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *p)
 {
     static const char *const outbound_known[] = {"protocol", "settings", "streamSettings", "mux", "tag", NULL};
     static const char *const stream_known[] = {"network", "security", "realitySettings", "xhttpSettings", "sockopt",
-                                               NULL};
+                                               "rawSettings", "tcpSettings", NULL};
     static const char *const reality_known[] = {"serverName", "publicKey", "shortId", "spiderX", "fingerprint", NULL};
     static const char *const xhttp_known[] = {"host", "path", "mode", "extra", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
     g_autoptr(JsonObject) extra = json_object_new(), xhttp_extra = json_object_new();
-    g_autofree char *network = NULL, *security = NULL;
-    JsonObject *settings, *server, *user, *stream, *reality, *xhttp;
+    g_autofree char *network = NULL, *security = NULL, *header = NULL;
+    JsonObject *settings, *server, *user, *stream, *reality, *xhttp, *raw_settings;
+    gboolean raw;
     JsonObjectIter it;
     const char *name;
     JsonNode *node;
@@ -262,18 +263,32 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     stream = pnv_json_object(out, "streamSettings");
     network = pnv_json_scalar(stream, "network");
     security = pnv_json_scalar(stream, "security");
-    if (g_strcmp0(network, "xhttp") != 0)
+    raw = !network || g_str_equal(network, "raw") || g_str_equal(network, "tcp");
+    if (!raw && !g_str_equal(network, "xhttp"))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "network", NULL, 0, 0), NULL;
     if (g_strcmp0(security, "reality") != 0)
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
+    /* TCP's HTTP header obfuscation is a transport of its own, which the profile does not carry. */
+    raw_settings = pnv_json_object(stream, "rawSettings") ? pnv_json_object(stream, "rawSettings")
+                                                          : pnv_json_object(stream, "tcpSettings");
+    header = pnv_json_scalar(pnv_json_object(raw_settings, "header"), "type");
+    if (raw && header && !g_str_equal(header, "none"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "header", 0, 0), NULL;
 
     put(import->data, "server", pnv_json_scalar(server, "address"));
     put(import->data, "port", pnv_json_scalar(server, "port"));
     put(import->secrets, "uuid", pnv_json_scalar(user, "id"));
     put(import->data, "encryption", pnv_json_scalar(user, "encryption"));
-    /* Vision is for raw TCP; AmneziaVPN sets it only there. */
-    if (user && json_object_has_member(user, "flow"))
+    if (raw) {
+        g_autofree char *flow = pnv_json_scalar(user, "flow");
+        put(import->data, "transport", g_strdup("raw"));
+        /* An empty flow is how clients write none. */
+        if (flow && *flow)
+            put(import->data, "flow", g_steal_pointer(&flow));
+    } else if (user && json_object_has_member(user, "flow")) {
+        /* Vision is for raw TCP. */
         warn(import, PNV_W_DROPPED, "flow", NULL);
+    }
 
     reality = pnv_json_object(stream, "realitySettings");
     put(import->data, "tls-sni", pnv_json_scalar(reality, "serverName"));
@@ -284,6 +299,10 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     rest_to_extra(import, extra, reality, "streamSettings.realitySettings", reality_known, lists);
 
     xhttp = pnv_json_object(stream, "xhttpSettings");
+    if (raw && xhttp) {
+        warn(import, PNV_W_DROPPED, "xhttpSettings", NULL);
+        xhttp = NULL;
+    }
     put(import->data, "xhttp-host", pnv_json_scalar(xhttp, "host"));
     put(import->data, "xhttp-path", pnv_json_scalar(xhttp, "path"));
     put(import->data, "xhttp-mode", pnv_json_scalar(xhttp, "mode"));
@@ -551,6 +570,50 @@ static PnvImport *sb_anytls(JsonObject *o, const PnvList *lists)
     return g_steal_pointer(&import);
 }
 
+/* VLESS over TCP with Reality (9.10): sing-box has no XHTTP, so only an outbound without a transport. */
+static PnvImport *sb_vless(JsonObject *o, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const known[] = {"type", "tag", "server", "server_port", "uuid", "flow", "packet_encoding",
+                                        "tls", NULL};
+    static const char *const tls_known[] = {"enabled", "server_name", "utls", "reality", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
+    g_autoptr(JsonObject) extra = json_object_new();
+    JsonObject *tls = pnv_json_object(o, "tls"), *reality = pnv_json_object(tls, "reality");
+    g_autofree char *flow = pnv_json_scalar(o, "flow"), *transport = NULL;
+    JsonObjectIter it;
+    const char *name;
+    JsonNode *node;
+
+    if (json_object_has_member(o, "transport")) {
+        transport = pnv_json_scalar(pnv_json_object(o, "transport"), "type");
+        g_autofree char *what = g_strconcat("sing-box vless over ", transport ? transport : "a transport", NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    if (!reality || !is_true(reality, "enabled"))
+        return fail(p, PNV_E_IMPORT_NOT_REALITY, "tls.reality", NULL, 0, 0), NULL;
+    sb_server(import, o);
+    put(import->data, "transport", g_strdup("raw"));
+    if (flow && *flow)
+        put(import->data, "flow", g_steal_pointer(&flow));
+    put(import->secrets, "uuid", pnv_json_scalar(o, "uuid"));
+    put(import->data, "tls-sni", pnv_json_scalar(tls, "server_name"));
+    put(import->data, "reality-pbk", pnv_json_scalar(reality, "public_key"));
+    put(import->data, "reality-sid", pnv_json_scalar(reality, "short_id"));
+    if (is_true(pnv_json_object(tls, "utls"), "enabled"))
+        put_fingerprint(import, pnv_json_scalar(pnv_json_object(tls, "utls"), "fingerprint"), "tls.utls", lists);
+    json_object_iter_init_ordered(&it, tls);
+    while (json_object_iter_next_ordered(&it, &name, &node))
+        if (!g_strv_contains(tls_known, name))
+            warn(import, PNV_W_DROPPED, name, NULL);
+    /* packet_encoding is xudp, which xray uses for VLESS by itself. */
+    json_object_iter_init_ordered(&it, o);
+    while (json_object_iter_next_ordered(&it, &name, &node))
+        if (!g_strv_contains(known, name))
+            warn(import, PNV_W_DROPPED, name, NULL);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
 /* The pair the daemon writes (8.15): Shadowsocks, detouring through ShadowTLS, which dials the server. */
 static PnvImport *sb_shadowtls(JsonObject *ss, JsonObject *stls, const PnvList *lists, PnvProblem *p)
 {
@@ -586,7 +649,8 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
     } types[] = {{"hysteria2", PNV_SERVICE_HYSTERIA2},
                  {"tuic", PNV_SERVICE_TUIC},
                  {"anytls", PNV_SERVICE_ANYTLS},
-                 {"shadowsocks", PNV_SERVICE_SHADOWTLS}};
+                 {"shadowsocks", PNV_SERVICE_SHADOWTLS},
+                 {"vless", PNV_SERVICE_VLESS}};
     JsonArray *outbounds = array(root, "outbounds");
     JsonObject *o = sb_default(root, outbounds, p), *via = NULL;
     g_autofree char *type = NULL, *tag = NULL, *detour = NULL;
@@ -604,9 +668,6 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
     for (guint i = 0; i < G_N_ELEMENTS(types); i++)
         if (g_str_equal(type, types[i].type))
             service = types[i].service;
-    /* Upstream sing-box has no XHTTP, which is all the VLESS profile carries. */
-    if (g_str_equal(type, "vless"))
-        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "sing-box vless (no XHTTP)", 0, 0), NULL;
     if (via && sb_is(via, "shadowtls") && !g_str_equal(type, "shadowsocks")) {
         g_autofree char *what = g_strconcat("shadowtls with ", type, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
@@ -632,6 +693,8 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
         import = sb_tuic(o, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_ANYTLS))
         import = sb_anytls(o, lists);
+    else if (g_str_equal(service, PNV_SERVICE_VLESS))
+        import = sb_vless(o, lists, p);
     else
         import = sb_shadowtls(o, via, lists, p);
     if (!import)

@@ -463,7 +463,7 @@ static void test_profile(void)
         {"unknown=1", NULL, PNV_E_UNKNOWN_KEY, "unknown"},
         {"port=443", NULL, PNV_E_UNKNOWN_KEY, "port"},
         {NULL, "token=x", PNV_E_UNKNOWN_SECRET, "token"},
-        {"schema=3", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
+        {"schema=4", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
         {"schema=0", NULL, PNV_E_OUT_OF_RANGE, "schema"},
         {"ports=", NULL, PNV_E_MISSING, "ports"},
         {"server=", NULL, PNV_E_MISSING, "server"},
@@ -602,8 +602,8 @@ static void test_schema2(void)
         g_assert_true(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "dns", "2001:db8::1", NULL, NULL));
         g_assert_true(pnv_check_field(PNV_SERVICE_VLESS, "ipv6", "yes", NULL, NULL));
         g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "ipv6", "yes", NULL, NULL));
-        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "2", NULL, NULL));
-        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "3", NULL, NULL));
+        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "3", NULL, NULL));
+        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "4", NULL, NULL));
     }
 }
 
@@ -673,6 +673,8 @@ static void test_describe(void)
     for (int c = PNV_OK; c <= PNV_E_LIST_ENTRY; c++)
         g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
     for (int c = PNV_CODES_VALIDATOR2_FIRST; c <= PNV_CODES_VALIDATOR2_LAST; c++)
+        g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
+    for (int c = PNV_CODES_VALIDATOR3_FIRST; c <= PNV_CODES_VALIDATOR3_LAST; c++)
         g_assert_cmpstr(pnv_code_name(c), !=, "unknown-code");
 }
 

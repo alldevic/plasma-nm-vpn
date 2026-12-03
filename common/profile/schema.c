@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Schema 2: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). A schema 1
- * profile parses as in 0.1.0: no keys added since, IPv4 only. */
+/* Schema 3: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). A schema 1
+ * profile parses as in 0.1.0: no keys added since, IPv4 only. Schema 3 adds VLESS's transport and flow (9.10). */
 #include <stddef.h>
 #include <string.h>
 
@@ -29,6 +29,7 @@ typedef enum {
     T_VLESS_ENCRYPTION,
     T_UUID,
     T_KEEPALIVE,
+    T_CHOICE, /* one of choices */
 } FieldType;
 
 typedef struct {
@@ -41,6 +42,7 @@ typedef struct {
     const char *list; /* T_EXTRA, T_ENUM_LIST: the prefix of their entries in the protocol's lists */
     gsize offset6;    /* T_IP_LIST, T_CIDR_LIST: where the IPv6 entries go (schema 2) */
     guint since;      /* the schema that added the key; 0: schema 1 */
+    const char *const *choices; /* T_CHOICE: the values, NULL-terminated */
 } Field;
 
 #define AT(member) offsetof(PnvProfile, member)
@@ -116,6 +118,10 @@ static const Field vless_fields[] = {
     {"xhttp-path", T_URL_PATH, AT(vless.xhttp_path)},
     {"xhttp-host", T_SNI, AT(vless.xhttp_host)},
     {"xhttp-extra", T_EXTRA, AT(vless.xhttp_extra), .list = "xhttp-extra/"},
+    /* VLESS over TCP (9.10): xray's "raw" transport, with Reality and optionally XTLS Vision. */
+    {"transport", T_CHOICE, AT(vless.transport), .since = 3, .choices = (const char *const[]){"xhttp", "raw", NULL}},
+    {"flow", T_CHOICE, AT(vless.flow), .since = 3,
+     .choices = (const char *const[]){"xtls-rprx-vision", "xtls-rprx-vision-udp443", NULL}},
     {"ipv6", T_BOOL, AT(ipv6), .since = 2},
     {NULL},
 };
@@ -235,10 +241,26 @@ static gboolean shadowtls_check(const PnvProfile *profile, const PnvList *lists,
     return pnv_parse_base64("ss-password", s->ss_password, length, NULL, p);
 }
 
+/* The XHTTP keys only with the XHTTP transport, flow only with raw (9.10). The defaults of xhttp-mode and
+ * xhttp-path count as unset. */
+static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
+{
+    const PnvVless *v = &profile->vless;
+
+    if (g_str_equal(v->transport, "xhttp"))
+        return !v->flow || fail(p, PNV_E_NOT_FOR_TRANSPORT, "flow", NULL, 0, 0);
+    if (v->xhttp_host || v->xhttp_extra || !g_str_equal(v->xhttp_path, "/") || !g_str_equal(v->xhttp_mode, "auto"))
+        return fail(p, PNV_E_NOT_FOR_TRANSPORT,
+                    v->xhttp_host ? "xhttp-host" : v->xhttp_extra ? "xhttp-extra"
+                                   : !g_str_equal(v->xhttp_path, "/") ? "xhttp-path" : "xhttp-mode",
+                    NULL, 0, 0);
+    return TRUE;
+}
+
 static const Protocol protocols[] = {
     {PNV_SERVICE_HYSTERIA2, hysteria2_fields, hysteria2_secret_fields, hysteria2_secrets, NULL, TRUE},
     {PNV_SERVICE_AMNEZIAWG, amneziawg_fields, amneziawg_secret_fields, amneziawg_secrets, "awg-", FALSE},
-    {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL, TRUE},
+    {PNV_SERVICE_VLESS, vless_fields, vless_secret_fields, vless_secrets, NULL, TRUE, 0, vless_check},
     {PNV_SERVICE_TUIC, tuic_fields, tuic_secret_fields, tuic_secrets, NULL, TRUE, 2},
     {PNV_SERVICE_ANYTLS, anytls_fields, anytls_secret_fields, anytls_secrets, NULL, TRUE, 2},
     {PNV_SERVICE_SHADOWTLS, shadowtls_fields, shadowtls_secret_fields, shadowtls_secrets, NULL, TRUE, 2,
@@ -468,6 +490,12 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
             return fail(p, PNV_E_MISSING, key, NULL, 0, 0);
         return TRUE;
     }
+    case T_CHOICE:
+        if (!g_strv_contains(f->choices, value))
+            return fail(p, PNV_E_BAD_ENUM, key, NULL, 0, 0);
+        g_free(*(char **)at);
+        *(char **)at = g_strdup(value);
+        return TRUE;
     case T_ENUM_LIST: {
         g_autofree char *entry = g_strconcat(f->list, value, NULL);
         if (!pnv_list_contains(allowlist, entry))
@@ -545,6 +573,7 @@ static PnvProfile *profile_new(const char *service)
     profile->vless.tls_fingerprint = g_strdup("chrome");
     profile->vless.xhttp_mode = g_strdup("auto");
     profile->vless.xhttp_path = g_strdup("/");
+    profile->vless.transport = g_strdup("xhttp");
     profile->tuic.congestion_control = g_strdup("cubic");
     profile->tuic.udp_relay_mode = g_strdup("native");
     profile->anytls.port = 443;
@@ -593,6 +622,8 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->vless.reality_spx);
     g_free(profile->vless.tls_sni);
     g_free(profile->vless.tls_fingerprint);
+    g_free(profile->vless.transport);
+    g_free(profile->vless.flow);
     g_free(profile->vless.xhttp_mode);
     g_free(profile->vless.xhttp_path);
     g_free(profile->vless.xhttp_host);

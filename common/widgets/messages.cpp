@@ -56,7 +56,7 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_TOO_LARGE, kli18nc("@info", "The text to import is larger than %1 bytes"), "x"},
     {PNV_E_IMPORT_UNSUPPORTED, kli18nc("@info", "%1 is not supported in this version"), "d"},
     {PNV_E_IMPORT_BAD_LINK, kli18nc("@info the part of a link: host, port, path…", "The link has a malformed %1"), "d"},
-    {PNV_E_IMPORT_NOT_REALITY, kli18nc("@info", "The link's %1 is not supported: only XHTTP transport with Reality is"), "k"},
+    {PNV_E_IMPORT_NOT_REALITY, kli18nc("@info", "The link's %1 is not supported: only XHTTP or TCP transport with Reality is"), "k"},
     {PNV_E_IMPORT_PEERS, kli18nc("@info", "The configuration has more than one [Peer]; only one is supported"), ""},
     {PNV_E_IMPORT_BAD_LINE, kli18nc("@info", "The configuration has a malformed line %1"), "l"},
     {PNV_E_IMPORT_DUPLICATE, kli18nc("@info", "%1 is given twice"), "k"},
@@ -82,6 +82,7 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_CHAIN, kli18nc("@info %1: an outbound's tag", "The connection goes on through %1: a chain of servers is not supported"), "d"},
     {PNV_E_IMPORT_SEVERAL, kli18nc("@info %1: an outbound's tag", "%1 picks the server itself among several: import a configuration with one server"), "d"},
     {PNV_W_OUTBOUND_SKIPPED, kli18nc("@info %1: an outbound's tag", "%1 was not imported, only the server the configuration uses by default"), "d"},
+    {PNV_E_NOT_FOR_TRANSPORT, kli18nc("@info", "%1 is not used with the transport this connection has"), "k"},
 };
 
 const Message *find(PnvCode code)

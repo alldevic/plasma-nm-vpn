@@ -1,0 +1,66 @@
+{
+  "log": {
+    "level": "info"
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "udp",
+        "tag": "cf",
+        "server": "1.1.1.1"
+      },
+      {
+        "type": "https",
+        "tag": "g",
+        "server": "dns.google"
+      },
+      {
+        "tag": "old",
+        "address": "tcp://9.9.9.9"
+      }
+    ]
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "172.19.0.1/30"
+      ],
+      "auto_route": true
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "vless",
+      "server": "203.0.113.10",
+      "server_port": 443,
+      "uuid": "2dd61d93-75d8-4da4-ac0e-6aece7eac365",
+      "tls": {
+        "enabled": true,
+        "server_name": "srv.example.com",
+        "reality": {
+          "enabled": true,
+          "public_key": "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw"
+        }
+      },
+      "transport": {
+        "type": "ws",
+        "path": "/ws"
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "action": "sniff"
+      }
+    ],
+    "auto_detect_interface": true
+  }
+}

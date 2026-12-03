@@ -127,7 +127,15 @@ EOF
      \"settings\": {\"clients\": [{\"id\": \"$VLESS_UUID\"}], \"decryption\": \"none\"},
      \"streamSettings\": {\"network\": \"xhttp\", \"xhttpSettings\": {\"path\": \"$VLESS_PATH\"},
        \"security\": \"reality\", \"realitySettings\": {\"target\": \"127.0.0.1:8443\", \"serverNames\": [\"www.stand.test\"],
-         \"privateKey\": \"$REALITY_PRIVATE\", \"shortIds\": [\"$VLESS_SHORT_ID\"]}}},"; done | sed '$ s/,$//')
+         \"privateKey\": \"$REALITY_PRIVATE\", \"shortIds\": [\"$VLESS_SHORT_ID\"]}}},"; done)
+$(for a in 198.51.100.1 2001:db8:100::1; do for port in 8447 8448; do
+    flow=; [ $port = 8447 ] && flow='"flow": "xtls-rprx-vision", '
+    printf '%s' "
+    {\"listen\": \"$a\", \"port\": $port, \"protocol\": \"vless\",
+     \"settings\": {\"clients\": [{${flow}\"id\": \"$VLESS_UUID\"}], \"decryption\": \"none\"},
+     \"streamSettings\": {\"network\": \"raw\",
+       \"security\": \"reality\", \"realitySettings\": {\"target\": \"127.0.0.1:8443\", \"serverNames\": [\"www.stand.test\"],
+         \"privateKey\": \"$REALITY_PRIVATE\", \"shortIds\": [\"$VLESS_SHORT_ID\"]}}},"; done; done | sed '$ s/,$//')
   ],
   "outbounds": [{"protocol": "freedom", "settings": {"finalRules": [
     {"action": "allow", "ip": ["203.0.113.0/24", "1.1.1.1", "2001:db8:113::/48"]}]}}]
@@ -349,6 +357,8 @@ servers() {
     start reality-target "$here/tls-target" 127.0.0.1 8443 "$sec/target.crt" "$sec/target.key"
     start vless "$bin/xray" run -c "$run/vless.json"
     wait_port tcp 443
+    wait_port tcp 8447
+    wait_port tcp 8448
     touch "$run/vless.up"
   fi
   if [[ $what == awg || $what == all ]] && [ ! -f "$run/awg.up" ]; then

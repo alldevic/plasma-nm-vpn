@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-02 08:25+0000\n"
+"POT-Creation-Date: 2026-12-03 06:10+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -126,7 +126,7 @@ msgstr ""
 #: backends/sb/editor/hysteria2widget.cpp:127
 #: backends/sb/editor/shadowtlswidget.cpp:142
 #: backends/sb/editor/tuicwidget.cpp:117
-#: backends/xray/editor/vlesswidget.cpp:202
+#: backends/xray/editor/vlesswidget.cpp:271
 #, kde-format
 msgctxt "@title:group"
 msgid "Protection"
@@ -136,7 +136,7 @@ msgstr ""
 #: backends/sb/editor/hysteria2widget.cpp:128
 #: backends/sb/editor/shadowtlswidget.cpp:143
 #: backends/sb/editor/tuicwidget.cpp:118
-#: backends/xray/editor/vlesswidget.cpp:203
+#: backends/xray/editor/vlesswidget.cpp:272
 #, kde-format
 msgctxt "@title:group"
 msgid "Advanced"
@@ -161,7 +161,7 @@ msgstr ""
 #: backends/sb/editor/hysteria2widget.cpp:122
 #: backends/sb/editor/shadowtlswidget.cpp:137
 #: backends/sb/editor/tuicwidget.cpp:110
-#: backends/xray/editor/vlesswidget.cpp:196
+#: backends/xray/editor/vlesswidget.cpp:263
 #, kde-format
 msgctxt "@title:group"
 msgid "Server"
@@ -170,7 +170,7 @@ msgstr ""
 #: backends/sb/editor/anytlswidget.cpp:24
 #: backends/sb/editor/hysteria2widget.cpp:123
 #: backends/sb/editor/tuicwidget.cpp:111
-#: backends/xray/editor/vlesswidget.cpp:197
+#: backends/xray/editor/vlesswidget.cpp:264
 #, kde-format
 msgctxt "@title:group"
 msgid "Authentication"
@@ -331,8 +331,8 @@ msgid "Heartbeat:"
 msgstr ""
 
 #: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/tuicwidget.cpp:127
-#: backends/xray/editor/vlesswidget.cpp:198
-#: backends/xray/editor/vlesswidget.cpp:213
+#: backends/xray/editor/vlesswidget.cpp:265
+#: backends/xray/editor/vlesswidget.cpp:282
 #, kde-format
 msgctxt "@label:textbox"
 msgid "UUID:"
@@ -392,52 +392,94 @@ msgctxt "@label:listbox"
 msgid "Fingerprint:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:152 common/widgets/*.ui:32
+#: backends/xray/editor/vlesswidget.cpp:146
 #, kde-format
-msgctxt "@info:placeholder"
-msgid "The server address"
+msgctxt "@item:inlistbox VLESS transport"
+msgid "XHTTP"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:147
+#, kde-format
+msgctxt "@item:inlistbox VLESS transport"
+msgid "TCP"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:148
+#, kde-format
+msgctxt "@item:inlistbox VLESS flow"
+msgid "None"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:149
+#, kde-format
+msgctxt "@item:inlistbox VLESS flow"
+msgid "Vision (xtls-rprx-vision)"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:150
+#, kde-format
+msgctxt "@item:inlistbox VLESS flow"
+msgid "Vision, UDP 443 too (xtls-rprx-vision-udp443)"
 msgstr ""
 
 #: backends/xray/editor/vlesswidget.cpp:153
 #, kde-format
-msgctxt "@info:placeholder"
-msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
+msgctxt "@label:listbox"
+msgid "Transport:"
 msgstr ""
 
 #: backends/xray/editor/vlesswidget.cpp:155
 #, kde-format
 msgctxt "@label:listbox"
+msgid "Flow:"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:207 common/widgets/*.ui:32
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The server address"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:208
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
+msgstr ""
+
+#: backends/xray/editor/vlesswidget.cpp:210
+#, kde-format
+msgctxt "@label:listbox"
 msgid "Mode:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:156
+#: backends/xray/editor/vlesswidget.cpp:211
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Path:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:157
+#: backends/xray/editor/vlesswidget.cpp:212
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Host:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:158
+#: backends/xray/editor/vlesswidget.cpp:213
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Additional XHTTP parameters (JSON):"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:199
+#: backends/xray/editor/vlesswidget.cpp:266
 #, kde-format
 msgctxt "@title:group"
 msgid "Reality"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:200
+#: backends/xray/editor/vlesswidget.cpp:270
 #, kde-format
 msgctxt "@title:group"
-msgid "XHTTP transport"
+msgid "Transport"
 msgstr ""
 
 #: common/editor/pnv-editor.cpp:117
@@ -915,7 +957,8 @@ msgstr ""
 #: common/widgets/messages.cpp:59
 #, kde-format
 msgctxt "@info"
-msgid "The link's %1 is not supported: only XHTTP transport with Reality is"
+msgid ""
+"The link's %1 is not supported: only XHTTP or TCP transport with Reality is"
 msgstr ""
 
 #: common/widgets/messages.cpp:60
@@ -1054,6 +1097,12 @@ msgstr ""
 #, kde-format
 msgctxt "@info %1: an outbound's tag"
 msgid "%1 was not imported, only the server the configuration uses by default"
+msgstr ""
+
+#: common/widgets/messages.cpp:85
+#, kde-format
+msgctxt "@info"
+msgid "%1 is not used with the transport this connection has"
 msgstr ""
 
 #: common/widgets/serverblock.cpp:16

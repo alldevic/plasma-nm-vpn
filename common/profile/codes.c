@@ -46,7 +46,7 @@ static const struct {
     [PNV_E_IMPORT_TOO_LARGE] = {"import-too-large", "the text to import is larger than %X bytes"},
     [PNV_E_IMPORT_UNSUPPORTED] = {"import-unsupported", "%D is not supported in this version"},
     [PNV_E_IMPORT_BAD_LINK] = {"import-bad-link", "the link has a malformed %D"},
-    [PNV_E_IMPORT_NOT_REALITY] = {"import-not-reality", "the link's %K is not supported: only type=xhttp with security=reality"},
+    [PNV_E_IMPORT_NOT_REALITY] = {"import-not-reality", "the link's %K is not supported: only type=xhttp or type=tcp with security=reality"},
     [PNV_E_IMPORT_PEERS] = {"import-peers", "the .conf has more than one [Peer]"},
     [PNV_E_IMPORT_BAD_LINE] = {"import-bad-line", "the .conf has a malformed line %P"},
     [PNV_E_IMPORT_DUPLICATE] = {"import-duplicate", "%K is given twice"},
@@ -69,6 +69,7 @@ static const struct {
     [PNV_E_IMPORT_CHAIN] = {"import-chain", "the outbound goes on through %D, a chain longer than a profile holds"},
     [PNV_E_IMPORT_SEVERAL] = {"import-several", "%D picks among several servers"},
     [PNV_W_OUTBOUND_SKIPPED] = {"outbound-skipped", "outbound %D of the configuration was not imported"},
+    [PNV_E_NOT_FOR_TRANSPORT] = {"not-for-transport", "%K is not used by the transport of this profile"},
 };
 
 const char *pnv_code_name(PnvCode code)

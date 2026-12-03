@@ -295,37 +295,56 @@ static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProble
 {
     static const struct {
         const char *param, *key;
-    } fields[] = {{"encryption", "encryption"}, {"pbk", "reality-pbk"}, {"sid", "reality-sid"},
+        gboolean xhttp; /* only for the XHTTP transport */
+    } fields[] = {{"encryption", "encryption"}, {"pbk", "reality-pbk"},   {"sid", "reality-sid"},
                   {"spx", "reality-spx"},       {"fp", "tls-fingerprint"}, {"sni", "tls-sni"},
-                  {"path", "xhttp-path"},       {"host", "xhttp-host"},   {"mode", "xhttp-mode"},
-                  {"extra", "xhttp-extra"}};
+                  {"path", "xhttp-path", TRUE}, {"host", "xhttp-host", TRUE}, {"mode", "xhttp-mode", TRUE},
+                  {"extra", "xhttp-extra", TRUE}};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
     g_autoptr(JsonObject) extra = json_object_new();
     g_auto(Link) l = {0};
-    const char *type, *security;
+    const char *type, *security, *header;
+    gboolean raw;
 
     if (!parse_link(strstr(skip_space(text), "://") + 3, &l, p))
         return NULL;
     type = g_hash_table_lookup(l.query, "type");
     security = g_hash_table_lookup(l.query, "security");
-    /* The standard's defaults are tcp and none. */
-    if (!type || !g_str_equal(type, "xhttp"))
+    header = g_hash_table_lookup(l.query, "headerType");
+    /* The standard's defaults are tcp and none; xray calls TCP "raw" (9.10). */
+    raw = !type || g_str_equal(type, "tcp") || g_str_equal(type, "raw");
+    if (!raw && !g_str_equal(type, "xhttp"))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "type", NULL, 0, 0), NULL;
     if (!security || !g_str_equal(security, "reality"))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
+    if (raw && header && *header && !g_str_equal(header, "none"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "headerType", 0, 0), NULL;
     if (!l.port)
         return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "port", 0, 0), NULL;
     put(import->data, "server", l.host);
     put(import->data, "port", l.port);
+    if (raw)
+        put(import->data, "transport", "raw");
     if (l.userinfo)
         put(import->secrets, "uuid", l.userinfo);
     for (guint i = 0; i < l.order->len; i++) {
         const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
-        gboolean known = g_str_equal(name, "type") || g_str_equal(name, "security");
+        gboolean known = g_str_equal(name, "type") || g_str_equal(name, "security") || g_str_equal(name, "headerType");
 
+        if (g_str_equal(name, "flow")) {
+            /* An empty flow is how panels write none; Vision is for TCP only. */
+            if (raw && *value)
+                put(import->data, "flow", value);
+            else if (*value)
+                warn(import, PNV_W_DROPPED, name, 0);
+            continue;
+        }
         for (guint f = 0; !known && f < G_N_ELEMENTS(fields); f++)
             if (g_str_equal(name, fields[f].param)) {
-                put(import->data, fields[f].key, value);
+                if (raw && fields[f].xhttp)
+                    warn(import, PNV_W_DROPPED, name, 0);
+                else
+                    put(import->data, fields[f].key, value);
                 known = TRUE;
             }
         if (known)

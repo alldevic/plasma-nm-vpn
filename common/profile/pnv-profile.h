@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-#define PNV_SCHEMA_VERSION 2
+#define PNV_SCHEMA_VERSION 3
 
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
@@ -62,7 +62,7 @@ typedef enum {
     PNV_E_IMPORT_TOO_LARGE,   /* max: the limit in bytes */
     PNV_E_IMPORT_UNSUPPORTED, /* detail: the feature (gecko, ech, hysteria2+realm, pinSHA256) */
     PNV_E_IMPORT_BAD_LINK,    /* detail: the part of the link (scheme, host, port, path, query, encoding) */
-    PNV_E_IMPORT_NOT_REALITY, /* key: type or security; a vless:// link needs type=xhttp and security=reality */
+    PNV_E_IMPORT_NOT_REALITY, /* key: type or security; a vless:// link needs type=xhttp or tcp, and security=reality */
     PNV_E_IMPORT_PEERS,       /* a .conf with more than one [Peer] */
     PNV_E_IMPORT_BAD_LINE,    /* position: the line of the .conf */
     PNV_E_IMPORT_DUPLICATE,   /* key: given twice */
@@ -90,6 +90,8 @@ typedef enum {
     PNV_E_IMPORT_CHAIN,          /* detail: the outbound the chain goes on to; longer than the profile holds */
     PNV_E_IMPORT_SEVERAL,        /* detail: the outbound (urltest) that picks among several servers */
     PNV_W_OUTBOUND_SKIPPED,      /* detail: a proxy outbound of the config that was not imported */
+    /* The validators, added in 0.3.0. */
+    PNV_E_NOT_FOR_TRANSPORT,     /* key: a VLESS key the profile's transport does not use (9.10) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -104,7 +106,9 @@ typedef enum {
 #define PNV_CODES_VALIDATOR2_LAST PNV_E_DNS_NO_IP4
 #define PNV_CODES_PARSER2_FIRST PNV_E_IMPORT_FORMAT_VERSION
 #define PNV_CODES_PARSER2_LAST PNV_W_OUTBOUND_SKIPPED
-#define PNV_CODES_LAST PNV_CODES_PARSER2_LAST
+#define PNV_CODES_VALIDATOR3_FIRST PNV_E_NOT_FOR_TRANSPORT
+#define PNV_CODES_VALIDATOR3_LAST PNV_E_NOT_FOR_TRANSPORT
+#define PNV_CODES_LAST PNV_CODES_VALIDATOR3_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
 typedef struct {
@@ -201,6 +205,8 @@ typedef struct {
     char *xhttp_path;
     char *xhttp_host; /* NULL: the server name */
     JsonObject *xhttp_extra;
+    char *transport;  /* "xhttp" or "raw" (schema 3) */
+    char *flow;       /* raw only: xtls-rprx-vision or xtls-rprx-vision-udp443; NULL: none (schema 3) */
     char *uuid;
 } PnvVless;
 

@@ -129,6 +129,57 @@ static void test_rejected(void)
     }
 }
 
+/* Schema 3's transport and flow (9.10): XHTTP keys only with xhttp, flow only with raw, the keys only from
+ * schema 3 on. */
+static void test_transport(void)
+{
+    static const struct {
+        const char *pairs;
+        PnvCode code;
+    } cases[] = {
+        {"schema=3 transport=raw flow=xtls-rprx-vision", PNV_OK},
+        {"schema=3 transport=raw", PNV_OK},
+        {"schema=3 transport=xhttp xhttp-path=/x", PNV_OK},
+        {"schema=3 transport=tcp", PNV_E_BAD_ENUM},
+        {"schema=3 transport=raw flow=xtls-rprx-direct", PNV_E_BAD_ENUM},
+        {"schema=3 flow=xtls-rprx-vision", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=3 transport=raw xhttp-path=/x", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=3 transport=raw xhttp-mode=packet-up", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=3 transport=raw xhttp-host=cdn.example.com", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=2 transport=raw", PNV_E_UNKNOWN_KEY},
+    };
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+        g_auto(GStrv) pairs = g_strsplit(cases[i].pairs, " ", -1);
+        g_auto(PnvProblem) p = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+
+        g_hash_table_insert(data, g_strdup("server"), g_strdup("198.51.100.1"));
+        g_hash_table_insert(data, g_strdup("port"), g_strdup("443"));
+        g_hash_table_insert(data, g_strdup("reality-pbk"), g_strdup("OkmsNCxt-wKj42ChHHmk1l-F1XTIG5qE7KoKeOtO0U4"));
+        g_hash_table_insert(data, g_strdup("tls-sni"), g_strdup("www.stand.test"));
+        g_hash_table_insert(secrets, "uuid", "3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c");
+        for (GStrv kv = pairs; *kv; kv++) {
+            g_auto(GStrv) parts = g_strsplit(*kv, "=", 2);
+            g_hash_table_insert(data, g_strdup(parts[0]), g_strdup(parts[1]));
+        }
+        profile = parse(data, secrets, &p);
+        if (cases[i].code == PNV_OK ? !profile : profile || p.code != cases[i].code)
+            g_error("case %zu (%s): got %s, want %s", i, cases[i].pairs, profile ? "accepted" : pnv_code_name(p.code),
+                    cases[i].code == PNV_OK ? "accepted" : pnv_code_name(cases[i].code));
+    }
+    {
+        g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+
+        g_hash_table_insert(data, "xhttp-mode", "packet-up");
+        g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 1);
+        g_hash_table_insert(data, "transport", "raw");
+        g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 3);
+    }
+}
+
 /* A value added to the list file is accepted without rebuilding. */
 static void test_list_is_data(void)
 {
@@ -158,6 +209,7 @@ int main(int argc, char **argv)
     golden_dir = argv[2];
     g_test_add_func("/xray/golden", test_golden);
     g_test_add_func("/xray/rejected", test_rejected);
+    g_test_add_func("/xray/transport", test_transport);
     g_test_add_func("/xray/list-is-data", test_list_is_data);
     return g_test_run();
 }

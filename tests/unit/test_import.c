@@ -49,7 +49,7 @@ static PnvList *lists_for(const char *service)
 static gboolean in_groups(PnvCode code)
 {
     return (code >= PNV_CODES_VALIDATOR_FIRST && code <= PNV_CODES_PARSER_LAST) ||
-           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_PARSER2_LAST);
+           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_VALIDATOR3_LAST);
 }
 
 static PnvImport *import(const char *text, PnvProblem *p)
@@ -186,9 +186,28 @@ static void test_vless_details(void)
     g_assert_cmpstr(data(e, "xhttp-extra"), ==, "{\"xPaddingBytes\":\"100-1000\"}");
     import_fails(bad_extra, PNV_E_EXTRA_NOT_ALLOWED);
     import_fails(path_extra, PNV_E_EXTRA_FORBIDDEN);
-    import_fails("vless://u@h.example:443?security=reality", PNV_E_IMPORT_NOT_REALITY);
-    import_fails("vless://u@h.example:443?type=tcp&security=reality", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=grpc&security=reality", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=tcp&security=tls", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=xhttp&security=tls", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=tcp&headerType=http&security=reality", PNV_E_IMPORT_UNSUPPORTED);
+    /* TCP with Vision (9.10), as the panels write it; no type is TCP too; the XHTTP parameters are dropped. */
+    {
+        const char *vision = "vless://a3f1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a59@198.51.100.1:443?type=tcp&security=reality"
+                             "&encryption=none&flow=xtls-rprx-vision&headerType=none"
+                             "&pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA&sni=www.stand.test&fp=chrome&path=%2F&host=x";
+        g_autoptr(PnvImport) v = import_ok(vision);
+        g_autoptr(PnvImport) n = import_ok("vless://a3f1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a59@198.51.100.1:443?security=reality"
+                                           "&pbk=6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA&sni=www.stand.test&flow=");
+        g_autofree char *vw = warnings(v);
+
+        g_assert_cmpstr(data(v, "transport"), ==, "raw");
+        g_assert_cmpstr(data(v, "flow"), ==, "xtls-rprx-vision");
+        g_assert_null(data(v, "xhttp-path"));
+        g_assert_null(data(v, "xhttp-host"));
+        g_assert_cmpstr(vw, ==, "dropped:path:0 dropped:host:0");
+        g_assert_cmpstr(data(n, "transport"), ==, "raw");
+        g_assert_null(data(n, "flow"));
+    }
     /* No secret: an export without secrets imports with the field empty. */
     {
         g_autofree char *no_uuid = g_strdup(base);
@@ -525,7 +544,8 @@ static void test_amnezia_refused(void)
 
 #define AMNEZIA_PBK "ewLQhFr5mxm1W_UpCo-3eK3PTsKeRDCSOWPbzKHEl_Y"
 
-/* 8.19: amnezia-xray, XHTTP with Reality only; what is not in the form goes through the allowlists or is dropped. */
+/* 8.19: amnezia-xray, Reality over XHTTP or, from 9.10, TCP; what is not in the form goes through the allowlists or
+ * is dropped. */
 static void test_amnezia_xray(void)
 {
     g_autoptr(PnvImport) x = amnezia_ok("xray.txt");
@@ -556,7 +576,12 @@ static void test_amnezia_xray(void)
     g_assert_cmpstr(data(flat, "server"), ==, "203.0.113.10");
     g_assert_cmpstr(secret(flat, "uuid"), ==, TUIC_UUID);
     g_assert_cmpstr(data(legacy, "reality-pbk"), ==, AMNEZIA_PBK);
-    amnezia_fails("xray-tcp.txt", PNV_E_IMPORT_NOT_REALITY);
+    /* AmneziaVPN's default Xray container: TCP with Reality and Vision (9.10). */
+    {
+        g_autoptr(PnvImport) tcp = amnezia_ok("xray-tcp.txt");
+        g_assert_cmpstr(data(tcp, "transport"), ==, "raw");
+        g_assert_null(data(tcp, "xhttp-path"));
+    }
 }
 
 /* 8.19: what would hand over a server, or needs Amnezia's gateway, is refused by name. */
@@ -635,7 +660,14 @@ static void test_client_xray(void)
     g_assert_cmpstr(wf, ==, "outbound-skipped::0 dropped:dns:0");
     client_fails("xray-dialer-proxy.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_CHAIN);
     client_fails("xray-vmess.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
-    client_fails("xray-vision.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_NOT_REALITY);
+    /* TCP with Vision (9.10). */
+    {
+        g_autoptr(PnvImport) v = client_ok("xray-vision.json", PNV_SERVICE_VLESS);
+        g_assert_cmpstr(data(v, "transport"), ==, "raw");
+        g_assert_cmpstr(data(v, "flow"), ==, "xtls-rprx-vision");
+        g_assert_cmpstr(data(v, "reality-sid"), ==, "6ba85179e30d4fc2");
+        g_assert_null(data(v, "xhttp-path"));
+    }
     client_fails("xray-reality-xhttp.json", PNV_SERVICE_TUIC, PNV_E_IMPORT_OTHER_SERVICE);
 }
 
@@ -646,6 +678,7 @@ static void test_client_singbox(void)
     g_autoptr(PnvImport) anytls = client_ok("sb-anytls.json", PNV_SERVICE_ANYTLS);
     g_autoptr(PnvImport) stls = client_ok("sb-shadowtls.json", PNV_SERVICE_SHADOWTLS);
     g_autoptr(PnvImport) selected = client_ok("sb-selector.json", PNV_SERVICE_TUIC);
+    g_autoptr(PnvImport) vless = client_ok("sb-vless.json", PNV_SERVICE_VLESS);
     g_autofree char *wh = warnings(hy2), *ws = warnings(selected), *wst = warnings(stls);
 
     g_assert_cmpstr(data(hy2, "ports"), ==, "20000-20100,443");
@@ -679,6 +712,12 @@ static void test_client_singbox(void)
     g_assert_cmpstr(wst, ==, "dropped:dns:0");
     /* The selector's default; the other servers are listed. */
     g_assert_cmpstr(selected->service, ==, PNV_SERVICE_TUIC);
+    /* sing-box VLESS without a transport is TCP (9.10). */
+    g_assert_cmpstr(data(vless, "transport"), ==, "raw");
+    g_assert_cmpstr(data(vless, "reality-pbk"), ==, "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw");
+    g_assert_cmpstr(data(vless, "tls-sni"), ==, "srv.example.com");
+    g_assert_cmpstr(secret(vless, "uuid"), ==, "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
+    g_assert_null(data(vless, "flow"));
     g_assert_cmpstr(ws, ==, "outbound-skipped::0 outbound-skipped::0 dropped:dns:0");
 }
 
@@ -689,7 +728,7 @@ static void test_client_refused(void)
 
     g_assert_cmpstr(p.detail, ==, "tuic");
     client_fails("sb-urltest.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_SEVERAL);
-    client_fails("sb-vless.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
+    client_fails("sb-vless-ws.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
     client_fails("sb-chain.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-cycle.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-shadowtls-vmess.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);

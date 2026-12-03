@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The VLESS XHTTP Reality editor (6.4): the 6.1 blocks without "TLS", the encryption field, and its own "Reality"
-// and "XHTTP transport" blocks, whose choices come from the value lists of plasma-nm-vpn-xray (4.1).
+// The VLESS Reality editor (6.4, 9.10): the 6.1 blocks without "TLS", the encryption field, and its own "Reality"
+// and "Transport" blocks (XHTTP or TCP with Vision), whose choices come from the value lists of plasma-nm-vpn-xray.
 #pragma once
 
 #include "pnv-editor.h"
@@ -45,7 +45,29 @@ private:
     QList<QLabel *> m_labels;
 };
 
-// "XHTTP transport": xhttp-mode, xhttp-path, xhttp-host, xhttp-extra.
+// The transport (9.10): transport (XHTTP, left out as the default, or TCP, "raw") and, for TCP, flow.
+class VlessTransportBlock : public PnvBlock
+{
+    Q_OBJECT
+public:
+    explicit VlessTransportBlock(QWidget *parent = nullptr);
+    void load(const NMStringMap &data) override;
+    void write(NMStringMap &data) const override;
+    bool xhttp() const;
+
+Q_SIGNALS:
+    void transportChanged(bool xhttp);
+
+protected:
+    QList<Field> fields() const override;
+
+private:
+    void update();
+    QComboBox *m_transport, *m_flow;
+    QLabel *m_transportLabel, *m_flowLabel;
+};
+
+// The XHTTP settings: xhttp-mode, xhttp-path, xhttp-host, xhttp-extra; shown and written only for XHTTP.
 class VlessXhttpBlock : public PnvBlock
 {
     Q_OBJECT
@@ -53,6 +75,7 @@ public:
     VlessXhttpBlock(const QString &modeList, const QString &extraAllowlist, QWidget *parent = nullptr);
     void load(const NMStringMap &data) override;
     void write(NMStringMap &data) const override;
+    void setUsed(bool used);
 
 protected:
     QList<Field> fields() const override;
@@ -62,6 +85,7 @@ private:
     QLineEdit *m_path, *m_host;
     QPlainTextEdit *m_extra;
     QList<QLabel *> m_labels;
+    bool m_used = true;
 };
 
 class VlessWidget : public PnvEditorWidget
