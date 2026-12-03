@@ -1,0 +1,100 @@
+#!/usr/bin/python3 -I
+"""route CONFIG UUID: the 9.5 and 9.6 prototypes' split routing. A sing-box config goes to proto/9.5/route; an xray
+config (it has "routing") is rewritten here from the same /etc/pnv-proto/route.json. The lists become geosite and
+geoip .dat files (protobuf written by hand) in /run/pnv-proto/<uuid>/, referenced as ext:<path>:pnv: a session's
+config travels as a systemd credential, which holds at most 1 MB, and xray replaces rather than merges the
+routing of a second -c file. xray opens ext: files only inside its asset directory, so the hook sets
+XRAY_LOCATION_ASSET to the store."""
+import ipaddress, json, os, secrets, sys
+
+here = os.path.dirname(os.path.realpath(__file__))
+path, uuid = sys.argv[1], sys.argv[2]
+cfg = json.load(open(path))
+if "routing" not in cfg:
+    os.execv(f"{here}/../9.5/route", [f"{here}/../9.5/route", path, uuid])
+try:
+    opt = json.load(open("/etc/pnv-proto/route.json"))
+except FileNotFoundError:
+    sys.exit(0)
+mode = opt.get("mode", "all")
+proxy = next(o for o in cfg["outbounds"] if o["tag"] == "proxy")
+parent = proxy["streamSettings"]["sockopt"]["interface"]
+doh_names = ["full:dns.google", "full:cloudflare-dns.com", "full:one.one.one.one", "full:dns.quad9.net",
+             "full:doh.opendns.com", "full:dns.adguard-dns.com", "full:common.dot.dns.yandex.net"]
+doh_ips = ["1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",
+           "2606:4700:4700::1111", "2001:4860:4860::8888", "2620:fe::fe"]
+
+
+def varint(n):
+    out = bytearray()
+    while True:
+        b, n = n & 0x7f, n >> 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def field(num, wire, payload):
+    return varint(num << 3 | wire) + (varint(len(payload)) + payload if wire == 2 else payload)
+
+
+store = f"/run/pnv-proto/{uuid}"
+os.makedirs(store, exist_ok=True)
+for d in ("/run/pnv-proto", store):
+    os.chmod(d, 0o755)
+
+
+def lists(name):
+    """The rules matching list NAME: domains (suffix, full) as a geosite, CIDRs as a geoip."""
+    lst = opt.get(name) or {}
+    rules = []
+    domains = [(2, d) for d in lst.get("domain_suffix", [])] + [(3, d) for d in lst.get("domain", [])]
+    if domains:
+        site = field(1, 2, b"PNV") + b"".join(field(2, 2, field(1, 0, varint(t)) + field(2, 2, d.encode()))
+                                              for t, d in domains)
+        open(f"{store}/{name}-site.dat", "wb").write(field(1, 2, site))
+        rules.append({"domain": [f"ext:{name}-site.dat:pnv"]})
+    cidrs = lst.get("ip_cidr", [])
+    if cidrs:
+        geo = field(1, 2, b"PNV")
+        for c in cidrs:
+            n = ipaddress.ip_network(c, strict=False)
+            geo += field(2, 2, field(1, 2, n.network_address.packed) + field(2, 0, varint(n.prefixlen)))
+        open(f"{store}/{name}-ip.dat", "wb").write(field(1, 2, geo))
+        rules.append({"ip": [f"ext:{name}-ip.dat:pnv"]})
+    for f in os.listdir(store):
+        os.chmod(f"{store}/{f}", 0o644)
+    return rules
+
+
+tun = next(i for i in cfg["inbounds"] if i["protocol"] == "tun")
+tun["sniffing"] = {"enabled": True, "destOverride": ["http", "tls", "quic"], "routeOnly": True}
+cfg["outbounds"] += [{"tag": "direct", "protocol": "freedom", "streamSettings": {"sockopt": {"interface": parent}}},
+                     {"tag": "block", "protocol": "blackhole"}]
+rule = lambda out, **m: {"type": "field", **m, "outboundTag": out}
+rules = []
+fetch = opt.get("fetch_port")
+if fetch:
+    user = {"username": "pnv-fetch", "password": secrets.token_hex(16)}
+    cfg["inbounds"].append({"tag": "fetch-in", "listen": "127.0.0.1", "port": fetch, "protocol": "socks",
+                            "settings": {"auth": "password", "udp": True,
+                                         "accounts": [{"user": user["username"], "pass": user["password"]}]}})
+    rules.append(rule("proxy", inboundTag=["fetch-in"]))
+    with open(f"/run/pnv-proto/fetch-{uuid}", "w") as f:
+        json.dump(user | {"port": fetch}, f)
+rules += [rule("proxy", port="53,853"), rule("proxy", domain=doh_names), rule("proxy", ip=doh_ips)]
+if not opt.get("ipv6"):
+    rules.append(rule("block", ip=["::/0"]))
+if mode == "except-ru":
+    rules.append(rule("direct", domain=["domain:ru", "domain:su", "domain:xn--p1ai"]))
+    rules += [rule("direct", **m) for m in lists("direct")]
+    final = "proxy"
+elif mode == "blocked":
+    rules += [rule("proxy", **m) for m in lists("proxied")]
+    final = "direct"
+else:
+    final = "proxy"
+rules.append(rule(final, inboundTag=["tun"]))
+cfg["routing"] = {"domainStrategy": "AsIs", "rules": rules}
+with open(path, "w") as f:
+    json.dump(cfg, f, indent=2)

@@ -1,0 +1,21 @@
+#!/bin/bash
+# lossy: the time to a first answer over a new XHTTP + Reality session (the core restarted, as the IPv6 probe
+# meets it in 9.9) with 50 ms each way and 0, 5 and 15 % loss on the bench uplink (netem on both ends). Five
+# rounds each, through r1's fetch inbound to the IPv6 internet. Run as root with r1 up on VLESS.
+here=$(dirname "$(readlink -f "$0")")
+netem() {
+  tc qdisc del dev stand-cli root 2>/dev/null; ip netns exec stand tc qdisc del dev stand-srv root 2>/dev/null
+  [ "$1" = off ] && return
+  tc qdisc add dev stand-cli root netem delay 50ms loss "$1%"
+  ip netns exec stand tc qdisc add dev stand-srv root netem delay 50ms loss "$1%"
+}
+for loss in 0 5 15; do
+  netem "$loss"
+  t=()
+  for i in 1 2 3 4 5; do
+    r=$(timeout 60 "$here/../9.5/probe-path" | tail -1)
+    t+=("$(sed -n 's/.*first answer \([0-9]*\) ms.*/\1/p' <<<"$r")")
+  done
+  echo "loss $loss%: ${t[*]} ms"
+done
+netem off

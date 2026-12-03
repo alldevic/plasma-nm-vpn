@@ -1,5 +1,5 @@
 diff --git a/common/daemon/core.c b/common/daemon/core.c
-index 3ed3d0a..15896fa 100644
+index 3ed3d0a..a9f175f 100644
 --- a/common/daemon/core.c
 +++ b/common/daemon/core.c
 @@ -964,6 +964,22 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
@@ -25,7 +25,7 @@ index 3ed3d0a..15896fa 100644
      g_ptr_array_add(argv, binary);
      for (const char *const *a = core->args; a && *a; a++)
          g_ptr_array_add(argv, (gpointer)*a);
-@@ -986,6 +1002,12 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
+@@ -986,10 +1002,23 @@ gboolean pnv_session_start_core(PnvSession *s, const PnvCore *core, const char *
  
          g_variant_builder_init(&set, G_VARIANT_TYPE("a(iiss)"));
          g_variant_builder_add(&set, "(iiss)", NFT_SET_SOURCE_CGROUP, NFPROTO_INET, "plasma_nm_vpn", "cores");
@@ -38,7 +38,18 @@ index 3ed3d0a..15896fa 100644
          pnv_prop(&p, "DynamicUser", g_variant_new_boolean(TRUE));
          pnv_prop(&p, "User", g_variant_new_string(user));
          pnv_prop(&p, "NFTSet", g_variant_builder_end(&set));
-@@ -1091,6 +1113,15 @@ void pnv_session_send_config(PnvSession *s)
+     }
++#ifdef PNV_TEST_HOOKS
++    /* 9.6 prototype: xray's lists as .dat files in the session's store, its asset directory. */
++    if (pnv_test_hook(s, "route")) {
++        g_autofree char *asset = g_strdup_printf("XRAY_LOCATION_ASSET=/run/pnv-proto/%s", s->uuid);
++        pnv_prop(&p, "Environment", strv(asset, NULL));
++    }
++#endif
+     if (core->group)
+         pnv_prop(&p, "SupplementaryGroups", strv(core->group, NULL));
+     pnv_prop(&p, "AmbientCapabilities", g_variant_new_uint64(core->capabilities));
+@@ -1091,6 +1120,15 @@ void pnv_session_send_config(PnvSession *s)
      g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CAN_PERSIST, g_variant_new_boolean(TRUE));
      if (s->profile->mtu)
          g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));

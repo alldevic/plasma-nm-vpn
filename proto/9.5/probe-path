@@ -7,9 +7,12 @@ get() { read -r port user pass < <(creds)
   curl -s -o /dev/null -w "%{http_code} %{time_total}" -m 3 --socks5-hostname 127.0.0.1:$port --proxy-user "$user:$pass" -g "http://[2001:db8:113::1]/"; }
 u=$(nmcli -g connection.uuid connection show r1)
 for i in 1 2 3; do echo "live session: $(get)"; done
-c=$(journalctl -n 0 --show-cursor | tail -1 | sed 's/-- cursor: //')
-systemctl kill -s KILL "plasma-nm-vpn-core-$u.service"
-until journalctl --after-cursor "$c" -o cat --no-pager -u "plasma-nm-vpn-core-$u.service" | grep -q "sing-box started"; do sleep 0.02; done
+unit=plasma-nm-vpn-core-$u.service
+old=$(systemctl show -p MainPID --value "$unit")
+systemctl kill -s KILL "$unit"
+# Any core: the new process listens on the inbound's port (from the config the reconnect wrote).
+until pid=$(systemctl show -p MainPID --value "$unit"); [ "$pid" != 0 ] && [ "$pid" != "$old" ] &&
+  ss -Hltn "sport = :$(creds | cut -d' ' -f1)" | grep -q .; do sleep 0.01; done
 t0=$(date +%s%N)
 for i in $(seq 200); do r=$(get); [[ $r == 200* ]] && break; sleep 0.02; done
-echo "after the core started again: $r, first answer $(( ($(date +%s%N) - t0) / 1000000 )) ms after \"sing-box started\""
+echo "after the core started again: $r, first answer $(( ($(date +%s%N) - t0) / 1000000 )) ms after the inbound listened"

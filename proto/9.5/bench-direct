@@ -42,6 +42,13 @@ ns setsid "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1 \
   --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=blocked.stand.test,203.0.113.1,2001:db8:113::1 \
   --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
   "${inet[@]}" >"$run/dns-inet.log" 2>&1 </dev/null &
+# The bench's xray server lets freedom reach only the bench internet; the direct sites too, for proxied requests.
+if [ -f "$run/vless.json" ] && ! grep -q 100.77.0.0 "$run/vless.json"; then
+  sed -i 's|"2001:db8:113::/48"\]|"2001:db8:113::/48", "100.77.0.0/24", "2001:db8:77::/48"]|' "$run/vless.json"
+  pkill -f "xray run -c $run/vless.json" || true
+  sleep 0.5
+  ns setsid /opt/pnv-proto/bin/xray run -c "$run/vless.json" >"$run/vless.log" 2>&1 </dev/null &
+fi
 sleep 1
 ns dig +short @203.0.113.1 ya.ru other.stand.test blocked.stand.test | xargs echo tunnel DNS:
 ns dig +short @192.0.2.1 ya.ru | xargs echo ISP DNS:
