@@ -1,0 +1,17 @@
+#!/bin/bash
+# flow UUID [noct]: a TCP flow to the user's direct name outlives its set element: the request is sent in two parts,
+# the element deleted between them. With the conntrack mark the flow keeps the direct path and answers from the
+# uplink; noct first removes the restore rule (the control). Run as root after run in except-ru.
+u=$1 hexu=${1//-/_}
+if [ "${2:-}" = noct ]; then
+  h=$(nft -a list chain inet plasma_nm_vpn rt-$u | grep "ct mark &" | sed -n 's/.*# handle //p')
+  [ -n "$h" ] && nft delete rule inet plasma_nm_vpn rt-$u handle $h
+fi
+dig +short mine.stand.test >/dev/null
+exec 3<>/dev/tcp/198.51.100.77/80
+printf 'GET / HTTP/1.0\r\n' >&3
+sleep 1
+nft delete element inet plasma_nm_vpn dd4_$hexu '{ 198.51.100.77 }'
+printf 'Host: mine.stand.test\r\n\r\n' >&3
+echo "${2:-ct}: $(timeout 5 cat <&3 | tail -1 | head -c 60 || echo FAIL)"
+echo "a new flow now: $(curl -s -m 4 http://198.51.100.77/ | head -c 60 || echo FAIL)"

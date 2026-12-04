@@ -1,0 +1,17 @@
+#!/bin/bash
+# up NAME MODE: the bench's AmneziaWG profile as a default-route tunnel in a routing mode (blocked or except-ru), up
+# and routing by its list from the bench's mirror; prints the UUID. Run as root in the dev VM after stand-up.
+set -euo pipefail
+cases=$(dirname "$(readlink -f "$0")")/../../tests/integration/cases
+cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 - "$1" "$2" <<'PY'
+import sys, contextlib
+from helpers import lists_mirror
+from test_63_routing_awg import routed
+from test_61_routing import routing_up
+name, mode = sys.argv[1:3]
+cm = contextlib.contextmanager(lists_mirror)() if not hasattr(lists_mirror, "__enter__") else lists_mirror()
+with lists_mirror():
+    uuid = routed(name, mode)
+    routing_up(name, uuid, mode)
+print(uuid)
+PY

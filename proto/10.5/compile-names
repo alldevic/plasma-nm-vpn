@@ -1,0 +1,37 @@
+#!/usr/bin/python3 -I
+"""compile-names OUT [NAMES...]: the blocked list's names as the resolver matches them: a sorted array of 64-bit
+FNV-1a hashes, mmap-able. With --synthetic N, N made-up names of realistic lengths besides the given ones."""
+import array
+import random
+import sys
+import time
+
+args = sys.argv[1:]
+out = args.pop(0)
+n = 0
+if args and args[0] == "--synthetic":
+    n = int(args[1])
+    args = args[2:]
+
+
+def fnv(s):
+    h = 0xcbf29ce484222325
+    for b in s:
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    return h
+
+
+t = time.monotonic()
+rnd = random.Random(7)
+alpha = "abcdefghijklmnopqrstuvwxyz0123456789-"
+tlds = ["com", "org", "net", "io", "info", "ua", "de", "xyz", "co"]
+names = list(args)
+for _ in range(n):
+    labels = ["".join(rnd.choice(alpha[:36]) for _ in range(rnd.randint(4, 14)))]
+    if rnd.random() < 0.3:
+        labels.insert(0, rnd.choice(["www", "cdn", "api", "m", "static"]))
+    names.append(".".join(labels + [rnd.choice(tlds)]))
+a = array.array("Q", sorted({fnv(x.encode()) for x in names}))
+with open(out, "wb") as f:
+    a.tofile(f)
+print(f"{len(a)} names, {len(a) * 8 / 1e6:.1f} MB, {time.monotonic() - t:.1f} s")

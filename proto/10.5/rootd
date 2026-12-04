@@ -1,0 +1,118 @@
+#!/usr/bin/python3 -I
+"""rootd: the root side of the 10.5 prototype. Listens on SOCK, accepts only a peer in the resolver unit's cgroup
+(SO_PEERCRED's pid), and for each line "name blocked addr/ttl ..." applies 10.3's rules:
+- never added: private, shared, our TUN pool, NAT64, mapped, 6to4, Teredo, the server and DNS addresses;
+- the resolver's "blocked" (and the user's proxied names) fill the proxied set freely;
+- a direct set only for a name the user listed as direct, matched on the name asked; never for an address in the
+  blocked IP list or a proxied set;
+- the TTL kept within [TTL_MIN, TTL_MAX]; a cap per set, past which the session would go to the full tunnel.
+Then acks, so the resolver answers only once the element is there.
+
+rootd SOCK UUID UNIT DIRECT_NAMES PROXIED_NAMES NEVER   (names comma-separated; NEVER: the session's own addresses)"""
+import ipaddress
+import os
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+sock_path, uuid, unit, direct_arg, proxied_arg, never_arg = sys.argv[1:7]
+hexu = uuid.replace("-", "_")
+TTL_MIN, TTL_MAX, CAP = 300, 3600, 65536
+direct_names = [n for n in direct_arg.split(",") if n]
+proxied_names = [n for n in proxied_arg.split(",") if n]
+NEVER = [ipaddress.ip_network(n) for n in (
+    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+    "198.18.0.0/15", "224.0.0.0/3", "::/8", "::ffff:0:0/96", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32",
+    "2002::/16", "fc00::/7", "fe80::/10", "ff00::/8")] + [ipaddress.ip_network(a) for a in never_arg.split(",") if a]
+count = {"direct": 0, "proxied": 0}
+
+
+def under(name, listed):
+    return any(name == n or name.endswith("." + n) for n in listed)
+
+
+def nft(script):
+    return subprocess.run(["nft", "-f", "-"], input=script, text=True, capture_output=True)
+
+
+def in_proxied(addr):
+    fam = "4" if addr.version == 4 else "6"
+    for s in (f"proxied{fam}_{hexu}", f"dp{fam}_{hexu}"):
+        if subprocess.run(["nft", "get", "element", "inet", "plasma_nm_vpn", s, f"{{ {addr} }}"],
+                          capture_output=True).returncode == 0:
+            return True
+    return False
+
+
+def apply(line):
+    parts = line.split()
+    name, is_blocked, pairs = parts[0], parts[1] == "1", parts[2:]
+    adds, log = [], []
+    for p in pairs:
+        a, ttl = p.rsplit("/", 1)
+        addr = ipaddress.ip_address(a)
+        ttl = min(max(int(ttl), TTL_MIN), TTL_MAX)
+        if any(addr in n for n in NEVER):
+            log.append(f"{a} never")
+            continue
+        fam = "4" if addr.version == 4 else "6"
+        if is_blocked or under(name, proxied_names):
+            kind = "proxied"
+        elif under(name, direct_names) and not in_proxied(addr):
+            kind = "direct"
+        else:
+            log.append(f"{a} by the IP lists")
+            continue
+        if count[kind] >= CAP:
+            log.append(f"{a} {kind} set full: the full tunnel")
+            continue
+        count[kind] += 1
+        adds.append(f"add element inet plasma_nm_vpn {'dd' if kind == 'direct' else 'dp'}{fam}_{hexu} "
+                    f"{{ {a} timeout {ttl}s }}\n")
+        log.append(f"{a} {kind} {ttl}s")
+    if adds:
+        r = nft("".join(adds))
+        if r.returncode:
+            log.append("nft: " + r.stderr.strip())
+    print(f"{name}: {', '.join(log)}", flush=True)
+
+
+def unit_cgroup():
+    return subprocess.run(["systemctl", "show", "-P", "ControlGroup", unit], capture_output=True,
+                          text=True).stdout.strip()
+
+
+if os.path.exists(sock_path):
+    os.unlink(sock_path)
+srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+srv.bind(sock_path)
+os.chmod(sock_path, 0o666)
+srv.listen(4)
+while True:
+    conn, _ = srv.accept()
+    pid, uid, gid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    try:
+        cg = open(f"/proc/{pid}/cgroup").read().strip().split("::", 1)[1]
+    except (OSError, IndexError):
+        cg = ""
+    if cg != unit_cgroup():
+        print(f"refused a peer: pid {pid} uid {uid} cgroup {cg!r}", flush=True)
+        conn.close()
+        continue
+    print(f"resolver connected: pid {pid} uid {uid}", flush=True)
+    f = conn.makefile("rwb")
+    last = time.monotonic()
+    for raw in f:
+        # Rate limit: at most 200 messages a second, the rest wait.
+        now = time.monotonic()
+        if now - last < 0.005:
+            time.sleep(0.005 - (now - last))
+        last = time.monotonic()
+        try:
+            apply(raw.decode("ascii", "replace")[:2048])
+        except (ValueError, IndexError) as e:
+            print(f"bad line: {e}", flush=True)
+        f.write(b"ok\n")
+        f.flush()

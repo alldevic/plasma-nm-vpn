@@ -1,0 +1,137 @@
+#!/usr/bin/python3 -I
+"""res: the session's resolver of the 10.5 prototype. Socket-activated (one UDP socket, fd 3), unprivileged: it
+forwards each query to the profile's DNS through the TUN (SO_BINDTODEVICE), tells root (name asked, addresses, TTLs,
+whether the name is in the blocked list) and answers only after root's ack, so the first packet finds its set
+element. use-application-dns.net gets NXDOMAIN (Firefox then keeps its DoH off). HTTPS records' address hints go to
+root as addresses.
+
+res UPSTREAM TUN NAMES ROOTSOCK   (NAMES: the compiled blocked names, see compile-names)"""
+import mmap
+import os
+import socket
+import struct
+import sys
+import time
+
+upstream, tun, names_path, root_path = sys.argv[1:5]
+fd = int(os.environ.get("LISTEN_FDS", "0")) and 3
+listen = socket.socket(fileno=fd) if fd else socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+if not fd:
+    listen.bind(("127.0.0.1", 5353))
+
+with open(names_path, "rb") as f:
+    names = mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ)
+hashes = memoryview(names).cast("Q")
+
+
+def fnv(s):
+    h = 0xcbf29ce484222325
+    for b in s:
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    return h
+
+
+def blocked(name):
+    """The name or a parent of it (two labels at least) in the compiled list: a sorted array of 64-bit hashes."""
+    labels = name.split(".")
+    for i in range(len(labels) - 1):
+        h = fnv(".".join(labels[i:]).encode())
+        lo, hi = 0, len(hashes)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if hashes[mid] < h:
+                lo = mid + 1
+            else:
+                hi = mid
+        if lo < len(hashes) and hashes[lo] == h:
+            return True
+    return False
+
+
+def read_name(msg, off):
+    labels, jumped, end = [], False, None
+    for _ in range(128):
+        n = msg[off]
+        if n & 0xc0 == 0xc0:
+            if not jumped:
+                end = off + 2
+            off, jumped = struct.unpack_from("!H", msg, off)[0] & 0x3fff, True
+            continue
+        off += 1
+        if n == 0:
+            return ".".join(labels).lower(), (end if jumped else off)
+        labels.append(msg[off:off + n].decode("ascii", "replace"))
+        off += n
+    raise ValueError("name loop")
+
+
+def hints(rdata):
+    """ipv4hint (4) and ipv6hint (6) of an HTTPS/SVCB record's SvcParams."""
+    off = 2
+    _, off = read_name(rdata, off)
+    out = []
+    while off + 4 <= len(rdata):
+        key, length = struct.unpack_from("!HH", rdata, off)
+        val = rdata[off + 4:off + 4 + length]
+        off += 4 + length
+        if key == 4:
+            out += [socket.inet_ntop(socket.AF_INET, val[i:i + 4]) for i in range(0, len(val), 4)]
+        elif key == 6:
+            out += [socket.inet_ntop(socket.AF_INET6, val[i:i + 16]) for i in range(0, len(val), 16)]
+    return out
+
+
+def answers(msg):
+    """(address, TTL) of every A, AAAA and HTTPS hint in the answer section, whatever owner name (a CNAME chain's
+    end counts for the name asked: root decides by the name asked only)."""
+    qd, an = struct.unpack_from("!HH", msg, 4)
+    off = 12
+    for _ in range(qd):
+        _, off = read_name(msg, off)
+        off += 4
+    out = []
+    for _ in range(an):
+        _, off = read_name(msg, off)
+        rtype, _, ttl, rdlen = struct.unpack_from("!HHIH", msg, off)
+        off += 10
+        rdata = msg[off:off + rdlen]
+        if rtype == 1 and rdlen == 4:
+            out.append((socket.inet_ntop(socket.AF_INET, rdata), ttl))
+        elif rtype == 28 and rdlen == 16:
+            out.append((socket.inet_ntop(socket.AF_INET6, rdata), ttl))
+        elif rtype == 65:
+            out += [(a, ttl) for a in hints(msg[off:off + rdlen])]
+        off += rdlen
+    return out
+
+
+root = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+root.connect(root_path)
+rootf = root.makefile("rwb")
+up = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+up.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, tun.encode())
+up.settimeout(3)
+while True:
+    query, client = listen.recvfrom(4096)
+    try:
+        qname, _ = read_name(query, 12)
+    except (ValueError, IndexError):
+        continue
+    t0 = time.monotonic()
+    if qname == "use-application-dns.net":
+        flags = struct.unpack_from("!H", query, 2)[0]
+        listen.sendto(query[:2] + struct.pack("!H", flags | 0x8183) + query[4:], client)
+        continue
+    try:
+        up.sendto(query, (upstream, 53))
+        answer, _ = up.recvfrom(65535)
+    except OSError:
+        continue
+    addrs = answers(answer)
+    if addrs:
+        line = "%s %d %s\n" % (qname, blocked(qname), " ".join("%s/%d" % a for a in addrs))
+        rootf.write(line.encode())
+        rootf.flush()
+        rootf.readline()
+    listen.sendto(answer, client)
+    print("%-28s %-34s %.1f ms" % (qname, " ".join(a for a, _ in addrs)[:34], (time.monotonic() - t0) * 1000), flush=True)

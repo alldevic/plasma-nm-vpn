@@ -1,0 +1,64 @@
+#!/bin/bash
+# run UUID MODE DIRECT_NAMES: domain rules by hand for an AmneziaWG session that `up` brought up in MODE, with the
+# user's direct names (comma-separated). Adds the session's timeout sets and their rules before its IP sets, starts
+# rootd and the resolver (DynamicUser, socket-activated on the TUN's extra address, upstream the profile's DNS
+# through the TUN), points the system's DNS at it, and prints the oracle. `run UUID --down` takes it all away.
+# Run as root in the dev VM after bench-dns.
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+u=$1 mode=$2 direct=${3:-}
+hexu=${u//-/_} tun=pnv-${u:0:8} res=198.18.255.53 unit=pnv-res-${u:0:8}
+run=/run/plasma-nm-vpn/$u lib=/usr/local/lib/pnv-proto
+mark=$(sed -n 's/^direct-slot=//p' "$run/state"); mark=$(printf '0x50%02x0000' "$mark")
+
+down() {
+  systemctl stop "$unit.socket" "$unit.service" 2>/dev/null
+  pkill -f "[r]ootd $run/res.sock" 2>/dev/null
+  for h in $(nft -a list chain inet plasma_nm_vpn rt-$u 2>/dev/null | grep -E "@d[dp][46]_|ct mark" | sed -n 's/.*# handle //p'); do
+    nft delete rule inet plasma_nm_vpn rt-$u handle $h
+  done
+  for s in dd4 dp4 dd6 dp6; do nft delete set inet plasma_nm_vpn ${s}_$hexu 2>/dev/null; done
+  ip addr del $res/32 dev $tun 2>/dev/null
+  [ -f /etc/resolv.conf.p105 ] && mv /etc/resolv.conf.p105 /etc/resolv.conf
+  conntrack -F 2>/dev/null
+}
+[ "$mode" = --down ] && { down; exit 0; }
+down
+
+# The sets and their rules: a flow marked direct keeps its path; the proxied timeout set first, then the IP lists'
+# proxied set; the direct timeout set marks and sets the conntrack mark.
+nft -f - <<N
+add set inet plasma_nm_vpn dd4_$hexu { type ipv4_addr; flags timeout; size 65536; }
+add set inet plasma_nm_vpn dp4_$hexu { type ipv4_addr; flags timeout; size 65536; }
+add set inet plasma_nm_vpn dd6_$hexu { type ipv6_addr; flags timeout; size 65536; }
+add set inet plasma_nm_vpn dp6_$hexu { type ipv6_addr; flags timeout; size 65536; }
+N
+h=$(nft -a list chain inet plasma_nm_vpn rt-$u | grep "@proxied4_" | sed -n 's/.*# handle //p')
+nft -f - <<N
+insert rule inet plasma_nm_vpn rt-$u position $h ct mark and 0xffff0000 == $mark meta mark set meta mark & 0x${mark:4:2}ffff | $mark return
+insert rule inet plasma_nm_vpn rt-$u position $h ip daddr @dp4_$hexu return
+insert rule inet plasma_nm_vpn rt-$u position $h ip6 daddr @dp6_$hexu return
+insert rule inet plasma_nm_vpn rt-$u position $h ip daddr @dd4_$hexu ct mark set $mark meta mark set meta mark & 0x${mark:4:2}ffff | $mark return
+insert rule inet plasma_nm_vpn rt-$u position $h ip6 daddr @dd6_$hexu ct mark set $mark meta mark set meta mark & 0x${mark:4:2}ffff | $mark return
+N
+nft list chain inet plasma_nm_vpn rt-$u | sed -n '/hook/,$p' | sed 's/_[0-9a-f_]\{36\}//g'
+
+# The resolver's files where its sandbox can read them, and its address on the TUN.
+mkdir -p $lib && cp "$here/res" $lib/ && chmod 755 $lib/res
+[ -s $lib/names ] && [ $(stat -c %s $lib/names) -gt 1000 ] || "$here/compile-names" $lib/names --synthetic 1670000 blocked-svc.stand.test
+ip addr add $res/32 dev $tun
+dns=$(nmcli -g IP4.DNS connection show --active "$(nmcli -g NAME,UUID connection show --active | grep "$u" | cut -d: -f1)" | head -1 | cut -d'|' -f1)
+dns=${dns:-203.0.113.1}
+
+"$here/rootd" "$run/res.sock" "$u" "$unit.service" "$direct" "" "198.51.100.1,$dns" > /tmp/p105-rootd.log 2>&1 < /dev/null &
+sleep 0.5
+systemd-run --quiet --unit=$unit --socket-property=ListenDatagram=$res:53 --socket-property=FreeBind=yes \
+  -p DynamicUser=yes -p NoNewPrivileges=yes -p CapabilityBoundingSet= -p ProtectSystem=strict -p ProtectHome=yes \
+  -p PrivateTmp=yes -p PrivateDevices=yes -p RestrictAddressFamilies="AF_INET AF_INET6 AF_UNIX" \
+  -p IPAddressDeny=any -p IPAddressAllow="$dns $res" -p BindPaths="$run/res.sock:/run/pnv-res/root.sock" \
+  -p MemoryMax=128M -p Restart=on-failure \
+  $lib/res "$dns" $tun $lib/names /run/pnv-res/root.sock
+sleep 1
+cp /etc/resolv.conf /etc/resolv.conf.p105
+echo "nameserver $res" > /etc/resolv.conf
+echo "resolver: $(systemctl show -P MainPID $unit.service) uid $(stat -c %u /proc/$(systemctl show -P MainPID $unit.service) 2>/dev/null), $(systemctl show -P MemoryCurrent $unit.service) bytes"

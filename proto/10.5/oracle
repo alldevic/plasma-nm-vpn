@@ -1,0 +1,14 @@
+#!/bin/bash
+# oracle UUID: each name through the system's DNS (the resolver), then HTTP to it: "you are 192.0.2.2" is the uplink
+# (direct), anything else the tunnel. Then the timeout sets. Run as root after run.
+u=$1 hexu=${1//-/_}
+printf '%-28s %-16s %-8s %s\n' NAME ADDRESS DNS PATH
+for n in cdn.blocked-svc.stand.test mine.stand.test mine-blocked.stand.test evil.ru trick.example ya.ru blocked.stand.test; do
+  t0=$(date +%s%N); a=$(dig +short +time=3 +tries=1 "$n" A | tail -1); t1=$(date +%s%N)
+  r=$(curl -s -m 4 "http://$n/" | tr -d '\n' | head -c 60)
+  case "$r" in *"you are 192.0.2.2"*) p=direct;; "") p=FAIL;; *) p="tunnel ($r)";; esac
+  printf '%-28s %-16s %-8s %s\n' "$n" "$a" "$(( (t1 - t0) / 1000000 ))ms" "$p"
+done
+printf '%-28s %s\n' "use-application-dns.net" "$(dig +time=3 +tries=1 use-application-dns.net | grep -o 'status: [A-Z]*')"
+printf '%-28s %s\n' "hint.stand.test HTTPS" "$(dig +short +time=3 +tries=1 hint.stand.test TYPE65 | head -c 70)"
+for s in dd4 dp4; do echo "$s: $(nft list set inet plasma_nm_vpn ${s}_$hexu | grep -o 'elements = .*' | tr -s ' ')"; done
