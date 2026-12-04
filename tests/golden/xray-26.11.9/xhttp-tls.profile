@@ -1,0 +1,10 @@
+data server=x.example.com
+data schema=4
+data security=tls
+data port=443
+data tls-sni=x.example.com
+data tls-alpn=h2,http/1.1
+data xhttp-path=/xh
+data xhttp-mode=packet-up
+secret uuid=3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c
+ip 198.51.100.1

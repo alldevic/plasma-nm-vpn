@@ -254,6 +254,25 @@ static void test_transport(void)
         {"schema=3 transport=raw xhttp-mode=packet-up", PNV_E_NOT_FOR_TRANSPORT},
         {"schema=3 transport=raw xhttp-host=cdn.example.com", PNV_E_NOT_FOR_TRANSPORT},
         {"schema=2 transport=raw", PNV_E_UNKNOWN_KEY},
+        /* 10.8: TLS beside Reality, and WebSocket, gRPC and HTTPUpgrade; "-key" takes the base's key away. */
+        {"schema=4 transport=ws security=tls -reality-pbk ws-path=/vl ws-host=cdn.example.com tls-alpn=http/1.1", PNV_OK},
+        {"schema=4 transport=grpc grpc-service=pnv-grpc", PNV_OK},
+        {"schema=4 transport=httpupgrade security=tls -reality-pbk httpupgrade-path=/hu", PNV_OK},
+        {"schema=4 security=tls -reality-pbk tls-alpn=h2", PNV_OK},
+        {"schema=4 transport=ws", PNV_E_NOT_FOR_SECURITY},
+        {"schema=4 transport=httpupgrade", PNV_E_NOT_FOR_SECURITY},
+        {"schema=4 transport=ws security=tls", PNV_E_NOT_FOR_SECURITY},
+        {"schema=4 transport=raw security=tls -reality-pbk", PNV_E_NOT_FOR_SECURITY},
+        {"schema=4 tls-alpn=h2", PNV_E_NOT_FOR_SECURITY},
+        {"schema=4 transport=grpc ws-path=/x", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=4 transport=ws security=tls -reality-pbk grpc-service=x", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=4 transport=ws security=tls -reality-pbk httpupgrade-host=h.example.com", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=4 transport=grpc flow=xtls-rprx-vision", PNV_E_NOT_FOR_TRANSPORT},
+        {"schema=4 transport=grpc grpc-service=/bad", PNV_E_BAD_GRPC_SERVICE},
+        {"schema=4 -reality-pbk", PNV_E_MISSING},
+        {"schema=4 security=none", PNV_E_BAD_ENUM},
+        {"schema=3 transport=ws", PNV_E_BAD_ENUM},
+        {"schema=3 security=tls -reality-pbk", PNV_E_UNKNOWN_KEY},
     };
 
     for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
@@ -270,7 +289,10 @@ static void test_transport(void)
         g_hash_table_insert(secrets, "uuid", "3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c");
         for (GStrv kv = pairs; *kv; kv++) {
             g_auto(GStrv) parts = g_strsplit(*kv, "=", 2);
-            g_hash_table_insert(data, g_strdup(parts[0]), g_strdup(parts[1]));
+            if (**kv == '-')
+                g_hash_table_remove(data, *kv + 1);
+            else
+                g_hash_table_insert(data, g_strdup(parts[0]), g_strdup(parts[1]));
         }
         profile = parse(data, secrets, &p);
         if (cases[i].code == PNV_OK ? !profile : profile || p.code != cases[i].code)
@@ -284,6 +306,11 @@ static void test_transport(void)
         g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 1);
         g_hash_table_insert(data, "transport", "raw");
         g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 3);
+        g_hash_table_insert(data, "transport", "grpc");
+        g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 4);
+        g_hash_table_insert(data, "transport", "xhttp");
+        g_hash_table_insert(data, "security", "tls");
+        g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 4);
     }
 }
 

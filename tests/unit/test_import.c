@@ -53,7 +53,7 @@ static PnvList *lists_for(const char *service)
 static gboolean in_groups(PnvCode code)
 {
     return (code >= PNV_CODES_VALIDATOR_FIRST && code <= PNV_CODES_PARSER_LAST) ||
-           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_PARSER3_LAST);
+           (code >= PNV_CODES_VALIDATOR2_FIRST && code <= PNV_CODES_LAST);
 }
 
 static PnvImport *import(const char *text, PnvProblem *p)
@@ -190,9 +190,13 @@ static void test_vless_details(void)
     g_assert_cmpstr(data(e, "xhttp-extra"), ==, "{\"xPaddingBytes\":\"100-1000\"}");
     import_fails(bad_extra, PNV_E_EXTRA_NOT_ALLOWED);
     import_fails(path_extra, PNV_E_EXTRA_FORBIDDEN);
-    import_fails("vless://u@h.example:443?type=grpc&security=reality", PNV_E_IMPORT_NOT_REALITY);
+    /* 10.8: Reality not over ws or httpupgrade, TLS not over TCP (10.4), never neither; no other transport. */
+    import_fails("vless://u@h.example:443?type=ws&security=reality", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=httpupgrade&security=reality", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=tcp&security=tls", PNV_E_IMPORT_NOT_REALITY);
-    import_fails("vless://u@h.example:443?type=xhttp&security=tls", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=ws&security=none", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=ws", PNV_E_IMPORT_NOT_REALITY);
+    import_fails("vless://u@h.example:443?type=kcp&security=tls", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=tcp&headerType=http&security=reality", PNV_E_IMPORT_UNSUPPORTED);
     /* TCP with Vision (9.10), as the panels write it; no type is TCP too; the XHTTP parameters are dropped. */
     {
@@ -219,6 +223,50 @@ static void test_vless_details(void)
         g_autoptr(PnvImport) n = import_ok(no_uuid);
         g_assert_null(secret(n, "uuid"));
     }
+}
+
+/* 10.8: VLESS over TLS, and Reality or TLS over the transports xray marks deprecated but keeps, as panels write them;
+ * a certificate not checked, or pinned, is refused. */
+static void test_vless_transports(void)
+{
+#define ID "a3f1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a59"
+#define PBK "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA"
+    g_autoptr(PnvImport) ws = import_ok("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com"
+                                        "&fp=chrome&alpn=http%2F1.1&path=%2Fvl&host=cdn.example.com&encryption=none#ws");
+    g_autoptr(PnvImport) grpc = import_ok("vless://" ID "@198.51.100.1:443?type=grpc&security=reality&pbk=" PBK
+                                          "&sid=6ba85179e30d4fc2&sni=www.stand.test&serviceName=pnv-grpc&mode=multi"
+                                          "&authority=x&alpn=h2");
+    g_autoptr(PnvImport) hu = import_ok("vless://" ID "@hu.example.com:8443?type=httpupgrade&security=tls"
+                                        "&sni=hu.example.com&path=%2Fhu&host=hu.example.com&allowInsecure=0");
+    g_autoptr(PnvImport) xh = import_ok("vless://" ID "@x.example.com:443?type=xhttp&security=tls&sni=x.example.com"
+                                        "&path=%2Fxh&mode=packet-up");
+    g_autofree char *gw = warnings(grpc), *hw = warnings(hu);
+
+    g_assert_cmpstr(data(ws, "schema"), ==, "4");
+    g_assert_cmpstr(data(ws, "transport"), ==, "ws");
+    g_assert_cmpstr(data(ws, "security"), ==, "tls");
+    g_assert_cmpstr(data(ws, "ws-path"), ==, "/vl");
+    g_assert_cmpstr(data(ws, "ws-host"), ==, "cdn.example.com");
+    g_assert_cmpstr(data(ws, "tls-alpn"), ==, "http/1.1");
+    g_assert_null(data(ws, "xhttp-path"));
+    g_assert_cmpstr(data(grpc, "transport"), ==, "grpc");
+    g_assert_null(data(grpc, "security"));
+    g_assert_cmpstr(data(grpc, "grpc-service"), ==, "pnv-grpc");
+    g_assert_cmpstr(gw, ==, "dropped:mode:0 dropped:authority:0 dropped:alpn:0");
+    g_assert_cmpstr(data(hu, "httpupgrade-path"), ==, "/hu");
+    g_assert_cmpstr(hw, ==, "");
+    g_assert_null(data(xh, "transport"));
+    g_assert_cmpstr(data(xh, "security"), ==, "tls");
+    g_assert_cmpstr(data(xh, "xhttp-mode"), ==, "packet-up");
+    import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&allowInsecure=1",
+                 PNV_E_IMPORT_INSECURE);
+    import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&insecure=true",
+                 PNV_E_IMPORT_INSECURE);
+    import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&pcs=ab", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("vless://" ID "@g.example.com:443?type=grpc&security=reality&pbk=" PBK "&sni=g.example.com"
+                 "&serviceName=%2Fbad", PNV_E_BAD_GRPC_SERVICE);
+#undef ID
+#undef PBK
 }
 
 static void test_bench_amneziawg(void)
@@ -732,7 +780,8 @@ static void test_client_refused(void)
 
     g_assert_cmpstr(p.detail, ==, "tuic");
     client_fails("sb-urltest.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_SEVERAL);
-    client_fails("sb-vless-ws.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
+    /* Reality over WebSocket, which xray does not have (10.8). */
+    client_fails("sb-vless-ws.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_NOT_REALITY);
     client_fails("sb-chain.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-cycle.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-shadowtls-vmess.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
@@ -836,6 +885,7 @@ int main(int argc, char **argv)
     g_test_add_func("/import/hysteria2-unsupported", test_hysteria2_unsupported);
     g_test_add_func("/import/bench-vless", test_bench_vless);
     g_test_add_func("/import/vless-details", test_vless_details);
+    g_test_add_func("/import/vless-transports", test_vless_transports);
     g_test_add_func("/import/bench-amneziawg", test_bench_amneziawg);
     g_test_add_func("/import/amneziawg-rules", test_amneziawg_rules);
     g_test_add_func("/import/vectors", test_vectors);

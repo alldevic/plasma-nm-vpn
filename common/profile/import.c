@@ -295,20 +295,26 @@ static PnvImport *import_hysteria2(const char *text, const PnvList *lists, PnvPr
     return g_steal_pointer(&import);
 }
 
+/* vless:// (6.6, 9.10, 10.8): Reality over tcp, xhttp or grpc; TLS over xhttp, ws, grpc or httpupgrade. xray checks
+ * every certificate, so a link that turns the check off is refused. */
 static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProblem *p)
 {
     static const struct {
-        const char *param, *key;
-        gboolean xhttp; /* only for the XHTTP transport */
-    } fields[] = {{"encryption", "encryption"}, {"pbk", "reality-pbk"},   {"sid", "reality-sid"},
-                  {"spx", "reality-spx"},       {"fp", "tls-fingerprint"}, {"sni", "tls-sni"},
-                  {"path", "xhttp-path", TRUE}, {"host", "xhttp-host", TRUE}, {"mode", "xhttp-mode", TRUE},
-                  {"extra", "xhttp-extra", TRUE}};
+        const char *param, *key, *transport; /* transport: the only one the parameter is for; NULL: any */
+    } fields[] = {{"encryption", "encryption"},       {"pbk", "reality-pbk"},
+                  {"sid", "reality-sid"},             {"spx", "reality-spx"},
+                  {"fp", "tls-fingerprint"},          {"sni", "tls-sni"},
+                  {"alpn", "tls-alpn"},               {"path", "xhttp-path", "xhttp"},
+                  {"host", "xhttp-host", "xhttp"},    {"mode", "xhttp-mode", "xhttp"},
+                  {"extra", "xhttp-extra", "xhttp"},  {"path", "ws-path", "ws"},
+                  {"host", "ws-host", "ws"},          {"serviceName", "grpc-service", "grpc"},
+                  {"path", "httpupgrade-path", "httpupgrade"}, {"host", "httpupgrade-host", "httpupgrade"}};
+    static const char *const transports[] = {"xhttp", "ws", "grpc", "httpupgrade", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
     g_autoptr(JsonObject) extra = json_object_new();
     g_auto(Link) l = {0};
-    const char *type, *security, *header;
-    gboolean raw;
+    const char *type, *security, *header, *transport, *b;
+    gboolean reality;
 
     if (!parse_link(strstr(skip_space(text), "://") + 3, &l, p))
         return NULL;
@@ -316,48 +322,79 @@ static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProble
     security = g_hash_table_lookup(l.query, "security");
     header = g_hash_table_lookup(l.query, "headerType");
     /* The standard's defaults are tcp and none; xray calls TCP "raw" (9.10). */
-    raw = !type || g_str_equal(type, "tcp") || g_str_equal(type, "raw");
-    if (!raw && !g_str_equal(type, "xhttp"))
+    transport = !type || g_str_equal(type, "tcp") || g_str_equal(type, "raw") ? "raw" : type;
+    if (!g_str_equal(transport, "raw") && !g_strv_contains(transports, transport))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "type", NULL, 0, 0), NULL;
-    if (!security || !g_str_equal(security, "reality"))
+    reality = g_strcmp0(security, "reality") == 0;
+    /* Reality as xray has it; TLS but over TCP, which 10.4 did not take; never neither. */
+    if ((!reality && g_strcmp0(security, "tls") != 0) || (reality && (g_str_equal(transport, "ws") ||
+                                                                     g_str_equal(transport, "httpupgrade"))) ||
+        (!reality && g_str_equal(transport, "raw")))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
-    if (raw && header && *header && !g_str_equal(header, "none"))
+    if (g_str_equal(transport, "raw") && header && *header && !g_str_equal(header, "none"))
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "headerType", 0, 0), NULL;
     if (!l.port)
         return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "port", 0, 0), NULL;
     put(import->data, "server", l.host);
     put(import->data, "port", l.port);
-    if (raw)
-        put(import->data, "transport", "raw");
+    if (!g_str_equal(transport, "xhttp"))
+        put(import->data, "transport", transport);
+    if (!reality)
+        put(import->data, "security", "tls");
     if (l.userinfo)
         put(import->secrets, "uuid", l.userinfo);
     for (guint i = 0; i < l.order->len; i++) {
         const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
-        gboolean known = g_str_equal(name, "type") || g_str_equal(name, "security") || g_str_equal(name, "headerType");
+        gboolean known = g_str_equal(name, "type") || g_str_equal(name, "security") || g_str_equal(name, "headerType"),
+                 other = FALSE;
 
         if (g_str_equal(name, "flow")) {
             /* An empty flow is how panels write none; Vision is for TCP only. */
-            if (raw && *value)
+            if (g_str_equal(transport, "raw") && *value)
                 put(import->data, "flow", value);
             else if (*value)
                 warn(import, PNV_W_DROPPED, name, 0);
             continue;
         }
-        for (guint f = 0; !known && f < G_N_ELEMENTS(fields); f++)
-            if (g_str_equal(name, fields[f].param)) {
-                if (raw && fields[f].xhttp)
-                    warn(import, PNV_W_DROPPED, name, 0);
-                else
-                    put(import->data, fields[f].key, value);
-                known = TRUE;
+        if (g_str_equal(name, "allowInsecure") || g_str_equal(name, "insecure")) {
+            if (!link_bool(value, &b))
+                return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
+            /* Reality has no certificate to check; for TLS xray 26 has no way to skip the check (10.4). */
+            if (reality)
+                warn(import, PNV_W_DROPPED, name, 0);
+            else if (g_str_equal(b, "yes"))
+                return fail(p, PNV_E_IMPORT_INSECURE, name, NULL, 0, 0), NULL;
+            continue;
+        }
+        if (g_str_equal(name, "alpn") && reality) {
+            /* Reality negotiates as its cover site does. */
+            if (*value)
+                warn(import, PNV_W_DROPPED, name, 0);
+            continue;
+        }
+        if (g_str_equal(name, "pcs") && !reality)
+            /* A pinned certificate the profile cannot carry: dropping it would weaken the check. */
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "pcs", 0, 0), NULL;
+        for (guint f = 0; !known && f < G_N_ELEMENTS(fields); f++) {
+            if (!g_str_equal(name, fields[f].param))
+                continue;
+            if (fields[f].transport && !g_str_equal(fields[f].transport, transport)) {
+                other = TRUE;
+                continue;
             }
+            put(import->data, fields[f].key, value);
+            known = TRUE;
+        }
         if (known)
             continue;
-        /* pcs, vcn and allowInsecure are not needed for Reality (and allowInsecure is gone from Xray-core). */
-        if (g_str_equal(name, "pcs") || g_str_equal(name, "vcn") || g_str_equal(name, "allowInsecure"))
-            warn(import, PNV_W_DROPPED, name, 0);
-        else
+        if (other || g_str_equal(name, "pcs") || g_str_equal(name, "vcn") || g_str_equal(name, "authority") ||
+            (g_str_equal(transport, "grpc") && g_str_equal(name, "mode"))) {
+            /* Another transport's parameter; Reality needs no pin; gRPC's authority and mode keep xray's default. */
+            if (*value)
+                warn(import, PNV_W_DROPPED, name, 0);
+        } else {
             unknown_param(import, name, value, lists, extra);
+        }
     }
     put_extra(import, extra);
     return g_steal_pointer(&import);

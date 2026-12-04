@@ -46,7 +46,7 @@ static const struct {
     [PNV_E_IMPORT_TOO_LARGE] = {"import-too-large", "the text to import is larger than %X bytes"},
     [PNV_E_IMPORT_UNSUPPORTED] = {"import-unsupported", "%D is not supported in this version"},
     [PNV_E_IMPORT_BAD_LINK] = {"import-bad-link", "the link has a malformed %D"},
-    [PNV_E_IMPORT_NOT_REALITY] = {"import-not-reality", "the link's %K is not supported: only type=xhttp or type=tcp with security=reality"},
+    [PNV_E_IMPORT_NOT_REALITY] = {"import-not-reality", "the link's %K is not supported: Reality over tcp, xhttp or grpc, or TLS over xhttp, ws, grpc or httpupgrade"},
     [PNV_E_IMPORT_PEERS] = {"import-peers", "the .conf has more than one [Peer]"},
     [PNV_E_IMPORT_BAD_LINE] = {"import-bad-line", "the .conf has a malformed line %P"},
     [PNV_E_IMPORT_DUPLICATE] = {"import-duplicate", "%K is given twice"},
@@ -77,6 +77,8 @@ static const struct {
     [PNV_E_BAD_GRPC_SERVICE] = {"bad-grpc-service", "%K is not a gRPC service name: printable, no spaces, no leading /"},
     [PNV_E_SUB_ENCRYPTED] = {"sub-encrypted", "the subscription is encrypted (age), which this version cannot read"},
     [PNV_E_SUB_HAPP] = {"sub-happ", "the subscription has only Happ's own encrypted links"},
+    [PNV_E_NOT_FOR_SECURITY] = {"not-for-security", "%K is not used with the security of this profile"},
+    [PNV_E_IMPORT_INSECURE] = {"import-insecure", "%K: the server's certificate would not be checked, which xray no longer allows"},
     [PNV_W_ROUTING_NOT_IMPORTED] = {"routing-not-imported", "the config's routing rules are not imported: the "
                                                             "connection's mode decides what goes direct"},
 };

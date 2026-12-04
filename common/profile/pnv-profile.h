@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-#define PNV_SCHEMA_VERSION 3
+#define PNV_SCHEMA_VERSION 4
 
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
@@ -64,7 +64,7 @@ typedef enum {
     PNV_E_IMPORT_TOO_LARGE,   /* max: the limit in bytes */
     PNV_E_IMPORT_UNSUPPORTED, /* detail: the feature (gecko, ech, hysteria2+realm, pinSHA256) */
     PNV_E_IMPORT_BAD_LINK,    /* detail: the part of the link (scheme, host, port, path, query, encoding) */
-    PNV_E_IMPORT_NOT_REALITY, /* key: type or security; a vless:// link needs type=xhttp or tcp, and security=reality */
+    PNV_E_IMPORT_NOT_REALITY, /* key: type or security; a vless:// link's transport or security not taken (6.6, 10.8) */
     PNV_E_IMPORT_PEERS,       /* a .conf with more than one [Peer] */
     PNV_E_IMPORT_BAD_LINE,    /* position: the line of the .conf */
     PNV_E_IMPORT_DUPLICATE,   /* key: given twice */
@@ -103,6 +103,10 @@ typedef enum {
     PNV_W_ROUTING_NOT_IMPORTED,  /* the config's own routing rules: the profile takes the user's mode (9.15) */
     PNV_E_SUB_ENCRYPTED,         /* an age-encrypted subscription (stage 10) */
     PNV_E_SUB_HAPP,              /* only Happ's own links (happ://, encrypted with Happ's key) */
+    /* The validators, added in 0.4.0. */
+    PNV_E_NOT_FOR_SECURITY,      /* key: a VLESS key or transport the profile's security (Reality or TLS) does not take (10.8) */
+    /* The import parsers, added in 0.4.0. */
+    PNV_E_IMPORT_INSECURE,       /* key: a VLESS server's certificate not checked, which xray 26 no longer allows (10.8) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -121,7 +125,11 @@ typedef enum {
 #define PNV_CODES_VALIDATOR3_LAST PNV_E_BAD_GRPC_SERVICE
 #define PNV_CODES_PARSER3_FIRST PNV_W_ROUTING_NOT_IMPORTED
 #define PNV_CODES_PARSER3_LAST PNV_E_SUB_HAPP
-#define PNV_CODES_LAST PNV_CODES_PARSER3_LAST
+#define PNV_CODES_VALIDATOR4_FIRST PNV_E_NOT_FOR_SECURITY
+#define PNV_CODES_VALIDATOR4_LAST PNV_E_NOT_FOR_SECURITY
+#define PNV_CODES_PARSER4_FIRST PNV_E_IMPORT_INSECURE
+#define PNV_CODES_PARSER4_LAST PNV_E_IMPORT_INSECURE
+#define PNV_CODES_LAST PNV_CODES_PARSER4_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
 typedef struct {
@@ -218,8 +226,13 @@ typedef struct {
     char *xhttp_path;
     char *xhttp_host; /* NULL: the server name */
     JsonObject *xhttp_extra;
-    char *transport;  /* "xhttp" or "raw" (schema 3) */
+    char *transport;  /* "xhttp" or "raw" (schema 3); "ws", "grpc" or "httpupgrade" (schema 4) */
     char *flow;       /* raw only: xtls-rprx-vision or xtls-rprx-vision-udp443; NULL: none (schema 3) */
+    char *security;   /* "reality", or "tls" for every transport but raw (schema 4) */
+    GPtrArray *tls_alpn; /* TLS only; NULL: xray's default (schema 4) */
+    char *ws_path, *ws_host; /* ws: path, default "/"; Host, NULL: the server name (schema 4) */
+    char *grpc_service;      /* grpc: NULL: xray's default (schema 4) */
+    char *hu_path, *hu_host; /* httpupgrade, as ws (schema 4) */
     char *uuid;
 } PnvVless;
 

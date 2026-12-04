@@ -1,0 +1,9 @@
+data server=198.51.100.1
+data schema=4
+data transport=grpc
+data port=443
+data reality-pbk=OkmsNCxt-wKj42ChHHmk1l-F1XTIG5qE7KoKeOtO0U4
+data reality-sid=6ba85179e30d4fc2
+data tls-sni=www.stand.test
+data grpc-service=pnv-grpc
+secret uuid=3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c

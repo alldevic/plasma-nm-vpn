@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT */
-/* The xray config for VLESS with Reality over XHTTP or, from 9.10, TCP (raw, optionally with Vision): the template
- * for the pinned xray version, filled from the validated profile and the session. extra goes into the outbound,
- * xhttp-extra into xhttpSettings.extra. */
+/* The xray config for VLESS with Reality over XHTTP or, from 9.10, TCP (raw, optionally with Vision), and from 10.8
+ * Reality over gRPC and TLS over XHTTP, WebSocket, gRPC and HTTPUpgrade: the template for the pinned xray version,
+ * filled from the validated profile and the session. extra goes into the outbound, xhttp-extra into
+ * xhttpSettings.extra. */
 #include <arpa/inet.h>
 
 #include "config.h"
@@ -9,6 +10,13 @@
 static JsonObject *member(JsonObject *parent, const char *name)
 {
     return json_object_get_object_member(parent, name);
+}
+
+static JsonObject *child(JsonObject *parent, const char *name)
+{
+    if (!json_object_has_member(parent, name))
+        json_object_set_object_member(parent, name, json_object_new());
+    return member(parent, name);
 }
 
 static void merge(JsonObject *into, JsonObject *from)
@@ -203,12 +211,18 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
     json_object_set_object_member(config, "routing", routing);
 }
 
+/* SNI and Host stay names even though the address is an IP. */
+static const char *host_of(const PnvProfile *profile, const char *host)
+{
+    return host ? host : g_hostname_is_ip_address(profile->server) ? profile->vless.tls_sni : profile->server;
+}
+
 char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const PnvXrayTarget *target,
                             GError **error)
 {
     const PnvVless *v = &profile->vless;
     g_autoptr(JsonNode) root = NULL;
-    JsonObject *outbound, *server, *user, *stream, *xhttp, *reality;
+    JsonObject *outbound, *server, *user, *stream, *xhttp, *reality, *settings;
 
     if (!JSON_NODE_HOLDS_OBJECT(template) || !target->parent) {
         g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
@@ -233,29 +247,52 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
     json_object_set_string_member(user, "id", v->uuid);
     json_object_set_string_member(user, "encryption", v->encryption);
 
+    json_object_set_string_member(stream, "network", v->transport);
+    if (!g_str_equal(v->transport, "xhttp"))
+        json_object_remove_member(stream, "xhttpSettings");
     if (g_str_equal(v->transport, "raw")) {
         /* VLESS over TCP (9.10): xray's raw transport, Vision in the user's flow. */
-        json_object_set_string_member(stream, "network", "raw");
-        json_object_remove_member(stream, "xhttpSettings");
         if (v->flow)
             json_object_set_string_member(user, "flow", v->flow);
-    } else {
-        /* SNI and Host stay names even though the address is an IP. */
-        json_object_set_string_member(xhttp, "host", v->xhttp_host ? v->xhttp_host
-                                                     : g_hostname_is_ip_address(profile->server) ? v->tls_sni
-                                                                                                 : profile->server);
+    } else if (g_str_equal(v->transport, "xhttp")) {
+        json_object_set_string_member(xhttp, "host", host_of(profile, v->xhttp_host));
         json_object_set_string_member(xhttp, "path", v->xhttp_path);
         json_object_set_string_member(xhttp, "mode", v->xhttp_mode);
         if (v->xhttp_extra)
             json_object_set_object_member(xhttp, "extra", json_object_ref(v->xhttp_extra));
+    } else if (g_str_equal(v->transport, "grpc")) {
+        settings = child(stream, "grpcSettings");
+        if (v->grpc_service)
+            json_object_set_string_member(settings, "serviceName", v->grpc_service);
+    } else {
+        /* ws or httpupgrade: a path and a Host. */
+        gboolean ws = g_str_equal(v->transport, "ws");
+        settings = child(stream, ws ? "wsSettings" : "httpupgradeSettings");
+        json_object_set_string_member(settings, "path", ws ? v->ws_path : v->hu_path);
+        json_object_set_string_member(settings, "host", host_of(profile, ws ? v->ws_host : v->hu_host));
     }
 
-    json_object_set_string_member(reality, "serverName", v->tls_sni);
-    json_object_set_string_member(reality, "fingerprint", v->tls_fingerprint);
-    json_object_set_string_member(reality, "password", v->reality_pbk);
-    json_object_set_string_member(reality, "shortId", v->reality_sid ? v->reality_sid : "");
-    if (v->reality_spx)
-        json_object_set_string_member(reality, "spiderX", v->reality_spx);
+    if (g_str_equal(v->security, "reality")) {
+        json_object_set_string_member(reality, "serverName", v->tls_sni);
+        json_object_set_string_member(reality, "fingerprint", v->tls_fingerprint);
+        json_object_set_string_member(reality, "password", v->reality_pbk);
+        json_object_set_string_member(reality, "shortId", v->reality_sid ? v->reality_sid : "");
+        if (v->reality_spx)
+            json_object_set_string_member(reality, "spiderX", v->reality_spx);
+    } else {
+        /* xray checks the certificate by the server name; it has no way to skip the check (10.4). */
+        json_object_remove_member(stream, "realitySettings");
+        json_object_set_string_member(stream, "security", "tls");
+        settings = child(stream, "tlsSettings");
+        json_object_set_string_member(settings, "serverName", v->tls_sni);
+        json_object_set_string_member(settings, "fingerprint", v->tls_fingerprint);
+        if (v->tls_alpn) {
+            JsonArray *alpn = json_array_new();
+            for (guint i = 0; i < v->tls_alpn->len; i++)
+                json_array_add_string_element(alpn, v->tls_alpn->pdata[i]);
+            json_object_set_array_member(settings, "alpn", alpn);
+        }
+    }
     json_object_set_string_member(member(stream, "sockopt"), "interface", target->parent);
 
     if (profile->routing && target->lists)

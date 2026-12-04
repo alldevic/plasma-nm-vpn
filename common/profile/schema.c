@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-/* Schema 3: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). A schema 1
+/* Schema 4: the vpn.data and vpn.secrets keys of each service type (design.md, "Profile data schema"). A schema 1
  * profile parses as in 0.1.0: no keys added since, IPv4 only. Schema 3 adds VLESS's transport and flow (9.10) and
- * the routing keys (9.12). */
+ * the routing keys (9.12); schema 4 VLESS's security, TLS and transports other than XHTTP and TCP (10.8). */
 #include <stddef.h>
 #include <string.h>
 
@@ -48,6 +48,8 @@ typedef struct {
     gsize offset6;    /* T_IP_LIST, T_CIDR_LIST: where the IPv6 entries go (schema 2) */
     guint since;      /* the schema that added the key; 0: schema 1 */
     const char *const *choices; /* T_CHOICE: the values, NULL-terminated */
+    const char *const *later;   /* T_CHOICE: values a later schema added, from later_since on */
+    guint later_since;
 } Field;
 
 #define AT(member) offsetof(PnvProfile, member)
@@ -128,19 +130,28 @@ static const PnvSecret amneziawg_secrets[] = {
 static const Field vless_fields[] = {
     {"port", T_PORT, AT(vless.port), TRUE},
     {"encryption", T_VLESS_ENCRYPTION, AT(vless.encryption)},
-    {"reality-pbk", T_B64URL32, AT(vless.reality_pbk), TRUE},
+    {"reality-pbk", T_B64URL32, AT(vless.reality_pbk)},
     {"reality-sid", T_SHORT_ID, AT(vless.reality_sid)},
     {"reality-spx", T_URL_PATH, AT(vless.reality_spx)},
     {"tls-sni", T_SNI, AT(vless.tls_sni), TRUE},
     {"tls-fingerprint", T_ENUM_LIST, AT(vless.tls_fingerprint), .list = "tls-fingerprint/"},
+    {"tls-alpn", T_ALPN, AT(vless.tls_alpn), .since = 4},
     {"xhttp-mode", T_ENUM_LIST, AT(vless.xhttp_mode), .list = "xhttp-mode/"},
     {"xhttp-path", T_URL_PATH, AT(vless.xhttp_path)},
     {"xhttp-host", T_SNI, AT(vless.xhttp_host)},
     {"xhttp-extra", T_EXTRA, AT(vless.xhttp_extra), .list = "xhttp-extra/"},
     /* VLESS over TCP (9.10): xray's "raw" transport, with Reality and optionally XTLS Vision. */
-    {"transport", T_CHOICE, AT(vless.transport), .since = 3, .choices = (const char *const[]){"xhttp", "raw", NULL}},
+    {"transport", T_CHOICE, AT(vless.transport), .since = 3, .choices = (const char *const[]){"xhttp", "raw", NULL},
+     .later = (const char *const[]){"ws", "grpc", "httpupgrade", NULL}, .later_since = 4},
     {"flow", T_CHOICE, AT(vless.flow), .since = 3,
      .choices = (const char *const[]){"xtls-rprx-vision", "xtls-rprx-vision-udp443", NULL}},
+    /* 10.8: TLS beside Reality, and xray's WebSocket, gRPC and HTTPUpgrade. */
+    {"security", T_CHOICE, AT(vless.security), .since = 4, .choices = (const char *const[]){"reality", "tls", NULL}},
+    {"ws-path", T_URL_PATH, AT(vless.ws_path), .since = 4},
+    {"ws-host", T_SNI, AT(vless.ws_host), .since = 4},
+    {"grpc-service", T_GRPC_SERVICE, AT(vless.grpc_service), .since = 4},
+    {"httpupgrade-path", T_URL_PATH, AT(vless.hu_path), .since = 4},
+    {"httpupgrade-host", T_SNI, AT(vless.hu_host), .since = 4},
     {"ipv6", T_BOOL, AT(ipv6), .since = 2},
     {NULL},
 };
@@ -341,18 +352,37 @@ static gboolean shadowsocks_check(const PnvProfile *profile, const PnvList *list
     return ss_key_check(profile->shadowsocks.method, "password", profile->shadowsocks.password, lists, p);
 }
 
-/* The XHTTP keys only with the XHTTP transport, flow only with raw (9.10). The defaults of xhttp-mode and
- * xhttp-path count as unset. */
+/* The keys of a transport only with it, flow only with raw (9.10, 10.8); the defaults of xhttp-mode and of the
+ * paths count as unset. Reality over raw, XHTTP and gRPC, as xray has it; TLS over every transport but raw, which
+ * 10.4 did not take. */
 static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
 {
     const PnvVless *v = &profile->vless;
+    const char *t = v->transport, *stray = NULL;
 
-    if (g_str_equal(v->transport, "xhttp"))
-        return !v->flow || fail(p, PNV_E_NOT_FOR_TRANSPORT, "flow", NULL, 0, 0);
-    if (v->xhttp_host || v->xhttp_extra || !g_str_equal(v->xhttp_path, "/") || !g_str_equal(v->xhttp_mode, "auto"))
-        return fail(p, PNV_E_NOT_FOR_TRANSPORT,
-                    v->xhttp_host ? "xhttp-host" : v->xhttp_extra ? "xhttp-extra"
-                                   : !g_str_equal(v->xhttp_path, "/") ? "xhttp-path" : "xhttp-mode",
+    if (!g_str_equal(t, "xhttp") &&
+        (v->xhttp_host || v->xhttp_extra || !g_str_equal(v->xhttp_path, "/") || !g_str_equal(v->xhttp_mode, "auto")))
+        stray = v->xhttp_host ? "xhttp-host" : v->xhttp_extra ? "xhttp-extra"
+                : !g_str_equal(v->xhttp_path, "/") ? "xhttp-path" : "xhttp-mode";
+    else if (!g_str_equal(t, "raw") && v->flow)
+        stray = "flow";
+    else if (!g_str_equal(t, "ws") && (v->ws_host || !g_str_equal(v->ws_path, "/")))
+        stray = v->ws_host ? "ws-host" : "ws-path";
+    else if (!g_str_equal(t, "grpc") && v->grpc_service)
+        stray = "grpc-service";
+    else if (!g_str_equal(t, "httpupgrade") && (v->hu_host || !g_str_equal(v->hu_path, "/")))
+        stray = v->hu_host ? "httpupgrade-host" : "httpupgrade-path";
+    if (stray)
+        return fail(p, PNV_E_NOT_FOR_TRANSPORT, stray, NULL, 0, 0);
+    if (g_str_equal(v->security, "reality")) {
+        if (g_str_equal(t, "ws") || g_str_equal(t, "httpupgrade") || v->tls_alpn)
+            return fail(p, PNV_E_NOT_FOR_SECURITY, v->tls_alpn ? "tls-alpn" : "transport", NULL, 0, 0);
+        return v->reality_pbk || fail(p, PNV_E_MISSING, "reality-pbk", NULL, 0, 0);
+    }
+    if (g_str_equal(t, "raw") || v->reality_pbk || v->reality_sid || v->reality_spx)
+        return fail(p, PNV_E_NOT_FOR_SECURITY,
+                    v->reality_pbk ? "reality-pbk" : v->reality_sid ? "reality-sid"
+                    : v->reality_spx ? "reality-spx" : "transport",
                     NULL, 0, 0);
     return TRUE;
 }
@@ -623,7 +653,8 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
         g_clear_pointer((GArray **)at6, g_array_unref);
         return pnv_parse_subnet_list(key, value, f->max, at, at6, p);
     case T_CHOICE:
-        if (!g_strv_contains(f->choices, value))
+        if (!g_strv_contains(f->choices, value) &&
+            !(f->later && g_strv_contains(f->later, value) && profile->schema >= f->later_since))
             return fail(p, PNV_E_BAD_ENUM, key, NULL, 0, 0);
         g_free(*(char **)at);
         *(char **)at = g_strdup(value);
@@ -716,6 +747,9 @@ static PnvProfile *profile_new(const char *service)
     profile->vless.xhttp_mode = g_strdup("auto");
     profile->vless.xhttp_path = g_strdup("/");
     profile->vless.transport = g_strdup("xhttp");
+    profile->vless.security = g_strdup("reality");
+    profile->vless.ws_path = g_strdup("/");
+    profile->vless.hu_path = g_strdup("/");
     profile->tuic.congestion_control = g_strdup("cubic");
     profile->tuic.udp_relay_mode = g_strdup("native");
     profile->anytls.port = 443;
@@ -770,6 +804,13 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->vless.tls_fingerprint);
     g_free(profile->vless.transport);
     g_free(profile->vless.flow);
+    g_free(profile->vless.security);
+    g_clear_pointer(&profile->vless.tls_alpn, g_ptr_array_unref);
+    g_free(profile->vless.ws_path);
+    g_free(profile->vless.ws_host);
+    g_free(profile->vless.grpc_service);
+    g_free(profile->vless.hu_path);
+    g_free(profile->vless.hu_host);
     g_free(profile->routing);
     g_clear_pointer(&profile->direct_domains, g_ptr_array_unref);
     g_clear_pointer(&profile->proxied_domains, g_ptr_array_unref);
@@ -1005,6 +1046,8 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
             needed = MAX(needed, 2);
         if (f->type == T_KEEPALIVE && strchr(value, '-'))
             needed = MAX(needed, 2);
+        if (f->type == T_CHOICE && f->later && g_strv_contains(f->later, value))
+            needed = MAX(needed, f->later_since);
     }
     return needed;
 }

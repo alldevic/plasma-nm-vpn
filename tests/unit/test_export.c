@@ -171,6 +171,38 @@ static void test_vless_vision(void)
     g_assert_null(strstr(text, "path="));
 }
 
+/* 10.8: TLS and the transports' own fields, and none of another transport's. */
+static void test_vless_transports(void)
+{
+    const char *const ws[] = {"server", "ws.example.com", "port", "443", "schema", "4", "transport", "ws",
+                              "security", "tls", "tls-sni", "ws.example.com", "tls-alpn", "http/1.1",
+                              "ws-path", "/vl", "ws-host", "cdn.example.com", NULL};
+    const char *const grpc[] = {"server", "198.51.100.1", "port", "443", "schema", "4", "transport", "grpc",
+                                "reality-pbk", "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA", "tls-sni",
+                                "www.stand.test", "grpc-service", "pnv-grpc", NULL};
+    const char *const hu[] = {"server", "hu.example.com", "port", "8443", "schema", "4", "transport", "httpupgrade",
+                              "security", "tls", "tls-sni", "hu.example.com", "httpupgrade-path", "/hu", NULL};
+    const char *const secrets[] = {"uuid", UUID, NULL};
+    const char *const ws_carried[] = {"server", "port", "transport", "security", "tls-sni", "tls-alpn", "ws-path",
+                                      "ws-host", NULL};
+    const char *const grpc_carried[] = {"server", "port", "transport", "reality-pbk", "tls-sni", "grpc-service", NULL};
+    const char *const hu_carried[] = {"server", "port", "transport", "security", "tls-sni", "httpupgrade-path", NULL};
+    g_autofree char *a = NULL, *b = NULL, *c = NULL;
+    g_autofree char *lost_a = round_trip(PNV_SERVICE_VLESS, ws, secrets, TRUE, ws_carried, &a);
+    g_autofree char *lost_b = round_trip(PNV_SERVICE_VLESS, grpc, secrets, TRUE, grpc_carried, &b);
+    g_autofree char *lost_c = round_trip(PNV_SERVICE_VLESS, hu, secrets, TRUE, hu_carried, &c);
+
+    g_assert_cmpstr(lost_a, ==, "");
+    g_assert_cmpstr(lost_b, ==, "");
+    g_assert_cmpstr(lost_c, ==, "");
+    g_assert_nonnull(strstr(a, "type=ws&security=tls&encryption=none&sni=ws.example.com&alpn=http%2F1.1&path=%2Fvl"
+                                "&host=cdn.example.com"));
+    g_assert_nonnull(strstr(b, "type=grpc&security=reality&"));
+    g_assert_nonnull(strstr(b, "&serviceName=pnv-grpc"));
+    g_assert_nonnull(strstr(c, "type=httpupgrade&security=tls&"));
+    g_assert_null(strstr(c, "serviceName"));
+}
+
 static void test_amneziawg(void)
 {
     const char *const data[] = {"server", "198.51.100.1", "port", "51820", "address", "100.64.0.2/24",
@@ -373,6 +405,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/ipv6-fields", test_ipv6_fields);
     g_test_add_func("/export/vless", test_vless);
     g_test_add_func("/export/vless-vision", test_vless_vision);
+    g_test_add_func("/export/vless-transports", test_vless_transports);
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
     g_test_add_func("/export/routing-lost", test_routing_lost);

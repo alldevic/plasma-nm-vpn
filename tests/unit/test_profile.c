@@ -463,7 +463,7 @@ static void test_profile(void)
         {"unknown=1", NULL, PNV_E_UNKNOWN_KEY, "unknown"},
         {"port=443", NULL, PNV_E_UNKNOWN_KEY, "port"},
         {NULL, "token=x", PNV_E_UNKNOWN_SECRET, "token"},
-        {"schema=4", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
+        {"schema=5", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
         {"schema=0", NULL, PNV_E_OUT_OF_RANGE, "schema"},
         {"ports=", NULL, PNV_E_MISSING, "ports"},
         {"server=", NULL, PNV_E_MISSING, "server"},
@@ -602,8 +602,8 @@ static void test_schema2(void)
         g_assert_true(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "dns", "2001:db8::1", NULL, NULL));
         g_assert_true(pnv_check_field(PNV_SERVICE_VLESS, "ipv6", "yes", NULL, NULL));
         g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "ipv6", "yes", NULL, NULL));
-        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "3", NULL, NULL));
-        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "4", NULL, NULL));
+        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "4", NULL, NULL));
+        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "5", NULL, NULL));
     }
 }
 
@@ -785,7 +785,7 @@ static void test_trojan(void)
 static void test_no_paths(void)
 {
     /* URL paths of the server's HTTP, never opened as files. */
-    static const char *const url_paths[] = {"ws-path", "xhttp-path", NULL};
+    static const char *const url_paths[] = {"ws-path", "xhttp-path", "httpupgrade-path", NULL};
     static const char *const file_words[] = {"file", "path", "dir", "directory", "cert", "certificate", "ca",
                                              "socket", "log", "script", NULL};
     static const char *const services[] = {PNV_SERVICE_HYSTERIA2, PNV_SERVICE_AMNEZIAWG, PNV_SERVICE_VLESS,

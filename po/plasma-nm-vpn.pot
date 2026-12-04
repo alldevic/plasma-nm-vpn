@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-04 11:22+0000\n"
+"POT-Creation-Date: 2026-12-04 16:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1657,7 +1657,8 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid ""
-"The link's %1 is not supported: only XHTTP or TCP transport with Reality is"
+"The link's %1 is not supported: VLESS takes Reality over TCP, XHTTP or gRPC, "
+"or TLS over XHTTP, WebSocket, gRPC or HTTPUpgrade"
 msgstr ""
 
 #: common/widgets/messages.cpp:60
@@ -1851,6 +1852,20 @@ msgid ""
 msgstr ""
 
 #: common/widgets/messages.cpp:93
+#, kde-format
+msgctxt "@info"
+msgid "%1 is not used with the security this connection has"
+msgstr ""
+
+#: common/widgets/messages.cpp:94
+#, kde-format
+msgctxt "@info"
+msgid ""
+"%1: the server's certificate would not be checked, which Xray no longer "
+"allows. Ask the provider for a server with a valid certificate"
+msgstr ""
+
+#: common/widgets/messages.cpp:95
 msgctxt "@info"
 msgid ""
 "The provider's routing rules were not imported: choose the mode and your "

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-04 11:22+0000\n"
+"POT-Creation-Date: 2026-12-04 16:31+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1708,10 +1708,11 @@ msgstr "В ссылке неверно указан элемент: %1"
 #, kde-format
 msgctxt "@info"
 msgid ""
-"The link's %1 is not supported: only XHTTP or TCP transport with Reality is"
+"The link's %1 is not supported: VLESS takes Reality over TCP, XHTTP or gRPC, "
+"or TLS over XHTTP, WebSocket, gRPC or HTTPUpgrade"
 msgstr ""
-"%1 в ссылке не поддерживается: поддерживается только транспорт XHTTP или TCP "
-"с Reality"
+"%1 в ссылке не поддерживается: VLESS работает с Reality поверх TCP, XHTTP или "
+"gRPC либо с TLS поверх XHTTP, WebSocket, gRPC или HTTPUpgrade"
 
 #: common/widgets/messages.cpp:60
 msgctxt "@info"
@@ -1921,6 +1922,22 @@ msgstr ""
 "только Happ"
 
 #: common/widgets/messages.cpp:93
+#, kde-format
+msgctxt "@info"
+msgid "%1 is not used with the security this connection has"
+msgstr "%1 не используется с защитой этого подключения"
+
+#: common/widgets/messages.cpp:94
+#, kde-format
+msgctxt "@info"
+msgid ""
+"%1: the server's certificate would not be checked, which Xray no longer "
+"allows. Ask the provider for a server with a valid certificate"
+msgstr ""
+"%1: сертификат сервера не проверялся бы, а Xray этого больше не позволяет. "
+"Попросите у провайдера сервер с действительным сертификатом"
+
+#: common/widgets/messages.cpp:95
 msgctxt "@info"
 msgid ""
 "The provider's routing rules were not imported: choose the mode and your "
@@ -2404,3 +2421,12 @@ msgstr "SHA-256 сертификата:"
 msgctxt "@option:check"
 msgid "Do not verify the server certificate (insecure)"
 msgstr "Не проверять сертификат сервера (небезопасно)"
+
+#, kde-format
+#~ msgctxt "@info"
+#~ msgid ""
+#~ "The link's %1 is not supported: only XHTTP or TCP transport with Reality "
+#~ "is"
+#~ msgstr ""
+#~ "%1 в ссылке не поддерживается: поддерживается только транспорт XHTTP или "
+#~ "TCP с Reality"

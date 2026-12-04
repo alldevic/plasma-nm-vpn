@@ -251,14 +251,16 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
 {
     static const char *const outbound_known[] = {"protocol", "settings", "streamSettings", "mux", "tag", NULL};
     static const char *const stream_known[] = {"network", "security", "realitySettings", "xhttpSettings", "sockopt",
-                                               "rawSettings", "tcpSettings", NULL};
+                                               "rawSettings", "tcpSettings", "tlsSettings", "wsSettings",
+                                               "grpcSettings", "httpupgradeSettings", NULL};
+    static const char *const networks[] = {"xhttp", "ws", "grpc", "httpupgrade", NULL};
     static const char *const reality_known[] = {"serverName", "publicKey", "shortId", "spiderX", "fingerprint", NULL};
     static const char *const xhttp_known[] = {"host", "path", "mode", "extra", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
     g_autoptr(JsonObject) extra = json_object_new(), xhttp_extra = json_object_new();
     g_autofree char *network = NULL, *security = NULL, *header = NULL;
     JsonObject *settings, *server, *user, *stream, *reality, *xhttp, *raw_settings;
-    gboolean raw;
+    gboolean raw, tls;
     JsonObjectIter it;
     const char *name;
     JsonNode *node;
@@ -271,9 +273,12 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     network = pnv_json_scalar(stream, "network");
     security = pnv_json_scalar(stream, "security");
     raw = !network || g_str_equal(network, "raw") || g_str_equal(network, "tcp");
-    if (!raw && !g_str_equal(network, "xhttp"))
+    if (!raw && !g_strv_contains(networks, network))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "network", NULL, 0, 0), NULL;
-    if (g_strcmp0(security, "reality") != 0)
+    /* As the vless:// import (10.8): Reality over raw, XHTTP and gRPC; TLS over the others. */
+    tls = g_strcmp0(security, "tls") == 0;
+    if ((!tls && g_strcmp0(security, "reality") != 0) || (tls && raw) ||
+        (!tls && (g_strcmp0(network, "ws") == 0 || g_strcmp0(network, "httpupgrade") == 0)))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
     /* TCP's HTTP header obfuscation is a transport of its own, which the profile does not carry. */
     raw_settings = pnv_json_object(stream, "rawSettings") ? pnv_json_object(stream, "rawSettings")
@@ -297,13 +302,46 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
         warn(import, PNV_W_DROPPED, "flow", NULL);
     }
 
-    reality = pnv_json_object(stream, "realitySettings");
-    put(import->data, "tls-sni", pnv_json_scalar(reality, "serverName"));
-    put(import->data, "reality-pbk", pnv_json_scalar(reality, "publicKey"));
-    put(import->data, "reality-sid", pnv_json_scalar(reality, "shortId"));
-    put(import->data, "reality-spx", pnv_json_scalar(reality, "spiderX"));
-    put_fingerprint(import, pnv_json_scalar(reality, "fingerprint"), "fingerprint", lists);
-    rest_to_extra(import, extra, reality, "streamSettings.realitySettings", reality_known, lists);
+    if (!raw && !g_str_equal(network, "xhttp"))
+        put(import->data, "transport", g_strdup(network));
+    if (tls) {
+        static const char *const tls_known[] = {"serverName", "fingerprint", "alpn", "allowInsecure", NULL};
+        JsonObject *t = pnv_json_object(stream, "tlsSettings");
+        JsonArray *alpn = array(t, "alpn");
+        /* xray 26 checks every certificate: a pin the profile cannot carry, or no check at all, is refused. */
+        if (is_true(t, "allowInsecure"))
+            return fail(p, PNV_E_IMPORT_INSECURE, "allowInsecure", NULL, 0, 0), NULL;
+        if (t && json_object_has_member(t, "pinnedPeerCertSha256"))
+            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "pinnedPeerCertSha256", 0, 0), NULL;
+        put(import->data, "security", g_strdup("tls"));
+        put(import->data, "tls-sni", pnv_json_scalar(t, "serverName"));
+        put_fingerprint(import, pnv_json_scalar(t, "fingerprint"), "fingerprint", lists);
+        if (alpn) {
+            g_autoptr(GString) s = g_string_new(NULL);
+            for (guint i = 0; i < json_array_get_length(alpn); i++)
+                g_string_append_printf(s, "%s%s", s->len ? "," : "", json_array_get_string_element(alpn, i));
+            put(import->data, "tls-alpn", g_strdup(s->str));
+        }
+        rest_to_extra(import, extra, t, "streamSettings.tlsSettings", tls_known, lists);
+    } else {
+        reality = pnv_json_object(stream, "realitySettings");
+        put(import->data, "tls-sni", pnv_json_scalar(reality, "serverName"));
+        put(import->data, "reality-pbk", pnv_json_scalar(reality, "publicKey"));
+        put(import->data, "reality-sid", pnv_json_scalar(reality, "shortId"));
+        put(import->data, "reality-spx", pnv_json_scalar(reality, "spiderX"));
+        put_fingerprint(import, pnv_json_scalar(reality, "fingerprint"), "fingerprint", lists);
+        rest_to_extra(import, extra, reality, "streamSettings.realitySettings", reality_known, lists);
+    }
+    if (g_strcmp0(network, "ws") == 0 || g_strcmp0(network, "httpupgrade") == 0) {
+        gboolean ws = g_str_equal(network, "ws");
+        JsonObject *w = pnv_json_object(stream, ws ? "wsSettings" : "httpupgradeSettings");
+        g_autofree char *host = pnv_json_scalar(w, "host");
+        put(import->data, ws ? "ws-path" : "httpupgrade-path", pnv_json_scalar(w, "path"));
+        put(import->data, ws ? "ws-host" : "httpupgrade-host",
+            host ? g_steal_pointer(&host) : pnv_json_scalar(pnv_json_object(w, "headers"), "Host"));
+    } else if (g_strcmp0(network, "grpc") == 0) {
+        put(import->data, "grpc-service", pnv_json_scalar(pnv_json_object(stream, "grpcSettings"), "serviceName"));
+    }
 
     xhttp = pnv_json_object(stream, "xhttpSettings");
     if (raw && xhttp) {
@@ -725,37 +763,65 @@ static PnvImport *sb_anytls(JsonObject *o, const PnvList *lists)
     return g_steal_pointer(&import);
 }
 
-/* VLESS over TCP with Reality (9.10): sing-box has no XHTTP, so only an outbound without a transport. */
+/* VLESS (9.10, 10.8): sing-box has no XHTTP; Reality without a transport or over gRPC, TLS over ws, grpc or
+ * httpupgrade, as the vless:// import takes them. */
 static PnvImport *sb_vless(JsonObject *o, const PnvList *lists, PnvProblem *p)
 {
     static const char *const known[] = {"type", "tag", "server", "server_port", "uuid", "flow", "packet_encoding",
-                                        "tls", NULL};
-    static const char *const tls_known[] = {"enabled", "server_name", "utls", "reality", NULL};
+                                        "tls", "transport", NULL};
+    static const char *const tls_known[] = {"enabled", "server_name", "utls", "reality", "alpn", "insecure", NULL};
+    static const char *const transports[] = {"ws", "grpc", "httpupgrade", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
     g_autoptr(JsonObject) extra = json_object_new();
     JsonObject *tls = pnv_json_object(o, "tls"), *reality = pnv_json_object(tls, "reality");
-    g_autofree char *flow = pnv_json_scalar(o, "flow"), *transport = NULL;
+    JsonObject *transport = pnv_json_object(o, "transport");
+    g_autofree char *flow = pnv_json_scalar(o, "flow"), *type = pnv_json_scalar(transport, "type");
+    gboolean is_reality = reality && is_true(reality, "enabled");
     JsonObjectIter it;
     const char *name;
     JsonNode *node;
 
-    if (json_object_has_member(o, "transport")) {
-        transport = pnv_json_scalar(pnv_json_object(o, "transport"), "type");
-        g_autofree char *what = g_strconcat("sing-box vless over ", transport ? transport : "a transport", NULL);
+    if (transport && !g_strv_contains(transports, type ? type : "")) {
+        g_autofree char *what = g_strconcat("sing-box vless over ", type ? type : "a transport", NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
     }
-    if (!reality || !is_true(reality, "enabled"))
-        return fail(p, PNV_E_IMPORT_NOT_REALITY, "tls.reality", NULL, 0, 0), NULL;
+    if (!tls || !is_true(tls, "enabled") || (is_reality && type && !g_str_equal(type, "grpc")) ||
+        (!is_reality && !transport))
+        return fail(p, PNV_E_IMPORT_NOT_REALITY, "tls", NULL, 0, 0), NULL;
+    if (!is_reality && is_true(tls, "insecure"))
+        return fail(p, PNV_E_IMPORT_INSECURE, "tls.insecure", NULL, 0, 0), NULL;
     sb_server(import, o);
-    put(import->data, "transport", g_strdup("raw"));
-    if (flow && *flow)
+    put(import->data, "transport", g_strdup(type ? type : "raw"));
+    if (!transport && flow && *flow)
         put(import->data, "flow", g_steal_pointer(&flow));
+    else if (flow && *flow)
+        warn(import, PNV_W_DROPPED, "flow", NULL);
     put(import->secrets, "uuid", pnv_json_scalar(o, "uuid"));
     put(import->data, "tls-sni", pnv_json_scalar(tls, "server_name"));
-    put(import->data, "reality-pbk", pnv_json_scalar(reality, "public_key"));
-    put(import->data, "reality-sid", pnv_json_scalar(reality, "short_id"));
+    if (is_reality) {
+        put(import->data, "reality-pbk", pnv_json_scalar(reality, "public_key"));
+        put(import->data, "reality-sid", pnv_json_scalar(reality, "short_id"));
+    } else {
+        JsonArray *alpn = array(tls, "alpn");
+        put(import->data, "security", g_strdup("tls"));
+        if (alpn) {
+            g_autoptr(GString) s = g_string_new(NULL);
+            for (guint i = 0; i < json_array_get_length(alpn); i++)
+                g_string_append_printf(s, "%s%s", s->len ? "," : "", json_array_get_string_element(alpn, i));
+            put(import->data, "tls-alpn", g_strdup(s->str));
+        }
+    }
     if (is_true(pnv_json_object(tls, "utls"), "enabled"))
         put_fingerprint(import, pnv_json_scalar(pnv_json_object(tls, "utls"), "fingerprint"), "tls.utls", lists);
+    if (g_strcmp0(type, "ws") == 0 || g_strcmp0(type, "httpupgrade") == 0) {
+        gboolean ws = g_str_equal(type, "ws");
+        g_autofree char *host = pnv_json_scalar(transport, "host");
+        put(import->data, ws ? "ws-path" : "httpupgrade-path", pnv_json_scalar(transport, "path"));
+        put(import->data, ws ? "ws-host" : "httpupgrade-host",
+            host ? g_steal_pointer(&host) : pnv_json_scalar(pnv_json_object(transport, "headers"), "Host"));
+    } else if (g_strcmp0(type, "grpc") == 0) {
+        put(import->data, "grpc-service", pnv_json_scalar(transport, "service_name"));
+    }
     json_object_iter_init_ordered(&it, tls);
     while (json_object_iter_next_ordered(&it, &name, &node))
         if (!g_strv_contains(tls_known, name))

@@ -56,7 +56,7 @@ constexpr Message messages[] = {
     {PNV_E_IMPORT_TOO_LARGE, kli18nc("@info", "The text to import is larger than %1 bytes"), "x"},
     {PNV_E_IMPORT_UNSUPPORTED, kli18nc("@info", "%1 is not supported in this version"), "d"},
     {PNV_E_IMPORT_BAD_LINK, kli18nc("@info the part of a link: host, port, path…", "The link has a malformed %1"), "d"},
-    {PNV_E_IMPORT_NOT_REALITY, kli18nc("@info", "The link's %1 is not supported: only XHTTP or TCP transport with Reality is"), "k"},
+    {PNV_E_IMPORT_NOT_REALITY, kli18nc("@info", "The link's %1 is not supported: VLESS takes Reality over TCP, XHTTP or gRPC, or TLS over XHTTP, WebSocket, gRPC or HTTPUpgrade"), "k"},
     {PNV_E_IMPORT_PEERS, kli18nc("@info", "The configuration has more than one [Peer]; only one is supported"), ""},
     {PNV_E_IMPORT_BAD_LINE, kli18nc("@info", "The configuration has a malformed line %1"), "l"},
     {PNV_E_IMPORT_DUPLICATE, kli18nc("@info", "%1 is given twice"), "k"},
@@ -90,6 +90,8 @@ constexpr Message messages[] = {
     {PNV_E_ADDRESSES_ONLY, kli18nc("@info", "%1: AmneziaWG routes by address only; list subnets instead"), "k"},
     {PNV_E_SUB_ENCRYPTED, kli18nc("@info", "The subscription is encrypted, which this version cannot read yet"), ""},
     {PNV_E_SUB_HAPP, kli18nc("@info", "The subscription has only Happ's own encrypted links, which only Happ can read"), ""},
+    {PNV_E_NOT_FOR_SECURITY, kli18nc("@info", "%1 is not used with the security this connection has"), "k"},
+    {PNV_E_IMPORT_INSECURE, kli18nc("@info", "%1: the server's certificate would not be checked, which Xray no longer allows. Ask the provider for a server with a valid certificate"), "k"},
     {PNV_W_ROUTING_NOT_IMPORTED, kli18nc("@info", "The provider's routing rules were not imported: choose the mode and your lists under Routing"), ""},
 };
 

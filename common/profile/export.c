@@ -100,16 +100,19 @@ static char *export_hysteria2(GHashTable *data, GHashTable *secrets, GArray *war
 static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warnings)
 {
     static const struct {
-        const char *param, *key;
-    } fields[] = {{"encryption", "encryption"}, {"pbk", "reality-pbk"}, {"sid", "reality-sid"},
-                  {"spx", "reality-spx"},       {"fp", "tls-fingerprint"}, {"sni", "tls-sni"},
-                  {"path", "xhttp-path"},       {"host", "xhttp-host"},   {"mode", "xhttp-mode"},
-                  {"extra", "xhttp-extra"}};
-    static const char *const carried[] = {"server",      "port",          "encryption", "reality-pbk",
-                                          "reality-sid", "reality-spx",   "tls-fingerprint", "tls-sni",
-                                          "xhttp-path",  "xhttp-host",    "xhttp-mode", "xhttp-extra",
-                                          "transport",   "flow",          NULL};
-    gboolean raw = g_strcmp0(get(data, "transport"), "raw") == 0;
+        const char *param, *key, *transport; /* transport: the only one the field is for; NULL: any */
+    } fields[] = {{"pbk", "reality-pbk"},     {"sid", "reality-sid"},        {"spx", "reality-spx"},
+                  {"fp", "tls-fingerprint"},  {"sni", "tls-sni"},            {"alpn", "tls-alpn"},
+                  {"path", "xhttp-path", "xhttp"}, {"host", "xhttp-host", "xhttp"}, {"mode", "xhttp-mode", "xhttp"},
+                  {"extra", "xhttp-extra", "xhttp"}, {"path", "ws-path", "ws"}, {"host", "ws-host", "ws"},
+                  {"serviceName", "grpc-service", "grpc"}, {"path", "httpupgrade-path", "httpupgrade"},
+                  {"host", "httpupgrade-host", "httpupgrade"}};
+    static const char *const carried[] = {"server", "port", "encryption", "reality-pbk", "reality-sid", "reality-spx",
+                                          "tls-fingerprint", "tls-sni", "tls-alpn", "xhttp-path", "xhttp-host",
+                                          "xhttp-mode", "xhttp-extra", "transport", "flow", "security", "ws-path",
+                                          "ws-host", "grpc-service", "httpupgrade-path", "httpupgrade-host", NULL};
+    const char *transport = get(data, "transport") ? get(data, "transport") : "xhttp";
+    gboolean raw = g_str_equal(transport, "raw");
     const char *uuid = secret(data, secrets, "uuid", warnings);
     g_autofree char *server = host(get(data, "server") ? get(data, "server") : "");
     GString *link = g_string_new("vless://");
@@ -121,15 +124,16 @@ static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warning
     }
     g_string_append_printf(link, "%s:%s", server, get(data, "port") ? get(data, "port") : "443");
     /* TCP as v2rayN and the panels write it (9.10), with its flow. */
-    param(link, &first, "type", raw ? "tcp" : "xhttp");
-    param(link, &first, "security", "reality");
+    param(link, &first, "type", raw ? "tcp" : transport);
+    param(link, &first, "security", get(data, "security") ? get(data, "security") : "reality");
     /* encryption as stored: none or the ML-KEM client string. */
     param(link, &first, "encryption", get(data, "encryption") ? get(data, "encryption") : "none");
     if (raw)
         param(link, &first, "flow", get(data, "flow"));
-    /* The XHTTP fields come last, and only for XHTTP: a raw profile has none (the validator refuses them). */
-    for (guint i = 1; i < G_N_ELEMENTS(fields) && (!raw || i < 6); i++)
-        param(link, &first, fields[i].param, get(data, fields[i].key));
+    /* A transport's fields only for it: the validator refuses them on another. */
+    for (guint i = 0; i < G_N_ELEMENTS(fields); i++)
+        if (!fields[i].transport || g_str_equal(fields[i].transport, transport))
+            param(link, &first, fields[i].param, get(data, fields[i].key));
     report_lost(data, carried, warnings);
     return g_string_free(link, FALSE);
 }

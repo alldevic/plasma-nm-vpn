@@ -1,0 +1,10 @@
+data server=198.51.100.1
+data schema=4
+data transport=httpupgrade
+data security=tls
+data port=8443
+data tls-sni=hu.example.com
+data tls-fingerprint=firefox
+data httpupgrade-path=/hu
+secret uuid=3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c
+data routing=blocked

@@ -85,7 +85,8 @@ int LLVMFuzzerTestOneInput(const guint8 *bytes, size_t size)
         g_autofree char *reason = pnv_problem_describe(&problem);
         g_assert(!strchr(reason, '\n'));
         g_assert((problem.code >= PNV_CODES_VALIDATOR_FIRST && problem.code <= PNV_CODES_PARSER_LAST) ||
-                 (problem.code >= PNV_CODES_VALIDATOR2_FIRST && problem.code <= PNV_CODES_VALIDATOR3_LAST));
+                 (problem.code >= PNV_CODES_VALIDATOR2_FIRST && problem.code <= PNV_CODES_VALIDATOR3_LAST) ||
+                 (problem.code >= PNV_CODES_VALIDATOR4_FIRST && problem.code <= PNV_CODES_PARSER4_LAST));
         return 0;
     }
     /* What comes out passed the validators: no line breaks, valid UTF-8. */

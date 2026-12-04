@@ -1,0 +1,11 @@
+data server=vl.example.com
+data schema=4
+data transport=ws
+data security=tls
+data port=443
+data tls-sni=vl.example.com
+data tls-alpn=http/1.1
+data ws-path=/vl
+data ws-host=cdn.example.com
+secret uuid=3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c
+ip 198.51.100.1
