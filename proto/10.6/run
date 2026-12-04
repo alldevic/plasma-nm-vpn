@@ -1,0 +1,34 @@
+#!/bin/bash
+# run: the 10.6 prototype on the bench. A Hysteria2 profile, the full tunnel, up; the direct path for pnv's
+# application pnv-probe (listed) and pnv-other (not listed, the control), both the probe script started through
+# KIO as Plasma's launchers start applications. Prints where each request went. Run as root in the dev VM, with the
+# Plasma session of pnv up and bench-dns's neutral site.
+set -u
+here=$(dirname "$(readlink -f "$0")")
+cases=$here/../../tests/integration/cases
+lib=/usr/local/lib/pnv-proto
+apps=/home/pnv/.local/share/applications
+E="XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0"
+mkdir -p $lib && cp "$here/probe" $lib/ && chmod 755 $lib/probe
+sudo -u pnv mkdir -p $apps
+for a in pnv-probe pnv-other; do
+  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s/probe\nTerminal=false\n' $a $lib | sudo -u pnv tee $apps/$a.desktop >/dev/null
+done
+nmcli connection delete p106 >/dev/null 2>&1
+u=$(cd "$cases" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=..:. python3 -c '
+from test_32_network import hy2
+print(hy2("p106", server="198.51.100.1"))')
+nmcli --wait 40 connection up p106 >/dev/null || { echo "p106 failed"; exit 1; }
+"$here/app-direct" "$u" 1000
+"$here/watch" "$u" 1000 'pnv\x2dprobe' > /tmp/p106-watch.log 2>&1 < /dev/null &
+w=$!
+sleep 1
+for a in pnv-probe pnv-other pnv-probe; do
+  rm -f /tmp/pnv-probe.out
+  sudo -u pnv env $E kioclient exec $apps/$a.desktop >/dev/null 2>&1
+  for _ in $(seq 20); do grep -q "after 1 s" /tmp/pnv-probe.out 2>/dev/null && break; sleep 0.5; done
+  echo "== $a"; sed 's/^/   /' /tmp/pnv-probe.out
+done
+echo "== a shell of pnv, not an application: $(sudo -u pnv curl -s -m 4 http://198.51.100.77/ | head -c 60)"
+echo "== watcher"; cat /tmp/p106-watch.log
+kill $w

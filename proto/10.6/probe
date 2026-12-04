@@ -1,0 +1,8 @@
+#!/bin/bash
+# probe: started by Plasma's launcher as the application pnv-probe (pnv-probe.desktop): two requests to the neutral
+# site at once and after a second; it answers with the source address it saw ("you are 192.0.2.2": the uplink).
+out=/tmp/pnv-probe.out
+{ echo "cgroup $(cut -d: -f3 /proc/self/cgroup)"
+  echo "at once: $(curl -s -m 4 http://198.51.100.77/ | head -c 60)"
+  sleep 1
+  echo "after 1 s: $(curl -s -m 4 http://198.51.100.77/ | head -c 60)"; } > $out 2>&1

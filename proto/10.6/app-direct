@@ -1,0 +1,35 @@
+#!/bin/bash
+# app-direct UUID OWNER_UID: the direct path for a proxy core's session, as 9.14 built it for AmneziaWG, keyed on the
+# owner's applications: the set apps_<uuid> (cgroupsv2, filled by watch), a route-hook chain marking their packets
+# (never DNS, loopback, link-local or multicast; IPv4 only, the session carrying no IPv6), an ip rule to a table with
+# the parent's default route, masquerading on the parent. app-direct UUID --down removes it. Run as root.
+set -euo pipefail
+u=$1 hex=${1//-/_} mark=0x503f0000 mask=0xffff0000 table=0x503f
+if [ "${2:-}" = --down ]; then
+  nft delete chain inet plasma_nm_vpn art-$u 2>/dev/null || true
+  nft delete chain inet plasma_nm_vpn anat-$u 2>/dev/null || true
+  nft delete set inet plasma_nm_vpn apps_$hex 2>/dev/null || true
+  ip rule del fwmark $mark/$mask table $table 2>/dev/null || true
+  ip rule del fwmark $mark/$mask lookup main suppress_prefixlength 0 2>/dev/null || true
+  ip route flush table $table 2>/dev/null || true
+  exit
+fi
+owner=$2
+srv=$(sed -n "s/^server-ip=//p" /run/plasma-nm-vpn/$u/state)
+read -r via dev < <(ip route get "$srv" | sed -n 's/.* via \([^ ]*\) dev \([^ ]*\).*/\1 \2/p')
+nft -f - <<N
+add set inet plasma_nm_vpn apps_$hex { type cgroupsv2; }
+add chain inet plasma_nm_vpn art-$u { type route hook output priority mangle; policy accept; }
+flush chain inet plasma_nm_vpn art-$u
+add rule inet plasma_nm_vpn art-$u meta l4proto { tcp, udp } th dport { 53, 853 } return
+add rule inet plasma_nm_vpn art-$u ip daddr { 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } return
+add rule inet plasma_nm_vpn art-$u meta nfproto ipv4 socket cgroupv2 level 5 @apps_$hex meta mark set meta mark and 0x0000ffff or $mark
+add chain inet plasma_nm_vpn anat-$u { type nat hook postrouting priority srcnat; policy accept; }
+flush chain inet plasma_nm_vpn anat-$u
+add rule inet plasma_nm_vpn anat-$u meta mark and $mask == $mark oifname "$dev" masquerade
+N
+ip rule del fwmark $mark/$mask table $table 2>/dev/null || true
+ip rule add fwmark $mark/$mask lookup main suppress_prefixlength 0 priority 99
+ip rule add fwmark $mark/$mask table $table priority 100
+ip route replace default via "$via" dev "$dev" table $table
+echo "apps_$hex on $dev via $via, mark $mark"

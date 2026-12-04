@@ -1,0 +1,98 @@
+#!/usr/bin/python3 -I
+"""watch UUID OWNER_UID APP_ID...: the root watcher of the 10.6 prototype. Pins the owner's app.slice (opened with
+O_NOFOLLOW from user@<uid>.service, one level deep), watches it with inotify, and for every unit whose escaped name
+is app-<APP_ID>-<digits>.scope or app-<APP_ID>@<random>.service, byte for byte, adds its cgroup id (the directory's
+inode, never a path) to apps_<uuid>; removes it when the directory goes. Rescans on overflow; a cap on units tracked.
+Logs the time from IN_CREATE to the element."""
+import ctypes
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+
+uuid, uid, apps = sys.argv[1], int(sys.argv[2]), [a.encode() for a in sys.argv[3:]]
+hexu = uuid.replace("-", "_")
+CAP = 1024
+libc = ctypes.CDLL("libc.so.6", use_errno=True)
+IN_CREATE, IN_DELETE, IN_MOVED_FROM, IN_MOVED_TO, IN_Q_OVERFLOW, IN_ONLYDIR = 0x100, 0x200, 0x40, 0x80, 0x4000, 0x1000000
+
+flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+root = os.open("/sys/fs/cgroup", flags)
+fd = root
+for part in ("user.slice", f"user-{uid}.slice", f"user@{uid}.service", "app.slice"):
+    nfd = os.open(part, flags, dir_fd=fd)
+    if fd != root:
+        os.close(fd)
+    fd = nfd
+slice_fd = fd
+ino = libc.inotify_init1(os.O_CLOEXEC)
+# inotify needs a path: the pinned directory through /proc/self/fd, checked to be the same inode afterwards.
+wd = libc.inotify_add_watch(ino, f"/proc/self/fd/{slice_fd}".encode(), IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_ONLYDIR)
+assert wd >= 0, ctypes.get_errno()
+tracked = {}
+
+
+def wanted(name):
+    for a in apps:
+        if name.startswith(b"app-" + a + b"@") and name.endswith(b".service"):
+            return True
+        m = re.fullmatch(rb"app-" + re.escape(a) + rb"-[0-9]+\.scope", name)
+        if m:
+            return True
+    return False
+
+
+def nft(op, inode):
+    return subprocess.run(["nft", op, "element", "inet", "plasma_nm_vpn", f"apps_{hexu}", f"{{ {inode} }}"],
+                          capture_output=True, text=True)
+
+
+def add(name, t0=None):
+    if name in tracked or not wanted(name):
+        return
+    if len(tracked) >= CAP:
+        print("cap reached: new applications follow the mode", flush=True)
+        return
+    try:
+        st = os.stat(name, dir_fd=slice_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    r = nft("add", st.st_ino)
+    tracked[name] = st.st_ino
+    took = f", {(time.monotonic() - t0) * 1000:.1f} ms after IN_CREATE" if t0 else ""
+    print(f"+ {name.decode(errors='replace')} id {st.st_ino}{took} {r.stderr.strip()}", flush=True)
+
+
+def remove(name):
+    inode = tracked.pop(name, None)
+    if inode is not None:
+        nft("delete", inode)
+        print(f"- {name.decode(errors='replace')}", flush=True)
+
+
+def rescan():
+    present = set(os.listdir(slice_fd))
+    for name in [n for n in tracked if os.fsdecode(n) not in present]:
+        remove(name)
+    for n in present:
+        add(os.fsencode(n))
+
+
+rescan()
+buf = ctypes.create_string_buffer(65536)
+while True:
+    n = os.read(ino, 65536)
+    t0 = time.monotonic()
+    off = 0
+    while off < len(n):
+        _, mask, _, length = struct.unpack_from("iIII", n, off)
+        name = n[off + 16:off + 16 + length].rstrip(b"\0")
+        off += 16 + length
+        if mask & IN_Q_OVERFLOW:
+            rescan()
+        elif mask & (IN_CREATE | IN_MOVED_TO):
+            add(name, t0)
+        elif mask & (IN_DELETE | IN_MOVED_FROM):
+            remove(name)
