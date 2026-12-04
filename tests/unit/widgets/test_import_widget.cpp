@@ -91,7 +91,7 @@ private Q_SLOTS:
         paste(w, testData("bench-vless.txt"));
         QCOMPARE(calls, 0);
         QVERIFY(!pasted(w).isEmpty());
-        QVERIFY2(w->message().contains(QLatin1String("VLESS XHTTP Reality")), qPrintable(w->message()));
+        QVERIFY2(w->message().contains(QStringLiteral("as “VLESS” in")), qPrintable(w->message()));
         // The new types (8.17).
         paste(w, QStringLiteral("tuic://2dd61d93-75d8-4da4-ac0e-6aece7eac365:p@h.example:443"));
         QVERIFY2(w->message().contains(QStringLiteral("“TUIC”")), qPrintable(w->message()));

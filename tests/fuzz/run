@@ -1,0 +1,29 @@
+#!/bin/bash
+# tests/fuzz/run [SECONDS [TARGET...]]: the fuzz targets built and run as fuzz.yml runs them, for a milestone's
+# changes before it closes (10.2): SECONDS each (60 by default), every target unless named. Needs clang and
+# libclang-rt-dev; the corpus grows in build-fuzz/corpus/, crashes land in build-fuzz/crashes/.
+set -euo pipefail
+
+root=$(readlink -f "$(dirname "$0")/../..")
+build=${PNV_FUZZ_BUILD:-$root/build-fuzz}
+seconds=${1:-60}
+shift || true
+targets=("$@")
+[ ${#targets[@]} -gt 0 ] || targets=(profile extra import-hysteria2 import-vless import-amneziawg import-tuic import-anytls
+                                    import-amnezia import-client-json import-trojan import-shadowsocks lists subscription)
+
+cmake -S "$root" -B "$build" -DBUILD_EDITORS=OFF -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=clang -DPNV_FUZZ=ON >/dev/null
+cmake --build "$build" -j"$(nproc)" --target "${targets[@]/#/fuzz-}" >/dev/null
+mkdir -p "$build/crashes"
+failed=0
+for t in "${targets[@]}"; do
+    mkdir -p "$build/corpus/$t"
+    if "$build/tests/fuzz/fuzz-$t" -max_total_time="$seconds" -timeout=10 -rss_limit_mb=2048 \
+        -artifact_prefix="$build/crashes/$t-" "$build/corpus/$t" "$root/tests/fuzz/corpus/$t" >"$build/$t.log" 2>&1; then
+        echo "$t: $(grep -o 'Done [0-9]* runs' "$build/$t.log")"
+    else
+        echo "$t: FAILED, see $build/$t.log"
+        failed=1
+    fi
+done
+exit $failed

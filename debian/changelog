@@ -1,6 +1,9 @@
 plasma-nm-vpn (0.4.0~dev) UNRELEASED; urgency=medium
 
   * Development of 0.4.0.
+  * The VLESS entry in “Add VPN” is named “VLESS” (until 0.3.0 “VLESS XHTTP
+    Reality”); its service type is unchanged.
+  * Purging plasma-nm-vpn-amneziawg leaves other AmneziaWG sockets alone.
 
  -- Nikolay Bely <belyynikolay@gmail.com>  Fri, 04 Dec 2026 18:00:00 +0000
 

@@ -19,7 +19,7 @@ from test_60_killswitch import names  # noqa: F401
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 import amnezia_link  # noqa: E402
 
-pytestmark = [pytest.mark.test_build, pytest.mark.usefixtures("form_available")]
+pytestmark = [pytest.mark.test_build, pytest.mark.once, pytest.mark.usefixtures("form_available")]
 
 HY2 = "org.freedesktop.NetworkManager.pnv.hysteria2"
 VLESS = "org.freedesktop.NetworkManager.pnv.vless"
@@ -241,7 +241,7 @@ def test_refused_imports_leave_the_form(names, conf, case):
         expected = "gecko is not supported"
     else:
         out = imported(HY2, "pnv-i-ref", [f"importText={vless_link()}", "click=importButton"])
-        expected = "VLESS XHTTP Reality"
+        expected = "as “VLESS” in"
     assert expected in out.get("import", ""), out
     assert not out["valid"]
     assert sh("nmcli -g NAME connection show", check=False).count("pnv-i-ref") == 0

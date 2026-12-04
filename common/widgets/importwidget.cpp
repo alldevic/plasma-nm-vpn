@@ -71,7 +71,7 @@ QString PnvImportWidget::entryName(const QString &service)
     if (service == QLatin1String(PNV_SERVICE_HYSTERIA2))
         return QStringLiteral("Hysteria2");
     if (service == QLatin1String(PNV_SERVICE_VLESS))
-        return QStringLiteral("VLESS XHTTP Reality");
+        return QStringLiteral("VLESS");
     if (service == QLatin1String(PNV_SERVICE_AMNEZIAWG))
         return QStringLiteral("AmneziaWG");
     if (service == QLatin1String(PNV_SERVICE_TUIC))

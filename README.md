@@ -74,7 +74,7 @@ connections in its editors: they drop the settings of 0.4.0 they do not know.
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VLESS XHTTP Reality** or **AmneziaWG** under “VPN connections” → fill in its
+**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VLESS** or **AmneziaWG** under “VPN connections” → fill in its
 tab, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (trojan)**, **VPN (shadowsocks)**, **VPN (vless)** or **VPN (amneziawg)** →
 **Save**. Connect from the network applet.
 

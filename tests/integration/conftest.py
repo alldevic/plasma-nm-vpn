@@ -19,6 +19,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "upgrade: needs a published release installed first, to upgrade from (8.2)")
     config.addinivalue_line("markers", "session_up: upgrades with a session of the published release up (10.1)")
     config.addinivalue_line("markers", "routing: routing and subscriptions, the third CI job's cases (9.4)")
+    config.addinivalue_line("markers", "once: independent of the DNS mode, so in the third CI job only (10.2)")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -28,13 +29,14 @@ def pytest_collection_modifyitems(config, items):
         "packages": (os.environ.get("PNV_PACKAGES") == "1", "needs the packages installed"),
         "upgrade": (os.environ.get("PNV_UPGRADE") == "1", "needs the upgrade job: a published release installed first"),
     }
-    # PNV_SUITE splits the CI jobs (9.4): "routing" runs only the routing cases, "main" all others; unset, all.
+    # PNV_SUITE splits the CI jobs (9.4, 10.2): "routing" runs only the routing cases and those that run once, "main"
+    # all others; unset, all.
     suite = os.environ.get("PNV_SUITE")
     for item in items:
         for marker, (available, reason) in needs.items():
             if marker in item.keywords and not available:
                 item.add_marker(pytest.mark.skip(reason=reason))
-        if suite and ("routing" in item.keywords) != (suite == "routing"):
+        if suite and ("routing" in item.keywords or "once" in item.keywords) != (suite == "routing"):
             item.add_marker(pytest.mark.skip(reason=f"in another job than {suite}"))
 
 

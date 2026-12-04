@@ -8,7 +8,7 @@ from helpers import cursor, wait_for, journal
 from test_32_network import bench_secrets
 from test_60_killswitch import names  # noqa: F401
 
-pytestmark = [pytest.mark.test_build, pytest.mark.usefixtures("form_available")]
+pytestmark = [pytest.mark.test_build, pytest.mark.once, pytest.mark.usefixtures("form_available")]
 
 PNV = "org.freedesktop.NetworkManager.pnv."
 

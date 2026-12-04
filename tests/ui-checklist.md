@@ -8,7 +8,7 @@ Passed on 2026-11-28 with the build at commit `a8786d6` (6.8) in the local VM (D
 
 ## Adding a profile
 
-- [x] System Settings → Wi-Fi & Networking → “+” lists “Hysteria2”, “VLESS XHTTP Reality” and “AmneziaWG”, each with “(plasma-nm-vpn)” as its description; each opens a form on a tab “VPN (hysteria2|vless|amneziawg)”.
+- [x] System Settings → Wi-Fi & Networking → “+” lists “Hysteria2”, “VLESS” (“VLESS XHTTP Reality” until 0.3.0) and “AmneziaWG”, each with “(plasma-nm-vpn)” as its description; each opens a form on a tab “VPN (hysteria2|vless|amneziawg)”.
 - [x] An empty form cannot be saved, and the problems under each block are sentences (“Server: required”, “Port: required”), never codes. Automated: every code has a rendered message (`test-blocks`), and invalid fields give readable messages (`test-*-editor`).
 - [x] Keyboard: Tab moves through the fields in order, and the form scrolls to the focused field (a whole VLESS profile was entered this way).
 

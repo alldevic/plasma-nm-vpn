@@ -2,7 +2,6 @@
 # plasma-nm-vpn-common leaves no table behind, and (9.21) no unit, no updater in a user's session, and after purge
 # no rule lists. The packages are installed again afterwards.
 import glob
-import os
 import subprocess
 
 import pytest
@@ -23,11 +22,6 @@ def reinstall():
     # Removing common takes every core package with it: all of them come back, as prepare installed them.
     debs = [glob.glob(f"{DEBS}/plasma-nm-vpn-{p}_*.deb")[0] for p in ("common", "sb", "amneziawg", "xray")]
     sh(f"apt-get -o DPkg::Lock::Timeout=300 install -y -q {' '.join(debs)}", timeout=600)
-    # Purging plasma-nm-vpn-amneziawg removes /run/amneziawg, and amneziawg-go exits when its UAPI socket goes: the
-    # bench's server too, which the later cases need.
-    stand = os.path.join(os.path.dirname(__file__), "..", "stand", "stand-up")
-    if not ok("ip netns exec stand ip link show awg-srv"):
-        sh(f"rm -f /run/pnv-stand/awg.up && {stand} awg", timeout=120)
     for name in sh("nmcli -g NAME connection show").split():
         if name.startswith("pnv-p-remove"):
             sh(f"nmcli connection delete {name}", check=False)
@@ -77,6 +71,8 @@ def test_purge_common(reinstall):
         assert wait_for(lambda: sh("pgrep -u pnv -x plasma-nm-vpn-u || true").strip())
         sh("apt-get -o DPkg::Lock::Timeout=300 purge -y -q plasma-nm-vpn-common", timeout=600)
         assert wait_for(lambda: updater.poll() is not None, timeout=10)
+        # The bench's own amneziawg-go keeps its socket in /run/amneziawg: another AmneziaWG on the machine (10.2).
+        assert ok("test -S /run/amneziawg/awg-srv.sock") and ok("ip netns exec stand ip link show awg-srv")
         assert sh("systemctl list-unit-files 'plasma-nm-vpn*' --no-legend || true").strip() == ""
         assert sh("systemctl list-units 'plasma-nm-vpn*' --all --no-legend || true").strip() == ""
         assert sh(f"ls -d {STORE} /var/lib/private/plasma-nm-vpn-lists /var/lib/plasma-nm-vpn-lists "

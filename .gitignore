@@ -1,4 +1,5 @@
 /build/
+/build-fuzz/
 /cores-staging/
 /obj-*/
 /debian/.debhelper/

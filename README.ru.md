@@ -75,7 +75,7 @@ VPN-подписки): 0.2.0 о них не знает.
 ## Создание профиля
 
 Параметры системы → Wi-Fi и сеть (или сетевой апплет → Настроить) → **+** → выберите **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VLESS XHTTP Reality** или **AmneziaWG** в разделе «VPN-соединения» →
+**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VLESS** или **AmneziaWG** в разделе «VPN-соединения» →
 заполните его вкладку, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (trojan)**,
 **VPN (shadowsocks)**, **VPN (vless)** или
 **VPN (amneziawg)** → **Сохранить**. Подключайтесь из сетевого апплета.

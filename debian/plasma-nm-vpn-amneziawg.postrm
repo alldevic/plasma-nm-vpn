@@ -1,9 +1,11 @@
 #!/bin/sh
 set -e
 
-# tmpfiles.d created it; on tmpfs it would otherwise stay until reboot.
+# Only our sessions' UAPI sockets: amneziawg-go exits when its socket goes, and the directory may serve another
+# AmneziaWG on the machine (10.2). tmpfs would otherwise keep them until reboot.
 if [ "$1" = purge ]; then
-    rm -rf /run/amneziawg
+    rm -f /run/amneziawg/pnv-*.sock
+    rmdir /run/amneziawg 2>/dev/null || true
 fi
 
 #DEBHELPER#

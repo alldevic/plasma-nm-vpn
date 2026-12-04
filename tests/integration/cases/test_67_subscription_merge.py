@@ -24,6 +24,9 @@ SIGNATURES = {"Add": "ssb", "Update": "s", "List": "", "Servers": "s", "SetDefau
               "ManagedBy": "sss", "Detach": "sss", "Remove": "sb"}
 SESSION = r"""
 import json, os, subprocess, sys, time
+# The session's notification server first, when given (10.2).
+sink = subprocess.Popen(sys.argv[2:4]) if len(sys.argv) > 3 else None
+time.sleep(0.5 if sink else 0)
 updater = subprocess.Popen([sys.argv[1]])
 time.sleep(1.5)
 out = []
@@ -35,13 +38,17 @@ for step in json.loads(sys.stdin.read()):
         out.append({"out": r.stdout, "err": r.stderr})
     else:
         method, sig, *args = step
+        # "@N": what step N returned.
+        args = [out[int(a[1:])]["out"] if a.startswith("@") and a[1:].isdigit() else a for a in args]
         r = subprocess.run(["busctl", "--user", "--json=short", "call", "io.github.alldevic.PlasmaNmVpn", "/Subscriptions",
                             "io.github.alldevic.PlasmaNmVpn.Subscriptions", method, *([sig, *args] if sig else [])],
                            capture_output=True, text=True)
         data = json.loads(r.stdout)["data"] if r.stdout.strip() else []
         out.append({"out": data[0] if data else None, "err": r.stderr.strip()})
-updater.terminate()
-updater.wait()
+for p in (updater, sink):
+    if p:
+        p.terminate()
+        p.wait()
 print(json.dumps(out))
 """
 
@@ -83,10 +90,11 @@ def merge_env():
             os.remove(f)
 
 
-def session(state, steps):
+def session(state, steps, sink=()):
+    """sink: the notification server and its file (test_69)."""
     expanded = [s if s[0] in ("wait", "sh") else [s[0], SIGNATURES[s[0]], *s[1:]] for s in steps]
     r = subprocess.run(["sudo", "-u", "pnv", "env", f"XDG_STATE_HOME={state}", "PNV_UPDATER_DELAY=3600",
-                        "dbus-run-session", "--", "python3", "-I", "-c", SESSION, UPDATER],
+                        "dbus-run-session", "--", "python3", "-I", "-c", SESSION, UPDATER, *sink],
                        input=json.dumps(expanded), capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout.strip().splitlines()[-1])

@@ -40,8 +40,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      # Three jobs in parallel, each within 30 minutes (9.4): the main suite in both DNS modes, and routing and
-      # subscriptions in resolvconf, a stock Debian install's mode.
+      # Three jobs in parallel, each within 30 minutes (9.4): the main suite in both DNS modes, and routing,
+      # subscriptions and the cases independent of the DNS mode (the editors and import, marker "once", 10.2) in
+      # resolvconf, a stock Debian install's mode.
       matrix:
         include:
           - {dns-mode: resolvconf, suite: main}

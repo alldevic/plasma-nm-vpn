@@ -9,7 +9,7 @@ from helpers import cursor, data_dir, wait_for
 from test_32_network import bench_secrets
 from test_60_killswitch import daemon_of, kill_switch, names, succeeded, units  # noqa: F401
 
-pytestmark = [pytest.mark.test_build, pytest.mark.usefixtures("form_available")]
+pytestmark = [pytest.mark.test_build, pytest.mark.once, pytest.mark.usefixtures("form_available")]
 
 SERVICE = "org.freedesktop.NetworkManager.pnv.vless"
 FINGERPRINTS = data_dir() + "/xray/tls-fingerprint.list"
