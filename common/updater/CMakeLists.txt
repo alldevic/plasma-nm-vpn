@@ -11,7 +11,7 @@ target_link_libraries(pnv-updater-core PUBLIC Qt6::Core Qt6::Network KF6::I18n K
 add_dependencies(pnv-updater-core pnv-widgets)
 
 add_executable(plasma-nm-vpn-updater main.cpp updater.cpp notifier.cpp nmconnections.cpp)
-target_compile_definitions(plasma-nm-vpn-updater PRIVATE TRANSLATION_DOMAIN="plasma-nm-vpn")
+target_compile_definitions(plasma-nm-vpn-updater PRIVATE TRANSLATION_DOMAIN="plasma-nm-vpn" PNV_VERSION="${PNV_VERSION}")
 target_link_libraries(plasma-nm-vpn-updater PRIVATE pnv-updater-core Qt6::DBus KF6::Notifications KF6::NetworkManagerQt)
 install(TARGETS plasma-nm-vpn-updater DESTINATION lib/plasma-nm-vpn)
 install(FILES plasma-nm-vpn.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})

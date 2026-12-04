@@ -153,6 +153,11 @@ void PnvUpdater::tick()
         save();
 }
 
+QString PnvUpdater::Version()
+{
+    return QStringLiteral(PNV_VERSION);
+}
+
 QString PnvUpdater::List()
 {
     QJsonArray list;

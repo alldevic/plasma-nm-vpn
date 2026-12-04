@@ -17,6 +17,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "test_build: needs the never-packaged test build")
     config.addinivalue_line("markers", "packages: needs the system under test installed from the .deb files")
     config.addinivalue_line("markers", "upgrade: needs a published release installed first, to upgrade from (8.2)")
+    config.addinivalue_line("markers", "session_up: upgrades with a session of the published release up (10.1)")
     config.addinivalue_line("markers", "routing: routing and subscriptions, the third CI job's cases (9.4)")
 
 

@@ -3,21 +3,25 @@
 # the upgrade and must keep its session working with the new binaries and data files (design.md, "Packages",
 # item "Removal and upgrades"). No test build: the real timers of both releases apply.
 import glob
+import os
+import subprocess
 import time
 
 import pytest
 
 from conftest import sh
 from helpers import (core_pid, cursor, fetch, isolated, journal, lists_mirror, no_traces, ok, run_dir_exists,
-                     tun_exists, units, wait_for)
+                     serve_lists, tun_exists, units, wait_for)
 from test_60_killswitch import (PROTOCOLS, SERVERS, connect, daemon_of, direct, entry, guard, kill_switch, make, names,  # noqa: F401
                                 succeeded)
-from test_61_routing import DIRECT, routed, routing_up
+from test_32_network import hy2
+from test_61_routing import DIRECT, STORE, Uplink, routed, routing_up
 from test_62_routing_xray import routed as routed_xray
 from test_70_blocks import N, dead_server, gave_up  # noqa: F401
 from test_92_network import gateway_device, reconnected
 
 pytestmark = pytest.mark.upgrade
+session_up = pytest.mark.session_up
 
 OLD_DEBS = "/root/old-debs"
 NEW_DEBS = "/root/debs"
@@ -25,10 +29,15 @@ MARK = "pnv-cores-2"
 DIRECT_MARK = "pnv-direct-1"
 
 
-def install(debs):
+def dpkg_install(debs):
     files = [glob.glob(f"{debs}/plasma-nm-vpn-{p}_*.deb")[0] for p in ("common", "sb", "amneziawg", "xray")]
     # dpkg, not apt: the files themselves, never a package of the same version from a configured repository.
-    sh(f"dpkg -i {' '.join(files)}", timeout=300)
+    return subprocess.run(["dpkg", "-i", *files], capture_output=True, text=True, timeout=300)
+
+
+def install(debs):
+    r = dpkg_install(debs)
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def version():
@@ -41,9 +50,16 @@ def version_of_old():
     return sh(f"dpkg-deb -f {deb} Version").strip()
 
 
+def from_010():
+    return version_of_old().startswith("0.1.")
+
+
 @pytest.fixture
-def release():
-    """The published release installed; returns the upgrade to the build under test."""
+def release(request):
+    """The published release installed; returns the upgrade to the build under test. From 0.1.0 the upgrade is
+    refused while a 0.1.0 session is up (10.1), so the cases that upgrade under one run from later releases only."""
+    if from_010() and "session_up" in request.keywords:
+        pytest.skip("0.1.0 upgrades only with its connections down (10.1)")
     install(OLD_DEBS)
     old = version()
 
@@ -62,10 +78,15 @@ def connected_old(name, protocol="hysteria2", **fields):
     return uuid, daemon_of(uuid)
 
 
+# A service type each published release lacks; VMess joins for 0.3.0 (10.11).
+NEW_SERVICE = {"0.2.0": "trojan"}
+
+
 def working():
     return "pnv stand: internet" in fetch("http://203.0.113.1/")
 
 
+@session_up
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_old_session_survives_a_core_crash(names, release, protocol):
     names.append("pnv-u-crash")
@@ -82,6 +103,7 @@ def parents_up():
         sh(f"nmcli --wait 30 connection up {name}", check=False)
 
 
+@session_up
 def test_old_session_survives_a_parent_change(names, release):
     if not ok("nmcli -g GENERAL.STATE connection show stand-wifi"):
         pytest.skip("no Wi-Fi on the bench (mac80211_hwsim)")
@@ -98,6 +120,7 @@ def test_old_session_survives_a_parent_change(names, release):
         parents_up()
 
 
+@session_up
 def test_old_session_gives_up_and_keeps_the_block(names, release, dead_server):
     """With the real timers: detection takes about three minutes, then the two-minute cycle."""
     names.append("pnv-u-dead")
@@ -109,6 +132,7 @@ def test_old_session_gives_up_and_keeps_the_block(names, release, dead_server):
     assert wait_for(lambda: not units(uuid), timeout=30) and kill_switch(uuid) and entry(uuid) and not direct()
 
 
+@session_up
 def test_old_daemon_killed_after_the_upgrade(names, release):
     """The old guard unit's ExecStop runs the new plasma-nm-vpn-guard on the old session's run directory."""
     names.append("pnv-u-gone")
@@ -122,6 +146,7 @@ def test_old_daemon_killed_after_the_upgrade(names, release):
     assert entry(uuid) and not direct()
 
 
+@session_up
 def test_nm_restart_with_the_old_daemon(names, release):
     names.append("pnv-u-nm")
     uuid, _ = connected_old("pnv-u-nm", server="198.51.100.1")
@@ -148,13 +173,13 @@ def test_block_of_the_old_release_is_taken_over(names, release):
     assert isolated(uuid, core_pid(uuid))
 
 
+@session_up
 def test_old_and_new_sessions_side_by_side(names, release):
     """Both with the kill switch; a core crash of the old one then. The old daemon restarts its core as the shared
     user plasma-nm-vpn, the new session's core is isolated (8.10): each release's chains let the other's core
     through, and the old xray starts through the new TUN helper."""
     names += ["pnv-u-old", "pnv-u-new"]
     old, daemon = connected_old("pnv-u-old", server="198.51.100.1")
-    old_version = version()
     release()
     new = make("vless", "pnv-u-new")
     sh("nmcli connection modify pnv-u-new ipv4.never-default yes")
@@ -165,14 +190,10 @@ def test_old_and_new_sessions_side_by_side(names, release):
     assert wait_for(lambda: f"[{old}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
     assert daemon_of(old) == daemon and working()
     assert sh("nmcli -g GENERAL.STATE connection show pnv-u-new").strip() == "activated"
-    # 0.1.0 runs its cores as the shared user plasma-nm-vpn; from 0.2.0 each core has its own (8.10).
-    if old_version == "0.1.0":
-        assert sh(f"stat -c %U /proc/{core_pid(old)}").strip() == "plasma-nm-vpn"
-    else:
-        assert isolated(old, core_pid(old))
-    assert isolated(new, core_pid(new))
+    assert isolated(old, core_pid(old)) and isolated(new, core_pid(new))
 
 
+@session_up
 def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
     """The old session's guard chain rejects IPv6 that does not leave through a pnv-* TUN; a core of this release
     reaching its server over IPv6 needs this release's exemption in it (8.1). Meaningful once cores run as
@@ -187,10 +208,13 @@ def test_new_core_reaches_an_ipv6_server_past_an_old_guard(names, release):
     assert MARK in sh(f"nft list chain inet plasma_nm_vpn guard-out-{old}")
 
 
+@session_up
 def test_new_service_type_right_after_the_upgrade(names, release):
-    """A service type the published release lacks (TUIC over 0.1.0, 8.13; Trojan over 0.2.0, 9.16a): NM picks up its
-    .name as the package installs it, and its profile connects at once, next to a session of the old daemon."""
-    protocol = "tuic" if version_of_old() == "0.1.0" else "trojan"
+    """A service type the published release lacks (Trojan over 0.2.0, 9.16a): NM picks up its .name as the package
+    installs it, and its profile connects at once, next to a session of the old daemon."""
+    protocol = NEW_SERVICE.get(version_of_old())
+    if not protocol:
+        pytest.skip(f"no service type is new since {version_of_old()}")
     names += ["pnv-u-old6", "pnv-u-new6"]
     old, daemon = connected_old("pnv-u-old6", server="198.51.100.1")
     release()
@@ -202,6 +226,7 @@ def test_new_service_type_right_after_the_upgrade(names, release):
     assert daemon_of(old) == daemon and working()
 
 
+@session_up
 def test_nothing_of_the_old_release_after_reconnecting(names, release):
     names.append("pnv-u-again")
     uuid, _ = connected_old("pnv-u-again", server="198.51.100.1")
@@ -224,6 +249,7 @@ def own_dns(uuid):
     return sh(f"sh -c 'echo $$ > {cg}; exec dig +short +time=2 +tries=1 @192.0.2.1 ya.ru' 2>&1 || true")
 
 
+@session_up
 @pytest.mark.parametrize("core", ["sing-box", "xray"])
 def test_old_session_beside_a_routing_session(names, release, core):
     """9.12, 9.13: the old release's chains let every core through, so the split of a routing session is its own
@@ -267,6 +293,7 @@ def test_old_session_beside_a_routing_session(names, release, core):
     assert no_traces(new, server_ips=SERVERS) == []
 
 
+@session_up
 def test_old_session_beside_an_awg_routing_session(names, release):
     """9.14: AmneziaWG's direct traffic passes the old release's chains only by the shared exemption, which the new
     daemon adds to them and adds again after the old daemon replaces them (its core's restart); the old session's
@@ -304,3 +331,82 @@ def test_old_session_beside_an_awg_routing_session(names, release):
         sh(f"{N} destroy table inet tst-dead", check=False)
     sh("nmcli connection down pnv-u-awgr")
     assert no_traces(new, server_ips=SERVERS) == []
+
+
+def test_upgrade_from_010_waits_for_its_sessions(names):
+    """10.1: 0.1.0's data files are not shipped any more, so every package's preinst refuses while a 0.1.0 daemon
+    runs; with its connections down the upgrade goes through."""
+    if not from_010():
+        pytest.skip("from 0.1.0 only")
+    install(OLD_DEBS)
+    old = version()
+    names.append("pnv-u-010")
+    uuid, daemon = connected_old("pnv-u-010", server="198.51.100.1")
+    r = dpkg_install(NEW_DEBS)
+    assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
+    assert version() == old and daemon_of(uuid) == daemon and working()
+    sh("nmcli connection down pnv-u-010")
+    assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-'"), timeout=30)
+    install(NEW_DEBS)
+    assert version() != old
+    since = cursor()
+    assert connect("pnv-u-010").returncode == 0 and succeeded(since, uuid)
+    assert isolated(uuid, core_pid(uuid)) and working()
+
+
+@session_up
+def test_old_routing_session_after_the_upgrade(names, release):
+    """10.1: the published release's series directory goes with the upgrade (nothing of 0.3.0 is frozen,
+    compat/README.md). Its sing-box session takes a newer list as sing-box reloads it, checked by this release's
+    fetcher; after a core crash it goes entirely through the tunnel, without its lists.conf: never more traffic
+    direct."""
+    if version_of_old().startswith(("0.1.", "0.2.")):
+        pytest.skip("the published release has no routing")
+    names.append("pnv-u-route3")
+    try:
+        with lists_mirror():
+            uuid = hy2("pnv-u-route3", data={"schema": "3", "routing": "blocked"}, release=version())
+            routing_up("pnv-u-route3", uuid, "blocked")
+            daemon = daemon_of(uuid)
+            release()
+            assert DIRECT in fetch("http://other.stand.test/", timeout=5)
+            serve_lists("good2")
+            assert "blocked: installed" in sh("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-lists update blocked", timeout=600)
+            assert wait_for(lambda: "you are 192.0.2.2" not in fetch("http://other.stand.test/", timeout=5), timeout=20)
+            assert daemon_of(uuid) == daemon
+            since = cursor()
+            sh(f"kill -9 {core_pid(uuid)}")
+            assert wait_for(lambda: f"[{uuid}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
+            assert "all traffic through the tunnel for now" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+            cap = Uplink()
+            for site in ("other.stand.test", "ya.ru"):
+                assert "you are 192.0.2.2" not in fetch(f"http://{site}/", timeout=5), site
+            far, lines = cap.stop()
+            assert not far, lines
+    finally:
+        # good2 stays the newest publication: the next cases get the good lists again.
+        sh(f"rm -rf {STORE}")
+
+
+def series():
+    return sorted(d for d in os.listdir("/usr/share/plasma-nm-vpn") if d[0].isdigit())
+
+
+def test_downgrade_to_the_published_release(names):
+    """10.1, design.md, "Downgrade to 0.3.0": a profile of this release that uses nothing new connects with the
+    published release's daemon after a downgrade, and nothing of this release outlives it. The milestones that add
+    keys add their rows' checks here."""
+    if not version_of_old().startswith("0.3."):
+        pytest.skip("downgrades are checked to 0.3.0")
+    install(NEW_DEBS)
+    names.append("pnv-u-down")
+    uuid = make("hysteria2", "pnv-u-down")
+    since = cursor()
+    assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
+    sh("nmcli connection down pnv-u-down")
+    install(OLD_DEBS)
+    assert version() == version_of_old()
+    assert series() == [".".join(version().split(".")[:2])], series()
+    since = cursor()
+    assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
+    assert f"{version()} on " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn") and working()

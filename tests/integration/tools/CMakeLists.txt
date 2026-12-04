@@ -12,5 +12,5 @@ set_target_properties(pnv-editor-form PROPERTIES INSTALL_RPATH ${KDE_INSTALL_FUL
 install(TARGETS pnv-editor-form DESTINATION ${CMAKE_INSTALL_LIBDIR}/plasma-nm-vpn/test)
 
 add_executable(pnv-kcm-form kcm-form.cpp)
-target_link_libraries(pnv-kcm-form PRIVATE Qt6::Widgets KF6::KCMUtils KF6::CoreAddons)
+target_link_libraries(pnv-kcm-form PRIVATE Qt6::Widgets Qt6::DBus KF6::KCMUtils KF6::CoreAddons)
 install(TARGETS pnv-kcm-form DESTINATION ${CMAKE_INSTALL_LIBDIR}/plasma-nm-vpn/test)

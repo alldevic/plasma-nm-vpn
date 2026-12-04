@@ -21,5 +21,3 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2.json ${CMAKE_CURRENT
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-extra.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-ss-method.list
         DESTINATION ${PNV_SHARE}/sb)
-# The 0.1.0 files at their old paths, for a 0.1.0 daemon running during the upgrade (compat/README.md).
-install(DIRECTORY ${PROJECT_SOURCE_DIR}/compat/0.1.0/sb/ DESTINATION share/plasma-nm-vpn/sb)

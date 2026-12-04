@@ -48,6 +48,7 @@ private:
     QCheckBox *m_killSwitch, *m_allowLan, *m_ipv6, *m_hwid;
     QTreeWidget *m_servers;
     QWidget *m_details;
+    QList<QWidget *> m_controls;
     QJsonObject m_selected;
     bool m_filling = false;
 };

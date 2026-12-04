@@ -123,7 +123,7 @@ def gone(uuid):
 
 
 # The newest schema each published release reads (8.5): its daemon refuses a newer one. A new release goes here.
-RELEASE_SCHEMA = {"0.1.0": 1, "0.2.0": 2}
+RELEASE_SCHEMA = {"0.1.0": 1, "0.2.0": 2, "0.3.0": 3}
 
 
 # Service types added in schema 2: their profiles never have less (8.13).

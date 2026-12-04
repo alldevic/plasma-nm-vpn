@@ -8,12 +8,15 @@
 //   ["import", body]           a saved response pasted
 //   ["remove", withConnections]
 //   ["state"]
+// With PNV_KCM_OLDER_UPDATER=1 the driver owns the updater's name itself first, as an updater of 0.3.0 still running
+// after an upgrade: no Version (10.1).
 #include <KCModule>
 #include <KPluginFactory>
 #include <KPluginMetaData>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDBusConnection>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -23,6 +26,17 @@
 #include <QTreeWidget>
 
 #include <cstdio>
+
+class OlderUpdater : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "io.github.alldevic.PlasmaNmVpn.Subscriptions")
+public Q_SLOTS:
+    Q_SCRIPTABLE QString List()
+    {
+        return QStringLiteral("[]");
+    }
+};
 
 static void run(int ms)
 {
@@ -38,6 +52,15 @@ int main(int argc, char **argv)
     if (argc != 2) {
         fprintf(stderr, "usage: pnv-kcm-form STEPS\n");
         return 2;
+    }
+    OlderUpdater older;
+    if (qEnvironmentVariableIntValue("PNV_KCM_OLDER_UPDATER")) {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        if (!bus.registerService(QStringLiteral("io.github.alldevic.PlasmaNmVpn"))
+            || !bus.registerObject(QStringLiteral("/Subscriptions"), &older, QDBusConnection::ExportScriptableSlots)) {
+            fprintf(stderr, "cannot own the updater's name\n");
+            return 1;
+        }
     }
     const KPluginMetaData md = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings_qwidgets"),
                                                                QStringLiteral("kcm_pnv_subscriptions"));
@@ -101,3 +124,5 @@ int main(int argc, char **argv)
     delete kcm;
     return 0;
 }
+
+#include "kcm-form.moc"

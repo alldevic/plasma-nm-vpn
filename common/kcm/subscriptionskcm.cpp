@@ -45,6 +45,18 @@ static QVariant call(const QString &method, const QVariantList &args = {}, QStri
     return reply.arguments().value(0);
 }
 
+// After an upgrade the session's updater may still be the previous release's, which lacks this one's methods, until
+// the user logs in again (10.1). Any other error is the updater's own, shown as such.
+static bool olderUpdater()
+{
+    const QDBusMessage m = QDBusMessage::createMethodCall(Service, QStringLiteral("/Subscriptions"),
+                                                          QStringLiteral("io.github.alldevic.PlasmaNmVpn.Subscriptions"), QStringLiteral("Version"));
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(m, QDBus::Block, 15000);
+    if (reply.type() == QDBusMessage::ErrorMessage)
+        return reply.errorName() == QLatin1String("org.freedesktop.DBus.Error.UnknownMethod");
+    return reply.arguments().value(0).toString() != QLatin1String(PNV_VERSION);
+}
+
 static QLabel *plain(const QString &name, QWidget *parent)
 {
     auto *label = new QLabel(parent);
@@ -101,6 +113,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     addButton->setObjectName(QStringLiteral("add"));
     auto *removeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:button", "Remove…"), w);
     removeButton->setObjectName(QStringLiteral("remove"));
+    m_controls = {m_list, m_url, addButton, removeButton};
     m_problem = plain(QStringLiteral("problem"), w);
     left->addWidget(m_list);
     left->addWidget(m_url);
@@ -288,6 +301,14 @@ void PnvSubscriptionsKcm::refresh()
 {
     const QString selected = current();
     QString error;
+    if (olderUpdater()) {
+        m_list->clear();
+        showDetails();
+        for (QWidget *c : std::as_const(m_controls))
+            c->setEnabled(false);
+        m_problem->setText(i18nc("@info", "plasma-nm-vpn has been upgraded. Log out and back in before you change subscriptions."));
+        return;
+    }
     const QJsonArray list = QJsonDocument::fromJson(call(QStringLiteral("List"), {}, &error).toString().toUtf8()).array();
     const QSignalBlocker block(m_list);
     m_list->clear();

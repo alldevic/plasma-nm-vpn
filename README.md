@@ -66,6 +66,11 @@ something of 0.3.0 (a routing mode or your lists, Trojan, Shadowsocks, VLESS ove
 subscription made) with the same message; remove the subscriptions first (System Settings → VPN Subscriptions), as
 0.2.0 does not know them.
 
+**To 0.4.0** from 0.3.0 or 0.2.0, likewise log out and back in before you edit a profile or a subscription; until then
+System Settings → VPN Subscriptions asks you to. **From 0.1.0**, disconnect every plasma-nm-vpn connection first: while
+one is up, the upgrade stops with “Disconnect it, then upgrade again”. If you go back to 0.3.0, do not edit
+connections in its editors: they drop the settings of 0.4.0 they do not know.
+
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,

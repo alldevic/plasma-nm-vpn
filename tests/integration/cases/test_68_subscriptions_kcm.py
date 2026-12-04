@@ -12,9 +12,9 @@ from test_67_subscription_merge import URL, connections, link, merge_env, serve 
 pytestmark = pytest.mark.routing
 
 
-def kcm(state, steps):
+def kcm(state, steps, env=()):
     # The updater D-Bus started holds the session's output open: it goes when the module does.
-    r = subprocess.run(["sudo", "-u", "pnv", "env", f"XDG_STATE_HOME={state}", "PNV_UPDATER_DELAY=3600",
+    r = subprocess.run(["sudo", "-u", "pnv", "env", f"XDG_STATE_HOME={state}", "PNV_UPDATER_DELAY=3600", *env,
                         "QT_QPA_PLATFORM=offscreen", "dbus-run-session", "--", "sh", "-c",
                         '"$0" "$1"; r=$?; pkill -x plasma-nm-vpn-u; exit $r', user_driver("pnv-kcm-form"), json.dumps(steps)],
                        capture_output=True, text=True, timeout=300)
@@ -65,3 +65,10 @@ def test_editor_points_to_the_module(kcm_env):
 def test_happ_link_refused(kcm_env):
     (shown,) = kcm(kcm_env, [["add", "happ://crypt4/abc"], ["state"]])
     assert shown["subscriptions"] == 0 and "Happ" in shown["problem"], shown
+
+
+def test_older_updater_asks_to_log_out(kcm_env):
+    """10.1: the session still runs the previous release's updater after an upgrade; the module calls nothing of it
+    and asks to log in again."""
+    (shown,) = kcm(kcm_env, [["add", URL], ["wait", 2], ["state"]], env=["PNV_KCM_OLDER_UPDATER=1"])
+    assert shown["subscriptions"] == 0 and "Log out and back in" in shown["problem"], shown

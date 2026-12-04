@@ -1,5 +1,5 @@
-# Upgrade compatibility (8.1): a daemon of 0.1.0 running through an upgrade loads the installed nft templates with
-# its own substitution, and chains it left (a block, or a session still running) must let this release's cores out.
+# Upgrade compatibility (8.1, 10.1): a daemon of an earlier release running through an upgrade loads the installed nft
+# templates with its own substitution, and chains a 0.1.0 daemon left (a block) must let this release's cores out.
 import json
 import os
 import subprocess
@@ -37,6 +37,45 @@ def substitute_010(template, uuid, prefix=None, allow_lan=True):
     return "\n".join(lines) + "\n"
 
 
+def lan_020(chain):
+    """0.2.0's and 0.3.0's rules for allow-lan (common/daemon/nft.c)."""
+    return (f"add rule inet plasma_nm_vpn {chain} ip daddr {{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, "
+            f"169.254.0.0/16 }} return\nadd rule inet plasma_nm_vpn {chain} ip6 daddr {{ fe80::/10, fc00::/7 }} return")
+
+
+def own_030(chain, uuid, server):
+    """0.3.0's split for the session's own core ("# @OWN@ <chain>", 9.12), with an IPv4 server and no IPv6."""
+    s = f"cores_{uuid.replace('-', '_')}"
+    m = f"add rule inet plasma_nm_vpn {chain} socket cgroupv2 level 2 @{s}"
+    return "\n".join([f'{m} ip daddr {server} return comment "pnv-own-server"',
+                      f'{m} udp dport {{ 53, 853 }} counter reject comment "pnv-own-dns"',
+                      f'{m} tcp dport {{ 53, 853 }} counter reject with tcp reset comment "pnv-own-dns"',
+                      f'{m} meta nfproto ipv6 counter reject comment "pnv-own-ipv6"',
+                      f'{m} return comment "pnv-own"'])
+
+
+def substitute(release, template, uuid, prefix=None, allow_lan=True, own=None):
+    """What a daemon of 0.2.0 or 0.3.0 feeds to nft -f: @UUID@; for kill switch chains the ks-/tb- prefix; @LAN@ lines
+    (0.2.0 only in blocks); 0.3.0 adds the session's own set and expands "# @OWN@ <chain>", which 0.2.0 passes as a
+    comment."""
+    out = [f"add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores_{uuid.replace('-', '_')} "
+           "{ type cgroupsv2; }"] if release == "0.3.0" else []
+    for line in template.split("\n"):
+        line = line.replace("@UUID@", uuid)
+        if prefix:
+            line = line.replace("ks-out-", prefix + "out-").replace("ks-fwd-", prefix + "fwd-")
+        if line.startswith("@LAN@") and (prefix or release == "0.3.0"):
+            if allow_lan and prefix:
+                out.append(lan_020(line[len("@LAN@"):]))
+            continue
+        if line.startswith("# @OWN@ ") and release == "0.3.0":
+            if own:
+                out.append(own_030(line[len("# @OWN@ "):], uuid, own))
+            continue
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
 # The cores set as this release's daemon leaves it with a core running (8.10), for the run over a filled set.
 FILLED_SET = ("add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores { type cgroupsv2; }\n"
               'add element inet plasma_nm_vpn cores { "system.slice/systemd-journald.service" }\n')
@@ -44,12 +83,15 @@ FILLED_SET = ("add table inet plasma_nm_vpn\nadd set inet plasma_nm_vpn cores { 
 
 @pytest.mark.parametrize("filled", [False, True], ids=["empty", "filled-set"])
 @pytest.mark.parametrize("kind", ["guard", "ks", "tb", "ks-no-lan"])
-def test_installed_templates_load_as_010_does(kind, filled, tmp_path):
+@pytest.mark.parametrize("release", ["0.2.0", "0.3.0", "0.3.0-own"])
+def test_installed_templates_load_as_older_releases_do(release, kind, filled, tmp_path):
     """In an empty network namespace: no table yet, as right after the upgrade; or this release's cores set with a
-    core in it, which the templates' own set line must leave alone."""
+    core in it, which the templates' own set line must leave alone. 0.1.0 runs no daemon through an upgrade (10.1)."""
     file, prefix, lan = {"guard": ("guard.nft", None, True), "ks": ("killswitch.nft", "ks-", True),
                          "tb": ("killswitch.nft", "tb-", True), "ks-no-lan": ("killswitch.nft", "ks-", False)}[kind]
-    script = substitute_010(open(f"/usr/share/plasma-nm-vpn/{file}").read(), OLD, prefix, lan)
+    own = "198.51.100.1" if release.endswith("-own") else None
+    script = substitute(release.removesuffix("-own"), open(f"/usr/share/plasma-nm-vpn/{file}").read(), OLD, prefix,
+                        lan, own)
     (tmp_path / "set.nft").write_text(FILLED_SET)
     check = f"nft -f {tmp_path / 'set.nft'} && nft -c -f -" if filled else "nft -c -f -"
     r = subprocess.run(["unshare", "-n", "sh", "-c", check], input=script, capture_output=True, text=True)

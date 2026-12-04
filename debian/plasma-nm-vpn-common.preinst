@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+# From 0.4.0 the packages no longer ship 0.1.0's data files, which a 0.1.0 daemon still running reads: an upgrade
+# from 0.1.0 waits until its connections are down (design.md, "Packages", item "Removal and upgrades"). The same
+# script for every package, as apt may unpack any of them first.
+if [ "$1" = upgrade ] && dpkg --compare-versions "$2" lt 0.2~; then
+    for exe in /proc/[0-9]*/exe; do
+        case "$(readlink "$exe" 2>/dev/null)" in
+        /usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-*)
+            echo "plasma-nm-vpn: a VPN connection of plasma-nm-vpn $2 is up. Disconnect it, then upgrade again." >&2
+            exit 1
+            ;;
+        esac
+    done
+fi
+
+#DEBHELPER#

@@ -20,6 +20,8 @@ public:
     explicit PnvUpdater(QObject *parent = nullptr);
 
 public Q_SLOTS:
+    // The package's version: the module talks only to an updater of its own release (10.1).
+    Q_SCRIPTABLE QString Version();
     // A new subscription by its https:// URL; its id, and its first fetch starts. agent: a preset name.
     Q_SCRIPTABLE QString Add(const QString &url, const QString &agent, bool hwid);
     // withConnections: the connections it made go too; otherwise they stay as plain ones.
