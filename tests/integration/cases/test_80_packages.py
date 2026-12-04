@@ -2,12 +2,13 @@
 # plasma-nm-vpn-common leaves no table behind, and (9.21) no unit, no updater in a user's session, and after purge
 # no rule lists. The packages are installed again afterwards.
 import glob
+import os
 import subprocess
 
 import pytest
 
 from conftest import sh
-from helpers import data_dir, no_traces, units, wait_for
+from helpers import data_dir, no_traces, ok, units, wait_for
 from test_32_network import connect
 from test_60_killswitch import make
 
@@ -22,6 +23,11 @@ def reinstall():
     # Removing common takes every core package with it: all of them come back, as prepare installed them.
     debs = [glob.glob(f"{DEBS}/plasma-nm-vpn-{p}_*.deb")[0] for p in ("common", "sb", "amneziawg", "xray")]
     sh(f"apt-get -o DPkg::Lock::Timeout=300 install -y -q {' '.join(debs)}", timeout=600)
+    # Purging plasma-nm-vpn-amneziawg removes /run/amneziawg, and amneziawg-go exits when its UAPI socket goes: the
+    # bench's server too, which the later cases need.
+    stand = os.path.join(os.path.dirname(__file__), "..", "stand", "stand-up")
+    if not ok("ip netns exec stand ip link show awg-srv"):
+        sh(f"rm -f /run/pnv-stand/awg.up && {stand} awg", timeout=120)
     for name in sh("nmcli -g NAME connection show").split():
         if name.startswith("pnv-p-remove"):
             sh(f"nmcli connection delete {name}", check=False)

@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from conftest import sh
-from editors import driver, form
+from editors import driver, form, user_driver
 from test_67_subscription_merge import URL, connections, link, merge_env, serve  # noqa: F401
 
 pytestmark = pytest.mark.routing
@@ -16,7 +16,7 @@ def kcm(state, steps):
     # The updater D-Bus started holds the session's output open: it goes when the module does.
     r = subprocess.run(["sudo", "-u", "pnv", "env", f"XDG_STATE_HOME={state}", "PNV_UPDATER_DELAY=3600",
                         "QT_QPA_PLATFORM=offscreen", "dbus-run-session", "--", "sh", "-c",
-                        '"$0" "$1"; r=$?; pkill -x plasma-nm-vpn-u; exit $r', driver("pnv-kcm-form"), json.dumps(steps)],
+                        '"$0" "$1"; r=$?; pkill -x plasma-nm-vpn-u; exit $r', user_driver("pnv-kcm-form"), json.dumps(steps)],
                        capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr
     return [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]

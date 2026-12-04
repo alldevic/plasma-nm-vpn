@@ -6,6 +6,7 @@ import configparser
 import glob
 import json
 import os
+import shutil
 import subprocess
 
 import pytest
@@ -19,6 +20,18 @@ def driver(name="pnv-editor-form"):
              *glob.glob(f"{TEST_BUILD_DIR or '/nonexistent'}/usr/lib/*/plasma-nm-vpn/test/{name}"),
              *glob.glob(f"/usr/lib/*/plasma-nm-vpn/test/{name}")]
     return next((f for f in found if f and os.path.exists(f)), None)
+
+
+def user_driver(name="pnv-editor-form"):
+    """The driver where an ordinary user can run it: CI's test build is under root's home."""
+    src = driver(name)
+    if not src:
+        return None
+    os.makedirs("/tmp/pnv-tools", mode=0o755, exist_ok=True)
+    dst = os.path.join("/tmp/pnv-tools", name)
+    shutil.copy2(src, dst)
+    os.chmod(dst, 0o755)
+    return dst
 
 
 @pytest.fixture(scope="module")

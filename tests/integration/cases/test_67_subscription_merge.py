@@ -11,7 +11,7 @@ import time
 import pytest
 
 from conftest import sh
-from editors import driver
+from editors import user_driver
 from test_32_network import bench_secrets
 
 pytestmark = pytest.mark.routing
@@ -153,7 +153,7 @@ def test_managed_in_the_editor_and_detached(merge_env):
     serve([link(20000, "S0")])
     r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4]])
     uuid = connections()["Стенд – S0"]["uuid"]
-    form = f"QT_QPA_PLATFORM=offscreen {driver()} org.freedesktop.NetworkManager.pnv.hysteria2 edit {uuid}"
+    form = f"QT_QPA_PLATFORM=offscreen {user_driver()} org.freedesktop.NetworkManager.pnv.hysteria2 edit {uuid}"
     r = session(state, [["sh", form], ["ManagedBy", "org.freedesktop.NetworkManager.pnv.hysteria2", "198.51.100.1", "20000"],
                         ["Detach", "org.freedesktop.NetworkManager.pnv.hysteria2", "198.51.100.1", "20000"],
                         ["ManagedBy", "org.freedesktop.NetworkManager.pnv.hysteria2", "198.51.100.1", "20000"],
