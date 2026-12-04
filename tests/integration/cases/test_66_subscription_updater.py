@@ -47,7 +47,7 @@ print(json.dumps(results))
 def state():
     """pytest's own directories are root's alone: pnv's state goes into one of its own."""
     d = tempfile.mkdtemp(prefix="pnv-updater-", dir="/tmp")
-    os.chown(d, 1000, 1000)
+    shutil.chown(d, "pnv", "pnv")
     yield d
     shutil.rmtree(d, ignore_errors=True)
 

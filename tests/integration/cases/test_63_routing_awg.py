@@ -132,6 +132,7 @@ def test_kill_switch_block_stops_direct(names):
     assert no_traces(uuid, server_ips=SERVER) == []
 
 
+@pytest.mark.test_build
 def test_give_up_removes_the_marking(names):
     """A give-up keeps the block (fail closed) and takes the marking with the session."""
     names.append("pnv-a-gu")

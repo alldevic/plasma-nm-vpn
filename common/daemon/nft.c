@@ -42,7 +42,8 @@ static char *lan_rules(const char *chain)
 /* The exemption split (9.5, 9.12): the session's own core, in the set cores_<uuid> (systemd allows no '-' in a set
  * name), may reach its server and nothing else past the tunnel but what its routing sends direct: DNS is rejected,
  * and IPv6 in a session without it; other cores keep the blanket "pnv-cores-2" return, which stays the chain's last
- * cores rule so that an older daemon adds nothing. "@OWN@<chain>" in a template becomes these rules or nothing. */
+ * cores rule so that an older daemon adds nothing. "# @OWN@ <chain>" in a template becomes these rules or nothing: a
+ * comment to nft, as 0.1.0 and 0.2.0 feed a template's unknown lines to nft as they are (9.25). */
 static char *own_set(const char *uuid)
 {
     return g_strdelimit(g_strdup_printf("cores_%s", uuid), "-", '_');
@@ -68,7 +69,9 @@ static char *own_rules(const char *chain, const char *uuid, const PnvOwnCore *ow
     return g_string_free(s, FALSE);
 }
 
-/* The template with @UUID@ and the session's lines: "@OWN@<chain>" (the split) and, in blocks, "@LAN@<chain>". */
+#define OWN "# @OWN@ "
+
+/* The template with @UUID@ and the session's lines: "# @OWN@ <chain>" (the split) and, in blocks, "@LAN@<chain>". */
 static char *expand(const char *template, const char *uuid, const PnvOwnCore *own, const char *prefix, gboolean allow_lan)
 {
     g_auto(GStrv) lines = g_strsplit(template, "\n", -1);
@@ -97,8 +100,8 @@ static char *expand(const char *template, const char *uuid, const PnvOwnCore *ow
                 g_string_append_printf(script, "%s\n", rules);
             continue;
         }
-        if (g_str_has_prefix(line, "@OWN@")) {
-            g_autofree char *rules = own ? own_rules(line + strlen("@OWN@"), uuid, own) : NULL;
+        if (g_str_has_prefix(line, OWN)) {
+            g_autofree char *rules = own ? own_rules(line + strlen(OWN), uuid, own) : NULL;
             if (rules)
                 g_string_append_printf(script, "%s\n", rules);
             continue;

@@ -71,7 +71,7 @@ def merge_env():
                 '    return polkit.Result.YES;\n});\n')
     sh("systemctl daemon-reload && systemctl start plasma-nm-vpn-fetch.socket")
     state = tempfile.mkdtemp(prefix="pnv-merge-", dir="/tmp")
-    os.chown(state, 1000, 1000)
+    shutil.chown(state, "pnv", "pnv")
     time.sleep(1)
     yield state
     for uuid in sh("nmcli -g UUID,TYPE connection show | awk -F: '$2 == \"vpn\" {print $1}'").split():

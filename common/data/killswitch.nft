@@ -9,7 +9,7 @@ add chain inet plasma_nm_vpn ks-out-@UUID@ { type filter hook output priority fi
 add chain inet plasma_nm_vpn ks-fwd-@UUID@ { type filter hook forward priority filter; policy accept; }
 
 add set inet plasma_nm_vpn cores { type cgroupsv2; }
-@OWN@ks-out-@UUID@
+# @OWN@ ks-out-@UUID@
 # 0.3.0 (9.14): AmneziaWG's direct traffic, marked 0x50ss0000 by its session's routing, passes, its DNS rejected; an
 # older release's chains get these rules from the daemon ("pnv-direct-1").
 add rule inet plasma_nm_vpn ks-out-@UUID@ meta mark and 0xff000000 == 0x50000000 udp dport { 53, 853 } counter reject comment "pnv-direct-1"

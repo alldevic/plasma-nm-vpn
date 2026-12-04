@@ -19,6 +19,7 @@ import base64
 import configparser
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,7 +95,7 @@ def browser(mode):
             cli, inside = captured("stand-cli", flows, 40), captured("pnv-" + uuid[:8], flows, 40, check == "ech")
             time.sleep(1)
             profile = tempfile.mkdtemp(prefix="pnv-chromium-", dir="/tmp")
-            os.chown(profile, 1000, 1000)
+            shutil.chown(profile, "pnv", "pnv")
             if check == "quic":
                 # Its IPv4 address: the session has no IPv6, whose flows are refused before any sniff.
                 chromium(profile, "--enable-quic", "--origin-to-force-quic-on=ya.ru:443",
