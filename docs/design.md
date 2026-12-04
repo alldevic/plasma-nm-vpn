@@ -6,7 +6,7 @@
 
 We need a set of NetworkManager plugins so that hysteria2, VLESS (XHTTP or TCP Reality), AmneziaWG, TUIC, AnyTLS, ShadowTLS, Trojan and Shadowsocks can be configured and enabled from the standard KDE interface (plasma-nm) without third-party applications. There is no such support out of the box: VPNs in NM are connected through plugins, each of which consists of a D-Bus daemon and a UI plugin for plasma-nm.
 
-- **Open-source project:** the source code is on GitHub, and third-party users install it on their own machines. No telemetry and no network requests other than the connection to the VPN server, the liveness check through the tunnel (see “Core supervision and cleanup”) and, from 0.3.0, updates of subscriptions the user has added themselves and of the rule lists of a routing preset the user has chosen (both through a tunnel of ours when one is up, directly only when none is).
+- **Open-source project:** the source code is on GitHub, and third-party users install it on their own machines. No telemetry and no network requests other than the connection to the VPN server, the liveness check through the tunnel (see “Core supervision and cleanup”) and, from 0.3.0, updates of subscriptions the user has added themselves and of the rule lists of a routing preset the user has chosen (both through a tunnel of ours when one is up, directly only when none is). From 0.4.0 also: latency probes of a subscription's servers, only when the user presses the button and through the tunnel unless the user asked for direct ones (“Decided for 0.4.0”, “Probes”), and, for AmneziaWG with domain rules, the session's resolver forwarding the machine's own DNS queries to the profile's DNS servers through the tunnel, which adds no query of its own.
 - **Platform:** Debian forky (testing) and KDE Plasma 6; sid is supported along the way: the build from forky also works with the newer Qt and plasma-nm from sid. Other distributions are out of scope; only the packaging depends on Debian. Architecture: amd64 only; arm64 is not supported until there is something to test it on.
 - **Minimum new dependencies:** only our packages are installed on users' machines (they also contain the tunnel core binaries); system libraries come from a standard Debian installation with KDE.
 - **Everything through the UI:** no manual config editing; links and configs are imported with a button.
@@ -27,6 +27,10 @@ The project is installed by third-party users on their own machines, so the assu
 - **The subscription provider and anyone who can tamper with its responses** (0.3.0). They can send hostile servers, try to change leak settings, make the updater fetch local addresses, or show misleading text. The trust rules are in “Decided for 0.3.0”, item “Subscriptions”.
 - **A fetch seen by the censor.** A direct request to GitHub or to a subscription panel reveals what the machine uses and can be blocked. Fetches go through a tunnel of ours whenever one is up, and directly only when none is. A first connect in a split mode therefore never needs a direct fetch.
 - **Other local users and routing.** A profile's lists of direct and proxied entries are in `vpn.data`, which any local user can read for a shared profile, as with the rest of the profile, and only the owner can read for a user-owned one. Direct traffic of one profile passes the guard and the kill switch of another profile: whoever activates a profile with a split mode chooses that for the whole machine, as they already choose the default route.
+- **DNS answers that fill AmneziaWG's sets** (0.4.0). Anyone can register a `.ru` name and point it at any address, a blocked service's or a CDN's shared by blocked sites; a resolver upstream or on the path can answer as it likes. A set filled from answers therefore decides nothing by the name's suffix: only names the user listed as direct may add direct addresses, and never addresses the blocked list or a proxied set holds (“Decided for 0.4.0”, “DNS-filled sets”).
+- **Our resolver parsing hostile answers** (0.4.0). It runs as a dynamic user without privileges, bound to the session's TUN; root never parses DNS and decides from the (name asked, address, TTL) it is told, so a compromised resolver can at most send the names it was given to the addresses it likes, within the same rules.
+- **Applications** (0.4.0) are identified by the cgroup Plasma puts them in, a scope under the user's own `app.slice`. The user's processes can create any scope there, so an application entry is a convenience for that user, not a boundary: it may send that user's traffic direct, never another user's. The root watcher of that tree reads names a user controls and must not follow links, trust paths or grow without bound.
+- **Latency probes** (0.4.0) are seen by the ISP, and a probe to a server's address announces that server to DPI, which may also answer for it. Probes go through the tunnel unless the user asked for direct ones, are authenticated where they measure, and a provider's server list may name private addresses, which are never probed.
 - **Out of scope:** root on the machine, server compromise, application-level leaks, local inspection of the machine (presence of the package, interface and unit names).
 
 ## Scope
@@ -504,6 +508,20 @@ NM was checked in 8.4 (`proto/8.4`) with the daemons built with a throwaway patc
 - Sleep is tested in the VM and in CI with a real `systemctl suspend` woken by `rtcwake`, so that logind itself emits `PrepareForSleep` (the daemon accepts the signal only from logind). The VM sleeps in S3 (`deep`: libvirt `suspend-to-mem` enabled, `MemorySleepMode=deep`), because QEMU wakes a guest on the RTC alarm only from S3; in s2idle the alarm does not count as a wakeup and only host input (`virsh send-key`) wakes the guest (checked in 0.2). For the daemon both modes are the same logind and NM sequence; s2idle and suspend on real hardware are checked on the hardware test machine if one is available.
 - All networking experiments and tests run only in a test VM, in CI or on a separate hardware test machine, never on a work machine. A hardware test machine with real Wi-Fi (ssh access) is used for MVP acceptance, if one is available.
 
+## Acceptance criteria for 0.4.0
+
+The criteria of 0.3.0, 0.2.0 and the MVP still hold for every protocol, VMess and VLESS over the new transports included, and in addition (each with its oracle case, named here and written in its milestone):
+
+- **Protocols.** VLESS over each transport 10.4 takes and VMess connect, import from links, client JSON and Clash, export, and pass the leak, kill switch, liveness, crash, IPv6 and nmcli attack-vector cases; a wrong or self-signed certificate is refused without `tls-insecure`, which an import shows and a provider's update never turns on; the share of the panels' servers that become connections is measured again (test_9x per protocol, the subscription fixtures, 10.12).
+- **Lists' export and import.** A file exported and imported round-trips; a hostile file (too large, too deep, malformed, a public suffix as a direct name) is refused, and direct coverage past `lists.conf`'s bounds needs an explicit confirmation; import merges unless the user chose to replace (unit tests and a fuzz target, 10.13).
+- **Domain rules for AmneziaWG** (if 10.5 goes). By the bench's oracle: a name the user listed as direct goes direct only at the addresses it resolved to; a `.ru` name the user did not list, a CNAME's target, an address in the blocked list or in a proxied set never go direct; in “only blocked sites” a blocked name goes through the tunnel at the address it resolved to; a browser's DoH goes through the tunnel; a set at its cap turns the session to the full tunnel with the banner; the resolver down gives the full tunnel with the profile's DNS, never no DNS; every cleanup path leaves no set, mark, rule or resolver unit. Root parses no DNS; the resolver's answers are fuzzed (10.14–10.17).
+- **Direct routing by application** (if 10.6 goes). A listed application of the connection's owner goes direct, the rest as the mode; the same application of another user does not; a connection for all users ignores the list and says so; IPv6 only in a session that carries it; a kill switch block stops the application's direct traffic, also after the daemon's `kill -9`; the watcher's cap leaves new applications to the mode; nothing is left after cleanup. The watcher's input is fuzzed (10.19–10.21).
+- **Latency on demand** (if 10.7 goes). Measured only on the button; by an uplink capture, nothing leaves directly that the user did not ask for, and no private address is probed (10.22).
+- **Upgrades and downgrades.** From the published 0.3.0 and 0.2.0 with a session up, as for 0.3.0; from 0.1.0 refused while a 0.1.0 session is up and done once it is down. The downgrade table covers the schema's whole diff, and each of its rows refuses or sends through the tunnel, never more direct (test_99, 10.1, 10.27).
+- **User-visible.** The new degraded states appear in the connection's details and as a notification, translated (“Decided for 0.4.0”, “Degraded states”).
+- **Desktop.** The new forms and dialogs, a browser launched from Plasma, and the notifications pass the scripted desktop checks (10.24, 10.25).
+- **CI.** Each integration job stays within 30 minutes (“Testing”).
+
 ## Acceptance criteria for 0.3.0
 
 The criteria of 0.2.0 and of the MVP still hold for all seven protocols (VLESS over TCP with Vision joins them), and in addition:
@@ -679,6 +697,49 @@ Decided for 0.3.0 (2026-12-02, after research and two rounds of three independen
     - suspend and resume are the kernel's, with no core process to restart.
   - Go again only with a release that fixes #222 and #227, a measured gain on the bench or on hardware, and the module installed by the user in a version at or above the minimum. It is never shipped by us.
 - **The desktop checks** (9.3, 9.22): a prototype decides whether Plasma in the VM can be driven by scripts (AT-SPI or QEMU input and screenshots) as a local release check; only 9.22 depends on it.
+
+Verify on a prototype (stage 10):
+
+- [ ] More protocols for subscriptions (10.4): VMess and VLESS over WebSocket, gRPC, HTTPUpgrade, XHTTP and TLS.
+- [ ] Domain rules for AmneziaWG (10.5).
+- [ ] Direct routing by application (10.6).
+- [ ] Latency on demand (10.7).
+
+Decided for 0.4.0 (2026-12-04, after three rounds of independent reviews of the plan the same day; stage 10 of plan.md; the prototypes of 10.4–10.7 confirm or reshape each):
+
+- **Scope**: VMess and VLESS over more transports for subscriptions, domain rules for AmneziaWG, direct routing by application, latency on demand, export and import of the user's lists. Moved to stage 11: system-wide subscriptions (their connections are readable and editable by `netdev` and `sudo` members on Debian), age-encrypted subscriptions (no known panel serves them), the automatic server choice and applications forced through the VPN (the two that fail open most easily), and the AmneziaWG kernel module (9.23's no-go). The cut order if the stage runs late: latency, then applications, then domain rules; the lists' export stays.
+- **Upgrades** from 0.3.0 and 0.2.0; from 0.1.0 with its connections down, as the packages' `preinst` enforces (10.1, “Packages”, item “Removal and upgrades”). A downgrade to 0.3.0 refuses or tunnels what it cannot honor, by the table there.
+- **Insecure TLS** on the new transports (`allowInsecure`, `skip-cert-verify`): imported with a warning in the form and in the module, and never turned on by a provider's update, as 9.19 does for `tls-insecure` (decided by the owner).
+- **Applications are entries of the user's lists** (decided by the owner): a list holds domains, subnets and applications, and in 0.4.0 only a direct list may hold applications. The lists file then gets `"version": 2`, which 0.3.0's editors and module refuse instead of dropping the entries they do not know.
+- **DNS-filled sets** (AmneziaWG's domain rules):
+  - No new parsing in a root process. The session's resolver (a dynamic user, bound to the TUN, its upstream the profile's DNS servers through the tunnel) sends root (name asked, address, TTL) over a socket in the session's 0700 run directory, accepted only from its uid and rate-limited. Root decides from those three, never from the resolver's verdict.
+  - An address enters a **direct** set only for a name the user listed as direct, matched on the name asked, never on a CNAME's target. The mode's built-in `.ru`, `.su` and `.рф` never count as listed: they keep routing by the IP list. Public suffixes and top-level names are refused as direct names. An address the blocked list holds, or a proxied set holds, never enters a direct set.
+  - **Proxied** sets may be filled freely: they only send more through the tunnel.
+  - Never added to any set: private and shared ranges, our TUN pool (198.18.0.0/15), the NAT64 prefixes, IPv4-mapped, 6to4 and Teredo addresses, the session's server and DNS addresses. Embedded IPv4 never counts as Russian.
+  - Each set has a cap; reaching it turns the session to the full tunnel with a banner until it reconnects. A TTL below a minimum is raised to it and one above a maximum lowered (the values from 10.5).
+  - Packets of a flow that hit a direct set get a conntrack mark, restored only in the session's own chain, so a flow keeps its path when its element expires; the mark and the sets go on every cleanup path, `--daemon-gone` and orphan cleanup included.
+- **Applications** (direct routing by application):
+  - Direct only in 0.4.0. Only on a connection owned by exactly one user (`connection.permissions` with one user), only for that user's applications, which the daemon checks: the watcher reads only `user@<owner uid>.service`'s `app.slice`.
+  - The identity is the scope's escaped name compared byte for byte, never unescaped; the watcher keeps the cgroup's inode as its id and never puts a path into nft text; it opens directories with `O_NOFOLLOW` from a pinned descriptor, one level deep, rescans on an inotify overflow, and tracks at most a capped number of scopes.
+  - IPv6 goes direct only in a session that carries IPv6. A kill switch block stops an application's direct traffic as it stops other direct traffic.
+- **Probes** (latency on demand):
+  - No guard or kill switch exemption of their own.
+  - Through the tunnel by default. Direct only on the user's request, only while no kill switch chains exist, from the user's own process in a scope the application watcher never matches, only to global unicast addresses after `pnv-fetch`'s checks; the address that passed the check is the one probed, never looked up again.
+  - A probe that measures is authenticated (a short request through a short-lived core with per-probe credentials), so DPI cannot answer for the server.
+- **Existing AmneziaWG profiles** after the upgrade: in “only blocked sites” the downloaded list's names apply at once, as they only add traffic through the VPN; the user's direct names reach a profile only through 9.15's offer to update the connections that use a changed list.
+- **Degraded states** added in 0.4.0, each shown as a banner line (the connection's details and a notification, as in 0.3.0) or as a line in the module:
+
+  | State | Where | English | Russian |
+  |---|---|---|---|
+  | The resolver is down | Banner, notification | Domain rules are off for now: all traffic goes through the VPN, with the profile's DNS. | Правила по доменам пока выключены: весь трафик идёт через VPN, с DNS профиля. |
+  | The resolver sees no queries | Banner, notification | Domain rules see no DNS queries: sites an application resolves by itself follow the address lists only. | Правила по доменам не видят DNS-запросов: сайты, которые приложение разрешает само, идут только по спискам адресов. |
+  | A set reached its cap | Banner, notification | Too many addresses for the domain rules: all traffic goes through the VPN until you reconnect. | Слишком много адресов для правил по доменам: весь трафик идёт через VPN до переподключения. |
+  | The watcher reached its cap | Banner, notification | Too many applications to follow: new ones follow the routing mode. | Слишком много приложений для отслеживания: новые идут по режиму маршрутизации. |
+  | Applications on a connection for all users | Banner, the form's hint | Applications in your lists are ignored: this connection is for all users. | Приложения из ваших списков не учитываются: подключение доступно всем пользователям. |
+  | Every probe failed | The module only (the user is looking) | No server answered, so the latency is not known. | Ни один сервер не ответил, задержка неизвестна. |
+
+  The banner lines join `pnv-banners.h`; a milestone that adds a state adds its line, its translation and a case reading the banner back.
+- **The lists' export and import** (10.13): the lists file's own format, size and depth capped and validated as the dialog validates; import merges by default and replace asks first; a list's purpose never changes silently; what changes is shown before it applies (direct coverage against `lists.conf`'s bounds, the broadest prefix), and coverage past the bounds needs an explicit confirmation.
 
 Risks:
 
