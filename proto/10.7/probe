@@ -1,0 +1,32 @@
+#!/bin/bash
+# probe [ROUNDS]: latency as 10.7 would measure it, run as the ordinary user pnv. For each of the bench's Hysteria2
+# and VLESS servers a short-lived core (sing-box or xray) with the server as its only outbound and a SOCKS inbound
+# on 127.0.0.1 with credentials of this probe; one HTTP request through it, timed (connect to the server included,
+# as the core dials on the first request). Prints the times; the caller captures the uplink. Secrets from the
+# bench's env file, passed in by the caller.
+set -u
+rounds=${1:-3}
+d=$(mktemp -d); trap 'rm -rf "$d"; kill $(jobs -p) 2>/dev/null' EXIT
+SB=/usr/lib/plasma-nm-vpn/bin/sing-box XR=/usr/lib/plasma-nm-vpn/bin/xray
+user=p$RANDOM pass=$(head -c 12 /dev/urandom | base64 | tr -d '/+=')
+hy2() { cat > "$d/hy2.json" <<J
+{"log": {"level": "error"}, "inbounds": [{"type": "socks", "listen": "127.0.0.1", "listen_port": $1, "users": [{"username": "$user", "password": "$pass"}]}],
+ "outbounds": [{"type": "hysteria2", "server": "198.51.100.1", "server_port": 443, "password": "$HY2_PASSWORD",
+  "obfs": {"type": "salamander", "password": "$HY2_OBFS"}, "tls": {"enabled": true, "server_name": "srv.stand.test", "insecure": true}}]}
+J
+$SB run -c "$d/hy2.json" >"$d/hy2.log" 2>&1 & }
+vless() { cat > "$d/vless.json" <<J
+{"log": {"loglevel": "error"}, "inbounds": [{"listen": "127.0.0.1", "port": $1, "protocol": "socks", "settings": {"auth": "password", "accounts": [{"user": "$user", "pass": "$pass"}]}}],
+ "outbounds": [{"protocol": "vless", "settings": {"vnext": [{"address": "198.51.100.1", "port": 8447, "users": [{"id": "$VLESS_UUID", "encryption": "none", "flow": "xtls-rprx-vision"}]}]},
+  "streamSettings": {"network": "raw", "security": "reality", "realitySettings": {"serverName": "www.stand.test", "fingerprint": "chrome", "password": "$REALITY_PUBLIC", "shortId": "$VLESS_SHORT_ID"}}}]}
+J
+$XR run -c "$d/vless.json" >"$d/vless.log" 2>&1 & }
+for r in $(seq "$rounds"); do
+  hy2 41001; vless 41002; sleep 0.3
+  for p in hy2:41001 vless:41002; do
+    t=$(curl -s -o /dev/null -w '%{time_total}' -m 5 --socks5-hostname "$user:$pass@127.0.0.1:${p#*:}" http://203.0.113.1/ || echo fail)
+    w=$(curl -s -o /dev/null -w '%{time_total}' -m 5 --socks5-hostname "x:y@127.0.0.1:${p#*:}" http://203.0.113.1/ || echo refused)
+    echo "round $r ${p%%:*}: ${t} s; with wrong credentials: $w"
+  done
+  kill $(jobs -p) 2>/dev/null; wait 2>/dev/null
+done

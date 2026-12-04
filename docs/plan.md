@@ -284,6 +284,8 @@ No-go branches:
 
 If the stage runs late, cut in this order: 10.22, then 10.19–10.21, then 10.14–10.18. The lists' export (10.13) stays.
 
+The re-plan gate (10.7, 2026-12-04): all four prototypes went (10.4 with VLESS over TCP with TLS left out), and their estimates kept the plan's days: 10.8–10.12 8, 10.14–10.18 7, 10.19–10.21 5, 10.22 1, with half a day of CI fixes counted at each checkpoint. The stage fits its 40 days with the four days of slack kept for acceptance: passed, nothing cut.
+
 The acceptance criteria are in design.md, “Acceptance criteria for 0.4.0” (written in 10.3).
 
 ## Stage 11. Later
