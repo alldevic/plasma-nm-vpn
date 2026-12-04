@@ -4,7 +4,7 @@ The criteria are those of [design.md](design.md), “Acceptance criteria for 0.3
 
 **Under test** (Debian forky, 2026-12-04): plasma-nm 4:6.7.4-2+b1, NetworkManager 1.58.1-1+b1, KF6 6.32.0, Qt 6.11.2+dfsg-8, systemd 262.2-1, kernels 7.3.5 and 7.3.6. [#6](https://github.com/alldevic/plasma-nm-vpn/issues/6) still applies: forky has no plasma-nm 6.7.5 yet. Cores: sing-box 1.14.7; xray 26.11.9, amneziawg-go v3.1.20261116 and awg from amneziawg-tools v3.1.20260812 as in 0.2.0.
 
-**Runs** cited below: @RUNS@
+**Runs** cited below, all on `e2bb30e` (master; the candidate is it plus its `debian/changelog` entry) unless noted: integration 47276794556 (main suite 337 passed, 92 skipped in each DNS mode, about 25 minutes each; routing suite 76 passed, about 9 minutes); `upgrade.yml` 47281091810 from the published 0.1.0 and 47281096583 from 0.2.0 (15 passed each); fuzz 47265954769 on `3fc4f85` (every target 30 minutes, no findings; the parsers have not changed since); the rehearsal release 47285082817 in the test repository (build, attest, upgrade from 0.1.0 and 0.2.0, sign, publish). Desktop: `tests/desktop/run` in the local VM, 47 items twice (9.22).
 
 | Criterion | How it was verified | Result | Reference |
 |---|---|---|---|
@@ -20,6 +20,14 @@ The criteria are those of [design.md](design.md), “Acceptance criteria for 0.3
 | **Desktop** | kded6's prompt for all eight types, the keychain for all eight, “+” listing them, Trojan and Shadowsocks made in their forms and connected from the applet, the routing group, the lists dialog and its question, the subscriptions module (state, servers, removal), “Open VPN Subscriptions” from an editor, Tab order and screen-reader names, the block banner, and Chromium's QUIC, DoH and ECH in both modes: 47 items, twice in a row. #6 is recorded as known. | Met | `tests/desktop/run`, `tests/ui-checklist.md` (9.22) |
 | **Packages and documents** | Installation from the test repository by the README's commands; removal and purge leave no unit, socket, updater or list (test_80). The README in both languages, SECURITY.md and design.md cover 0.3.0 (9.24); the Russian catalog is complete (353 of 353, no fuzzy entries). | Met | test_80, the rehearsal, 9.24 |
 
+## Rehearsal (9.24)
+
+In the test repository: 0.1.0 as published, 0.2.0 republished from its tag (`21886c3`), then the 0.3.0 candidate (`4fcc9c2`, a `release/0.3` branch that exists only there). In the VM, by the README's commands:
+
+- from 0.2.0 (itself upgraded from 0.1.0): `apt update && apt upgrade` took all six packages to 0.3.0; the lists' timer and the fetch socket were enabled and active, the module installed, all eight `.name` files declared `supports-safe-private-file-access`; the 0.1.0-era Hysteria2 profile was accepted and its core attached to its TUN;
+- from 0.1.0 directly: the same;
+- a fresh installation from the clean snapshot: only our packages and `pkexec`, no warning from the packages. That cloud image already has `libyaml-0-2` (cloud-init), so it was not among the new packages there; a stock KDE install gets it as a new dependency (9.21).
+
 ## The real Internet (from 9.12)
 
 How often Russian CDN names, resolved through the tunnel, get addresses outside the RU list and so go through the server: measured in the VM on 2026-12-04 with Google's resolver and an EDNS client subnet of a Russian and of a German network, for 51 Russian services (Yandex, VK, Mail.ru, banks, state services, shops, media, their CDN names). All 51 got addresses in runetfreedom's RU list from both views, so none would go through the server. The answers carried an ECS scope of /0: these services do not tailor answers to the client's subnet. A geo-DNS keyed on the resolver's own address, as a VPN server's resolver abroad would meet, is not covered by this method; it needs a real server abroad.
@@ -33,6 +41,7 @@ How often Russian CDN names, resolved through the tunnel, get addresses outside 
 ## Discrepancies
 
 - **The nft templates did not load in a 0.1.0 or 0.2.0 daemon** after an upgrade: 9.12's `@OWN@` line went to nft as it was. Found by test_12 in CI before the release; the directive is now an nft comment (`# @OWN@ <chain>`), which older daemons pass through harmlessly.
+- **Purging `plasma-nm-vpn-amneziawg` stops every amneziawg-go on the machine**: its `postrm` removes `/run/amneziawg`, and amneziawg-go exits when its UAPI socket goes. Found when the new purge case took the bench's server down; the case now restarts it. Unchanged since 0.1.0, and only on `purge`.
 - **CI had no ordinary user `pnv`** for the subscription cases, and one AmneziaWG give-up case needed the test build's timers: fixed in the guest's `prepare` and by the `test_build` marker.
 - **The AWG daemon could load a user's AmneziaWG kernel module** through `awg`'s genetlink fallback when the core's socket was gone (9.23): `awg` now runs only while the socket exists.
 - **Accessibility gaps** found by the desktop checks and fixed (9.22): unnamed import, address and filter fields, a secret field announced without a name, Tab stops on scroll areas.
