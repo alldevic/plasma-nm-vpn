@@ -281,13 +281,13 @@ addresses). The connections a subscription made are ordinary profiles of that us
 
 ## Not yet
 
-Deferred to a later version (stage 10 of the [plan](docs/plan.md)), and why:
+Deferred to later versions (the [plan](docs/plan.md): 0.4.0 is its stage 10, the rest stage 11), and why:
 
 - **System-wide subscriptions**, for connections of all users: they need an updater running as root on untrusted
   provider data, a larger attack surface than a user's own.
 - **More protocols for subscriptions** (VMess; VLESS over WebSocket, gRPC or with TLS): Trojan and Shadowsocks came
   first, as most servers of real subscriptions use them.
-- **Encrypted (age) subscriptions**: Debian has no C library for age yet.
+- **Encrypted (age) subscriptions**: Debian has no C library for age yet, and no provider is known to serve them.
 - **Domain rules for AmneziaWG**, **routing per application** and **export of your lists**: each builds on 0.3.0's
   routing and comes next.
 - **A latency check and an automatic choice of server** for a subscription.

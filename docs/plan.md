@@ -1,6 +1,6 @@
 # Work plan: stages and milestones
 
-Revised 2 December 2026 (stage 9 laid out for version 0.3.0 and revised after two rounds of three reviews). Based on [design.md](design.md). Each milestone is described in detail in a separate file in the [milestones/](milestones/) directory.
+Revised 4 December 2026 (stage 10 laid out for version 0.4.0 and revised after two rounds of three reviews; stage 9 laid out on 2 December 2026 and revised after two rounds of three reviews). Based on [design.md](design.md). Each milestone is described in detail in a separate file in the [milestones/](milestones/) directory.
 
 - **Durations** are working days of a single developer; no milestone is longer than 2 days.
 - **Every milestone** ends with a verifiable result (the “Done when” column). If a milestone does not fit its duration, it is split rather than stretched.
@@ -22,8 +22,9 @@ Revised 2 December 2026 (stage 9 laid out for version 0.3.0 and revised after tw
 | 7 | MVP release | 3 | 5 |
 | **MVP** | | **44** | **≈ 78 days (≈ 15.5 weeks)** |
 | 8 | Version 0.2.0: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, AmneziaVPN `vpn://` and client JSON import | 24 | 42 |
-| 9 | Version 0.3.0: rule-based routing, subscriptions, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module | 26 | 41 (+3 slack) |
-| 10 | Later: the AmneziaWG kernel module, age-encrypted subscriptions, per-app routing and more | — | estimated after 0.3.0 |
+| 9 | Version 0.3.0: rule-based routing, subscriptions, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module | 28 | 46 (planned 41 + 3 slack; 9.16a and 9.16b added 5 days) |
+| 10 | Version 0.4.0: more protocols for subscriptions (VMess, VLESS over more transports), domain rules for AmneziaWG, direct routing by application, latency on demand, export and import of the user's lists | 28 | 40 (+4 slack) |
+| 11 | Later: system-wide and age-encrypted subscriptions, an automatic server choice, applications forced through the VPN, the AmneziaWG kernel module | — | estimated after 0.4.0 |
 
 ## Stage 0. Test bench and prototypes
 
@@ -222,17 +223,77 @@ The acceptance criteria are in design.md, “Acceptance criteria for 0.3.0” (w
 
 **Stage outcome:** release 0.3.0.
 
-## Stage 10. Later
+## Stage 10. Version 0.4.0
 
-Estimated after 0.3.0.
+Laid out on 4 December 2026, after the 0.3.0 release, and revised the same day after two rounds of three independent reviews (security, feasibility, users; then consistency, security, feasibility with users) and a third, holistic one. The owner chose the stage's candidates; after the reviews the same day, four of them moved to stage 11. These were system-wide subscriptions, whose connections members of `netdev` and `sudo` may read and edit on Debian, and age-encrypted subscriptions, which no known panel serves. They also included the automatic server choice and forcing an application through the VPN, the two parts that fail open most easily. 9.23's no-go moved the AmneziaWG kernel module. Kept: VMess and VLESS over more transports for subscriptions, domain rules for AmneziaWG, direct routing by application, latency on demand, and export and import of the user's lists. Upgrades are supported from 0.3.0 and 0.2.0, and from 0.1.0 with no 0.1.0 session up: the apt source follows the latest release, so 0.1.0 installations go straight to 0.4.0, and a `preinst` refuses while a 0.1.0 session is up, since 0.1.0's files are dropped as `compat/README.md` promised (decided 2026-12-04).
+
+The decisions go to design.md, “Decided for 0.4.0” (started in 10.3).
+
+Order and reasons:
+
+- **Upgrade safety and 0.3.0's leftovers first (10.1, 10.2)**, with room made in CI (the main suite already takes about 25 of its 30 minutes a job) and fuzzers runnable in the dev VM.
+- **Criteria before prototypes (10.3)**: DNS-filled sets, applications as cgroups and latency probes each change the threat model; the first review found that the draft's DNS design let any `.ru` name send any address direct.
+- **Prototypes before code (10.4–10.7)**, each ending with a go, a partial go or a no-go in design.md, within its days.
+- **A re-plan gate at the end of 10.7**: the prototypes' estimates are summed and the gate passes only if they fit the stage's 40 days, the slack kept for acceptance; if not, the owner cuts by the cut order before any code.
+- **Protocols (10.8–10.12) first among the features**: a third of the panels' servers are still unusable, which users meet first. VLESS comes before VMess, whose xray settings, if 10.4 puts it on xray, build on VLESS's; each is split into its core and its editor and bench, as Trojan took three days in 9.16a.
+- **The lists' export (10.13)** next: cheap, independent and never cut.
+- **Domain rules for AmneziaWG (10.14–10.18), then applications (10.19–10.21), then latency (10.22)**, so that the cut order drops from the end.
+- **CI checkpoints** after 10.12 and after the last of 10.14–10.21 kept: the batch is pushed when the owner decides, and all suites run on it.
+- **Each feature's README section is written in its milestone**; 10.25 completes and checks them.
+- **Slack**: four days, spent first on acceptance (10.27).
+
+| Milestone | Days | What gets done | Done when |
+|------|------|-------------|---------------|
+| [10.1 Upgrade and downgrade compatibility](milestones/10.01-upgrade-compat-0.4.md) | 1 | 0.4.0~dev; upgrades from 0.3.0 and 0.2.0, and from 0.1.0 with a `preinst` refusing while its session is up; templates only grow; new behaviour only in new keys; a downgrade table; the module beside an older updater | `upgrade.yml` green from 0.3.0, 0.2.0 and 0.1.0 (refused with a session); the downgrade table started. |
+| [10.2 0.3.0's leftovers and the CI budget](milestones/10.02-leftovers-0.3.md) | 1 | Purge without stopping others' amneziawg-go; the entry named “VLESS”; notifications read back; a CI layout for 0.4.0; fuzzers in the dev VM | Each leftover closed; the CI layout leaves room for 0.4.0's suites; the fuzzers run locally. |
+| [10.3 Threat model and criteria for 0.4.0](milestones/10.03-threat-model-0.4.md) | 2 | The Goals amended; “Decided for 0.4.0” started; the threat model; rules for DNS-filled sets, applications and probes; the new degraded states; the criteria with their oracles | design.md has the threat model, the rules, “Decided for 0.4.0” started and the criteria for 0.4.0. |
+| [10.4 Prototype: more protocols for subscriptions](milestones/10.04-protocols-prototype.md) | 1 | VMess and VLESS over WebSocket, gRPC, HTTPUpgrade, XHTTP and TLS: core, keys, refusals, insecure TLS with a warning, a 3-point share rule | Go or no-go per protocol and transport, with the core, the keys, the share and an estimate of 10.8–10.12, recorded in design.md. |
+| [10.5 Prototype: domain rules for AmneziaWG](milestones/10.05-awg-domains-prototype.md) | 2 | A sandboxed resolver; root decides by the name asked; the ranges never added; a conntrack mark; compiled names; the oracle cases | Go, a partial go (proxied names only: the blocked list and the user's proxied names, no direct set filled from DNS) or no-go, with an estimate of 10.14–10.18, recorded in design.md. |
+| [10.6 Prototype: direct routing by application](milestones/10.06-per-app-prototype.md) | 2 | The root watcher of the owner's app scopes; a mark and a per-session table for every core; applications in the user's lists, direct only | Go or no-go, with an estimate of 10.19–10.21, recorded in design.md. |
+| [10.7 Prototype: latency on demand, and the re-plan gate](milestones/10.07-latency-prototype.md) | 1 | Latency on demand over an authenticated path; the re-plan gate | Go or no-go for the measurement, recorded in design.md; the gate passed or the cuts made. |
+| [10.8 VLESS over more transports: the core](milestones/10.08-vless-transports-core.md) | 2 | On 10.4's go: keys, validators, generator, links, client JSON, fuzzing | Unit tests and fuzzing green; golden configs checked. |
+| [10.9 VLESS over more transports: the editor and the bench](milestones/10.09-vless-transports-editor.md) | 2 | The Transport and TLS groups; bench inbounds; a case per transport, certificates refused, attack vectors | Each transport 10.4 took connects with no leak, in the VM. |
+| [10.10 VMess: the core](milestones/10.10-vmess-core.md) | 2 | On 10.4's go: keys, validators, generator, links, client JSON, fuzzing | Unit tests and fuzzing green; golden configs checked. |
+| [10.11 VMess: the editor and the bench](milestones/10.11-vmess-editor.md) | 1 | The editor and its translations; the bench; the protocol cases | VMess over each transport 10.4 took connects with no leak, in the VM. |
+| [10.12 Subscriptions take the new protocols](milestones/10.12-subscription-protocols.md) | 1 | The parser and the Clash mapping; the share measured again; the first CI checkpoint | The fixtures parse; the share recorded; CI green at the checkpoint. |
+| [10.13 Export and import of the user's lists](milestones/10.13-lists-export.md) | 1 | A versioned file; merge by default; what changes shown; broad direct entries confirmed; fuzzing | A list exported and imported round-trips; hostile files are refused or confirmed with sentences. |
+| [10.14 Domain rules for AmneziaWG: the resolver](milestones/10.14-awg-domains-resolver.md) | 2 | On 10.5's go: the resolver's unit, sandbox and fallback; fuzzing of answers | Unit tests and fuzzing green; a session's resolver answers through the tunnel in the VM. |
+| [10.15 Domain rules for AmneziaWG: the root side and the sets](milestones/10.15-awg-domains-sets.md) | 1 | The socket and its checks; the sets and the conntrack mark; NM's DNS in both modes | A session fills its sets from answers, and refuses what the rules refuse, in the VM. |
+| [10.16 Domain rules for AmneziaWG: the compiled names](milestones/10.16-awg-domains-names.md) | 1 | The blocked list's names compiled for the resolver; the store's upgrade | The resolver matches the compiled names in the VM; fuzzing green. |
+| [10.17 Domain rules for AmneziaWG: cleanup and the cases](milestones/10.17-awg-domains-cases.md) | 2 | Cleanup on every path; the oracle cases; the new degraded states | Each mode routes by domains as 10.5 decided, with no leak; the oracle cases pass. |
+| [10.18 Domain rules for AmneziaWG: the editor](milestones/10.18-awg-domains-editor.md) | 1 | Domain entries for AmneziaWG; existing profiles; the README section | A profile made in its form routes by domains. |
+| [10.19 Direct routing by application: the watcher](milestones/10.19-per-app-watcher.md) | 1 | On 10.6's go: keys, the ownership check, the hardened watcher, fuzzing | Unit tests and fuzzing green; the watcher tracks emulated scopes in the VM. |
+| [10.20 Direct routing by application: the mark and the table](milestones/10.20-per-app-direct.md) | 2 | Marks and tables for every core; the kill switch; cleanup; the cases | Listed applications go directly, the others as the mode; no leak; in the VM. |
+| [10.21 Direct routing by application: the lists dialog and the editor](milestones/10.21-per-app-lists.md) | 2 | The picker in the lists dialog, the hints, a `version: 2` lists file, the README section; the second CI checkpoint | A profile made in its form routes a listed application directly; CI green at the checkpoint. |
+| [10.22 Latency on demand](milestones/10.22-latency.md) | 1 | On 10.7's go: the button, the column, the cases | The measurement follows the bench's servers; nothing leaves directly that the user did not ask for. |
+| [10.23 Packaging](milestones/10.23-packaging-0.4.md) | 1 | The resolver and the watcher; dependencies; removal; test_80 | Packages install, upgrade and remove cleanly; test_80 covers the new parts. |
+| [10.24 Desktop checks: the new UI](milestones/10.24-desktop-checks-0.4.md) | 2 | The new forms and dialogs by the scripts | The new UI's items pass by the scripts, recorded in `tests/ui-checklist.md`. |
+| [10.25 Desktop checks: the browser and the notifications](milestones/10.25-desktop-checks-browser.md) | 1 | A browser launched from Plasma; the notification popups | The items pass by the scripts, recorded in `tests/ui-checklist.md`. |
+| [10.26 Documentation and release rehearsal](milestones/10.26-docs-rehearsal-0.4.md) | 1 | README and release notes in both languages, the catalog, design.md, SECURITY.md; a rehearsal from 0.3.0 and 0.2.0 | The rehearsal passes; README, release notes, catalog and design.md complete. |
+| [10.27 Acceptance](milestones/10.27-acceptance-0.4.md) | 2 | The 0.4.0 criteria with the method of each | `docs/acceptance-0.4.0.md` complete. |
+| [10.28 Publication of 0.4.0](milestones/10.28-publication-0.4.md) | 1 | Release 0.4.0; installation and upgrade checks | The release is published; installation and `apt upgrade` from 0.3.x, 0.2.x and 0.1.0 work on clean VMs. |
+
+**Stage outcome:** release 0.4.0.
+
+No-go branches:
+
+- 10.4 no-go for a protocol or transport: its milestones drop it; 10.12 takes what remains. A VLESS transport xray deprecates would need a new sing-box service, a branch decided there.
+- 10.5 partial go: proxied names only (the blocked list and the user's proxied names), no direct set filled from DNS; no-go (also when undecided in its days): 10.14–10.18 move to stage 11.
+- 10.6 no-go: 10.19–10.21 move to stage 11; the lists keep domains and subnets.
+- 10.7 no-go: 10.22 moves to stage 11.
+
+If the stage runs late, cut in this order: 10.22, then 10.19–10.21, then 10.14–10.18. The lists' export (10.13) stays.
+
+The acceptance criteria are in design.md, “Acceptance criteria for 0.4.0” (written in 10.3).
+
+## Stage 11. Later
+
+Estimated after 0.4.0.
 
 | Milestone candidate | Estimate | Depends on |
 |-----------------|----------------|------------|
-| The AmneziaWG kernel module as an opt-in backend | 2–3 milestones | 9.23's go, and its open bugs fixed upstream |
-| System-wide subscriptions (a sandboxed system updater, its D-Bus API with polkit) | 2–3 milestones | 9.19; moved from 0.3.0 on 2026-12-02 for its attack surface |
-| More protocols for subscriptions (VMess; VLESS over WebSocket, gRPC or with TLS; Trojan and Shadowsocks came in 9.16a and 9.16b) | 2–3 milestones | 9.16's measured share of usable servers |
-| age-encrypted subscriptions | 1 milestone | a C implementation of age, or a decision to call the `age` tool |
-| Domain rules for AmneziaWG (DNS-driven nft sets) | 2 milestones | 9.14 |
-| Per-app routing (by cgroup) | 2–3 milestones | 9.12, 9.13 |
-| A latency check and an automatic server choice for a subscription | 1–2 milestones | 9.19 |
-| Export and import of the user's lists | 1 milestone | 9.15 |
+| System-wide subscriptions (a sandboxed system updater; the parser and an unprivileged NM writer separated; polkit; leak and routing keys restored on every update against local users with `settings.modify.system`) | 4–5 milestones | the 0.4.0 reviews' findings (2026-12-04) |
+| An automatic server choice for a subscription (never switching a connection in use; only chosen servers without held-back notices) | 2 milestones | 10.22 |
+| Applications forced through the VPN in a split mode (a second inbound or TUN per session, failing closed) | 2–3 milestones | 10.19–10.21 |
+| age-encrypted subscriptions (the format on OpenSSL's primitives with the C2SP test vectors, or the `age` tool) | 2 milestones | a provider that serves them |
+| The AmneziaWG kernel module as an opt-in backend | 2–3 milestones | 9.23's conditions: #222 and #227 fixed upstream, a measured gain |
