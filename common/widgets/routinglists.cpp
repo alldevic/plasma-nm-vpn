@@ -49,9 +49,11 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
         return lists;
     }
     const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject() || doc.object().value(QStringLiteral("version")).toInt() != 1) {
+    // Version 2 holds applications (10.21): 0.3.0 refuses it rather than drop them on a save.
+    const int version = doc.isObject() ? doc.object().value(QStringLiteral("version")).toInt() : 0;
+    if (version < 1 || version > PNV_USER_LISTS_VERSION) {
         if (error)
-            *error = QStringLiteral("%1 is not a list file of version 1").arg(path());
+            *error = QStringLiteral("%1 is not a list file of version 1 or 2").arg(path());
         return lists;
     }
     for (const QJsonValue &v : doc.object().value(QStringLiteral("lists")).toArray()) {
@@ -61,6 +63,8 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
         list.direct = o.value(QStringLiteral("purpose")).toString() != QLatin1String("proxied");
         list.domains = strings(o.value(QStringLiteral("domains")));
         list.subnets = strings(o.value(QStringLiteral("subnets")));
+        if (list.direct)
+            list.apps = strings(o.value(QStringLiteral("apps")));
         if (!list.name.isEmpty())
             lists.append(list);
     }
@@ -70,13 +74,20 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
 QByteArray PnvRoutingLists::toJson(const QList<PnvRoutingList> &lists)
 {
     QJsonArray array;
-    for (const PnvRoutingList &list : lists)
-        array.append(QJsonObject{{QStringLiteral("name"), list.name},
-                                 {QStringLiteral("purpose"), list.direct ? QStringLiteral("direct") : QStringLiteral("proxied")},
-                                 {QStringLiteral("domains"), QJsonArray::fromStringList(list.domains)},
-                                 {QStringLiteral("subnets"), QJsonArray::fromStringList(list.subnets)}});
-    return QJsonDocument(QJsonObject{{QStringLiteral("version"), PNV_USER_LISTS_VERSION}, {QStringLiteral("lists"), array}})
-        .toJson();
+    bool apps = false;
+    for (const PnvRoutingList &list : lists) {
+        QJsonObject o{{QStringLiteral("name"), list.name},
+                      {QStringLiteral("purpose"), list.direct ? QStringLiteral("direct") : QStringLiteral("proxied")},
+                      {QStringLiteral("domains"), QJsonArray::fromStringList(list.domains)},
+                      {QStringLiteral("subnets"), QJsonArray::fromStringList(list.subnets)}};
+        if (list.direct && !list.apps.isEmpty()) {
+            o.insert(QStringLiteral("apps"), QJsonArray::fromStringList(list.apps));
+            apps = true;
+        }
+        array.append(o);
+    }
+    // Version 1 while no list holds applications, so that 0.3.0 still reads the file.
+    return QJsonDocument(QJsonObject{{QStringLiteral("version"), apps ? 2 : 1}, {QStringLiteral("lists"), array}}).toJson();
 }
 
 static QStringList strv(const char *const *items)
@@ -120,6 +131,8 @@ bool PnvRoutingLists::parse(const QByteArray &text, QList<PnvRoutingList> *lists
             *error = pnvProblemMessage(verdict.problem,
                                        g_strcmp0(verdict.problem.key, "direct-domains") == 0
                                            ? i18nc("@label", "In the file, %1, domains", which)
+                                       : g_strcmp0(verdict.problem.key, "direct-apps") == 0
+                                           ? i18nc("@label", "In the file, %1, applications", which)
                                            : i18nc("@label", "In the file, %1, addresses and subnets", which));
             break;
         }
@@ -128,7 +141,7 @@ bool PnvRoutingLists::parse(const QByteArray &text, QList<PnvRoutingList> *lists
     lists->clear();
     for (guint i = 0; i < parsed->len; i++) {
         const PnvUserList *l = static_cast<const PnvUserList *>(parsed->pdata[i]);
-        lists->append({QString::fromUtf8(l->name), bool(l->direct), strv(l->domains), strv(l->subnets)});
+        lists->append({QString::fromUtf8(l->name), bool(l->direct), strv(l->domains), strv(l->subnets), strv(l->apps)});
     }
     return true;
 }
@@ -160,6 +173,9 @@ QList<PnvRoutingList> PnvRoutingLists::merge(const QList<PnvRoutingList> &curren
             for (const QString &s : std::as_const(list.subnets))
                 if (!same->subnets.contains(s))
                     same->subnets.append(s);
+            for (const QString &a : std::as_const(list.apps))
+                if (!same->apps.contains(a))
+                    same->apps.append(a);
         } else {
             const QString name = freeName(list.name, out);
             if (renamed)
@@ -187,7 +203,7 @@ bool PnvRoutingLists::save(const QList<PnvRoutingList> &lists, QString *error)
 
 QStringList PnvRoutingLists::entryKeys(bool domains)
 {
-    QStringList keys{QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets")};
+    QStringList keys{QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"), QStringLiteral("direct-apps")};
     if (domains)
         keys << QStringLiteral("direct-domains") << QStringLiteral("proxied-domains");
     return keys;
@@ -219,6 +235,10 @@ NMStringMap PnvRoutingLists::expand(const QList<PnvRoutingList> &lists, const QS
         for (const QString &s : list.subnets)
             if (!subnets.contains(s))
                 subnets.append(s);
+        QStringList &apps = entries[QStringLiteral("direct-apps")];
+        for (const QString &a : list.apps)
+            if (list.direct && !apps.contains(a))
+                apps.append(a);
         if (!domains)
             continue;
         QStringList &found = entries[side + QStringLiteral("-domains")];
@@ -274,7 +294,6 @@ QStringList PnvRoutingLists::updateProfiles(const QList<PnvRoutingList> &lists, 
     for (const Profile &p : using_(names)) {
         NMStringMap data = p.vpn->data();
         const QStringList used = PnvRoutingLists::names(data);
-        const bool domains = p.vpn->serviceType() != QLatin1String(PNV_SERVICE_AMNEZIAWG);
         bool all = true;
         for (const QString &n : used)
             all = all && known.contains(n);
@@ -285,9 +304,20 @@ QStringList PnvRoutingLists::updateProfiles(const QList<PnvRoutingList> &lists, 
         }
         for (const QString &key : entryKeys(true))
             data.remove(key);
-        const NMStringMap entries = expand(lists, used, domains);
+        const NMStringMap entries = expand(lists, used, true);
         for (auto it = entries.cbegin(); it != entries.cend(); ++it)
             data.insert(it.key(), it.value());
+        // The schema the entries need now (AmneziaWG's domains and the applications are schema 4), as a save writes.
+        {
+            g_autoptr(GHashTable) t = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+            const QByteArray service = p.vpn->serviceType().toUtf8();
+            for (auto it = data.cbegin(); it != data.cend(); ++it)
+                if (it.key() != QLatin1String("schema"))
+                    g_hash_table_insert(t, g_strdup(it.key().toUtf8().constData()), g_strdup(it.value().toUtf8().constData()));
+            const guint needed = pnv_profile_schema_needed(service.constData(), t);
+            if (needed > data.value(QStringLiteral("schema"), QStringLiteral("1")).toUInt())
+                data.insert(QStringLiteral("schema"), QString::number(needed));
+        }
         p.vpn->setData(data);
         NMVariantMapMap map = p.settings->toMap();
         // Update replaces the profile whole: its secrets stored in NM come along, or they would be dropped.

@@ -4,7 +4,7 @@ ki18n_wrap_ui(PNV_WIDGETS_UI serverblock.ui tlsblock.ui protectionblock.ui advan
 add_library(pnv-widgets SHARED
     block.cpp messages.cpp serverblock.cpp tlsblock.cpp authblock.cpp protectionblock.cpp advancedblock.cpp
     guardstatus.cpp killswitchbanner.cpp importwidget.cpp exportdialog.cpp routinglists.cpp routingblock.cpp
-    routinglistsdialog.cpp managedbanner.cpp
+    routinglistsdialog.cpp managedbanner.cpp applications.cpp
     ${PNV_WIDGETS_UI})
 generate_export_header(pnv-widgets BASE_NAME pnv_widgets)
 # GLib has members named signals and slots.

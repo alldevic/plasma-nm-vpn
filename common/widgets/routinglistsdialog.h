@@ -3,6 +3,7 @@
 
 #include <QDialog>
 
+#include "applications.h"
 #include "routinglists.h"
 
 class QComboBox;
@@ -24,6 +25,8 @@ public:
 
     // The messages for a list that the validators or the name rules reject; empty when it is valid. For tests.
     static QStringList problems(const PnvRoutingList &list, const QList<PnvRoutingList> &all);
+    // For tests: the applications the dialog offers instead of the installed ones.
+    void setInstalled(const QList<PnvApplication> &apps);
     // For tests: the question before profiles are updated; by default a message box.
     void setUpdateConfirmation(std::function<bool(const QStringList &profiles)> confirm);
     // What an import changes, a sentence each: lists new, removed or going the other way, entries added and removed,
@@ -45,6 +48,8 @@ private:
     void refresh();
     bool preview(const QList<PnvRoutingList> &imported, bool *replace);
     void setLists(const QList<PnvRoutingList> &lists);
+    void fillApps(const PnvRoutingList &list);
+    QStringList checkedApps(const QStringList &before) const;
 
     QList<PnvRoutingList> m_lists, m_saved;
     int m_current = -1;
@@ -53,6 +58,10 @@ private:
     QLineEdit *m_name;
     QComboBox *m_purpose;
     QPlainTextEdit *m_domains, *m_subnets;
+    QLineEdit *m_appSearch;
+    QListWidget *m_apps;
+    QLabel *m_appWarning;
+    QList<PnvApplication> m_installed;
     QLabel *m_problems;
     QDialogButtonBox *m_buttons;
     std::function<bool(const QStringList &)> m_confirm;

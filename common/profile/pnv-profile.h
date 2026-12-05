@@ -497,11 +497,12 @@ void pnv_subscription_free(PnvSubscription *subscription);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvSubscription, pnv_subscription_free)
 
 /* The user's lists file and its export (9.15, 10.13): {"version": 1, "lists": [{"name", "purpose": "direct" or
- * "proxied", "domains": [...], "subnets": [...]}]}. An imported file is parsed strictly: at most
+ * "proxied", "domains": [...], "subnets": [...]}]}; version 2 (10.21) lets a direct list hold "apps" too, desktop
+ * ids checked as direct-apps. An imported file is parsed strictly: at most
  * PNV_USER_LISTS_MAX_SIZE bytes, nested at most 4 deep before it is parsed at all, no other keys, names as the dialog
  * takes them, each once, and the entries of every list checked as direct-domains and direct-subnets are, so a public
- * suffix is never a name. A later version (application entries, 10.21) is refused as newer. */
-#define PNV_USER_LISTS_VERSION 1
+ * suffix is never a name. A later version is refused as newer. */
+#define PNV_USER_LISTS_VERSION 2
 #define PNV_USER_LISTS_MAX_SIZE (4u << 20)
 #define PNV_USER_LISTS_MAX 256
 
@@ -521,7 +522,7 @@ typedef enum {
 typedef struct {
     char *name;
     gboolean direct;
-    GStrv domains, subnets;
+    GStrv domains, subnets, apps;
 } PnvUserList;
 
 /* Where a file was refused: the error, the list's index, and for a bad entry the validators' problem. */

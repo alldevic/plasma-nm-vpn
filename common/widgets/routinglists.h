@@ -16,10 +16,11 @@ struct PNV_WIDGETS_EXPORT PnvRoutingList {
     bool direct = true;
     QStringList domains;
     QStringList subnets;
+    QStringList apps; /* desktop ids, direct lists only (10.21) */
 
     bool operator==(const PnvRoutingList &o) const
     {
-        return name == o.name && direct == o.direct && domains == o.domains && subnets == o.subnets;
+        return name == o.name && direct == o.direct && domains == o.domains && subnets == o.subnets && apps == o.apps;
     }
 };
 
@@ -38,7 +39,7 @@ PNV_WIDGETS_EXPORT bool parse(const QByteArray &text, QList<PnvRoutingList> *lis
 // that goes the other way is added under a free name, in renamed as (the file's name, the new one).
 PNV_WIDGETS_EXPORT QList<PnvRoutingList> merge(const QList<PnvRoutingList> &current, const QList<PnvRoutingList> &imported,
                                                bool replace, QList<QPair<QString, QString>> *renamed = nullptr);
-// The four entry keys; the domain ones only where the protocol routes by name (not AmneziaWG).
+// The entry keys: subnets, the domains where asked (every protocol from 10.18), and the applications.
 PNV_WIDGETS_EXPORT QStringList entryKeys(bool domains);
 // The entries of the named lists, by key, each once, in list order.
 PNV_WIDGETS_EXPORT NMStringMap expand(const QList<PnvRoutingList> &lists, const QStringList &names, bool domains);

@@ -70,6 +70,11 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
     form->addRow(QString(), m_edit);
     form->addRow(m_own);
+    // The plugin cannot see the General tab, so the hint is permanent (10.21).
+    form->addRow(hint(this, QStringLiteral("routingAppsOwner"),
+                      i18nc("@info", "Applications in your lists go directly only on a connection for you alone: on "
+                                     "the General tab, uncheck “All users may connect”. They go directly before any "
+                                     "list or mode; their DNS queries still go through the VPN.")));
     // The plugin sees only the vpn setting: never-default and who may use the profile are on other tabs.
     form->addRow(hint(this, QStringLiteral("routingNeverDefault"),
                       i18nc("@info", "The mode applies only while this connection carries all traffic: with “Use "
@@ -251,7 +256,8 @@ QList<PnvBlock::Field> PnvRoutingBlock::fields() const
                         {QStringLiteral("proxied-subnets"), i18nc("@label routing field", "VPN subnets of your lists")},
                         {Lists, i18nc("@label routing field", "Your lists")}};
     fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
-           << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")};
+           << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")}
+           << Field{QStringLiteral("direct-apps"), i18nc("@label routing field", "Direct applications of your lists")};
     return fields;
 }
 

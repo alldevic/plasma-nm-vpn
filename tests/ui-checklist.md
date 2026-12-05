@@ -85,6 +85,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [ ] A profile made in its form with a direct domain routes that name directly. Automated: `test_64_routing_editors.py`, `test_65_resolver.py`.
 - [ ] The banners of the domain rules (the resolver down, a set full, no queries) read as written and are translated. Automated: `test_65_resolver.py`; checked with `msgfmt --statistics` (all translated).
 
+## Applications that go directly (0.4.0)
+
+- [ ] The lists dialog's “Applications” for a direct list: the installed applications with names and icons, type to search, Space to choose, each read with its state; a removed application stays as “(not installed)”; a browser is warned about; a list through the VPN refuses applications. Automated: `test-routing-block`; on the desktop in 10.24.
+- [ ] The Routing group's hint on “All users may connect” and precedence; a connection for all users says in its banner that the applications are ignored. Automated: `test-routing-block`, `test_66_apps.py`.
+- [ ] A profile made in its form with an application's list, for one user, sends the application directly. Automated: `test_64_routing_editors.py`, `test_66_apps.py`.
+
 ## The lists' export and import (0.4.0)
 
 - [ ] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop in 10.24.

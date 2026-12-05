@@ -191,6 +191,18 @@ go either directly or through the VPN, in both modes and before the downloaded l
 you change a list, the editor offers to update the connections that use it. A connection available to all users
 lets them read the entries it holds.
 
+**Applications** can go directly too: in a list that goes directly, check them under **Applications** (type to
+search, Space to choose). An application goes directly before any list or mode, in every mode, also with “All
+traffic through the VPN”; its DNS queries still go through the VPN. This works only on a connection for you alone:
+plasma-nm makes new connections for all users, so on the connection's **General** tab uncheck **All users may
+connect** (connections of a subscription are yours already); a connection for all users ignores the applications and
+says so. An application counts when Plasma starts it from its menu, a launcher or autostart (in its own unit,
+`app-<id>@….service` or `app-<id>-<pid>.scope`); a program started from a terminal, a Flatpak and a D-Bus-activated
+service follow the mode. A browser in such a list sends every site past the VPN, and the window warns about it. An
+application that is not installed any more stays in the list, marked so, until you uncheck it. This is a convenience,
+not a security boundary: any program of yours can name its unit as a listed application's, so it sends only your
+own traffic past the VPN, never another user's.
+
 To move your lists to another machine, use **Export…** and **Import…** in the same window. Import adds the file's
 lists to yours: a list of the same name gets the file's entries, and one that goes the other way is added under a new
 name, so no list changes its direction unnoticed; check **Replace your lists** to take the file's lists instead. Before

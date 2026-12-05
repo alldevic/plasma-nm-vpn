@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 // The routing group (9.15): the user's lists file, their expansion into a profile, the entries the lists do not
-// explain kept, the list state shown, and the list dialog's checks; the lists' export and import (10.13).
+// explain kept, the list state shown, and the list dialog's checks; the lists' export and import (10.13);
+// applications in direct lists (10.21).
 #include <QComboBox>
+#include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "applications.h"
 #include "routingblock.h"
 #include "pnv-profile.h"
 #include "routinglistsdialog.h"
@@ -39,8 +43,8 @@ class TestRoutingBlock : public QObject
 
     QTemporaryDir dir;
     QList<PnvRoutingList> lists{
-        {QStringLiteral("Банки"), true, {QStringLiteral("bank.example")}, {QStringLiteral("192.0.2.0/24")}},
-        {QStringLiteral("work"), false, {QStringLiteral("work.example")}, {QStringLiteral("198.51.100.0/24")}},
+        {QStringLiteral("Банки"), true, {QStringLiteral("bank.example")}, {QStringLiteral("192.0.2.0/24")}, {}},
+        {QStringLiteral("work"), false, {QStringLiteral("work.example")}, {QStringLiteral("198.51.100.0/24")}, {}},
     };
 
 private Q_SLOTS:
@@ -152,7 +156,7 @@ private Q_SLOTS:
     {
         QVERIFY(PnvRoutingListsDialog::problems(lists[0], lists).isEmpty());
         PnvRoutingList bad{QStringLiteral("a,b"), true, {QStringLiteral("com"), QStringLiteral("pages.dev")},
-                           {QStringLiteral("0.0.0.0/0")}};
+                           {QStringLiteral("0.0.0.0/0")}, {}};
         QCOMPARE(PnvRoutingListsDialog::problems(bad, {bad}).size(), 3);
         QCOMPARE(PnvRoutingListsDialog::problems(lists[0], {lists[0], lists[0]}).size(), 1);
     }
@@ -187,7 +191,7 @@ private Q_SLOTS:
         QTest::newRow("deep") << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct","domains":[[[]]]}]})")
                               << QStringLiteral("not an export");
         QTest::newRow("not-json") << QByteArray("{\"version\":1,") << QStringLiteral("not an export");
-        QTest::newRow("newer") << QByteArray(R"({"version":2,"lists":[]})") << QStringLiteral("newer version");
+        QTest::newRow("newer") << QByteArray(R"({"version":3,"lists":[]})") << QStringLiteral("newer version");
         QTest::newRow("large") << QByteArray(R"({"version":1,"lists":[]})") + QByteArray(PNV_USER_LISTS_MAX_SIZE, ' ')
                                << QStringLiteral("larger than 4 MiB");
         QTest::newRow("suffix") << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct","domains":["co.uk"]}]})")
@@ -216,9 +220,9 @@ private Q_SLOTS:
     void mergeKeepsPurposes()
     {
         const QList<PnvRoutingList> imported{
-            {QStringLiteral("Банки"), true, {QStringLiteral("bank.example"), QStringLiteral("pay.example")}, {}},
-            {QStringLiteral("work"), true, {}, {QStringLiteral("203.0.113.0/24")}},
-            {QStringLiteral("new"), false, {QStringLiteral("new.example")}, {}},
+            {QStringLiteral("Банки"), true, {QStringLiteral("bank.example"), QStringLiteral("pay.example")}, {}, {}},
+            {QStringLiteral("work"), true, {}, {QStringLiteral("203.0.113.0/24")}, {}},
+            {QStringLiteral("new"), false, {QStringLiteral("new.example")}, {}, {}},
         };
         QList<QPair<QString, QString>> renamed;
         const QList<PnvRoutingList> merged = PnvRoutingLists::merge(lists, imported, false, &renamed);
@@ -238,6 +242,82 @@ private Q_SLOTS:
         QVERIFY(replaced.contains(QStringLiteral("Банки: 0 domains and 1 address or subnet removed.")));
         QVERIFY(replaced.contains(QStringLiteral("new is new and goes through the VPN: 1 domain and 0 addresses and "
                                                  "subnets.")));
+    }
+
+    void applicationsInDirectLists()
+    {
+        QList<PnvRoutingList> withApps = lists;
+        withApps[0].apps = {QStringLiteral("org.kde.dolphin"), QStringLiteral("firefox-esr")};
+        withApps[1].apps = {QStringLiteral("ignored.in.proxied")};
+        const NMStringMap data = PnvRoutingLists::expand(withApps, {QStringLiteral("Банки"), QStringLiteral("work")}, true);
+        QCOMPARE(data.value(QStringLiteral("direct-apps")), QStringLiteral("org.kde.dolphin, firefox-esr"));
+        // The file is version 2 once it holds applications, so that 0.3.0 refuses it rather than drop them.
+        withApps[1].apps.clear();
+        QVERIFY(PnvRoutingLists::toJson(withApps).contains("\"version\": 2"));
+        QVERIFY(PnvRoutingLists::toJson(lists).contains("\"version\": 1"));
+        QList<PnvRoutingList> read;
+        QString error;
+        QVERIFY2(PnvRoutingLists::parse(PnvRoutingLists::toJson(withApps), &read, &error), qPrintable(error));
+        QCOMPARE(read, withApps);
+        const QList<PnvRoutingList> merged = PnvRoutingLists::merge(lists, withApps, false);
+        QCOMPARE(merged[0].apps, withApps[0].apps);
+        bool past = false;
+        QVERIFY(PnvRoutingListsDialog::changes(lists, merged, {}, QString(), &past)
+                    .contains(QStringLiteral("Банки: these applications go directly now: org.kde.dolphin, firefox-esr.")));
+        // A list that goes through the VPN takes none.
+        PnvRoutingList proxied = withApps[0];
+        proxied.direct = false;
+        QCOMPARE(PnvRoutingListsDialog::problems(proxied, {proxied}).size(), 1);
+        withApps[0].apps << QStringLiteral("-bad");
+        QCOMPARE(PnvRoutingListsDialog::problems(withApps[0], withApps).size(), 1);
+    }
+
+    void installedApplications()
+    {
+        PnvApplication app;
+        QVERIFY(PnvApplications::parse("[Desktop Entry]\nType=Application\nName=Firefox ESR\nName[ru]=Файрфокс\n"
+                                       "Icon=firefox-esr\nCategories=Network;WebBrowser;\n[Desktop Action new]\nName=x\n",
+                                       QStringLiteral("firefox-esr"), &app));
+        QCOMPARE(app.icon, QStringLiteral("firefox-esr"));
+        QVERIFY(app.browser);
+        QVERIFY(!PnvApplications::parse("[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n", QStringLiteral("x"),
+                                        &app));
+        QVERIFY(!PnvApplications::parse("[Desktop Entry]\nType=Link\nName=X\n", QStringLiteral("x"), &app));
+        QVERIFY(!PnvApplications::parse("[Desktop Entry]\nType=Application\nName=X\n", QStringLiteral("-x"), &app));
+
+        QTemporaryDir apps;
+        QDir().mkpath(apps.filePath(QStringLiteral("org/kde")));
+        QFile f(apps.filePath(QStringLiteral("org/kde/dolphin.desktop")));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("[Desktop Entry]\nType=Application\nName=Dolphin\nIcon=system-file-manager\n");
+        f.close();
+        const QList<PnvApplication> found = PnvApplications::installed({apps.path()});
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found[0].id, QStringLiteral("org-kde-dolphin"));
+    }
+
+    void thePickerKeepsWhatIsNotInstalled()
+    {
+        QList<PnvRoutingList> withApps = lists;
+        withApps[0].apps = {QStringLiteral("gone.app"), QStringLiteral("firefox-esr")};
+        QString error;
+        QVERIFY2(PnvRoutingLists::save(withApps, &error), qPrintable(error));
+        PnvRoutingListsDialog dialog;
+        dialog.setInstalled({{QStringLiteral("firefox-esr"), QStringLiteral("Firefox ESR"), QString(), true},
+                             {QStringLiteral("org.kde.dolphin"), QStringLiteral("Dolphin"), QString(), false}});
+        auto *apps = dialog.findChild<QListWidget *>(QStringLiteral("listApps"));
+        QCOMPARE(apps->count(), 3);
+        QCOMPARE(apps->item(2)->text(), QStringLiteral("gone.app (not installed)"));
+        QCOMPARE(apps->item(2)->checkState(), Qt::Checked);
+        QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("appWarning"))->text().contains(QLatin1String("Firefox ESR")));
+        apps->item(1)->setCheckState(Qt::Checked);
+        dialog.findChild<QLineEdit *>(QStringLiteral("listAppSearch"))->setText(QStringLiteral("dolph"));
+        QVERIFY(apps->item(0)->isHidden() && !apps->item(1)->isHidden());
+        dialog.setUpdateConfirmation([](const QStringList &) { return false; });
+        dialog.accept();
+        QCOMPARE(PnvRoutingLists::load()[0].apps,
+                 QStringList({QStringLiteral("gone.app"), QStringLiteral("firefox-esr"), QStringLiteral("org.kde.dolphin")}));
+        QVERIFY2(PnvRoutingLists::save(lists, &error), qPrintable(error));
     }
 
     void coveragePastTheBoundsNeedsAConfirmation()

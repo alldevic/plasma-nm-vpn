@@ -30,9 +30,11 @@ def user_lists(tmp_path, monkeypatch):
     path = tmp_path / "plasma-nm-vpn" / "routing-lists.json"
     path.parent.mkdir()
 
-    def write(*lists):
-        path.write_text(json.dumps({"version": 1, "lists": [
-            {"name": n, "purpose": p, "domains": d, "subnets": s} for n, p, d, s in lists]}))
+    def write(*lists, apps=None):
+        entries = [{"name": n, "purpose": p, "domains": d, "subnets": s} for n, p, d, s in lists]
+        if apps:
+            entries[0]["apps"] = apps
+        path.write_text(json.dumps({"version": 2 if apps else 1, "lists": entries}))
     return write
 
 
@@ -94,3 +96,20 @@ def test_amneziawg_form_routes_by_domains(names, user_lists):
     assert wait_for(lambda: "resolver: " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=20)
     assert "you are 192.0.2.2" not in fetch("http://198.51.100.77/", timeout=5)
     assert "you are 192.0.2.2" in fetch("http://mine.stand.test/", timeout=5)
+
+
+def test_form_routes_an_application_directly(names, user_lists):
+    """10.21: a list's application through the Hysteria2 form gives direct-apps, schema 4; on a connection for pnv
+    alone the application goes directly while the rest goes through the tunnel."""
+    from test_66_apps import NEUTRAL, UNIT, USER, app_slice, run_in
+    path = app_slice()
+    names.append("pnv-f-app")
+    user_lists(("Мои приложения", "direct", [], []), apps=["pnv-probe"])
+    out = new_hy2("pnv-f-app", **{"routing-lists": "Мои приложения"})
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-f-app", "vpn.data")
+    assert data["direct-apps"] == "pnv-probe" and data["schema"] == "4"
+    sh(f"nmcli connection modify pnv-f-app connection.permissions user:{USER}")
+    sh("nmcli connection up pnv-f-app")
+    assert DIRECT in run_in(f"{path}/{UNIT}", NEUTRAL)
+    assert DIRECT not in fetch(NEUTRAL, timeout=10)

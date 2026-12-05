@@ -19,6 +19,7 @@ static void user_list_free(gpointer data)
     g_free(list->name);
     g_strfreev(list->domains);
     g_strfreev(list->subnets);
+    g_strfreev(list->apps);
     g_free(list);
 }
 
@@ -107,11 +108,12 @@ static gboolean valid_entries(const char *key, GStrv items, PnvProblem *problem)
 GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerdict *verdict)
 {
     static const char *const root_keys[] = {"version", "lists", NULL};
-    static const char *const list_keys[] = {"name", "purpose", "domains", "subnets", NULL};
+    static const char *const list_keys[] = {"name", "purpose", "domains", "subnets", "apps", NULL};
     g_autoptr(JsonParser) parser = json_parser_new();
     g_autoptr(GPtrArray) lists = g_ptr_array_new_with_free_func(user_list_free);
     JsonObject *root;
     JsonNode *version, *array;
+    gboolean applications;
 
     memset(verdict, 0, sizeof *verdict);
     if (length > PNV_USER_LISTS_MAX_SIZE)
@@ -129,6 +131,7 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
         return refuse(verdict, PNV_USER_LISTS_NOT_LISTS, 0);
     if (json_node_get_int(version) > PNV_USER_LISTS_VERSION)
         return refuse(verdict, PNV_USER_LISTS_NEWER, 0);
+    applications = json_node_get_int(version) >= 2;
     array = json_object_get_member(root, "lists");
     if (!only_members(root, root_keys) || !array || !JSON_NODE_HOLDS_ARRAY(array))
         return refuse(verdict, PNV_USER_LISTS_NOT_LISTS, 0);
@@ -155,10 +158,14 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
         list->direct = strcmp(purpose, "direct") == 0;
         list->domains = entries(json_object_get_member(o, "domains"));
         list->subnets = entries(json_object_get_member(o, "subnets"));
-        if (!list->domains || !list->subnets)
+        list->apps = entries(json_object_get_member(o, "apps"));
+        /* Applications only from version 2, and only in a direct list (10.21). */
+        if (!list->domains || !list->subnets || !list->apps ||
+            (list->apps[0] && (!applications || !list->direct)))
             return refuse(verdict, PNV_USER_LISTS_NOT_LISTS, i);
         if (!valid_entries("direct-domains", list->domains, &verdict->problem) ||
-            !valid_entries("direct-subnets", list->subnets, &verdict->problem))
+            !valid_entries("direct-subnets", list->subnets, &verdict->problem) ||
+            !valid_entries("direct-apps", list->apps, &verdict->problem))
             return refuse(verdict, PNV_USER_LISTS_BAD_ENTRY, i);
     }
     return g_steal_pointer(&lists);

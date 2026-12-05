@@ -46,7 +46,7 @@ NMStringMap pnvDefaultsData(const QJsonObject &d, const QString &service)
     for (const QJsonValue &v : d.value(QStringLiteral("lists")).toArray())
         names.append(v.toString());
     if (!names.isEmpty()) {
-        const NMStringMap entries = PnvRoutingLists::expand(PnvRoutingLists::load(), names, !awg);
+        const NMStringMap entries = PnvRoutingLists::expand(PnvRoutingLists::load(), names, true);
         for (auto it = entries.cbegin(); it != entries.cend(); ++it)
             data.insert(it.key(), it.value());
         data.insert(QStringLiteral("routing-lists"), names.join(QStringLiteral(", ")));

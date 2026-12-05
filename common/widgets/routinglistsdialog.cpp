@@ -9,6 +9,7 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -18,6 +19,7 @@
 #include <QPushButton>
 #include <QSaveFile>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include "messages.h"
@@ -39,6 +41,10 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     , m_purpose(new QComboBox(this))
     , m_domains(new QPlainTextEdit(this))
     , m_subnets(new QPlainTextEdit(this))
+    , m_appSearch(new QLineEdit(this))
+    , m_apps(new QListWidget(this))
+    , m_appWarning(new QLabel(this))
+    , m_installed(PnvApplications::installed())
     , m_problems(new QLabel(this))
     , m_buttons(new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this))
 {
@@ -54,6 +60,14 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
                                                              "are included"));
     m_subnets->setObjectName(QStringLiteral("listSubnets"));
     m_subnets->setPlaceholderText(i18nc("@info:placeholder", "One address or subnet a line, e.g. 192.0.2.0/24"));
+    m_appSearch->setObjectName(QStringLiteral("listAppSearch"));
+    m_appSearch->setPlaceholderText(i18nc("@info:placeholder", "Type to search the applications"));
+    m_appSearch->setClearButtonEnabled(true);
+    m_apps->setObjectName(QStringLiteral("listApps"));
+    m_apps->setAccessibleName(i18nc("@info accessible name", "Applications that go directly"));
+    m_appWarning->setObjectName(QStringLiteral("appWarning"));
+    m_appWarning->setWordWrap(true);
+    m_appWarning->setTextFormat(Qt::PlainText);
     m_problems->setObjectName(QStringLiteral("problems"));
     m_problems->setWordWrap(true);
     m_problems->setTextFormat(Qt::PlainText);
@@ -79,6 +93,19 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     row(i18nc("@label:listbox", "Goes:"), m_purpose);
     row(i18nc("@label:textbox", "Domains:"), m_domains);
     row(i18nc("@label:textbox", "Addresses and subnets:"), m_subnets);
+    auto *apps = new QVBoxLayout;
+    apps->addWidget(m_appSearch);
+    apps->addWidget(m_apps);
+    auto *appsLabel = new QLabel(i18nc("@label:listbox", "Applications:"));
+    appsLabel->setBuddy(m_apps);
+    form->addRow(appsLabel, apps);
+    auto *appsNote = new QLabel(i18nc("@info", "Applications go only in a direct list, and directly only on a connection "
+                                               "for you alone. An application goes directly before any list or mode; "
+                                               "its DNS queries still go through the VPN."),
+                                this);
+    appsNote->setWordWrap(true);
+    form->addRow(appsNote);
+    form->addRow(m_appWarning);
     auto *note = new QLabel(i18nc("@info", "AmneziaWG connections match a list's domains in what applications ask the "
                                            "system's DNS."),
                             this);
@@ -151,6 +178,14 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     connect(m_purpose, &QComboBox::currentIndexChanged, this, &PnvRoutingListsDialog::store);
     connect(m_domains, &QPlainTextEdit::textChanged, this, &PnvRoutingListsDialog::store);
     connect(m_subnets, &QPlainTextEdit::textChanged, this, &PnvRoutingListsDialog::store);
+    connect(m_apps, &QListWidget::itemChanged, this, &PnvRoutingListsDialog::store);
+    connect(m_appSearch, &QLineEdit::textChanged, this, [this](const QString &text) {
+        for (int i = 0; i < m_apps->count(); i++) {
+            QListWidgetItem *item = m_apps->item(i);
+            item->setHidden(!item->text().contains(text, Qt::CaseInsensitive)
+                            && !item->data(Qt::UserRole).toString().contains(text, Qt::CaseInsensitive));
+        }
+    });
 
     QString error;
     m_saved = PnvRoutingLists::load(&error);
@@ -234,6 +269,9 @@ QStringList PnvRoutingListsDialog::changes(const QList<PnvRoutingList> &before, 
                                      entries(l.domains.size(), l.subnets.size()))
                              : i18nc("@info", "%1 is new and goes through the VPN: %2.", l.name,
                                      entries(l.domains.size(), l.subnets.size())));
+            if (!l.apps.isEmpty())
+                out << i18nc("@info", "%1: these applications go directly now: %2.", l.name,
+                             l.apps.join(QStringLiteral(", ")));
             continue;
         }
         if (old->direct != l.direct)
@@ -245,6 +283,18 @@ QStringList PnvRoutingListsDialog::changes(const QList<PnvRoutingList> &before, 
         const qsizetype gone = missing(old->domains, l.domains), gone6 = missing(old->subnets, l.subnets);
         if (gone || gone6)
             out << i18nc("@info", "%1: %2 removed.", l.name, entries(gone, gone6));
+        QStringList appsIn, appsOut;
+        for (const QString &a : l.apps)
+            if (!old->apps.contains(a))
+                appsIn << a;
+        for (const QString &a : old->apps)
+            if (!l.apps.contains(a))
+                appsOut << a;
+        if (!appsIn.isEmpty())
+            out << i18nc("@info", "%1: these applications go directly now: %2.", l.name, appsIn.join(QStringLiteral(", ")));
+        if (!appsOut.isEmpty())
+            out << i18nc("@info", "%1: these applications no longer go directly: %2.", l.name,
+                         appsOut.join(QStringLiteral(", ")));
     }
     for (const PnvRoutingList &b : before)
         if (std::none_of(after.cbegin(), after.cend(), [&](const PnvRoutingList &l) { return l.name == b.name; }))
@@ -375,18 +425,68 @@ bool PnvRoutingListsDialog::exportFile(const QString &path)
     return true;
 }
 
+void PnvRoutingListsDialog::setInstalled(const QList<PnvApplication> &apps)
+{
+    m_installed = apps;
+    select(m_current);
+}
+
+/* The installed applications, then the list's that are not installed: never dropped, said so. */
+void PnvRoutingListsDialog::fillApps(const PnvRoutingList &list)
+{
+    const QSignalBlocker block(m_apps);
+    QStringList shown;
+
+    m_apps->clear();
+    for (const PnvApplication &a : std::as_const(m_installed)) {
+        auto *item = new QListWidgetItem(QIcon::fromTheme(a.icon, QIcon::fromTheme(QStringLiteral("application-x-executable"))),
+                                         a.name, m_apps);
+        item->setData(Qt::UserRole, a.id);
+        item->setToolTip(a.id);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(list.apps.contains(a.id) ? Qt::Checked : Qt::Unchecked);
+        shown << a.id;
+    }
+    for (const QString &id : list.apps) {
+        if (shown.contains(id))
+            continue;
+        auto *item = new QListWidgetItem(i18nc("@item an application in a list", "%1 (not installed)", id), m_apps);
+        item->setData(Qt::UserRole, id);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+    }
+}
+
+/* The checked ids in the list's order, the newly checked after them. */
+QStringList PnvRoutingListsDialog::checkedApps(const QStringList &before) const
+{
+    QStringList checked, out;
+    for (int i = 0; i < m_apps->count(); i++)
+        if (m_apps->item(i)->checkState() == Qt::Checked)
+            checked << m_apps->item(i)->data(Qt::UserRole).toString();
+    for (const QString &id : before)
+        if (checked.contains(id))
+            out << id;
+    for (const QString &id : std::as_const(checked))
+        if (!out.contains(id))
+            out << id;
+    return out;
+}
+
 void PnvRoutingListsDialog::select(int row)
 {
     m_current = -1;
     const bool any = row >= 0 && row < m_lists.size();
     for (QWidget *w : {static_cast<QWidget *>(m_name), static_cast<QWidget *>(m_purpose),
-                       static_cast<QWidget *>(m_domains), static_cast<QWidget *>(m_subnets)})
+                       static_cast<QWidget *>(m_domains), static_cast<QWidget *>(m_subnets),
+                       static_cast<QWidget *>(m_apps), static_cast<QWidget *>(m_appSearch)})
         w->setEnabled(any);
     const PnvRoutingList list = any ? m_lists.at(row) : PnvRoutingList();
     m_name->setText(list.name);
     m_purpose->setCurrentIndex(list.direct ? 0 : 1);
     m_domains->setPlainText(list.domains.join(QLatin1Char('\n')));
     m_subnets->setPlainText(list.subnets.join(QLatin1Char('\n')));
+    fillApps(list);
     m_current = any ? row : -1;
     refresh();
 }
@@ -400,6 +500,7 @@ void PnvRoutingListsDialog::store()
     list.direct = m_purpose->currentIndex() == 0;
     list.domains = lines(m_domains);
     list.subnets = lines(m_subnets);
+    list.apps = checkedApps(list.apps);
     refresh();
 }
 
@@ -421,7 +522,11 @@ QStringList PnvRoutingListsDialog::problems(const PnvRoutingList &list, const QL
     } checks[] = {
         {"direct-domains", list.domains, i18nc("@label", "%1, domains", title)},
         {"direct-subnets", list.subnets, i18nc("@label", "%1, addresses and subnets", title)},
+        {"direct-apps", list.apps, i18nc("@label", "%1, applications", title)},
     };
+    // A purpose never changes silently: the applications stay until the user unchecks them.
+    if (!list.direct && !list.apps.isEmpty())
+        out << i18nc("@info", "%1: applications go only in a list that goes directly.", title);
     for (const auto &c : checks) {
         g_auto(PnvProblem) problem = {};
         const QByteArray value = c.entries.join(QStringLiteral(", ")).toUtf8();
@@ -433,9 +538,21 @@ QStringList PnvRoutingListsDialog::problems(const PnvRoutingList &list, const QL
 
 void PnvRoutingListsDialog::refresh()
 {
-    QStringList all;
-    for (const PnvRoutingList &l : std::as_const(m_lists))
+    QStringList all, browsers;
+    for (const PnvRoutingList &l : std::as_const(m_lists)) {
         all << problems(l, m_lists);
+        for (const PnvApplication &a : std::as_const(m_installed))
+            if (l.direct && a.browser && l.apps.contains(a.id) && !browsers.contains(a.name))
+                browsers << a.name;
+    }
+    m_appWarning->setText(browsers.isEmpty()
+                              ? QString()
+                              : i18ncp("@info", "%2 is a browser: every site it opens goes past the VPN, also with "
+                                                "“All traffic through the VPN”.",
+                                       "%2 are browsers: every site they open goes past the VPN, also with “All "
+                                       "traffic through the VPN”.",
+                                       browsers.size(), browsers.join(QStringLiteral(", "))));
+    m_appWarning->setVisible(!browsers.isEmpty());
     if (m_unreadable)
         return;
     m_problems->setText(all.join(QLatin1Char('\n')));
