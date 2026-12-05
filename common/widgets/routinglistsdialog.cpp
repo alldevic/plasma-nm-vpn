@@ -79,7 +79,9 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     row(i18nc("@label:listbox", "Goes:"), m_purpose);
     row(i18nc("@label:textbox", "Domains:"), m_domains);
     row(i18nc("@label:textbox", "Addresses and subnets:"), m_subnets);
-    auto *note = new QLabel(i18nc("@info", "AmneziaWG connections use only the addresses and subnets of a list."), this);
+    auto *note = new QLabel(i18nc("@info", "AmneziaWG connections match a list's domains in what applications ask the "
+                                           "system's DNS."),
+                            this);
     note->setWordWrap(true);
     form->addRow(note);
     form->addRow(m_problems);

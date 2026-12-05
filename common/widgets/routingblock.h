@@ -34,7 +34,7 @@ private:
     QStringList checkedNames() const;
     void updateMode();
 
-    bool m_domains;
+    bool m_awg;
     QComboBox *m_mode;
     QLabel *m_modeHint, *m_listState, *m_own;
     QListWidget *m_lists;

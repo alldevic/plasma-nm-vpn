@@ -41,7 +41,7 @@ static QLabel *hint(QWidget *parent, const QString &name, const QString &text = 
 
 PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     : PnvBlock(service, parent)
-    , m_domains(service != QLatin1String(PNV_SERVICE_AMNEZIAWG))
+    , m_awg(service == QLatin1String(PNV_SERVICE_AMNEZIAWG))
     , m_mode(new QComboBox(this))
     , m_modeHint(hint(this, QStringLiteral("routingHint")))
     , m_listState(hint(this, QStringLiteral("routingListState")))
@@ -61,10 +61,11 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     auto *form = new QFormLayout(this);
     form->addRow(buddy(i18nc("@label:listbox", "Mode:"), m_mode), m_mode);
     form->addRow(m_modeHint);
-    if (!m_domains)
-        form->addRow(hint(this, QStringLiteral("routingAddressesOnly"),
-                          i18nc("@info", "AmneziaWG matches addresses only: Russian sites go directly by their "
-                                         "addresses, and the domains in your lists are not used.")));
+    // AmneziaWG's domain rules (10.18): its session resolver sees only what applications ask the system's DNS.
+    if (m_awg)
+        form->addRow(hint(this, QStringLiteral("routingByResolver"),
+                          i18nc("@info", "AmneziaWG learns which addresses a domain has from the system's DNS: a "
+                                         "browser with its own DNS over HTTPS reaches sites by their addresses only.")));
     form->addRow(m_listState);
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
     form->addRow(QString(), m_edit);
@@ -202,8 +203,8 @@ void PnvRoutingBlock::load(const NMStringMap &data)
     // With only known names the profile's entries are the lists', and a save writes them again from the lists.
     m_residual.clear();
     if (names.isEmpty() || !m_unknown.isEmpty()) {
-        const NMStringMap fromLists = PnvRoutingLists::expand(m_user, known, m_domains);
-        for (const QString &key : PnvRoutingLists::entryKeys(m_domains)) {
+        const NMStringMap fromLists = PnvRoutingLists::expand(m_user, known, true);
+        for (const QString &key : PnvRoutingLists::entryKeys(true)) {
             QStringList rest = PnvRoutingLists::split(data.value(key));
             for (const QString &e : PnvRoutingLists::split(fromLists.value(key)))
                 rest.removeAll(e);
@@ -228,7 +229,7 @@ void PnvRoutingBlock::load(const NMStringMap &data)
 void PnvRoutingBlock::write(NMStringMap &data) const
 {
     const QStringList names = checkedNames();
-    NMStringMap entries = PnvRoutingLists::expand(m_user, names, m_domains);
+    NMStringMap entries = PnvRoutingLists::expand(m_user, names, true);
 
     pnvSet(data, Routing, m_mode->currentData().toString());
     for (auto it = m_residual.cbegin(); it != m_residual.cend(); ++it) {
@@ -249,9 +250,8 @@ QList<PnvBlock::Field> PnvRoutingBlock::fields() const
                         {QStringLiteral("direct-subnets"), i18nc("@label routing field", "Direct subnets of your lists")},
                         {QStringLiteral("proxied-subnets"), i18nc("@label routing field", "VPN subnets of your lists")},
                         {Lists, i18nc("@label routing field", "Your lists")}};
-    if (m_domains)
-        fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
-               << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")};
+    fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
+           << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")};
     return fields;
 }
 

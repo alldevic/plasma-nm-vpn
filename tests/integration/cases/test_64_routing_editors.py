@@ -6,7 +6,7 @@ import pytest
 
 from conftest import sh
 from editors import form, form_available, show  # noqa: F401
-from helpers import fetch, lists_mirror, wait_for
+from helpers import fetch, journal, lists_mirror, wait_for
 from test_60_killswitch import names  # noqa: F401
 from test_61_routing import DIRECT, routing_up
 from test_94_hysteria2_editor import new as new_hy2
@@ -69,9 +69,9 @@ def test_a_list_change_reaches_the_profile(names, user_lists):
 
 
 def test_amneziawg_form_routes_by_subnets(names, user_lists):
-    """AmneziaWG takes a list's subnets and leaves its domains: the Russian site goes through the tunnel."""
+    """AmneziaWG takes a list's subnets: the Russian site goes through the tunnel."""
     names.append("pnv-f-awg")
-    user_lists(("Через VPN", "proxied", ["ya.ru"], ["5.255.255.77/32"]))
+    user_lists(("Через VPN", "proxied", [], ["5.255.255.77/32"]))
     out = new_awg("pnv-f-awg", routing="except-ru", **{"routing-lists": "Через VPN"})
     assert out["valid"] and "error" not in out, out
     data = show("pnv-f-awg", "vpn.data")
@@ -79,3 +79,18 @@ def test_amneziawg_form_routes_by_subnets(names, user_lists):
     routing_up("pnv-f-awg", uuid_of("pnv-f-awg"), "except-ru")
     assert wait_for(lambda: "direct site" in fetch("http://5.255.255.77/", timeout=5), timeout=10)
     assert "you are 192.0.2.2" not in fetch("http://5.255.255.77/", timeout=5)
+
+
+def test_amneziawg_form_routes_by_domains(names, user_lists):
+    """10.18: a list's domains in the AmneziaWG form, schema 4: the session's resolver sends the direct name
+    direct, at an address the lists send through the tunnel."""
+    names.append("pnv-f-awgd")
+    user_lists(("Мои", "direct", ["mine.stand.test"], []))
+    out = new_awg("pnv-f-awgd", routing="except-ru", **{"routing-lists": "Мои"})
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-f-awgd", "vpn.data")
+    assert data["direct-domains"] == "mine.stand.test" and data["schema"] == "4"
+    since = routing_up("pnv-f-awgd", uuid_of("pnv-f-awgd"), "except-ru")
+    assert wait_for(lambda: "resolver: " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=20)
+    assert "you are 192.0.2.2" not in fetch("http://198.51.100.77/", timeout=5)
+    assert "you are 192.0.2.2" in fetch("http://mine.stand.test/", timeout=5)

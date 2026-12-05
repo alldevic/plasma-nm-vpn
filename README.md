@@ -177,7 +177,13 @@ The modes use [runetfreedom](https://github.com/runetfreedom)'s lists (GPL-3.0),
 the VPN itself, never directly, and checked before use; the group shows the list's date and size. Until a list is
 there, or when it is older than 30 days, the connection goes entirely through the VPN and says so. A mode applies
 only while the connection carries all traffic (not with “Use only for resources on this connection” on the IPv4
-tab). AmneziaWG matches addresses only: Russian sites go directly by their addresses, and domains are not used.
+tab). AmneziaWG has no core that sees names, so a connection runs a small resolver of its own on the tunnel: the
+system asks it, it asks the profile's DNS servers through the VPN, and the addresses of a name in your lists or in
+the blocked list go the way that name goes, for as long as the answer is valid. Since 0.4.0 this applies to existing
+AmneziaWG connections in both modes without any change: a blocked service at a Russian address now goes through the
+VPN, and the domains of your lists count. Only what applications ask the system's DNS counts: a browser with its own
+DNS over HTTPS reaches sites by their addresses only (Firefox turns its DoH off for such a network by itself). A
+connection without DNS servers in its profile routes by addresses only.
 
 **Your lists** (**Edit Lists…**) are named lists of domains (each with its subdomains) and addresses or subnets that
 go either directly or through the VPN, in both modes and before the downloaded lists. They are kept in

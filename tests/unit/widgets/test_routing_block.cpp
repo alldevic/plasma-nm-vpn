@@ -115,15 +115,15 @@ private Q_SLOTS:
         QCOMPARE(data.value(QStringLiteral("direct-domains")), QStringLiteral("bank.example, their.example"));
     }
 
-    void amneziawgTakesSubnetsOnly()
+    void amneziawgTakesDomainsToo()
     {
         PnvRoutingBlock block(Awg);
         block.findChild<QComboBox *>(QStringLiteral("routing"))->setCurrentIndex(2);
         check(block, {QStringLiteral("Банки")});
         const NMStringMap data = written(block);
         QCOMPARE(data.value(QStringLiteral("direct-subnets")), QStringLiteral("192.0.2.0/24"));
-        QVERIFY(!data.contains(QStringLiteral("direct-domains")));
-        QVERIFY(block.findChild<QLabel *>(QStringLiteral("routingAddressesOnly")));
+        QCOMPARE(data.value(QStringLiteral("direct-domains")), QStringLiteral("bank.example"));
+        QVERIFY(block.findChild<QLabel *>(QStringLiteral("routingByResolver")));
     }
 
     void listState()

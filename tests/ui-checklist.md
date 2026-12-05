@@ -79,6 +79,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [ ] “+” lists “VMess”; its form has Server, Authentication (UUID, cipher), Transport (TCP, WebSocket, gRPC, HTTPUpgrade), TLS (none, with the note, or TLS with the shared block), Protection, Routing, Advanced, “Import and Export”. Automated: `test-sb-editors`, `test-editor-plugins`; on the desktop in 10.24.
 - [ ] A `vless://` link with `security=tls` and a `vmess://` link fill the forms; `allowInsecure` on a VLESS link is refused with its message. Automated: `test-import`, `test_52_vless_transports.py`.
 
+## AmneziaWG's domain rules (0.4.0)
+
+- [ ] AmneziaWG's “Routing” says that domains count by the system's DNS and that a browser's own DoH goes by addresses; a list's domains are saved (schema 4), and the lists dialog's note says the same. Automated: `test-routing-block`; on the desktop in 10.24.
+- [ ] A profile made in its form with a direct domain routes that name directly. Automated: `test_64_routing_editors.py`, `test_65_resolver.py`.
+- [ ] The banners of the domain rules (the resolver down, a set full, no queries) read as written and are translated. Automated: `test_65_resolver.py`; checked with `msgfmt --statistics` (all translated).
+
 ## The lists' export and import (0.4.0)
 
 - [ ] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop in 10.24.
