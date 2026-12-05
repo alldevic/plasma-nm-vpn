@@ -106,6 +106,7 @@ typedef enum {
     PNV_E_SUB_HAPP,              /* only Happ's own links (happ://, encrypted with Happ's key) */
     /* The validators, added in 0.4.0. */
     PNV_E_NOT_FOR_SECURITY,      /* key: a VLESS key or transport the profile's security (Reality or TLS) does not take (10.8) */
+    PNV_E_BAD_APP,               /* key, position: not a desktop id (10.19) */
     /* The import parsers, added in 0.4.0. */
     PNV_E_IMPORT_INSECURE,       /* key: a VLESS server's certificate not checked, which xray 26 no longer allows (10.8) */
 } PnvCode;
@@ -127,7 +128,7 @@ typedef enum {
 #define PNV_CODES_PARSER3_FIRST PNV_W_ROUTING_NOT_IMPORTED
 #define PNV_CODES_PARSER3_LAST PNV_E_SUB_HAPP
 #define PNV_CODES_VALIDATOR4_FIRST PNV_E_NOT_FOR_SECURITY
-#define PNV_CODES_VALIDATOR4_LAST PNV_E_NOT_FOR_SECURITY
+#define PNV_CODES_VALIDATOR4_LAST PNV_E_BAD_APP
 #define PNV_CODES_PARSER4_FIRST PNV_E_IMPORT_INSECURE
 #define PNV_CODES_PARSER4_LAST PNV_E_IMPORT_INSECURE
 #define PNV_CODES_LAST PNV_CODES_PARSER4_LAST
@@ -327,6 +328,7 @@ typedef struct {
     GPtrArray *direct_domains, *proxied_domains; /* A-labels; NULL: none; the proxies only */
     GArray *direct4, *direct6, *proxied4, *proxied6; /* PnvCidr4, PnvCidr6; NULL: none */
     GPtrArray *routing_lists;
+    GPtrArray *direct_apps; /* desktop ids, unescaped (schema 4, 10.19); NULL: none */
     gboolean kill_switch;
     gboolean allow_lan;
     guint mtu; /* 0: not set */
@@ -397,6 +399,9 @@ gboolean pnv_parse_domain_list(const char *key, const char *value, guint max, GP
 gboolean pnv_parse_subnet_list(const char *key, const char *value, guint max, GArray **out4, GArray **out6,
                                PnvProblem *problem);
 gboolean pnv_parse_name_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *problem);
+/* Applications (10.19): desktop ids as their .desktop files are named, without the suffix: [A-Za-z0-9._-], 1–255
+ * bytes, not starting with '.' or '-'. At most max, each once. */
+gboolean pnv_parse_app_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *problem);
 /* Normalizes 0.0.0.0/1 + 128.0.0.0/1 to 0.0.0.0/0 and drops duplicates. */
 gboolean pnv_parse_cidr4_list(const char *key, const char *value, guint max, GArray **out, PnvProblem *problem);
 /* Both families, each normalized the same way (::/1 + 8000::/1 to ::/0); max counts all entries. out4 is always

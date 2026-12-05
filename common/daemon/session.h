@@ -57,6 +57,9 @@ struct PnvSession {
     /* The domain rules' degraded state for the banner (10.17), NULL: none; the records since the core start and the
      * check that some came. */
     const char *domain_banner;
+    /* Applications (10.19): the watcher, and its degraded state for the banner, NULL: none. */
+    struct PnvAppWatch *apps;
+    const char *apps_banner;
     guint res_records, quiet_timer;
     gint64 names_published; /* of the compiled names the resolver maps, 0: none */
     gboolean names_missing; /* the resolver runs without them: the lists are updated once the session is up */

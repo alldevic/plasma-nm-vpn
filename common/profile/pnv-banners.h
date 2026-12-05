@@ -11,6 +11,9 @@
     "Domain rules are off for now: all traffic goes through the VPN, with the profile's DNS."
 #define PNV_BANNER_NO_QUERIES                                                                                         \
     "Domain rules see no DNS queries: sites an application resolves by itself follow the address lists only."
+/* Applications that go directly (10.19). */
+#define PNV_BANNER_APPS_SHARED "Applications in your lists are ignored: this connection is for all users."
+#define PNV_BANNER_APPS_CAP "Too many applications to follow: new ones follow the routing mode."
 #define PNV_BANNER_SET_FULL "Too many addresses for the domain rules: all traffic goes through the VPN until you reconnect."
 
 #endif

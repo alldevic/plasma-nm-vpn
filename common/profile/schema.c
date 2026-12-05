@@ -34,6 +34,7 @@ typedef enum {
     T_DOMAIN_LIST,
     T_SUBNET_LIST,
     T_NAME_LIST,
+    T_APP_LIST,
     T_GRPC_SERVICE,
 } FieldType;
 
@@ -68,6 +69,8 @@ static const Field common_fields[] = {
     {"direct-subnets", T_SUBNET_LIST, AT(direct4), FALSE, 0, ROUTING_MAX, .offset6 = AT(direct6), .since = 3},
     {"proxied-subnets", T_SUBNET_LIST, AT(proxied4), FALSE, 0, ROUTING_MAX, .offset6 = AT(proxied6), .since = 3},
     {"routing-lists", T_NAME_LIST, AT(routing_lists), FALSE, 0, 32, .since = 3},
+    /* Applications that go directly (10.19): only on a connection for one user, which the daemon checks. */
+    {"direct-apps", T_APP_LIST, AT(direct_apps), FALSE, 0, 256, .since = 4},
     {NULL},
 };
 
@@ -623,6 +626,7 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
                 : f->type == T_AWG_PARAM || f->type == T_VLESS_ENCRYPTION ? 4096 /* ML-KEM-768 keys: ~1.6 KB */
                 : f->type == T_DOMAIN_LIST || f->type == T_SUBNET_LIST ? 65536 /* 2000 entries (9.12) */
                 : f->type == T_NAME_LIST ? 4096
+                : f->type == T_APP_LIST ? 65536
                 : 255;
 
     if (!pnv_check_string(key, value, max, p))
@@ -713,6 +717,9 @@ static gboolean apply(const Field *f, const char *key, const char *value, const 
     case T_NAME_LIST:
         g_clear_pointer((GPtrArray **)at, g_ptr_array_unref);
         return pnv_parse_name_list(key, value, f->max, at, p);
+    case T_APP_LIST:
+        g_clear_pointer((GPtrArray **)at, g_ptr_array_unref);
+        return pnv_parse_app_list(key, value, f->max, at, p);
     case T_SUBNET_LIST:
         g_clear_pointer((GArray **)at, g_array_unref);
         g_clear_pointer((GArray **)at6, g_array_unref);
@@ -886,6 +893,7 @@ void pnv_profile_free(PnvProfile *profile)
     g_clear_pointer(&profile->direct_domains, g_ptr_array_unref);
     g_clear_pointer(&profile->proxied_domains, g_ptr_array_unref);
     g_clear_pointer(&profile->routing_lists, g_ptr_array_unref);
+    g_clear_pointer(&profile->direct_apps, g_ptr_array_unref);
     g_clear_pointer(&profile->direct4, g_array_unref);
     g_clear_pointer(&profile->direct6, g_array_unref);
     g_clear_pointer(&profile->proxied4, g_array_unref);

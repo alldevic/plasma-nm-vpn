@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-05 09:37+0000\n"
+"POT-Creation-Date: 2026-12-05 09:46+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1272,6 +1272,19 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid ""
+"Applications in your lists are ignored: this connection is for all users."
+msgstr ""
+
+#: common/updater/explain.cpp:69
+#, kde-format
+msgctxt "@info"
+msgid "Too many applications to follow: new ones follow the routing mode."
+msgstr ""
+
+#: common/updater/explain.cpp:71
+#, kde-format
+msgctxt "@info"
+msgid ""
 "Too many addresses for the domain rules: all traffic goes through the VPN "
 "until you reconnect."
 msgstr ""
@@ -1997,12 +2010,18 @@ msgstr ""
 #: common/widgets/messages.cpp:94
 #, kde-format
 msgctxt "@info"
+msgid "%1: entry %2 is not an application's desktop id"
+msgstr ""
+
+#: common/widgets/messages.cpp:95
+#, kde-format
+msgctxt "@info"
 msgid ""
 "%1: the server's certificate would not be checked, which Xray no longer "
 "allows. Ask the provider for a server with a valid certificate"
 msgstr ""
 
-#: common/widgets/messages.cpp:95
+#: common/widgets/messages.cpp:96
 msgctxt "@info"
 msgid ""
 "The provider's routing rules were not imported: choose the mode and your "

@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <string.h>
 
+#include "pnv-apps.h"
 #include "pnv-resrules.h"
 
 static PnvResRecord record(const char *name, const char *const *addresses)
@@ -112,11 +113,39 @@ static void test_decide(void)
     g_assert_cmpint(pnv_res_decide(rules, &direct, 0, now), ==, PNV_RES_PROXIED);
 }
 
+/* The application matcher (10.19): KIO's and autostart's services, scopes, byte for byte; never a lookalike. */
+static void test_apps(void)
+{
+    g_autofree char *esr = pnv_app_escape("firefox-esr"), *dolphin = pnv_app_escape("org.kde.dolphin");
+    const struct {
+        const char *unit, *escaped;
+        gboolean match;
+    } cases[] = {
+        {"app-firefox\\x2desr@3f2a9c.service", esr, TRUE},
+        {"app-firefox\\x2desr@autostart.service", esr, TRUE},
+        {"app-firefox\\x2desr-4711.scope", esr, TRUE},
+        {"app-org.kde.dolphin@0b1.service", dolphin, TRUE},
+        {"app-firefox-esr@3f2a9c.service", esr, FALSE},
+        {"app-firefox\\x2desr\\x2dnightly@1.service", esr, FALSE},
+        {"app-firefox\\x2desr@.service", esr, FALSE},
+        {"app-firefox\\x2desr-47a1.scope", esr, FALSE},
+        {"app-firefox\\x2desr-.scope", esr, FALSE},
+        {"app-flatpak-org.kde.dolphin-4711.scope", dolphin, FALSE},
+        {"app-org.kde.dolphin@1.slice", dolphin, FALSE},
+        {"app-org.kde.dolphin", dolphin, FALSE},
+    };
+
+    g_assert_cmpstr(esr, ==, "firefox\\x2desr");
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++)
+        g_assert_true(pnv_app_unit_matches(cases[i].unit, strlen(cases[i].unit), cases[i].escaped) == cases[i].match);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
     g_test_add_func("/resrules/parse", test_parse);
     g_test_add_func("/resrules/under", test_under);
     g_test_add_func("/resrules/decide", test_decide);
+    g_test_add_func("/resrules/apps", test_apps);
     return g_test_run();
 }

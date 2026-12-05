@@ -748,6 +748,16 @@ static void test_routing(void)
         g_assert_cmpint(q.code, ==, PNV_E_PUBLIC_SUFFIX);
     }
     g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "direct-domains", "ya.ru", NULL, NULL));
+    /* Applications (10.19): desktop ids, schema 4, any protocol. */
+    g_assert_true(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "direct-apps", "org.mozilla.firefox, firefox-esr", NULL, NULL));
+    for (const char *const *bad = (const char *const[]){"-x", ".x", "a b", "a/b", "fire\\x2dfox", NULL}; *bad; bad++) {
+        g_auto(PnvProblem) q = {0};
+        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "direct-apps", *bad, NULL, &q));
+        g_assert_cmpint(q.code, ==, PNV_E_BAD_APP);
+    }
+    g_hash_table_remove(awg, "direct-domains");
+    g_hash_table_insert(awg, "direct-apps", "org.kde.dolphin");
+    g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, awg), ==, 4);
 }
 
 /* Trojan (9.16a): a transport's keys only with it; Reality with its key and the cover name. */

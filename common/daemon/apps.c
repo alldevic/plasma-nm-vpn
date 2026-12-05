@@ -1,0 +1,306 @@
+/* SPDX-License-Identifier: MIT */
+/* The watcher of the applications that go directly (10.19, design.md, "Decided for 0.4.0", "Applications"): the
+ * owner's app.slice, opened component by component from /sys/fs/cgroup with O_NOFOLLOW and kept open, watched with
+ * inotify through /proc/self/fd, one level deep. A unit whose name matches a listed application, byte for byte, puts
+ * its cgroup's id (the directory's inode, a number: never a path) into the session's apps_<uuid> set; it leaves when
+ * the directory goes. An overflow rescans. At most PNV_APPS_CAP units are followed, past which new ones follow the
+ * mode and the session says so. Without the owner's app.slice (no session of theirs yet, or it ended) the watcher
+ * looks again every few seconds. The marking that uses the set comes with 10.20. */
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <glib-unix.h>
+#include <nftables/libnftables.h>
+#include <pwd.h>
+#include <string.h>
+#include <sys/inotify.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "pnv-apps.h"
+#include "pnv-banners.h"
+#include "session.h"
+
+#define RETRY_S 5
+#define EVENTS (IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_ONLYDIR | IN_DELETE_SELF)
+
+struct PnvAppWatch {
+    PnvSession *session;
+    uid_t uid;
+    GPtrArray *escaped;
+    int slice, inotify;
+    guint source, retry;
+    GHashTable *units; /* name → inode (guint64) */
+    gboolean capped;
+};
+
+static char *set_name(const char *uuid)
+{
+    return g_strdelimit(g_strdup_printf("apps_%s", uuid), "-", '_');
+}
+
+static gboolean nft(PnvSession *s, const char *script)
+{
+    struct nft_ctx *ctx = nft_ctx_new(NFT_CTX_DEFAULT);
+    gboolean ok;
+
+    nft_ctx_buffer_output(ctx);
+    nft_ctx_buffer_error(ctx);
+    ok = nft_run_cmd_from_buffer(ctx, script) == 0;
+    if (!ok)
+        pnv_warning(s, "applications: %s", g_strstrip((char *)nft_ctx_get_error_buffer(ctx)));
+    nft_ctx_free(ctx);
+    return ok;
+}
+
+static gboolean wanted(PnvAppWatch *w, const char *name)
+{
+    for (guint i = 0; i < w->escaped->len; i++)
+        if (pnv_app_unit_matches(name, strlen(name), w->escaped->pdata[i]))
+            return TRUE;
+    return FALSE;
+}
+
+static void add(PnvAppWatch *w, const char *name)
+{
+    PnvSession *s = w->session;
+    g_autofree char *set = set_name(s->uuid), *script = NULL;
+    struct stat st;
+
+    if (g_hash_table_contains(w->units, name) || !wanted(w, name))
+        return;
+    if (g_hash_table_size(w->units) >= PNV_APPS_CAP) {
+        if (!w->capped) {
+            w->capped = TRUE;
+            pnv_warning(s, "applications: %u followed already, new ones follow the mode", PNV_APPS_CAP);
+            s->apps_banner = PNV_BANNER_APPS_CAP;
+            if (s->config_sent)
+                pnv_session_send_config(s);
+        }
+        return;
+    }
+    /* The directory itself, never a link: a unit is a directory systemd made. */
+    if (fstatat(w->slice, name, &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISDIR(st.st_mode))
+        return;
+    script = g_strdup_printf("add element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, (guint64)st.st_ino);
+    if (nft(s, script))
+        g_hash_table_insert(w->units, g_strdup(name), g_memdup2(&(guint64){st.st_ino}, sizeof(guint64)));
+}
+
+static void drop(PnvAppWatch *w, const char *name)
+{
+    g_autofree char *set = set_name(w->session->uuid), *script = NULL;
+    guint64 *inode = g_hash_table_lookup(w->units, name);
+
+    if (!inode)
+        return;
+    script = g_strdup_printf("destroy element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, *inode);
+    nft(w->session, script);
+    g_hash_table_remove(w->units, name);
+}
+
+static void rescan(PnvAppWatch *w)
+{
+    g_autoptr(GHashTable) present = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    g_autoptr(GPtrArray) gone = g_ptr_array_new_with_free_func(g_free);
+    int fd = openat(w->slice, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    DIR *dir = fd >= 0 ? fdopendir(fd) : NULL;
+    GHashTableIter it;
+    gpointer name;
+    struct dirent *e;
+
+    if (!dir) {
+        if (fd >= 0)
+            close(fd);
+        return;
+    }
+    while ((e = readdir(dir)))
+        if (e->d_type == DT_DIR && e->d_name[0] != '.')
+            g_hash_table_add(present, g_strdup(e->d_name));
+    closedir(dir);
+    g_hash_table_iter_init(&it, w->units);
+    while (g_hash_table_iter_next(&it, &name, NULL))
+        if (!g_hash_table_contains(present, name))
+            g_ptr_array_add(gone, g_strdup(name));
+    for (guint i = 0; i < gone->len; i++)
+        drop(w, gone->pdata[i]);
+    g_hash_table_iter_init(&it, present);
+    while (g_hash_table_iter_next(&it, &name, NULL))
+        add(w, name);
+}
+
+static void close_slice(PnvAppWatch *w)
+{
+    g_clear_handle_id(&w->source, g_source_remove);
+    if (w->inotify >= 0)
+        close(w->inotify);
+    if (w->slice >= 0)
+        close(w->slice);
+    w->inotify = w->slice = -1;
+}
+
+static gboolean open_slice(PnvAppWatch *w);
+
+static gboolean retry(gpointer data)
+{
+    PnvAppWatch *w = data;
+
+    if (!open_slice(w))
+        return G_SOURCE_CONTINUE;
+    w->retry = 0;
+    return G_SOURCE_REMOVE;
+}
+
+static void lost(PnvAppWatch *w)
+{
+    GHashTableIter it;
+    gpointer name;
+    g_autoptr(GPtrArray) all = g_ptr_array_new_with_free_func(g_free);
+
+    close_slice(w);
+    g_hash_table_iter_init(&it, w->units);
+    while (g_hash_table_iter_next(&it, &name, NULL))
+        g_ptr_array_add(all, g_strdup(name));
+    for (guint i = 0; i < all->len; i++)
+        drop(w, all->pdata[i]);
+    if (!w->retry)
+        w->retry = g_timeout_add_seconds(RETRY_S, retry, w);
+}
+
+static gboolean events(int fd, GIOCondition condition G_GNUC_UNUSED, gpointer data)
+{
+    PnvAppWatch *w = data;
+    char buffer[16384] __attribute__((aligned(__alignof__(struct inotify_event))));
+    ssize_t n = read(fd, buffer, sizeof buffer);
+
+    if (n <= 0)
+        return G_SOURCE_CONTINUE;
+    for (char *at = buffer; at < buffer + n;) {
+        const struct inotify_event *e = (const struct inotify_event *)at;
+        at += sizeof *e + e->len;
+        if (e->mask & IN_Q_OVERFLOW) {
+            rescan(w);
+        } else if (e->mask & (IN_DELETE_SELF | IN_IGNORED)) {
+            w->source = 0;
+            lost(w);
+            return G_SOURCE_REMOVE;
+        } else if (e->len && (e->mask & (IN_CREATE | IN_MOVED_TO))) {
+            add(w, e->name);
+        } else if (e->len && (e->mask & (IN_DELETE | IN_MOVED_FROM))) {
+            drop(w, e->name);
+        }
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+/* user.slice/user-<uid>.slice/user@<uid>.service/app.slice, each a directory and no link. */
+static gboolean open_slice(PnvAppWatch *w)
+{
+    g_autofree char *user = g_strdup_printf("user-%u.slice", (guint)w->uid);
+    g_autofree char *manager = g_strdup_printf("user@%u.service", (guint)w->uid);
+    g_autofree char *proc = NULL;
+    const char *parts[] = {"user.slice", user, manager, "app.slice"};
+    int fd = open("/sys/fs/cgroup", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+
+    for (gsize i = 0; fd >= 0 && i < G_N_ELEMENTS(parts); i++) {
+        int next = openat(fd, parts[i], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        close(fd);
+        fd = next;
+    }
+    if (fd < 0)
+        return FALSE;
+    w->slice = fd;
+    w->inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    proc = g_strdup_printf("/proc/self/fd/%d", fd);
+    if (w->inotify < 0 || inotify_add_watch(w->inotify, proc, EVENTS) < 0) {
+        close_slice(w);
+        return FALSE;
+    }
+    w->source = g_unix_fd_add(w->inotify, G_IO_IN, events, w);
+    rescan(w);
+    pnv_message(w->session, "applications: following %u in the app.slice of uid %u", w->escaped->len, (guint)w->uid);
+    return TRUE;
+}
+
+void pnv_app_watch_free(PnvAppWatch *w)
+{
+    if (!w)
+        return;
+    g_clear_handle_id(&w->retry, g_source_remove);
+    close_slice(w);
+    g_hash_table_unref(w->units);
+    g_ptr_array_unref(w->escaped);
+    g_free(w);
+}
+
+void pnv_apps_remove(const char *uuid)
+{
+    g_autofree char *set = set_name(uuid), *script = NULL;
+    struct nft_ctx *ctx;
+
+    g_return_if_fail(pnv_uuid_valid(uuid));
+    script = g_strdup_printf("destroy set inet plasma_nm_vpn %s\n", set);
+    ctx = nft_ctx_new(NFT_CTX_DEFAULT);
+    nft_ctx_buffer_error(ctx);
+    nft_run_cmd_from_buffer(ctx, script);
+    nft_ctx_free(ctx);
+}
+
+static void apps_cleanup(PnvSession *s)
+{
+    g_clear_pointer(&s->apps, pnv_app_watch_free);
+    pnv_apps_remove(s->uuid);
+}
+
+/* The one user of connection.permissions, or FALSE: no permissions (for all users) or several. */
+static gboolean owner(PnvSession *s, uid_t *uid)
+{
+    NMSettingConnection *c = nm_connection_get_setting_connection(s->connection);
+    const char *type = NULL, *item = NULL;
+    struct passwd pw, *found = NULL;
+    char buffer[4096];
+
+    if (!c || nm_setting_connection_get_num_permissions(c) != 1 ||
+        !nm_setting_connection_get_permission(c, 0, &type, &item, NULL) || g_strcmp0(type, "user") != 0 || !item ||
+        getpwnam_r(item, &pw, buffer, sizeof buffer, &found) != 0 || !found)
+        return FALSE;
+    *uid = found->pw_uid;
+    return TRUE;
+}
+
+void pnv_session_apps_start(PnvSession *s)
+{
+    const GPtrArray *ids = s->profile->direct_apps;
+    g_autofree char *set = set_name(s->uuid), *script = NULL;
+    PnvAppWatch *w;
+    uid_t uid;
+
+    if (s->apps || !ids || !ids->len)
+        return;
+    if (!owner(s, &uid)) {
+        pnv_warning(s, "applications: ignored, the connection is not for one user alone");
+        s->apps_banner = PNV_BANNER_APPS_SHARED;
+        return;
+    }
+    script = g_strdup_printf("add table inet plasma_nm_vpn\n"
+                             "add set inet plasma_nm_vpn %1$s { type cgroupsv2; size %2$u; }\n"
+                             "flush set inet plasma_nm_vpn %1$s\n",
+                             set, PNV_APPS_CAP);
+    if (!nft(s, script))
+        return;
+    w = g_new0(PnvAppWatch, 1);
+    w->session = s;
+    w->uid = uid;
+    w->slice = w->inotify = -1;
+    w->units = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    w->escaped = g_ptr_array_new_with_free_func(g_free);
+    for (guint i = 0; i < ids->len; i++)
+        g_ptr_array_add(w->escaped, pnv_app_escape(ids->pdata[i]));
+    s->apps = w;
+    pnv_session_add_cleanup(s, "applications", apps_cleanup);
+    if (!open_slice(w)) {
+        pnv_message(s, "applications: uid %u has no app.slice yet, looking again every %u s", (guint)uid, RETRY_S);
+        w->retry = g_timeout_add_seconds(RETRY_S, retry, w);
+    }
+}

@@ -108,6 +108,14 @@ gboolean pnv_nft_exempt_direct(GError **error);
  * gives up restarting it, the session goes to the full tunnel. Removal by UUID and run directory, for the session's
  * end, --daemon-gone and orphans. */
 gboolean pnv_session_resolver_start(PnvSession *session, const char *const *servers, GError **error);
+
+/* Applications that go directly (apps.c, 10.19): the watcher of the owner's app.slice filling apps_<uuid>, started
+ * once a core runs, only on a connection for one user; removal by UUID for --daemon-gone and orphans. */
+#define PNV_APPS_CAP 1024
+typedef struct PnvAppWatch PnvAppWatch;
+void pnv_session_apps_start(PnvSession *session);
+void pnv_app_watch_free(PnvAppWatch *watch);
+void pnv_apps_remove(const char *uuid);
 /* The blocked list's compiled names, verified against the manifest, and their publication; NULL while there are
  * none (routing.c). The resolver starts again when they arrive or a newer publication does. */
 char *pnv_session_names(PnvSession *session, gint64 *published);

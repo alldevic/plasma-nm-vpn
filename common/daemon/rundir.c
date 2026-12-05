@@ -54,6 +54,7 @@ gboolean pnv_daemon_gone(const char *uuid)
     g_unlink(socket_path = pnv_uapi_socket(tun));
     pnv_direct_remove(uuid, run);
     pnv_resolver_remove(uuid, run);
+    pnv_apps_remove(uuid);
     pnv_guard_remove(uuid);
     pnv_temp_block_remove(uuid);
     /* Fail closed: after a session that had succeeded, or one that ran under an inherited block, the kill

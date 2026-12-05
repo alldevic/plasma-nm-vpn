@@ -43,3 +43,7 @@ target_link_options(fuzz-reslink PRIVATE -fsanitize=fuzzer)
 add_executable(fuzz-names fuzz_names.c)
 target_link_libraries(fuzz-names PRIVATE pnv-dns)
 target_link_options(fuzz-names PRIVATE -fsanitize=fuzzer)
+# The application matcher (10.19).
+add_executable(fuzz-appmatch fuzz_appmatch.c)
+target_link_libraries(fuzz-appmatch PRIVATE pnv-resrules)
+target_link_options(fuzz-appmatch PRIVATE -fsanitize=fuzzer)

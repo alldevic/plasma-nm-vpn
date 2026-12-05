@@ -63,6 +63,10 @@ QString pnvBannerText(const QString &line)
     if (line == QLatin1String(PNV_BANNER_NO_QUERIES))
         return i18nc("@info", "Domain rules see no DNS queries: sites an application resolves by itself follow the "
                               "address lists only.");
+    if (line == QLatin1String(PNV_BANNER_APPS_SHARED))
+        return i18nc("@info", "Applications in your lists are ignored: this connection is for all users.");
+    if (line == QLatin1String(PNV_BANNER_APPS_CAP))
+        return i18nc("@info", "Too many applications to follow: new ones follow the routing mode.");
     if (line == QLatin1String(PNV_BANNER_SET_FULL))
         return i18nc("@info", "Too many addresses for the domain rules: all traffic goes through the VPN until you "
                               "reconnect.");

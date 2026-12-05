@@ -503,6 +503,27 @@ gboolean pnv_parse_domain_list(const char *key, const char *value, guint max, GP
     return TRUE;
 }
 
+gboolean pnv_parse_app_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *p)
+{
+    g_auto(GStrv) items = split_list(value);
+    g_autoptr(GPtrArray) list = g_ptr_array_new_with_free_func(g_free);
+
+    if (!pnv_check_string(key, value, 65536, p))
+        return FALSE;
+    for (guint i = 0; items[i]; i++) {
+        gsize n = strlen(items[i]);
+        if (!n || n > 255 || items[i][0] == '.' || items[i][0] == '-' ||
+            strspn(items[i], "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != n)
+            return fail(p, PNV_E_BAD_APP, key, i, 0, 0);
+        if (!g_ptr_array_find_with_equal_func(list, items[i], g_str_equal, NULL))
+            g_ptr_array_add(list, g_strdup(items[i]));
+    }
+    if (list->len > max)
+        return fail(p, PNV_E_TOO_MANY, key, 0, 0, max);
+    *out = g_steal_pointer(&list);
+    return TRUE;
+}
+
 gboolean pnv_parse_name_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *p)
 {
     g_auto(GStrv) items = split_list(value);

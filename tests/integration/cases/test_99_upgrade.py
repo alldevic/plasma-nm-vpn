@@ -428,12 +428,14 @@ def test_downgrade_to_the_published_release(names):
     if not version_of_old().startswith("0.3."):
         pytest.skip("downgrades are checked to 0.3.0")
     install(NEW_DEBS)
-    names += ["pnv-u-down", "pnv-u-down-vm", "pnv-u-down-awg"]
+    names += ["pnv-u-down", "pnv-u-down-vm", "pnv-u-down-awg", "pnv-u-down-apps"]
     uuid = make("hysteria2", "pnv-u-down")
     # The downgrade table's rows (design.md): VMess (10.10), a service type 0.3.0 has no plugin for; AmneziaWG's
     # domain entries (10.15), schema 4.
     make("vmess", "pnv-u-down-vm")
     make("amneziawg", "pnv-u-down-awg", schema="4", routing="except-ru", direct_domains="mine.stand.test")
+    # Applications (10.19), schema 4 too.
+    make("hysteria2", "pnv-u-down-apps", schema="4", direct_apps="org.kde.dolphin")
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     sh("nmcli connection down pnv-u-down")
@@ -447,4 +449,7 @@ def test_downgrade_to_the_published_release(names):
     assert connect("pnv-u-down-vm").returncode != 0
     since = cursor()
     assert connect("pnv-u-down-awg").returncode != 0
+    assert "profile rejected (schema-too-new)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+    since = cursor()
+    assert connect("pnv-u-down-apps").returncode != 0
     assert "profile rejected (schema-too-new)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
