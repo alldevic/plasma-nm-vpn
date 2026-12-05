@@ -45,6 +45,7 @@ add_subdirectory(common/guard)
 add_subdirectory(common/tun-fd)
 add_subdirectory(backends/sb/daemon)
 add_subdirectory(backends/awg/daemon)
+add_subdirectory(backends/awg/resolver)
 add_subdirectory(backends/xray/daemon)
 
 if(BUILD_EDITORS)

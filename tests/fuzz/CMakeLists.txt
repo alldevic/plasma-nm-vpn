@@ -31,3 +31,7 @@ target_link_options(fuzz-import-amnezia PRIVATE -fsanitize=fuzzer)
 add_executable(fuzz-lists fuzz_lists.c)
 target_link_libraries(fuzz-lists PRIVATE pnv-lists)
 target_link_options(fuzz-lists PRIVATE -fsanitize=fuzzer)
+# The session resolver's DNS handling (10.14): an upstream's answer, a client's query.
+add_executable(fuzz-dns fuzz_dns.c)
+target_link_libraries(fuzz-dns PRIVATE pnv-dns)
+target_link_options(fuzz-dns PRIVATE -fsanitize=fuzzer)

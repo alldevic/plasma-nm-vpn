@@ -53,6 +53,7 @@ gboolean pnv_secret_needed(NMSettingVpn *s_vpn, const PnvSecret *secret);
 #define PNV_RUN_DIR "/run/plasma-nm-vpn"
 #define PNV_CORE_DIR "/usr/lib/plasma-nm-vpn/bin"
 #define PNV_GUARD "/usr/bin/plasma-nm-vpn-guard"
+#define PNV_RESOLVER "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-resolver"
 #define PNV_CORE_USER "plasma-nm-vpn" /* the group of the AmneziaWG cores; the cores' user in 0.1.0 */
 #define PNV_CACHE_DIR "/var/lib/plasma-nm-vpn"
 #define PNV_CONF "/etc/plasma-nm-vpn/plasma-nm-vpn.conf"
@@ -99,6 +100,13 @@ gboolean pnv_session_direct_reload(PnvSession *session, const char *list, GError
 void pnv_session_direct_remove(PnvSession *session); /* the full tunnel for this core start */
 void pnv_direct_remove(const char *uuid, const char *run_dir);
 gboolean pnv_nft_exempt_direct(GError **error);
+
+/* AmneziaWG's session resolver (resolver.c, 10.14): its address on the TUN, its socket and service units and
+ * root's end of its link, for each core start; servers are the profile's DNS servers it forwards to. When systemd
+ * gives up restarting it, the session goes to the full tunnel. Removal by UUID and run directory, for the session's
+ * end, --daemon-gone and orphans. */
+gboolean pnv_session_resolver_start(PnvSession *session, const char *const *servers, GError **error);
+void pnv_resolver_remove(const char *uuid, const char *run_dir);
 
 /* guard-status (status.c): reason is gave-up, daemon-gone or inherited. */
 void pnv_status_block(const char *uuid, const char *reason);
@@ -197,6 +205,9 @@ GDBusConnection *pnv_bus(void);
 char *pnv_unit_name(const char *kind, const char *uuid);
 char *pnv_unit_path(const char *name);
 gboolean pnv_unit_start(const char *name, GVariantBuilder *props, GError **error);
+/* With an auxiliary unit started in the same job: a socket unit's service. */
+gboolean pnv_unit_start_with(const char *name, GVariantBuilder *props, const char *aux, GVariantBuilder *aux_props,
+                             GError **error);
 void pnv_unit_stop(const char *name);
 void pnv_unit_reset_failed(const char *name);
 char *pnv_unit_state(const char *name);

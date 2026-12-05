@@ -30,8 +30,20 @@ char *pnv_unit_name(const char *kind, const char *uuid)
 
 gboolean pnv_unit_start(const char *name, GVariantBuilder *props, GError **error)
 {
-    g_autoptr(GVariant) r = manager_call("StartTransientUnit",
-                                         g_variant_new("(ssa(sv)a(sa(sv)))", name, "fail", props, NULL), NULL, error);
+    return pnv_unit_start_with(name, props, NULL, NULL, error);
+}
+
+gboolean pnv_unit_start_with(const char *name, GVariantBuilder *props, const char *aux, GVariantBuilder *aux_props,
+                             GError **error)
+{
+    GVariantBuilder units;
+    g_autoptr(GVariant) r = NULL;
+
+    g_variant_builder_init(&units, G_VARIANT_TYPE("a(sa(sv))"));
+    if (aux)
+        g_variant_builder_add(&units, "(sa(sv))", aux, aux_props);
+    r = manager_call("StartTransientUnit", g_variant_new("(ssa(sv)a(sa(sv)))", name, "fail", props, &units), NULL,
+                     error);
     return r != NULL;
 }
 

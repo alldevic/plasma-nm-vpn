@@ -210,6 +210,27 @@ static gboolean setconf(PnvSession *session, GError **error)
     return ok;
 }
 
+/* The domain rules (10.14): the session's resolver, forwarding to the profile's DNS servers. Without it the mode
+ * goes by the list's addresses alone. */
+static void start_resolver(PnvSession *session)
+{
+    const PnvProfile *a = pnv_session_profile(session);
+    g_autoptr(GPtrArray) servers = g_ptr_array_new();
+    g_autoptr(GError) error = NULL;
+
+    for (guint i = 0; a->dns && i < a->dns->len; i++)
+        g_ptr_array_add(servers, a->dns->pdata[i]);
+    for (guint i = 0; a->dns6 && i < a->dns6->len; i++)
+        g_ptr_array_add(servers, a->dns6->pdata[i]);
+    if (!servers->len) {
+        pnv_message(session, "resolver: the profile has no DNS servers, so the mode goes by addresses only");
+        return;
+    }
+    g_ptr_array_add(servers, NULL);
+    if (!pnv_session_resolver_start(session, (const char *const *)servers->pdata, &error))
+        pnv_warning(session, "resolver: %s; the mode goes by addresses only", error->message);
+}
+
 /* The post-start step, one function so that the reconnect cycle (5.5) can run it again: no stale socket, the
  * core unit attached to the TUN, its UAPI socket, then the config. */
 static gboolean awg_connect(PnvSession *session, GError **error)
@@ -242,9 +263,13 @@ static gboolean awg_connect(PnvSession *session, GError **error)
         return FALSE;
     /* The mode (9.14): the list's set file, or the full tunnel while there is none. */
     lists = pnv_session_rule_sets(session, ".cidr");
-    if (lists)
-        return pnv_session_direct_install(session, lists[0], error);
-    pnv_session_direct_remove(session);
+    if (!lists) {
+        pnv_session_direct_remove(session);
+        return TRUE;
+    }
+    if (!pnv_session_direct_install(session, lists[0], error))
+        return FALSE;
+    start_resolver(session);
     return TRUE;
 }
 

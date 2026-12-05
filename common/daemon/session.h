@@ -39,6 +39,12 @@ struct PnvSession {
     GFileMonitor *lists_monitor;
     gint64 lists_published; /* the publication of the list in use */
     guint direct_timer;     /* AmneziaWG's direct path: the shared exemption checked again (9.14) */
+    /* AmneziaWG's session resolver (10.14): its address (host byte order, 0: none), root's end of its link and the
+     * watch of its service. */
+    guint32 resolver_address;
+    int link_fd;
+    guint link_source, resolver_watch;
+    GHashTable *link_peers; /* fd → its source id */
     PnvIpv6Cache ipv6_cache;
     const char *banner;
     /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */
