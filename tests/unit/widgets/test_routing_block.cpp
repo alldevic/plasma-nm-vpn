@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // The routing group (9.15): the user's lists file, their expansion into a profile, the entries the lists do not
-// explain kept, the list state shown, and the list dialog's checks.
+// explain kept, the list state shown, and the list dialog's checks; the lists' export and import (10.13).
 #include <QComboBox>
 #include <QFile>
 #include <QLabel>
 #include <QListWidget>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -154,6 +155,134 @@ private Q_SLOTS:
                            {QStringLiteral("0.0.0.0/0")}};
         QCOMPARE(PnvRoutingListsDialog::problems(bad, {bad}).size(), 3);
         QCOMPARE(PnvRoutingListsDialog::problems(lists[0], {lists[0], lists[0]}).size(), 1);
+    }
+
+    void exportedListsRoundTrip()
+    {
+        const QString path = dir.filePath(QStringLiteral("export.json"));
+        PnvRoutingListsDialog dialog;
+        QVERIFY(dialog.exportFile(path));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther), QFileDevice::Permissions());
+        QList<PnvRoutingList> read;
+        QString error;
+        QVERIFY2(PnvRoutingLists::parse(file.readAll(), &read, &error), qPrintable(error));
+        QCOMPARE(read, lists);
+
+        QStringList shown;
+        dialog.setImportConfirmation([&](const QStringList &changes, bool past) {
+            shown = changes;
+            return !past;
+        });
+        QVERIFY(dialog.importFile(path));
+        QCOMPARE(shown.first(), QStringLiteral("Your lists already hold everything in the file."));
+        QCOMPARE(dialog.findChild<QListWidget *>(QStringLiteral("listNames"))->count(), 2);
+    }
+
+    void hostileFilesAreRefused_data()
+    {
+        QTest::addColumn<QByteArray>("text");
+        QTest::addColumn<QString>("sentence");
+        QTest::newRow("deep") << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct","domains":[[[]]]}]})")
+                              << QStringLiteral("not an export");
+        QTest::newRow("not-json") << QByteArray("{\"version\":1,") << QStringLiteral("not an export");
+        QTest::newRow("newer") << QByteArray(R"({"version":2,"lists":[]})") << QStringLiteral("newer version");
+        QTest::newRow("large") << QByteArray(R"({"version":1,"lists":[]})") + QByteArray(PNV_USER_LISTS_MAX_SIZE, ' ')
+                               << QStringLiteral("larger than 4 MiB");
+        QTest::newRow("suffix") << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct","domains":["co.uk"]}]})")
+                                << QStringLiteral("public suffix");
+        QTest::newRow("same-name")
+            << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct"},{"name":"a","purpose":"proxied"}]})")
+            << QStringLiteral("list 2 has the name");
+    }
+
+    void hostileFilesAreRefused()
+    {
+        QFETCH(QByteArray, text);
+        QFETCH(QString, sentence);
+        const QString path = dir.filePath(QStringLiteral("hostile.json"));
+        QSaveFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(text) == text.size() && file.commit());
+        PnvRoutingListsDialog dialog;
+        bool asked = false;
+        dialog.setImportConfirmation([&](const QStringList &, bool) { return asked = true; });
+        QVERIFY(!dialog.importFile(path));
+        QVERIFY(!asked);
+        const QString problems = dialog.findChild<QLabel *>(QStringLiteral("problems"))->text();
+        QVERIFY2(problems.contains(sentence), qPrintable(problems));
+    }
+
+    void mergeKeepsPurposes()
+    {
+        const QList<PnvRoutingList> imported{
+            {QStringLiteral("Банки"), true, {QStringLiteral("bank.example"), QStringLiteral("pay.example")}, {}},
+            {QStringLiteral("work"), true, {}, {QStringLiteral("203.0.113.0/24")}},
+            {QStringLiteral("new"), false, {QStringLiteral("new.example")}, {}},
+        };
+        QList<QPair<QString, QString>> renamed;
+        const QList<PnvRoutingList> merged = PnvRoutingLists::merge(lists, imported, false, &renamed);
+        QCOMPARE(merged.size(), 4);
+        QCOMPARE(merged[0].domains, QStringList({QStringLiteral("bank.example"), QStringLiteral("pay.example")}));
+        QCOMPARE(merged[0].subnets, lists[0].subnets);
+        QCOMPARE(merged[1], lists[1]);
+        QCOMPARE(merged[2].name, QStringLiteral("work (2)"));
+        QVERIFY(merged[2].direct);
+        QCOMPARE(renamed, (QList<QPair<QString, QString>>{{QStringLiteral("work"), QStringLiteral("work (2)")}}));
+        QCOMPARE(PnvRoutingLists::merge(lists, imported, true), imported);
+
+        bool past = true;
+        const QStringList replaced = PnvRoutingListsDialog::changes(lists, imported, {}, QString(), &past);
+        QVERIFY(replaced.contains(QStringLiteral("work now goes directly; it went through the VPN.")));
+        QVERIFY(replaced.contains(QStringLiteral("Банки: 1 domain and 0 addresses and subnets added.")));
+        QVERIFY(replaced.contains(QStringLiteral("Банки: 0 domains and 1 address or subnet removed.")));
+        QVERIFY(replaced.contains(QStringLiteral("new is new and goes through the VPN: 1 domain and 0 addresses and "
+                                                 "subnets.")));
+    }
+
+    void coveragePastTheBoundsNeedsAConfirmation()
+    {
+        const QString conf = dir.filePath(QStringLiteral("caps.conf"));
+        QFile c(conf);
+        QVERIFY(c.open(QIODevice::WriteOnly));
+        c.write("[ru]\ncover4-max=0.025\nprefix4-min=10\nprefix6-min=19\n");
+        c.close();
+        auto with = [this](const QString &subnet) {
+            QList<PnvRoutingList> out = lists;
+            out[0].subnets.append(subnet);
+            return out;
+        };
+        bool past = true;
+        QStringList shown = PnvRoutingListsDialog::changes(lists, with(QStringLiteral("203.0.113.0/24")), {}, conf, &past);
+        QVERIFY(!past);
+        QVERIFY2(shown.contains(QStringLiteral("The broadest direct IPv4 prefix is /24; the Russian list's is /10 at "
+                                               "most.")),
+                 qPrintable(shown.join(QLatin1Char('\n'))));
+        shown = PnvRoutingListsDialog::changes(lists, with(QStringLiteral("10.0.0.0/8")), {}, conf, &past);
+        QVERIFY(past);
+        QVERIFY(shown.last().startsWith(QStringLiteral("That is more than")));
+        PnvRoutingListsDialog::changes(lists, with(QStringLiteral("2000::/16")), {}, conf, &past);
+        QVERIFY(past);
+        // What the lists already send past the VPN is not asked about again.
+        PnvRoutingListsDialog::changes(with(QStringLiteral("10.0.0.0/8")), with(QStringLiteral("10.0.0.0/8")), {}, conf,
+                                       &past);
+        QVERIFY(!past);
+        // Without the bounds, any further reach is asked about.
+        PnvRoutingListsDialog::changes(lists, with(QStringLiteral("203.0.113.0/24")), {}, QString(), &past);
+        QVERIFY(past);
+
+        const QString path = dir.filePath(QStringLiteral("wide.json"));
+        QSaveFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly)
+                && file.write(R"({"version":1,"lists":[{"name":"all","purpose":"direct","subnets":["0.0.0.0/1"]}]})") > 0
+                && file.commit());
+        PnvRoutingListsDialog dialog;
+        dialog.setImportConfirmation([](const QStringList &, bool past) { return !past; });
+        QVERIFY(!dialog.importFile(path));
+        QCOMPARE(dialog.findChild<QListWidget *>(QStringLiteral("listNames"))->count(), 2);
+        dialog.setImportConfirmation([](const QStringList &, bool) { return true; });
+        QVERIFY(dialog.importFile(path));
+        QCOMPARE(dialog.findChild<QListWidget *>(QStringLiteral("listNames"))->count(), 3);
     }
 };
 

@@ -1,0 +1,1 @@
+{"version": 1, "lists": [{"name": "Банки", "purpose": "direct", "domains": ["bank.example", "xn--80adxhks.xn--p1ai"], "subnets": ["192.0.2.0/24", "2001:db8::/32"]}, {"name": "work", "purpose": "proxied", "domains": ["corp.example"], "subnets": []}]}

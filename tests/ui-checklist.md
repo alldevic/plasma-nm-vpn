@@ -79,6 +79,13 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [ ] “+” lists “VMess”; its form has Server, Authentication (UUID, cipher), Transport (TCP, WebSocket, gRPC, HTTPUpgrade), TLS (none, with the note, or TLS with the shared block), Protection, Routing, Advanced, “Import and Export”. Automated: `test-sb-editors`, `test-editor-plugins`; on the desktop in 10.24.
 - [ ] A `vless://` link with `security=tls` and a `vmess://` link fill the forms; `allowInsecure` on a VLESS link is refused with its message. Automated: `test-import`, `test_52_vless_transports.py`.
 
+## The lists' export and import (0.4.0)
+
+- [ ] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop in 10.24.
+- [ ] Import shows what it changes (lists new, removed, going the other way; entries added and removed; the IPv4 share and the broadest prefixes the direct lists then send past the VPN, against the Russian list's bounds) and offers to replace; past the bounds, “Import” is enabled only with “Send these addresses past the VPN” checked. Nothing is saved before “Save”. Automated: `test-routing-block`; on the desktop in 10.24.
+- [ ] A file that is not an export, too large, too deep, from a newer version, with a duplicate or bad name or a public suffix is refused with its sentence under the form. Automated: `test-profile`, `test-routing-block`, fuzz target `user-lists`.
+- [ ] The strings are translated (Russian). Checked with `msgfmt --statistics` (all translated).
+
 ## Shadowsocks (0.3.0)
 
 - [x] “+” lists “Shadowsocks”; its form has Server, “Shadowsocks” (method from the package's list, password, UDP over TCP with its hint), Protection, Routing, Advanced, “Import and Export”; a 2022 key of the wrong length is refused in the form. Automated: `test-editor-plugins`, `test_98_sb_editors.py`.

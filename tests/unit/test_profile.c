@@ -808,6 +808,83 @@ static void test_no_paths(void)
     g_assert_null(pnv_service_keys("org.example.other"));
 }
 
+static PnvUserListsError user_lists_error(const char *text, guint *list)
+{
+    g_auto(PnvUserListsVerdict) verdict = {0};
+    g_autoptr(GPtrArray) lists = pnv_user_lists_parse(text, strlen(text), &verdict);
+
+    g_assert(!lists == (verdict.error != PNV_USER_LISTS_OK));
+    if (list)
+        *list = verdict.list;
+    return verdict.error;
+}
+
+static void test_user_lists(void)
+{
+    const char *good = "{\"version\": 1, \"lists\": [{\"name\": \"Банки\", \"purpose\": \"direct\", \"domains\": "
+                       "[\"bank.example\"], \"subnets\": [\"192.0.2.0/24\", \"2001:db8::/32\"]}, {\"name\": \"work\", "
+                       "\"purpose\": \"proxied\", \"domains\": [\"corp.example\"]}]}";
+    g_auto(PnvUserListsVerdict) verdict = {0};
+    g_autoptr(GPtrArray) lists = pnv_user_lists_parse(good, strlen(good), &verdict);
+    g_autoptr(GString) deep = g_string_new("{\"version\": 1, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "
+                                           "\"domains\": [[]]}]}");
+    g_autoptr(GString) large = g_string_new("{\"version\": 1, \"lists\": []}");
+    const char *whole = "{\"version\": 1, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", \"subnets\": "
+                        "[\"0.0.0.0/0\"]}]}";
+    const char *const wide[] = {"0.0.0.0/1", "128.0.0.0/2", "128.0.0.0/3", "bad", "2001:db8::/32", NULL};
+    gdouble cover;
+    guint prefix4, prefix6, list;
+
+    g_assert_nonnull(lists);
+    g_assert_cmpuint(lists->len, ==, 2);
+    g_assert_cmpstr(((PnvUserList *)lists->pdata[0])->name, ==, "Банки");
+    g_assert_true(((PnvUserList *)lists->pdata[0])->direct);
+    g_assert_cmpstr(((PnvUserList *)lists->pdata[0])->subnets[1], ==, "2001:db8::/32");
+    g_assert_false(((PnvUserList *)lists->pdata[1])->direct);
+    g_assert_cmpuint(g_strv_length(((PnvUserList *)lists->pdata[1])->subnets), ==, 0);
+
+    g_assert_cmpint(user_lists_error(deep->str, NULL), ==, PNV_USER_LISTS_TOO_DEEP);
+    while (large->len <= PNV_USER_LISTS_MAX_SIZE)
+        g_string_append(large, "                ");
+    g_assert_cmpint(user_lists_error(large->str, NULL), ==, PNV_USER_LISTS_TOO_LARGE);
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [", NULL), ==, PNV_USER_LISTS_NOT_JSON);
+    g_assert_cmpint(user_lists_error("{\"version\": \"1\", \"lists\": []}", NULL), ==, PNV_USER_LISTS_NOT_LISTS);
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [], \"more\": 1}", NULL), ==,
+                    PNV_USER_LISTS_NOT_LISTS);
+    g_assert_cmpint(user_lists_error("{\"version\": 2, \"lists\": [], \"applications\": []}", NULL), ==,
+                    PNV_USER_LISTS_NEWER);
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [{\"name\": \"a\", \"purpose\": \"both\"}]}", NULL),
+                    ==, PNV_USER_LISTS_NOT_LISTS);
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "
+                                     "\"domains\": [\"a.example, b.example\"]}]}", NULL),
+                    ==, PNV_USER_LISTS_NOT_LISTS);
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [{\"name\": \"a,b\", \"purpose\": \"direct\"}]}",
+                                     NULL),
+                    ==, PNV_USER_LISTS_BAD_NAME);
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\"}, "
+                                     "{\"name\": \"a\", \"purpose\": \"proxied\"}]}", &list),
+                    ==, PNV_USER_LISTS_SAME_NAME);
+    g_assert_cmpuint(list, ==, 1);
+    /* A public suffix is refused in either purpose, as the dialog refuses it. */
+    g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [{\"name\": \"a\", \"purpose\": \"proxied\", "
+                                     "\"domains\": [\"co.uk\"]}]}", NULL),
+                    ==, PNV_USER_LISTS_BAD_ENTRY);
+    g_clear_pointer(&lists, g_ptr_array_unref);
+    pnv_user_lists_verdict_clear(&verdict);
+    lists = pnv_user_lists_parse(whole, strlen(whole), &verdict);
+    g_assert_null(lists);
+    g_assert_cmpint(verdict.problem.code, ==, PNV_E_WHOLE_FAMILY);
+
+    pnv_user_lists_reach(wide, &cover, &prefix4, &prefix6);
+    g_assert_cmpfloat(cover, ==, 0.75);
+    g_assert_cmpuint(prefix4, ==, 1);
+    g_assert_cmpuint(prefix6, ==, 32);
+    pnv_user_lists_reach(NULL, &cover, &prefix4, &prefix6);
+    g_assert_cmpfloat(cover, ==, 0);
+    g_assert_cmpuint(prefix4, ==, 33);
+    g_assert_cmpuint(prefix6, ==, 129);
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -832,5 +909,6 @@ int main(int argc, char **argv)
     g_test_add_func("/profile/describe", test_describe);
     g_test_add_func("/profile/routing", test_routing);
     g_test_add_func("/profile/no-paths", test_no_paths);
+    g_test_add_func("/profile/user-lists", test_user_lists);
     return g_test_run();
 }

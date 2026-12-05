@@ -185,6 +185,14 @@ go either directly or through the VPN, in both modes and before the downloaded l
 you change a list, the editor offers to update the connections that use it. A connection available to all users
 lets them read the entries it holds.
 
+To move your lists to another machine, use **Export…** and **Import…** in the same window. Import adds the file's
+lists to yours: a list of the same name gets the file's entries, and one that goes the other way is added under a new
+name, so no list changes its direction unnoticed; check **Replace your lists** to take the file's lists instead. Before
+anything changes, the window shows what the file adds and removes and how much of the internet your direct lists then
+send past the VPN. If that is more than the downloaded Russian list may send, it asks you to confirm. A file that is
+not an export, too large, from a newer version, or that holds a public suffix such as `co.uk`, is refused with the
+reason. Nothing is saved until you press **Save**.
+
 Import does not take over a provider's routing rules from a configuration and says so; **Export…** lists the mode as
 not carried.
 

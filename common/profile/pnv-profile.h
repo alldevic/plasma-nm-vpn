@@ -491,6 +491,50 @@ PnvSubscription *pnv_subscription_parse(const char *body, gsize length, const ch
 void pnv_subscription_free(PnvSubscription *subscription);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvSubscription, pnv_subscription_free)
 
+/* The user's lists file and its export (9.15, 10.13): {"version": 1, "lists": [{"name", "purpose": "direct" or
+ * "proxied", "domains": [...], "subnets": [...]}]}. An imported file is parsed strictly: at most
+ * PNV_USER_LISTS_MAX_SIZE bytes, nested at most 4 deep before it is parsed at all, no other keys, names as the dialog
+ * takes them, each once, and the entries of every list checked as direct-domains and direct-subnets are, so a public
+ * suffix is never a name. A later version (application entries, 10.21) is refused as newer. */
+#define PNV_USER_LISTS_VERSION 1
+#define PNV_USER_LISTS_MAX_SIZE (4u << 20)
+#define PNV_USER_LISTS_MAX 256
+
+typedef enum {
+    PNV_USER_LISTS_OK,
+    PNV_USER_LISTS_TOO_LARGE,
+    PNV_USER_LISTS_TOO_DEEP,
+    PNV_USER_LISTS_NOT_JSON,
+    PNV_USER_LISTS_NOT_LISTS, /* not this format: wrong types, other keys, no version */
+    PNV_USER_LISTS_NEWER,
+    PNV_USER_LISTS_TOO_MANY,
+    PNV_USER_LISTS_BAD_NAME,  /* empty, over 64 characters or with a comma */
+    PNV_USER_LISTS_SAME_NAME,
+    PNV_USER_LISTS_BAD_ENTRY, /* the validators' problem says which */
+} PnvUserListsError;
+
+typedef struct {
+    char *name;
+    gboolean direct;
+    GStrv domains, subnets;
+} PnvUserList;
+
+/* Where a file was refused: the error, the list's index, and for a bad entry the validators' problem. */
+typedef struct {
+    PnvUserListsError error;
+    guint list;
+    PnvProblem problem;
+} PnvUserListsVerdict;
+
+void pnv_user_lists_verdict_clear(PnvUserListsVerdict *verdict);
+G_DEFINE_AUTO_CLEANUP_CLEAR_FUNC(PnvUserListsVerdict, pnv_user_lists_verdict_clear)
+/* PnvUserList, in the file's order; NULL when refused. */
+GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerdict *verdict);
+
+/* What the direct lists' subnets reach together: the fraction of the IPv4 space, and the broadest prefix of each
+ * family (33 and 129 when there is none). Entries that do not parse are skipped. */
+void pnv_user_lists_reach(const char *const *subnets, gdouble *cover4, guint *prefix4, guint *prefix6);
+
 G_END_DECLS
 
 #endif

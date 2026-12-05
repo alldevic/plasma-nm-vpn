@@ -2,16 +2,22 @@
 #include "routinglistsdialog.h"
 
 #include <KLocalizedString>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFile>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QLocale>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSaveFile>
+#include <QSettings>
 #include <QVBoxLayout>
 
 #include "messages.h"
@@ -85,6 +91,25 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     layout->addLayout(columns);
     layout->addWidget(m_buttons);
 
+    auto *importButton = m_buttons->addButton(i18nc("@action:button", "Import…"), QDialogButtonBox::ActionRole);
+    auto *exportButton = m_buttons->addButton(i18nc("@action:button", "Export…"), QDialogButtonBox::ActionRole);
+    importButton->setObjectName(QStringLiteral("importLists"));
+    exportButton->setObjectName(QStringLiteral("exportLists"));
+    connect(importButton, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, i18nc("@title:window", "Import Routing Lists"), {},
+                                                          i18nc("@item:inlistbox file type", "Routing lists (*.json)"));
+        if (!path.isEmpty())
+            importFile(path);
+    });
+    connect(exportButton, &QPushButton::clicked, this, [this] {
+        const QString path =
+            QFileDialog::getSaveFileName(this, i18nc("@title:window", "Export Routing Lists"),
+                                         QStringLiteral("routing-lists.json"),
+                                         i18nc("@item:inlistbox file type", "Routing lists (*.json)"));
+        if (!path.isEmpty())
+            exportFile(path);
+    });
+
     connect(m_buttons, &QDialogButtonBox::accepted, this, &PnvRoutingListsDialog::accept);
     connect(m_buttons, &QDialogButtonBox::rejected, this, &PnvRoutingListsDialog::reject);
     connect(add, &QPushButton::clicked, this, [this] {
@@ -126,17 +151,26 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     connect(m_subnets, &QPlainTextEdit::textChanged, this, &PnvRoutingListsDialog::store);
 
     QString error;
-    m_saved = m_lists = PnvRoutingLists::load(&error);
-    for (const PnvRoutingList &l : std::as_const(m_lists))
-        m_names->addItem(l.name);
-    m_names->setCurrentRow(m_lists.isEmpty() ? -1 : 0);
-    select(m_names->currentRow());
+    m_saved = PnvRoutingLists::load(&error);
+    setLists(m_saved);
     if (!error.isEmpty()) {
         // Never overwrite a file that did not parse: the user may have more in it than this dialog read.
         m_unreadable = true;
         m_problems->setText(i18nc("@info", "Your lists file cannot be read (%1); nothing is saved.", error));
-        m_buttons->button(QDialogButtonBox::Save)->setEnabled(false);
+        for (QPushButton *b : {m_buttons->button(QDialogButtonBox::Save), importButton, exportButton})
+            b->setEnabled(false);
     }
+}
+
+void PnvRoutingListsDialog::setLists(const QList<PnvRoutingList> &lists)
+{
+    m_current = -1;
+    m_lists = lists;
+    m_names->clear();
+    for (const PnvRoutingList &l : std::as_const(m_lists))
+        m_names->addItem(l.name);
+    m_names->setCurrentRow(m_lists.isEmpty() ? -1 : 0);
+    select(m_names->currentRow());
 }
 
 PnvRoutingListsDialog::~PnvRoutingListsDialog() = default;
@@ -144,6 +178,199 @@ PnvRoutingListsDialog::~PnvRoutingListsDialog() = default;
 void PnvRoutingListsDialog::setUpdateConfirmation(std::function<bool(const QStringList &)> confirm)
 {
     m_confirm = std::move(confirm);
+}
+
+void PnvRoutingListsDialog::setImportConfirmation(std::function<bool(const QStringList &, bool)> confirm)
+{
+    m_confirmImport = std::move(confirm);
+}
+
+static QString entries(qsizetype domains, qsizetype subnets)
+{
+    return i18nc("@info a list's entries: '3 domains and 1 address or subnet'", "%1 and %2",
+                 i18ncp("@info", "%1 domain", "%1 domains", domains),
+                 i18ncp("@info", "%1 address or subnet", "%1 addresses and subnets", subnets));
+}
+
+static qsizetype missing(const QStringList &from, const QStringList &in)
+{
+    return std::count_if(from.cbegin(), from.cend(), [&](const QString &s) { return !in.contains(s); });
+}
+
+struct Reach {
+    double cover4;
+    guint prefix4, prefix6;
+};
+
+static Reach reach(const QList<PnvRoutingList> &lists)
+{
+    QList<QByteArray> subnets;
+    for (const PnvRoutingList &l : lists)
+        if (l.direct)
+            for (const QString &s : l.subnets)
+                subnets.append(s.toUtf8());
+    QList<const char *> items;
+    for (const QByteArray &s : std::as_const(subnets))
+        items.append(s.constData());
+    items.append(nullptr);
+    Reach r;
+    pnv_user_lists_reach(items.constData(), &r.cover4, &r.prefix4, &r.prefix6);
+    return r;
+}
+
+QStringList PnvRoutingListsDialog::changes(const QList<PnvRoutingList> &before, const QList<PnvRoutingList> &after,
+                                           const QList<QPair<QString, QString>> &renamed, const QString &caps,
+                                           bool *past)
+{
+    QStringList out;
+    for (const auto &[from, to] : renamed)
+        out << i18nc("@info", "The file's %1 goes the other way than yours, so it is added as %2.", from, to);
+    for (const PnvRoutingList &l : after) {
+        auto old = std::find_if(before.cbegin(), before.cend(), [&](const PnvRoutingList &b) { return b.name == l.name; });
+        if (old == before.cend()) {
+            out << (l.direct ? i18nc("@info", "%1 is new and goes directly: %2.", l.name,
+                                     entries(l.domains.size(), l.subnets.size()))
+                             : i18nc("@info", "%1 is new and goes through the VPN: %2.", l.name,
+                                     entries(l.domains.size(), l.subnets.size())));
+            continue;
+        }
+        if (old->direct != l.direct)
+            out << (l.direct ? i18nc("@info", "%1 now goes directly; it went through the VPN.", l.name)
+                             : i18nc("@info", "%1 now goes through the VPN; it went directly.", l.name));
+        const qsizetype domains = missing(l.domains, old->domains), subnets = missing(l.subnets, old->subnets);
+        if (domains || subnets)
+            out << i18nc("@info", "%1: %2 added.", l.name, entries(domains, subnets));
+        const qsizetype gone = missing(old->domains, l.domains), gone6 = missing(old->subnets, l.subnets);
+        if (gone || gone6)
+            out << i18nc("@info", "%1: %2 removed.", l.name, entries(gone, gone6));
+    }
+    for (const PnvRoutingList &b : before)
+        if (std::none_of(after.cbegin(), after.cend(), [&](const PnvRoutingList &l) { return l.name == b.name; }))
+            out << i18nc("@info", "%1 is removed.", b.name);
+    if (out.isEmpty())
+        out << i18nc("@info", "Your lists already hold everything in the file.");
+
+    // The downloaded direct list's bounds (lists.conf), what its source may send past the VPN (9.11).
+    QSettings conf(caps, QSettings::IniFormat);
+    conf.beginGroup(QStringLiteral("ru"));
+    bool ok4, okp4, okp6;
+    const double cover4Max = conf.value(QStringLiteral("cover4-max")).toString().toDouble(&ok4);
+    const uint prefix4Min = conf.value(QStringLiteral("prefix4-min")).toString().toUInt(&okp4);
+    const uint prefix6Min = conf.value(QStringLiteral("prefix6-min")).toString().toUInt(&okp6);
+    const bool bounded = ok4 && okp4 && okp6;
+    const Reach was = reach(before), will = reach(after);
+    const QLocale locale;
+    if (will.prefix4 <= 32) {
+        const QString addresses = locale.toString(qRound64(will.cover4 * 4294967296.0));
+        const QString percent = locale.toString(will.cover4 * 100, 'f', 3);
+        out << (bounded ? i18nc("@info", "Your direct lists then send %1 IPv4 addresses past the VPN, %2 % of the "
+                                         "space; the downloaded Russian list may send %3 %.",
+                                addresses, percent, locale.toString(cover4Max * 100, 'f', 3))
+                        : i18nc("@info", "Your direct lists then send %1 IPv4 addresses past the VPN, %2 % of the "
+                                         "space.",
+                                addresses, percent));
+        out << (bounded ? i18nc("@info", "The broadest direct IPv4 prefix is /%1; the Russian list's is /%2 at most.",
+                                will.prefix4, prefix4Min)
+                        : i18nc("@info", "The broadest direct IPv4 prefix is /%1.", will.prefix4));
+    }
+    if (will.prefix6 <= 128)
+        out << (bounded ? i18nc("@info", "The broadest direct IPv6 prefix is /%1; the Russian list's is /%2 at most.",
+                                will.prefix6, prefix6Min)
+                        : i18nc("@info", "The broadest direct IPv6 prefix is /%1.", will.prefix6));
+    const bool further = will.cover4 > was.cover4 || will.prefix4 < was.prefix4 || will.prefix6 < was.prefix6;
+    *past = further
+        && (!bounded || will.cover4 > cover4Max || will.prefix4 < prefix4Min || will.prefix6 < prefix6Min);
+    if (*past)
+        out << i18nc("@info", "That is more than the downloaded Russian list may send past the VPN. Import it only if you "
+                              "trust where the file came from: it takes these addresses out of the tunnel.");
+    return out;
+}
+
+bool PnvRoutingListsDialog::preview(const QList<PnvRoutingList> &imported, bool *replace)
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(i18nc("@title:window", "Import Routing Lists"));
+    auto *text = new QLabel(&dialog);
+    text->setObjectName(QStringLiteral("importChanges"));
+    text->setWordWrap(true);
+    text->setTextFormat(Qt::PlainText);
+    auto *replacing = new QCheckBox(i18nc("@option:check", "Replace your lists with the file's; yours that it lacks "
+                                                           "are removed"),
+                                    &dialog);
+    auto *confirm = new QCheckBox(i18nc("@option:check", "Send these addresses past the VPN"), &dialog);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    buttons->button(QDialogButtonBox::Ok)->setText(i18nc("@action:button", "Import"));
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(text);
+    layout->addWidget(replacing);
+    layout->addWidget(confirm);
+    layout->addWidget(buttons);
+
+    auto update = [&] {
+        QList<QPair<QString, QString>> renamed;
+        const QList<PnvRoutingList> after = PnvRoutingLists::merge(m_lists, imported, replacing->isChecked(), &renamed);
+        bool past = false;
+        const QStringList lines = changes(m_lists, after, renamed, QStringLiteral(PNV_SHARE_DIR "/lists.conf"), &past);
+        text->setText(QStringLiteral("• ") + lines.join(QStringLiteral("\n• ")));
+        confirm->setVisible(past);
+        if (!past)
+            confirm->setChecked(false);
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(!past || confirm->isChecked());
+    };
+    connect(replacing, &QCheckBox::toggled, &dialog, update);
+    connect(confirm, &QCheckBox::toggled, &dialog, update);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    update();
+    if (dialog.exec() != QDialog::Accepted)
+        return false;
+    *replace = replacing->isChecked();
+    return true;
+}
+
+bool PnvRoutingListsDialog::importFile(const QString &path, bool replace)
+{
+    QFile file(path);
+    QList<PnvRoutingList> imported;
+    QString error;
+
+    store();
+    if (!file.open(QIODevice::ReadOnly)) {
+        m_problems->setText(i18nc("@info", "%1 cannot be read: %2", path, file.errorString()));
+        return false;
+    }
+    if (!PnvRoutingLists::parse(file.read(PNV_USER_LISTS_MAX_SIZE + 1), &imported, &error)) {
+        m_problems->setText(i18nc("@info", "%1 is not imported. %2", path, error));
+        return false;
+    }
+    if (m_confirmImport) {
+        QList<QPair<QString, QString>> renamed;
+        bool past = false;
+        const QStringList lines = changes(m_lists, PnvRoutingLists::merge(m_lists, imported, replace, &renamed), renamed,
+                                          QStringLiteral(PNV_SHARE_DIR "/lists.conf"), &past);
+        if (!m_confirmImport(lines, past))
+            return false;
+    } else if (!preview(imported, &replace)) {
+        return false;
+    }
+    setLists(PnvRoutingLists::merge(m_lists, imported, replace));
+    return true;
+}
+
+bool PnvRoutingListsDialog::exportFile(const QString &path)
+{
+    QSaveFile file(path);
+
+    store();
+    for (const PnvRoutingList &l : std::as_const(m_lists))
+        if (!problems(l, m_lists).isEmpty())
+            return false;
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+        || file.write(PnvRoutingLists::toJson(m_lists)) < 0 || !file.commit()) {
+        m_problems->setText(i18nc("@info", "Your lists could not be exported: %1", file.errorString()));
+        return false;
+    }
+    return true;
 }
 
 void PnvRoutingListsDialog::select(int row)

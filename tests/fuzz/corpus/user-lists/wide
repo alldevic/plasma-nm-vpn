@@ -1,0 +1,1 @@
+{"version": 1, "lists": [{"name": "all", "purpose": "direct", "subnets": ["0.0.0.0/1", "128.0.0.0/1", "::/1"]}]}

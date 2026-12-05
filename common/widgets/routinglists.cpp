@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "routinglists.h"
 
+#include <KLocalizedString>
 #include <NetworkManagerQt/Connection>
 #include <NetworkManagerQt/ConnectionSettings>
 #include <NetworkManagerQt/Settings>
@@ -14,6 +15,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
+#include "messages.h"
 #include "pnv-profile.h"
 
 static const QString Lists = QStringLiteral("routing-lists");
@@ -65,7 +67,7 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
     return lists;
 }
 
-bool PnvRoutingLists::save(const QList<PnvRoutingList> &lists, QString *error)
+QByteArray PnvRoutingLists::toJson(const QList<PnvRoutingList> &lists)
 {
     QJsonArray array;
     for (const PnvRoutingList &list : lists)
@@ -73,12 +75,109 @@ bool PnvRoutingLists::save(const QList<PnvRoutingList> &lists, QString *error)
                                  {QStringLiteral("purpose"), list.direct ? QStringLiteral("direct") : QStringLiteral("proxied")},
                                  {QStringLiteral("domains"), QJsonArray::fromStringList(list.domains)},
                                  {QStringLiteral("subnets"), QJsonArray::fromStringList(list.subnets)}});
-    const QJsonObject root{{QStringLiteral("version"), 1}, {QStringLiteral("lists"), array}};
+    return QJsonDocument(QJsonObject{{QStringLiteral("version"), PNV_USER_LISTS_VERSION}, {QStringLiteral("lists"), array}})
+        .toJson();
+}
+
+static QStringList strv(const char *const *items)
+{
+    QStringList out;
+    for (; items && *items; items++)
+        out.append(QString::fromUtf8(*items));
+    return out;
+}
+
+bool PnvRoutingLists::parse(const QByteArray &text, QList<PnvRoutingList> *lists, QString *error)
+{
+    g_auto(PnvUserListsVerdict) verdict = {};
+    g_autoptr(GPtrArray) parsed = pnv_user_lists_parse(text.constData(), text.size(), &verdict);
+
+    if (!parsed) {
+        const QString which = i18nc("@info the position of a list in a file", "list %1", verdict.list + 1);
+        switch (verdict.error) {
+        case PNV_USER_LISTS_TOO_LARGE:
+            *error = i18nc("@info", "The file is larger than %1 MiB.", PNV_USER_LISTS_MAX_SIZE >> 20);
+            break;
+        case PNV_USER_LISTS_TOO_DEEP:
+        case PNV_USER_LISTS_NOT_JSON:
+        case PNV_USER_LISTS_NOT_LISTS:
+            *error = i18nc("@info", "The file is not an export of routing lists, or it was altered.");
+            break;
+        case PNV_USER_LISTS_NEWER:
+            *error = i18nc("@info", "The file was exported by a newer version of plasma-nm-vpn.");
+            break;
+        case PNV_USER_LISTS_TOO_MANY:
+            *error = i18nc("@info", "The file has more than %1 lists.", PNV_USER_LISTS_MAX);
+            break;
+        case PNV_USER_LISTS_BAD_NAME:
+            *error = i18nc("@info", "In the file, %1 has an empty name, one longer than 64 characters or one with a "
+                                    "comma.", which);
+            break;
+        case PNV_USER_LISTS_SAME_NAME:
+            *error = i18nc("@info", "In the file, %1 has the name of an earlier list.", which);
+            break;
+        default:
+            *error = pnvProblemMessage(verdict.problem,
+                                       g_strcmp0(verdict.problem.key, "direct-domains") == 0
+                                           ? i18nc("@label", "In the file, %1, domains", which)
+                                           : i18nc("@label", "In the file, %1, addresses and subnets", which));
+            break;
+        }
+        return false;
+    }
+    lists->clear();
+    for (guint i = 0; i < parsed->len; i++) {
+        const PnvUserList *l = static_cast<const PnvUserList *>(parsed->pdata[i]);
+        lists->append({QString::fromUtf8(l->name), bool(l->direct), strv(l->domains), strv(l->subnets)});
+    }
+    return true;
+}
+
+static QString freeName(const QString &name, const QList<PnvRoutingList> &lists)
+{
+    for (int n = 2;; n++) {
+        const QString suffix = QStringLiteral(" (%1)").arg(n);
+        const QString candidate = name.left(64 - suffix.size()) + suffix;
+        if (std::none_of(lists.cbegin(), lists.cend(), [&](const PnvRoutingList &l) { return l.name == candidate; }))
+            return candidate;
+    }
+}
+
+QList<PnvRoutingList> PnvRoutingLists::merge(const QList<PnvRoutingList> &current, const QList<PnvRoutingList> &imported,
+                                             bool replace, QList<QPair<QString, QString>> *renamed)
+{
+    if (replace)
+        return imported;
+    QList<PnvRoutingList> out = current;
+    for (PnvRoutingList list : imported) {
+        auto same = std::find_if(out.begin(), out.end(), [&](const PnvRoutingList &l) { return l.name == list.name; });
+        if (same == out.end()) {
+            out.append(list);
+        } else if (same->direct == list.direct) {
+            for (const QString &d : std::as_const(list.domains))
+                if (!same->domains.contains(d))
+                    same->domains.append(d);
+            for (const QString &s : std::as_const(list.subnets))
+                if (!same->subnets.contains(s))
+                    same->subnets.append(s);
+        } else {
+            const QString name = freeName(list.name, out);
+            if (renamed)
+                renamed->append({list.name, name});
+            list.name = name;
+            out.append(list);
+        }
+    }
+    return out;
+}
+
+bool PnvRoutingLists::save(const QList<PnvRoutingList> &lists, QString *error)
+{
     QDir().mkpath(QFileInfo(path()).path());
     QSaveFile file(path());
     // The entries are the user's own: no one else on the machine reads them from here.
     if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
-        || file.write(QJsonDocument(root).toJson()) < 0 || !file.commit()) {
+        || file.write(toJson(lists)) < 0 || !file.commit()) {
         if (error)
             *error = file.errorString();
         return false;

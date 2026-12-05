@@ -29,6 +29,15 @@ PNV_WIDGETS_EXPORT QString path();
 // An absent file is no lists; a file that does not parse is an error, and nothing is offered.
 PNV_WIDGETS_EXPORT QList<PnvRoutingList> load(QString *error = nullptr);
 PNV_WIDGETS_EXPORT bool save(const QList<PnvRoutingList> &lists, QString *error = nullptr);
+// The file's JSON, which an export writes too (10.13).
+PNV_WIDGETS_EXPORT QByteArray toJson(const QList<PnvRoutingList> &lists);
+// An exported file, parsed strictly (pnv_user_lists_parse): false with a sentence when it is refused.
+PNV_WIDGETS_EXPORT bool parse(const QByteArray &text, QList<PnvRoutingList> *lists, QString *error);
+// The lists after an import. Replacing takes the file's lists as they are. Merging adds a list of a new name, adds
+// the entries of a list of the same name and purpose, and never changes a list's purpose: a list of the same name
+// that goes the other way is added under a free name, in renamed as (the file's name, the new one).
+PNV_WIDGETS_EXPORT QList<PnvRoutingList> merge(const QList<PnvRoutingList> &current, const QList<PnvRoutingList> &imported,
+                                               bool replace, QList<QPair<QString, QString>> *renamed = nullptr);
 // The four entry keys; the domain ones only where the protocol routes by name (not AmneziaWG).
 PNV_WIDGETS_EXPORT QStringList entryKeys(bool domains);
 // The entries of the named lists, by key, each once, in list order.
