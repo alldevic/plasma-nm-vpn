@@ -389,6 +389,28 @@ def test_old_routing_session_after_the_upgrade(names, release):
 
 
 @session_up
+def test_old_session_beside_an_application_path(names, release):
+    """10.20: an application of a new session goes directly past the published release's chains, by the shared
+    exemption, as AmneziaWG's direct traffic does (9.14); the old session's daemon's kill -9 leaves it alone."""
+    from test_66_apps import NEUTRAL, UNIT, app_slice, owned, run_in
+    path = app_slice()
+    names += ["pnv-u-old8", "pnv-u-apps"]
+    old, daemon = connected_old("pnv-u-old8", server="198.51.100.1")
+    release()
+    new = owned("pnv-u-apps", "hysteria2", server="srv.stand.test")
+    since = cursor()
+    assert connect("pnv-u-apps").returncode == 0 and succeeded(since, new)
+    assert DIRECT_MARK in sh(f"nft list chain inet plasma_nm_vpn guard-out-{old}")
+    assert DIRECT in run_in(os.path.join(path, UNIT), NEUTRAL)
+    sh(f"kill -9 {daemon}", check=False)
+    assert wait_for(lambda: not units(old), timeout=30)
+    assert DIRECT in run_in(os.path.join(path, UNIT), NEUTRAL)
+    sh("nmcli connection down pnv-u-apps")
+    sh(f"plasma-nm-vpn-guard --clear {old}")
+    assert no_traces(new, server_ips=SERVERS) == []
+
+
+@session_up
 def test_awg_session_gets_domain_rules_after_the_upgrade(names, release):
     """10.17: a published release's AmneziaWG routing session runs on without a resolver after the upgrade; this
     release's next connect starts one, and the published release's store gets the compiled names at its first update

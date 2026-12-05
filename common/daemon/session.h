@@ -39,6 +39,7 @@ struct PnvSession {
     GFileMonitor *lists_monitor;
     gint64 lists_published; /* the publication of the list in use */
     guint direct_timer;     /* AmneziaWG's direct path: the shared exemption checked again (9.14) */
+    gboolean direct_lists;  /* the lists' marking is in place (AmneziaWG); else, the applications' alone (10.20) */
     /* AmneziaWG's session resolver (10.14): its address (host byte order, 0: none), root's end of its link and the
      * watch of its service. */
     guint32 resolver_address;

@@ -958,6 +958,8 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
         return FALSE;
     ipv6_from_cache(s);
     find_parent(s);
+    /* Before the core: AmneziaWG's marking at connect takes the applications' set in. */
+    pnv_session_apps_start(s);
     /* Removed after the TUN on disconnect, so they are registered first; installed after it, before the core. */
     pnv_session_add_cleanup(s, "kill switch", decide_kill_switch);
     pnv_session_add_cleanup(s, "DNS and IPv6 guard", remove_guard);
@@ -1226,7 +1228,11 @@ static void ipv6_probe_start(PnvSession *s)
 
 void pnv_session_configure(PnvSession *s)
 {
-    pnv_session_apps_start(s);
+    g_autoptr(GError) error = NULL;
+
+    /* The proxy cores' applications path; AmneziaWG's comes with its marking at connect. */
+    if (!pnv_session_direct_apps(s, &error))
+        pnv_warning(s, "%s; applications follow the mode", error->message);
     if (!s->ipv6_wanted || s->ipv6_off) {
         pnv_session_send_config(s);
         return;

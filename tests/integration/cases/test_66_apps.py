@@ -1,17 +1,22 @@
-# Applications that go directly (10.19): the watcher of the owner's app.slice. On a connection for one user, a unit
-# named as a listed application's, emulated here by creating its cgroup, puts its cgroup's id into the session's
-# apps_ set, and leaves it when the cgroup goes; a lookalike and another application do not. A connection for all
-# users ignores the list and says so in its banner. The marking that uses the set comes with 10.20.
+# Applications that go directly (10.19, 10.20): the watcher of the owner's app.slice and the direct path for every
+# core. On a connection for one user, a unit named as a listed application's, emulated here by creating its cgroup
+# and moving a process into it, puts its cgroup's id into the session's apps_ set, and its sockets go directly,
+# whatever the mode; the others follow the mode. Another user's unit of the same name, a connection for all users
+# (which says so in its banner) and a kill switch block leave the application in the tunnel or blocked. Nothing of it
+# stays after the session, a kill -9 of the daemon included.
 import os
 import subprocess
 
 import pytest
 
 from conftest import sh
-from helpers import journal, wait_for
+from helpers import fetch, journal, lists_mirror, no_traces, units, wait_for
 from test_32_network import hy2
-from test_60_killswitch import names  # noqa: F401
-from test_61_routing import banner, up
+from test_60_killswitch import SERVERS, daemon_of, kill_switch, make, names  # noqa: F401
+from test_61_routing import DIRECT, Uplink, banner, routed, routing_up, up
+
+NEUTRAL = "http://198.51.100.77/"
+UNIT = "app-pnv\\x2dprobe@pnvcase.service"
 
 pytestmark = pytest.mark.routing
 
@@ -74,3 +79,87 @@ def test_a_connection_for_all_users_ignores_them(names):
     assert "applications: ignored" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
     assert SHARED in banner("pnv-p-shared")
     assert f"apps_{uuid.replace('-', '_')}" not in sh("nft list sets inet plasma_nm_vpn")
+
+
+def run_in(cgroup, url):
+    """curl from a process moved into the cgroup first, as an application's would be."""
+    os.makedirs(cgroup, exist_ok=True)
+    try:
+        r = subprocess.run(["sh", "-c", f'echo $$ > "{cgroup}/cgroup.procs" && exec curl -s -m 5 {url}'],
+                           capture_output=True, text=True)
+        return r.stdout
+    finally:
+        os.rmdir(cgroup)
+
+
+def owned(name, protocol, **fields):
+    uuid = make(protocol, name, kill_switch="no", schema="4", direct_apps="pnv-probe", **fields)
+    subprocess.run(["nmcli", "connection", "modify", name, "connection.permissions", f"user:{USER}"], check=True)
+    return uuid
+
+
+def through(out):
+    return "direct site, you are" in out and DIRECT not in out
+
+
+@pytest.mark.parametrize("protocol", ["hysteria2", "vless", "amneziawg"])
+def test_a_listed_application_goes_direct(names, protocol):
+    path = app_slice()
+    names.append("pnv-p-direct")
+    uuid = owned("pnv-p-direct", protocol)
+    since = up("pnv-p-direct", uuid)
+    assert wait_for(lambda: "applications: " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=10)
+    cap = Uplink()
+    assert DIRECT in run_in(os.path.join(path, UNIT), NEUTRAL)
+    # The "internet" answers only through a tunnel (xray's bench server does not reach the neutral site).
+    assert "pnv stand: internet" in fetch("http://203.0.113.1/", timeout=10)
+    far, lines = cap.stop()
+    assert far <= {"198.51.100.77"}, lines
+    # The same name outside the owner's app.slice is not the application.
+    assert "pnv stand: internet" in run_in(f"/sys/fs/cgroup/system.slice/{UNIT}", "http://203.0.113.1/")
+    sh("nmcli connection down pnv-p-direct")
+    assert no_traces(uuid, server_ips=SERVERS) == []
+
+
+def test_direct_in_only_blocked_sites(names):
+    path = app_slice()
+    names.append("pnv-p-blocked")
+    uuid = routed("pnv-p-blocked", "blocked", schema="4", direct_apps="pnv-probe")
+    subprocess.run(["nmcli", "connection", "modify", "pnv-p-blocked", "connection.permissions", f"user:{USER}"],
+                   check=True)
+    with lists_mirror():
+        routing_up("pnv-p-blocked", uuid, "blocked")
+    # The blocked site goes through the tunnel by the mode; the application's request goes direct, where the bench's
+    # "internet" answers nothing.
+    assert "pnv stand: internet" in sh("curl -s -m 5 http://203.0.113.1/", check=False)
+    cap = Uplink()
+    out = run_in(os.path.join(path, UNIT), "http://203.0.113.1/")
+    far, lines = cap.stop()
+    assert "pnv stand" not in out and "203.0.113.1" in far, lines
+
+
+def test_ignored_on_a_connection_for_all_users(names):
+    path = app_slice()
+    names.append("pnv-p-all")
+    uuid = make("hysteria2", "pnv-p-all", kill_switch="no", schema="4", direct_apps="pnv-probe")
+    up("pnv-p-all", uuid)
+    assert SHARED in banner("pnv-p-all")
+    assert through(run_in(os.path.join(path, UNIT), NEUTRAL))
+
+
+def test_the_block_stops_it(names):
+    """A kill -9 of the daemon: the kill switch's block holds the application too, and the session's marking,
+    rules, table and set are gone."""
+    path = app_slice()
+    names.append("pnv-p-block")
+    uuid = owned("pnv-p-block", "hysteria2")
+    sh(f"nmcli connection modify pnv-p-block +vpn.data kill-switch=yes")
+    up("pnv-p-block", uuid)
+    assert DIRECT in run_in(os.path.join(path, UNIT), NEUTRAL)
+    sh(f"kill -9 {daemon_of(uuid)}")
+    assert wait_for(lambda: not units(uuid), timeout=20) and kill_switch(uuid)
+    assert "fwmark 0x5" not in sh("ip rule")
+    assert f"apps_{uuid.replace('-', '_')}" not in sh("nft list sets inet plasma_nm_vpn")
+    assert "direct site" not in run_in(os.path.join(path, UNIT), NEUTRAL)
+    sh(f"plasma-nm-vpn-guard --clear {uuid}")
+    assert no_traces(uuid, server_ips=SERVERS) == []

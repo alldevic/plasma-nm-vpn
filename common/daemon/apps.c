@@ -5,7 +5,7 @@
  * its cgroup's id (the directory's inode, a number: never a path) into the session's apps_<uuid> set; it leaves when
  * the directory goes. An overflow rescans. At most PNV_APPS_CAP units are followed, past which new ones follow the
  * mode and the session says so. Without the owner's app.slice (no session of theirs yet, or it ended) the watcher
- * looks again every few seconds. The marking that uses the set comes with 10.20. */
+ * looks again every few seconds. The marking that sends the set's sockets direct is direct.c's (10.20). */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>

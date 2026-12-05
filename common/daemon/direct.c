@@ -201,7 +201,27 @@ static void dns_filled(GString *script, PnvSession *s, const char *chain, guint 
                            chain, daddr, proxied, tunnel_mark, direct, mark, set);
 }
 
-static void marking(GString *script, PnvSession *s, const char *chain, guint32 mark, guint32 tunnel_mark)
+/* Applications that go directly (10.20): their sockets, in the output chain only (forwarded traffic has none). IPv6
+ * only in a session that carries it: otherwise the guard rejects it, as for the lists. */
+static void apps_marking(GString *script, PnvSession *s, const char *chain, const char *set)
+{
+    g_autofree char *apps = set_name("apps", s->uuid);
+
+    if (!s->apps)
+        return;
+    g_string_append_printf(script, "add rule inet plasma_nm_vpn %s meta nfproto ipv4 socket cgroupv2 level 5 @%s %s "
+                                   "return\n",
+                           chain, apps, set);
+    if (s->has_ip6 && !s->ipv6_off)
+        g_string_append_printf(script,
+                               "add rule inet plasma_nm_vpn %1$s ip6 daddr { ::1, fe80::/10, ff00::/8 } return\n"
+                               "add rule inet plasma_nm_vpn %1$s meta nfproto ipv6 socket cgroupv2 level 5 @%2$s %3$s "
+                               "return\n",
+                               chain, apps, set);
+}
+
+static void marking(GString *script, PnvSession *s, const char *chain, guint32 mark, guint32 tunnel_mark,
+                    gboolean output)
 {
     gboolean blocked = g_str_equal(s->profile->routing, "blocked");
     g_autofree char *d4 = set_name("direct4", s->uuid), *p4 = set_name("proxied4", s->uuid);
@@ -216,6 +236,8 @@ static void marking(GString *script, PnvSession *s, const char *chain, guint32 m
                            "add rule inet plasma_nm_vpn %1$s ct mark and 0xffff0000 == 0x%3$08x %2$s return\n"
                            "add rule inet plasma_nm_vpn %1$s ct mark and 0xffff0000 == 0x%4$08x return\n",
                            chain, set, mark, tunnel_mark);
+    if (output)
+        apps_marking(script, s, chain, set);
     dns_filled(script, s, chain, 4, mark, tunnel_mark, set);
     g_string_append_printf(script,
                            "add rule inet plasma_nm_vpn %1$s ip daddr @%2$s return\n"
@@ -332,6 +354,38 @@ static gboolean load_list(const char *path, GArray *v4, GArray *v6, GError **err
            pnv_lists_parse_cidr_file(text, length, caps.v4_max + caps.v6_max, v4, v6, error);
 }
 
+static guint take_slot(PnvSession *s, GError **error)
+{
+    guint slot = reserve_slot(s);
+
+    if (!slot) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "routing: all %u direct slots are taken", SLOTS - 1);
+        return 0;
+    }
+    if (!s->direct_timer) {
+        /* The session's first core start: flows an earlier session of the slot pinned are not ours. A reconnect keeps
+         * its own pins. */
+        conntrack_flush(MARK(slot));
+        conntrack_flush(TUNNEL_MARK(slot));
+        pnv_session_add_cleanup(s, "direct routing", direct_cleanup);
+        s->direct_timer = g_timeout_add_seconds(10, exempt_again, NULL);
+    }
+    return slot;
+}
+
+/* The masquerading of the slot's mark on the parent, the rules and the table, the script, and the guard's
+ * exemption. */
+static gboolean finish(PnvSession *s, GString *script, guint slot, GError **error)
+{
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn nat-%1$s { type nat hook postrouting priority srcnat; policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn nat-%1$s\n"
+                           "add rule inet plasma_nm_vpn nat-%1$s meta mark and 0xffff0000 == 0x%2$08x oifname \"%3$s\" "
+                           "masquerade\n",
+                           s->uuid, MARK(slot), s->parent);
+    return rules_install(s, slot, error) && pnv_nft_run(script->str, error) && pnv_nft_exempt_direct(error);
+}
+
 gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **error)
 {
     g_autoptr(GArray) v4 = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
@@ -345,20 +399,8 @@ gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **er
         g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED, "routing: no parent device for direct traffic");
         return FALSE;
     }
-    if (!load_list(list, v4, v6, error))
+    if (!load_list(list, v4, v6, error) || !(slot = take_slot(s, error)))
         return FALSE;
-    if (!(slot = reserve_slot(s))) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "routing: all %u direct slots are taken", SLOTS - 1);
-        return FALSE;
-    }
-    if (!s->direct_timer) {
-        /* The session's first core start: flows an earlier session of the slot pinned are not ours. A reconnect keeps
-         * its own pins. */
-        conntrack_flush(MARK(slot));
-        conntrack_flush(TUNNEL_MARK(slot));
-        pnv_session_add_cleanup(s, "direct routing", direct_cleanup);
-        s->direct_timer = g_timeout_add_seconds(10, exempt_again, NULL);
-    }
     write_sets(script, s, v4, v6);
     pnv_session_resolver_held(s, g_str_equal(s->profile->routing, "blocked") ? v4 : NULL,
                               g_str_equal(s->profile->routing, "blocked") ? v6 : NULL);
@@ -371,24 +413,57 @@ gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **er
                            "add rule inet plasma_nm_vpn %2$s fib daddr type local return\n",
                            rt, rtp);
     timeout_sets(script, s);
-    marking(script, s, rt, MARK(slot), TUNNEL_MARK(slot));
-    marking(script, s, rtp, MARK(slot), TUNNEL_MARK(slot));
-    g_string_append_printf(script,
-                           "add chain inet plasma_nm_vpn nat-%1$s { type nat hook postrouting priority srcnat; policy accept; }\n"
-                           "flush chain inet plasma_nm_vpn nat-%1$s\n"
-                           "add rule inet plasma_nm_vpn nat-%1$s meta mark and 0xffff0000 == 0x%2$08x oifname \"%3$s\" "
-                           "masquerade\n",
-                           s->uuid, MARK(slot), s->parent);
-    if (!rules_install(s, slot, error) || !pnv_nft_run(script->str, error) || !pnv_nft_exempt_direct(error))
+    marking(script, s, rt, MARK(slot), TUNNEL_MARK(slot), TRUE);
+    marking(script, s, rtp, MARK(slot), TUNNEL_MARK(slot), FALSE);
+    if (!finish(s, script, slot, error))
         return FALSE;
+    s->direct_lists = TRUE;
     pnv_message(s, "routing: %u IPv4 and %u IPv6 prefixes of the list, slot %u, on %s, in %" G_GINT64_FORMAT " ms",
                 v4->len, v6->len, slot, s->parent, (g_get_monotonic_time() - start) / 1000);
     return TRUE;
 }
 
+/* The applications' direct path alone (10.20): for the proxy cores, which route the lists themselves, and for
+ * AmneziaWG without its lists' marking (no mode, the list not there yet, or the domain rules off). */
+gboolean pnv_session_direct_apps(PnvSession *s, GError **error)
+{
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+    g_autofree char *rt = g_strdup_printf("rt-%s", s->uuid);
+    g_autofree char *set = NULL;
+    guint slot;
+
+    if (!s->apps || s->direct_lists || !pnv_session_default_route(s))
+        return TRUE;
+    if (!s->parent) {
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED, "applications: no parent device for direct traffic");
+        return FALSE;
+    }
+    if (!(slot = take_slot(s, error)))
+        return FALSE;
+    set = g_strdup_printf("meta mark set meta mark and 0x0000ffff or 0x%08x", MARK(slot));
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn %1$s\n"
+                           "add rule inet plasma_nm_vpn %1$s meta l4proto { tcp, udp } th dport { 53, 853 } return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip daddr { 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, "
+                           "255.255.255.255 } return\n",
+                           rt);
+    apps_marking(script, s, rt, set);
+    if (!finish(s, script, slot, error))
+        return FALSE;
+    pnv_message(s, "applications: their direct path, slot %u, on %s", slot, s->parent);
+    return TRUE;
+}
+
 void pnv_session_direct_remove(PnvSession *s)
 {
+    g_autoptr(GError) error = NULL;
+
     pnv_direct_remove(s->uuid, s->run_dir);
+    s->direct_lists = FALSE;
+    /* The lists' marking goes, the applications' stays. */
+    if (!pnv_session_direct_apps(s, &error))
+        pnv_warning(s, "%s", error->message);
 }
 
 gboolean pnv_session_direct_reload(PnvSession *s, const char *list, GError **error)
