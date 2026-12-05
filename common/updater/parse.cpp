@@ -39,6 +39,8 @@ const struct {
     {PNV_SERVICE_TROJAN, "sb", "tls-fingerprint/", "tls-fingerprint.list"},
     {PNV_SERVICE_SHADOWSOCKS, "sb", "extra/", "shadowsocks-extra.list"},
     {PNV_SERVICE_SHADOWSOCKS, "sb", "ss-method/", "shadowtls-ss-method.list"},
+    {PNV_SERVICE_VMESS, "sb", "extra/", "vmess-extra.list"},
+    {PNV_SERVICE_VMESS, "sb", "tls-fingerprint/", "tls-fingerprint.list"},
     {PNV_SERVICE_VLESS, "xray", "extra/", "vless-extra.list"},
     {PNV_SERVICE_VLESS, "xray", "xhttp-extra/", "xhttp-extra.list"},
     {PNV_SERVICE_VLESS, "xray", "tls-fingerprint/", "tls-fingerprint.list"},

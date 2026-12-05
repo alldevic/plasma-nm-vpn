@@ -123,6 +123,44 @@ static void tls(JsonBuilder *b, yaml_document_t *doc, yaml_node_t *p, const char
     json_builder_end_object(b);
 }
 
+/* Mihomo's WebSocket with v2ray-http-upgrade is HTTPUpgrade (10.12). */
+static const char *network_of(yaml_document_t *doc, yaml_node_t *p)
+{
+    const char *network = text(doc, p, "network");
+    if (g_strcmp0(network, "ws") == 0 && truth(doc, member(doc, p, "ws-opts"), "v2ray-http-upgrade"))
+        return "httpupgrade";
+    return network;
+}
+
+/* sing-box's transport from Mihomo's ws-opts and grpc-opts; FALSE for a network it does not take. */
+static gboolean sb_transport(JsonBuilder *b, yaml_document_t *doc, yaml_node_t *p, const char *network,
+                             gboolean httpupgrade)
+{
+    yaml_node_t *ws = member(doc, p, "ws-opts"), *grpc = member(doc, p, "grpc-opts");
+    const char *host = text(doc, member(doc, ws, "headers"), "Host");
+
+    if (!network || g_strcmp0(network, "tcp") == 0)
+        return TRUE;
+    if (g_strcmp0(network, "ws") != 0 && g_strcmp0(network, "grpc") != 0 &&
+        !(httpupgrade && g_strcmp0(network, "httpupgrade") == 0))
+        return FALSE;
+    json_builder_set_member_name(b, "transport");
+    json_builder_begin_object(b);
+    add(b, "type", network, FALSE);
+    add(b, "path", text(doc, ws, "path"), FALSE);
+    if (host && g_strcmp0(network, "httpupgrade") == 0) {
+        add(b, "host", host, FALSE);
+    } else if (host) {
+        json_builder_set_member_name(b, "headers");
+        json_builder_begin_object(b);
+        add(b, "Host", host, FALSE);
+        json_builder_end_object(b);
+    }
+    add(b, "service_name", text(doc, grpc, "grpc-service-name"), FALSE);
+    json_builder_end_object(b);
+    return TRUE;
+}
+
 static void server(JsonBuilder *b, yaml_document_t *doc, yaml_node_t *p, const char *type)
 {
     add(b, "type", type, FALSE);
@@ -183,23 +221,20 @@ static char *convert(yaml_document_t *doc, yaml_node_t *p, const char **service,
         server(b, doc, p, "trojan");
         add(b, "password", text(doc, p, "password"), FALSE);
         tls(b, doc, p, "sni");
-        if (g_strcmp0(network, "ws") == 0 || g_strcmp0(network, "grpc") == 0) {
-            yaml_node_t *ws = member(doc, p, "ws-opts"), *grpc = member(doc, p, "grpc-opts");
-            json_builder_set_member_name(b, "transport");
-            json_builder_begin_object(b);
-            add(b, "type", network, FALSE);
-            add(b, "path", text(doc, ws, "path"), FALSE);
-            if (text(doc, member(doc, ws, "headers"), "Host")) {
-                json_builder_set_member_name(b, "headers");
-                json_builder_begin_object(b);
-                add(b, "Host", text(doc, member(doc, ws, "headers"), "Host"), FALSE);
-                json_builder_end_object(b);
-            }
-            add(b, "service_name", text(doc, grpc, "grpc-service-name"), FALSE);
-            json_builder_end_object(b);
-        } else if (network && g_strcmp0(network, "tcp") != 0) {
+        if (!sb_transport(b, doc, p, network, FALSE))
             *unsupported = g_strconcat("trojan over ", network, NULL);
-        }
+    } else if (g_strcmp0(type, "vmess") == 0) {
+        /* VMess (10.12): sing-box's outbound; alterId other than 0 is refused by the import. */
+        network = network_of(doc, p);
+        *service = PNV_SERVICE_VMESS;
+        server(b, doc, p, "vmess");
+        add(b, "uuid", text(doc, p, "uuid"), FALSE);
+        add(b, "security", text(doc, p, "cipher"), FALSE);
+        add(b, "alter_id", text(doc, p, "alterId"), TRUE);
+        if (truth(doc, p, "tls"))
+            tls(b, doc, p, "servername");
+        if (!sb_transport(b, doc, p, network, TRUE))
+            *unsupported = g_strconcat("vmess over ", network, NULL);
     } else if (g_strcmp0(type, "ss") == 0) {
         const char *plugin = text(doc, p, "plugin");
         yaml_node_t *opts = member(doc, p, "plugin-opts");
@@ -246,8 +281,35 @@ static char *convert(yaml_document_t *doc, yaml_node_t *p, const char **service,
         json_builder_end_object(b);
         json_builder_set_member_name(b, "streamSettings");
         json_builder_begin_object(b);
+        network = network_of(doc, p);
         add(b, "network", network ? network : "tcp", FALSE);
         add(b, "security", reality ? "reality" : truth(doc, p, "tls") ? "tls" : "none", FALSE);
+        if (!reality && truth(doc, p, "tls")) {
+            /* TLS (10.12); skip-cert-verify reaches the import as allowInsecure, which it refuses for xray. */
+            json_builder_set_member_name(b, "tlsSettings");
+            json_builder_begin_object(b);
+            add(b, "serverName", text(doc, p, "servername"), FALSE);
+            add(b, "fingerprint", text(doc, p, "client-fingerprint"), FALSE);
+            add_strings(b, "alpn", doc, member(doc, p, "alpn"));
+            if (truth(doc, p, "skip-cert-verify")) {
+                json_builder_set_member_name(b, "allowInsecure");
+                json_builder_add_boolean_value(b, TRUE);
+            }
+            json_builder_end_object(b);
+        }
+        if (g_strcmp0(network, "ws") == 0 || g_strcmp0(network, "httpupgrade") == 0) {
+            yaml_node_t *ws = member(doc, p, "ws-opts");
+            json_builder_set_member_name(b, g_str_equal(network, "ws") ? "wsSettings" : "httpupgradeSettings");
+            json_builder_begin_object(b);
+            add(b, "path", text(doc, ws, "path"), FALSE);
+            add(b, "host", text(doc, member(doc, ws, "headers"), "Host"), FALSE);
+            json_builder_end_object(b);
+        } else if (g_strcmp0(network, "grpc") == 0) {
+            json_builder_set_member_name(b, "grpcSettings");
+            json_builder_begin_object(b);
+            add(b, "serviceName", text(doc, member(doc, p, "grpc-opts"), "grpc-service-name"), FALSE);
+            json_builder_end_object(b);
+        }
         if (reality) {
             json_builder_set_member_name(b, "realitySettings");
             json_builder_begin_object(b);

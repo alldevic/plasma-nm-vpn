@@ -272,6 +272,8 @@ static const char *sb_service(JsonObject *o, JsonObject *via)
         return PNV_SERVICE_TROJAN;
     if (g_strcmp0(type, "shadowsocks") == 0)
         return g_strcmp0(via_type, "shadowtls") == 0 ? PNV_SERVICE_SHADOWTLS : PNV_SERVICE_SHADOWSOCKS;
+    if (g_strcmp0(type, "vmess") == 0)
+        return PNV_SERVICE_VMESS;
     return NULL;
 }
 
@@ -348,6 +350,7 @@ static void config(Reader *r, JsonObject *root, const char *remarks)
                   : g_str_equal(type, "vless")  ? PNV_SERVICE_VLESS
                   : g_str_equal(type, "trojan") ? PNV_SERVICE_TROJAN
                   : g_str_equal(type, "shadowsocks") ? PNV_SERVICE_SHADOWSOCKS
+                  : g_str_equal(type, "vmess")  ? PNV_SERVICE_VMESS
                                                 : NULL;
         if (!service) {
             skip(r, PNV_SKIP_PROTOCOL, type, remarks ? remarks : tag);

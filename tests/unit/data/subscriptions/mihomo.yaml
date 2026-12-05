@@ -97,6 +97,27 @@ proxies:
     uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
     alterId: 0
     cipher: auto
+  - name: "🇺🇸 VMess gRPC"
+    type: vmess
+    server: us.mh.example
+    port: 443
+    uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
+    alterId: 0
+    cipher: chacha20-poly1305
+    tls: true
+    servername: us.mh.example
+    network: grpc
+    grpc-opts: {grpc-service-name: vg}
+  - name: "🇺🇸 VLESS HTTPUpgrade"
+    type: vless
+    server: us.mh.example
+    port: 443
+    uuid: 7f3a9c2e-4b1d-4e8f-9a6b-2c5d8e1f0a3b
+    tls: true
+    servername: us.mh.example
+    client-fingerprint: chrome
+    network: ws
+    ws-opts: {path: /hu, headers: {Host: us.mh.example}, v2ray-http-upgrade: true}
 proxy-groups:
   - {name: Proxy, type: select, proxies: ["🇳🇱 Reality", "🇩🇪 Hysteria2"]}
   - {name: Auto, type: url-test, proxies: ["🇳🇱 Reality", "🇩🇪 TUIC"], url: "http://www.gstatic.com/generate_204", interval: 300}

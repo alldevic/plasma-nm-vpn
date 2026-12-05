@@ -119,7 +119,7 @@ static void test_panels(void)
          * left. Mihomo's VMess waits for the Clash mapping (10.12). */
         {"marzban", ".txt", 6, 6},       {"remnawave", ".txt", 8, 8},       {"3x-ui", ".txt", 5, 5},
         {"hiddify", ".txt", 10, 11},      {"hiddify-singbox", ".json", 5, 5}, {"remnawave-xray", ".json", 2, 2},
-        {"mihomo", ".yaml", 8, 10},
+        {"mihomo", ".yaml", 11, 12},
     };
     guint usable = 0, all = 0;
 
@@ -189,6 +189,22 @@ static void test_clash(void)
     g_assert_cmpstr(hy2->remark, ==, "🇩🇪 Hysteria2");
     g_assert_nonnull(stls);
     g_assert_cmpstr(g_hash_table_lookup(stls->import->data, "tls-sni"), ==, "www.cover.example");
+    /* 10.12: VMess over gRPC with TLS, and VLESS over HTTPUpgrade (WebSocket with v2ray-http-upgrade) with TLS. */
+    for (guint i = 0; i < sub->servers->len; i++) {
+        const PnvSubServer *s = sub->servers->pdata[i];
+        GHashTable *d = s->import->data;
+        if (g_str_equal(s->remark, "🇺🇸 VMess gRPC")) {
+            g_assert_cmpstr(s->import->service, ==, PNV_SERVICE_VMESS);
+            g_assert_cmpstr(g_hash_table_lookup(d, "grpc-service"), ==, "vg");
+            g_assert_cmpstr(g_hash_table_lookup(d, "security"), ==, "tls");
+            g_assert_cmpstr(g_hash_table_lookup(d, "cipher"), ==, "chacha20-poly1305");
+        } else if (g_str_equal(s->remark, "🇺🇸 VLESS HTTPUpgrade")) {
+            g_assert_cmpstr(s->import->service, ==, PNV_SERVICE_VLESS);
+            g_assert_cmpstr(g_hash_table_lookup(d, "transport"), ==, "httpupgrade");
+            g_assert_cmpstr(g_hash_table_lookup(d, "httpupgrade-path"), ==, "/hu");
+            g_assert_cmpstr(g_hash_table_lookup(d, "security"), ==, "tls");
+        }
+    }
     {
         /* A document of aliases expands nothing: the parser reads fixed paths only. */
         g_auto(PnvProblem) p = {0};

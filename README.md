@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-NetworkManager VPN plugins and KDE Plasma editors for eight censorship-resistant protocols, with a kill switch, IPv6
+NetworkManager VPN plugins and KDE Plasma editors for nine censorship-resistant protocols, with a kill switch, IPv6
 through the tunnel, routing that sends Russian or only blocked sites around the VPN, and provider subscriptions:
 
 | Protocol | Package | Core |
@@ -13,7 +13,8 @@ through the tunnel, routing that sends Russian or only blocked sites around the 
 | ShadowTLS v3 with Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
 | Trojan over TCP, WebSocket or gRPC, with TLS or Reality | `plasma-nm-vpn-sb` | sing-box |
 | Shadowsocks (2022 and AEAD methods) | `plasma-nm-vpn-sb` | sing-box |
-| VLESS with Reality over XHTTP (with VLESS Encryption) or over TCP with Vision | `plasma-nm-vpn-xray` | Xray |
+| VMess over TCP, WebSocket, gRPC or HTTPUpgrade, with TLS or without | `plasma-nm-vpn-sb` | sing-box |
+| VLESS with Reality over XHTTP (with VLESS Encryption), TCP with Vision or gRPC; with TLS over XHTTP, WebSocket, gRPC or HTTPUpgrade | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go and awg |
 
 `plasma-nm-vpn` installs all three packages; `plasma-nm-vpn-common` holds what they share. Profiles are created and connected
@@ -69,14 +70,22 @@ subscription made) with the same message; remove the subscriptions first (System
 **To 0.4.0** from 0.3.0 or 0.2.0, likewise log out and back in before you edit a profile or a subscription; until then
 System Settings → VPN Subscriptions asks you to. **From 0.1.0**, disconnect every plasma-nm-vpn connection first: while
 one is up, the upgrade stops with “Disconnect it, then upgrade again”. If you go back to 0.3.0, do not edit
-connections in its editors: they drop the settings of 0.4.0 they do not know.
+connections in its editors: they drop the settings of 0.4.0 they do not know. 0.3.0 refuses VMess and VLESS over TLS,
+gRPC, WebSocket or HTTPUpgrade.
 
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
-**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VLESS** or **AmneziaWG** under “VPN connections” → fill in its
-tab, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (trojan)**, **VPN (shadowsocks)**, **VPN (vless)** or **VPN (amneziawg)** →
+**AnyTLS**, **ShadowTLS**, **Trojan**, **Shadowsocks**, **VMess**, **VLESS** or **AmneziaWG** under “VPN connections” → fill in its
+tab, **VPN (hysteria2)**, **VPN (tuic)**, **VPN (anytls)**, **VPN (shadowtls)**, **VPN (trojan)**, **VPN (shadowsocks)**, **VPN (vmess)**, **VPN (vless)** or **VPN (amneziawg)** →
 **Save**. Connect from the network applet.
+
+**Certificates of VLESS over TLS.** Xray checks a server's certificate against its own list of public authorities
+(Mozilla's), not the system's, and cannot skip the check. A server with a certificate of a public authority (Let's
+Encrypt and the like) needs nothing. A server with a certificate of its own needs that certificate's SHA-256 in
+**Certificate SHA-256** (a link's `pcs` fills it); a link that turns the check off (`allowInsecure=1`) is refused. VMess
+runs on sing-box, which can skip the check (**Do not verify the server certificate**, as a provider may set it): then
+anyone on the path can pose as the server.
 
 **ShadowTLS** needs a server running sing-box: UDP (DNS included) goes over Shadowsocks' UDP over TCP, which other
 Shadowsocks servers do not offer. With another server the connection does not pass its check and gives up.
@@ -117,7 +126,7 @@ through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy prof
 Every editor has an **Import and Export** group at the top (ShadowTLS: **Import** only):
 
 - Paste into the field and press **Import**, or press **Open File…**:
-  - links: `hysteria2://` or `hy2://`, `tuic://`, `anytls://`, `trojan://`, `ss://`, `vless://`;
+  - links: `hysteria2://` or `hy2://`, `tuic://`, `anytls://`, `trojan://`, `ss://`, `vmess://` (v2rayN's), `vless://`;
   - an AmneziaWG `.conf`;
   - a `vpn://` key from AmneziaVPN (“Share” → connection) with an AmneziaWG or an Xray (XHTTP with Reality)
     protocol;
@@ -137,12 +146,14 @@ Not supported, and import says so:
 - Hysteria2 links with `obfs=gecko`, `pinSHA256` or `ech`, `hysteria2+realm://`; TUIC v4 links; AnyTLS with Reality; Trojan
   over another transport than TCP, WebSocket or gRPC, or without TLS; Shadowsocks with a plugin or a method
   other than the 2022 and AEAD ones;
-  `vless://` links and Xray protocols with another transport than XHTTP or TCP, or another security than Reality;
-  AmneziaWG files with more than one `[Peer]`. `vless://` links over TCP (with or without Vision) and sing-box VLESS
-  without a transport import since 0.3.0.
+  VMess with `alterId` other than 0, the `none` or `zero` cipher, TCP's HTTP header or another transport than TCP,
+  WebSocket, gRPC or HTTPUpgrade; `vless://` links and Xray protocols with another transport, Reality over WebSocket
+  or HTTPUpgrade, TLS over TCP, TLS without a certificate check (`allowInsecure`), or several pinned certificates;
+  AmneziaWG files with more than one `[Peer]`. VLESS over TLS, gRPC, WebSocket and HTTPUpgrade, and VMess, import
+  since 0.4.0.
 - From AmneziaVPN: keys with full access to a server (share a connection instead), subscription keys of Amnezia's own
   service, backups.
-- In configurations: sing-box VLESS with a transport (sing-box has no XHTTP), a server picked automatically among
+- In configurations: sing-box VLESS over XHTTP (sing-box has none), a server picked automatically among
   several (`urltest`), a chain through another proxy or a fragmenting outbound (`dialerProxy`, `detour`). A
   configuration's routing rules are not imported (see Routing).
 
@@ -201,7 +212,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 
 - **Choosing servers**: check the servers you want and press **Use the Checked Servers**; the filter finds them by name
   or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
-  server whose protocol is not supported, or whose package is not installed, is listed with the reason.
+  server whose protocol is not supported, or whose package is not installed, is listed with the reason. A server
+  whose certificate the provider set not to be checked is marked “Certificate not checked”.
 - **Updates** run in your Plasma session, so only while you are logged in, and through a VPN of this computer whenever
   one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor; **Detach** makes
   it an ordinary profile that updates no longer touch.
@@ -290,8 +302,6 @@ Deferred to later versions (the [plan](docs/plan.md): 0.4.0 is its stage 10, the
 
 - **System-wide subscriptions**, for connections of all users: they need an updater running as root on untrusted
   provider data, a larger attack surface than a user's own.
-- **More protocols for subscriptions** (VMess; VLESS over WebSocket, gRPC or with TLS): Trojan and Shadowsocks came
-  first, as most servers of real subscriptions use them.
 - **Encrypted (age) subscriptions**: Debian has no C library for age yet, and no provider is known to serve them.
 - **Domain rules for AmneziaWG**, **routing per application** and **export of your lists**: each builds on 0.3.0's
   routing and comes next.

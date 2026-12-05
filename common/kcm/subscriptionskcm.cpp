@@ -76,7 +76,8 @@ static QString protocolName(const QString &service)
                                                {QStringLiteral(PNV_SERVICE_ANYTLS), QStringLiteral("AnyTLS")},
                                                {QStringLiteral(PNV_SERVICE_SHADOWTLS), QStringLiteral("ShadowTLS")},
                                                {QStringLiteral(PNV_SERVICE_TROJAN), QStringLiteral("Trojan")},
-                                               {QStringLiteral(PNV_SERVICE_SHADOWSOCKS), QStringLiteral("Shadowsocks")}};
+                                               {QStringLiteral(PNV_SERVICE_SHADOWSOCKS), QStringLiteral("Shadowsocks")},
+                                               {QStringLiteral(PNV_SERVICE_VMESS), QStringLiteral("VMess")}};
     return names.value(service, service);
 }
 
@@ -408,6 +409,16 @@ void PnvSubscriptionsKcm::showDetails()
                                                                                                   : QString()});
         row->setData(0, Qt::UserRole, o.value(QStringLiteral("identity")).toString());
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
+        // The provider's own choice, imported with a warning and never turned on by an update (10.4, 9.19).
+        if (o.value(QStringLiteral("data")).toObject().value(QStringLiteral("tls-insecure")).toString() == QStringLiteral("yes")) {
+            const QString warning = i18nc("@info", "The server's certificate is not checked, as the provider set it: "
+                                                   "anyone on the path can pose as the server.");
+            row->setIcon(0, QIcon::fromTheme(QStringLiteral("dialog-warning")));
+            row->setToolTip(0, warning);
+            row->setText(2, row->text(2).isEmpty() ? i18nc("@item server state", "Certificate not checked")
+                                                   : i18nc("@item server state, then a warning", "%1, certificate not checked",
+                                                           row->text(2)));
+        }
         row->setCheckState(0, o.value(QStringLiteral("chosen")).toBool() ? Qt::Checked : Qt::Unchecked);
     }
     static const QHash<QString, QString> reasons{
