@@ -18,6 +18,7 @@ G_BEGIN_DECLS
 #define PNV_SERVICE_ANYTLS "org.freedesktop.NetworkManager.pnv.anytls"
 #define PNV_SERVICE_TROJAN "org.freedesktop.NetworkManager.pnv.trojan"
 #define PNV_SERVICE_SHADOWSOCKS "org.freedesktop.NetworkManager.pnv.shadowsocks"
+#define PNV_SERVICE_VMESS "org.freedesktop.NetworkManager.pnv.vmess"
 #define PNV_SERVICE_SHADOWTLS "org.freedesktop.NetworkManager.pnv.shadowtls"
 
 /* Stable message codes: the daemon renders them for the journal, the editors through ki18n. Append only. */
@@ -275,6 +276,23 @@ typedef struct {
     char *password;
 } PnvTrojan;
 
+/* VMess (0.4.0, 10.10) on sing-box: AEAD only (alterId 0), over TCP, WebSocket, gRPC or HTTPUpgrade, with TLS or
+ * none; uTLS with TLS. */
+typedef struct {
+    guint16 port;
+    char *cipher;   /* auto (written as aes-128-gcm), aes-128-gcm or chacha20-poly1305 */
+    char *security; /* NULL: none; "tls" */
+    char *tls_sni;
+    GPtrArray *tls_alpn;
+    gboolean tls_insecure;
+    char *tls_fingerprint;
+    char *transport; /* tcp, ws, grpc or httpupgrade */
+    char *ws_path, *ws_host;
+    char *grpc_service;
+    char *hu_path, *hu_host;
+    char *uuid;
+} PnvVmess;
+
 /* Shadowsocks (0.3.0, 9.16b): the 2022 and AEAD methods of ShadowTLS's list, no plugins. */
 typedef struct {
     guint16 port;
@@ -321,6 +339,7 @@ typedef struct {
     PnvShadowtls shadowtls;
     PnvTrojan trojan;
     PnvShadowsocks shadowsocks;
+    PnvVmess vmess;
 } PnvProfile;
 
 /* The secrets of a service type, for need_secrets and the auth dialog. A secret with `when` is needed only if

@@ -86,6 +86,8 @@ const char *pnv_import_service(const char *text)
         return PNV_SERVICE_TROJAN;
     if (has_prefix_ci(text, "ss://"))
         return PNV_SERVICE_SHADOWSOCKS;
+    if (has_prefix_ci(text, "vmess://"))
+        return PNV_SERVICE_VMESS;
     if (has_prefix_ci(text, PNV_IMPORT_AMNEZIA))
         return PNV_IMPORT_AMNEZIA;
     /* AmneziaVPN's JSON pasted as it is, including what 8.19 refuses by name. */
@@ -518,6 +520,122 @@ static char *base64_text(const char *text, gsize length)
     if (!raw || !size || memchr(raw, '\0', size) || !g_utf8_validate((const char *)raw, size, NULL))
         return NULL;
     return g_strndup((const char *)raw, size);
+}
+
+static void put_scalar(GHashTable *table, const char *key, JsonObject *o, const char *name)
+{
+    g_autofree char *value = pnv_json_scalar(o, name);
+    put(table, key, value);
+}
+
+/* A JSON member as a flag: true, 1, "1" or "true". */
+static gboolean json_true(JsonObject *o, const char *name)
+{
+    JsonNode *n = o ? json_object_get_member(o, name) : NULL;
+    g_autofree char *s = NULL;
+
+    if (!n || !JSON_NODE_HOLDS_VALUE(n))
+        return FALSE;
+    if (json_node_get_value_type(n) == G_TYPE_BOOLEAN)
+        return json_node_get_boolean(n);
+    s = pnv_json_scalar(o, name);
+    return s && (g_str_equal(s, "1") || g_ascii_strcasecmp(s, "true") == 0);
+}
+
+/* vmess:// (10.10): base64 of v2rayN's JSON. AEAD only (aid 0); TCP without the http header, WebSocket, gRPC (its
+ * service name in path, as v2rayN writes it) or HTTPUpgrade; tls or none. */
+static PnvImport *import_vmess(const char *text, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const known[] = {"v",   "ps",  "add", "port", "id",  "aid", "scy", "net",           "type",
+                                        "host", "path", "tls", "sni", "alpn", "fp", "allowInsecure", "insecure", NULL};
+    static const char *const nets[] = {"tcp", "ws", "grpc", "httpupgrade", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VMESS);
+    g_autoptr(JsonParser) parser = NULL;
+    g_autofree char *json = NULL, *net = NULL, *type = NULL, *aid = NULL, *tls = NULL, *host = NULL, *path = NULL;
+    const char *body = skip_space(text) + strlen("vmess://");
+    gboolean ws, hu;
+    JsonObjectIter it;
+    const char *name;
+    JsonNode *node;
+    JsonObject *o;
+
+    if (!(json = base64_text(body, strcspn(body, "# \t\r\n"))))
+        return fail(p, PNV_E_IMPORT_BAD_LINK, NULL, "encoding", 0, 0), NULL;
+    if (!(parser = pnv_json_parse("vmess", json, strlen(json), PNV_E_JSON_NOT_OBJECT, &o, p)))
+        return NULL;
+    net = pnv_json_scalar(o, "net");
+    if (!net)
+        net = g_strdup("tcp");
+    if (!g_strv_contains(nets, net)) {
+        g_autofree char *what = g_strconcat("vmess over ", net, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    type = pnv_json_scalar(o, "type");
+    if (g_str_equal(net, "tcp") && type && !g_str_equal(type, "none"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "headerType", 0, 0), NULL;
+    aid = pnv_json_scalar(o, "aid");
+    if (aid && !g_str_equal(aid, "0"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "alterId", 0, 0), NULL;
+    tls = pnv_json_scalar(o, "tls");
+    if (tls && !g_str_equal(tls, "tls") && !g_str_equal(tls, "none")) {
+        g_autofree char *what = g_strconcat("vmess with tls=", tls, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    put_scalar(import->data, "server", o, "add");
+    put_scalar(import->data, "port", o, "port");
+    put_scalar(import->secrets, "uuid", o, "id");
+    put_scalar(import->data, "cipher", o, "scy");
+    if (!g_str_equal(net, "tcp"))
+        put(import->data, "transport", net);
+    ws = g_str_equal(net, "ws");
+    hu = g_str_equal(net, "httpupgrade");
+    host = pnv_json_scalar(o, "host");
+    path = pnv_json_scalar(o, "path");
+    if (ws || hu) {
+        put(import->data, ws ? "ws-path" : "httpupgrade-path", path);
+        put(import->data, ws ? "ws-host" : "httpupgrade-host", host);
+    } else if (g_str_equal(net, "grpc")) {
+        put(import->data, "grpc-service", path);
+        /* The gRPC authority, and the mode: xray's default, gun. */
+        if (host)
+            warn(import, PNV_W_DROPPED, "host", 0);
+        if (type && !g_str_equal(type, "gun"))
+            warn(import, PNV_W_DROPPED, "type", 0);
+    } else {
+        if (host)
+            warn(import, PNV_W_DROPPED, "host", 0);
+        if (path)
+            warn(import, PNV_W_DROPPED, "path", 0);
+    }
+    if (g_strcmp0(tls, "tls") == 0) {
+        g_autofree char *sni = pnv_json_scalar(o, "sni"), *alpn = pnv_json_scalar(o, "alpn"),
+                        *fp = pnv_json_scalar(o, "fp");
+        g_autofree char *entry = fp ? g_strconcat("tls-fingerprint/", fp, NULL) : NULL;
+        put(import->data, "security", "tls");
+        /* An address there means no SNI. */
+        if (sni && g_hostname_is_ip_address(sni))
+            warn(import, PNV_W_DROPPED, "sni", 0);
+        else
+            put(import->data, "tls-sni", sni);
+        put(import->data, "tls-alpn", alpn);
+        if (fp && lists && pnv_list_contains(lists, entry))
+            put(import->data, "tls-fingerprint", fp);
+        else if (fp)
+            warn(import, PNV_W_DROPPED, "fp", 0);
+        if (json_true(o, "allowInsecure") || json_true(o, "insecure"))
+            put(import->data, "tls-insecure", "yes");
+    } else {
+        for (const char *const *k = (const char *const[]){"sni", "alpn", "fp", NULL}; *k; k++) {
+            g_autofree char *v = pnv_json_scalar(o, *k);
+            if (v)
+                warn(import, PNV_W_DROPPED, *k, 0);
+        }
+    }
+    json_object_iter_init_ordered(&it, o);
+    while (json_object_iter_next_ordered(&it, &name, &node))
+        if (!g_strv_contains(known, name))
+            warn(import, PNV_W_DROPPED, name, 0);
+    return g_steal_pointer(&import);
 }
 
 /* ss:// per SIP002 (9.16b): the userinfo base64url(method:password), or method:password percent-encoded as the 2022
@@ -977,6 +1095,8 @@ PnvImport *pnv_import(const char *text, const char *prefer, const PnvList *lists
         import = import_trojan(link, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_SHADOWSOCKS))
         import = import_shadowsocks(link, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_VMESS))
+        import = import_vmess(link, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_AMNEZIA))
         import = pnv_import_amnezia(link, prefer, lists, p);
     else if (g_str_equal(service, PNV_IMPORT_JSON))

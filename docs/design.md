@@ -44,12 +44,13 @@ The project is installed by third-party users on their own machines, so the assu
 
 ## Protocols and backends
 
-The eight protocols come down to three cores, and WireGuard needs no work: it is already built into NetworkManager.
+The nine protocols come down to three cores, and WireGuard needs no work: it is already built into NetworkManager.
 
 | #  | Protocol            | Core               | Phase  | Notes                                                                      |
 |----|---------------------|--------------------|--------|----------------------------------------------------------------------------|
 | 01 | VLESS XHTTP Reality | xray               | MVP    | XHTTP exists only in xray; xray's built-in TUN inbound is used             |
 | 01a| VLESS TCP Reality   | xray               | 0.3.0  | the VLESS profile's `transport=raw`, with XTLS Vision as its `flow` (9.10) |
+| 01b| VLESS over TLS, gRPC, WebSocket, HTTPUpgrade | xray | 0.4.0 | the VLESS profile's `security=tls` and transports (10.8, 10.9)        |
 | 02 | AmneziaWG (3.1)     | amneziawg-go + awg | MVP    | userspace only; the kernel module later (stage 11, 9.23's no-go)           |
 | 03 | WireGuard           | stock NM           | —      | no plugin needed                                                           |
 | 04 | Hysteria2           | sing-box           | MVP    | Salamander obfuscation, port hopping                                       |
@@ -58,6 +59,7 @@ The eight protocols come down to three cores, and WireGuard needs no work: it is
 | 07 | ShadowTLS           | sing-box           | 0.2.0  | v3 over Shadowsocks: a chain of two outbounds; no common link format       |
 | 08 | Trojan              | sing-box           | 0.3.0  | over TCP, WebSocket or gRPC, with TLS or Reality (9.16a)                   |
 | 09 | Shadowsocks         | sing-box           | 0.3.0  | the 2022 and AEAD methods, no plugins (9.16b)                              |
+| 10 | VMess               | sing-box           | 0.4.0  | AEAD only, over TCP, WebSocket, gRPC or HTTPUpgrade, TLS or none (10.10)   |
 
 According to the sing-box changelog (pinned version 1.14.7), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
 
@@ -154,6 +156,7 @@ From 0.2.0, the daemon loads every data file it needs at Connect and does not re
 | Added in 0.4.0 | 0.3.0's verdict | Re-saved in 0.3.0's editor | Checked by |
 |---|---|---|---|
 | A profile that uses nothing new | Connects as before | Unchanged | test_99 `test_downgrade_to_the_published_release` |
+| The VMess service type (10.10) | Refused: 0.3.0's `plasma-nm-vpn-sb` has no `.name` for it, so NM cannot start a plugin; its profiles are schema 4 too | 0.3.0 has no VMess editor, so plasma-nm cannot open them | test_99's downgrade case (10.11) |
 | VLESS's `security`, `tls-alpn`, `tls-pin-sha256`, `ws-path`, `ws-host`, `grpc-service`, `httpupgrade-path`, `httpupgrade-host`, and `transport` of `ws`, `grpc` or `httpupgrade` (10.8) | Refused: the profile is schema 4 (`schema-too-new`); a `transport` value alone is `bad-enum` | The editor drops the keys it does not know and shows XHTTP: the profile then lacks its Reality key (refused) or connects to nothing; never direct | Unit tests (`/xray/transport`); 10.9's case |
 
 A core update is an ordinary new project version (for example `0.1.1` with sing-box 1.14.5, so the package becomes `0.1.1+sb1.14.5`): every package gets the new version, the release name says that something changed, and the release notes list the core versions. Releases are tagged `v<version>` on `master`, or on a release branch `release/<x.y>` for a fix to an older version; `scripts/check-tag` checks the tag against `debian/changelog` and the branch. (1.3 first rehearsed core-only releases that kept the project version; dropped, since such a release could not be told from the previous one by its name.)
@@ -235,6 +238,7 @@ Protocol keys:
 | ShadowTLS over Shadowsocks (0.2.0, 8.15) | `port`, `shadowtls-version` (`3` by default, or `2`), `tls-sni` (required: the cover domain), `tls-alpn`, `tls-insecure`, `tls-fingerprint` (the sing-box uTLS list; uTLS always on), `ss-method` (the 2022 and AEAD methods of `shadowtls-ss-method.list`, the 2022 ones with their key length), `ipv6`; `extra` takes the TLS tuning of the ShadowTLS outbound only (`tls.min_version`, `tls.max_version`, `tls.cipher_suites`, `tls.curve_preferences`); UDP over TCP is always on | `password` (ShadowTLS), `ss-password` (for a 2022 method a base64 key of the method's length) |
 | Trojan (0.3.0, 9.16a) | `port` (443 when not set), `tls-sni`, `tls-alpn`, `tls-insecure`, `tls-fingerprint` (the sing-box uTLS list, `chrome` by default; uTLS always on), `reality-pbk` and `reality-sid` (Reality when the key is set; then `tls-sni` is required), `transport` (`tcp` by default, `ws`, `grpc`), `ws-path` and `ws-host` (WebSocket only), `grpc-service` (gRPC only), `ipv6`; another transport's key is `not-for-transport`; `extra` takes SNI off, the TLS versions and the transports' tuning (`trojan-extra.list`). A schema 3 service type: its profiles are schema 3 whatever they say | `password` |
 | Shadowsocks (0.3.0, 9.16b) | `port` (required), `ss-method` (required; ShadowTLS's list: the 2022 methods with their key length and the AEAD ones), `udp-over-tcp` (`no` by default; sing-box's UDP over TCP v2), `ipv6`; `extra` takes `network` only (`shadowsocks-extra.list`): plugins run a program and are refused, in links by name. A schema 3 service type | `password` (for a 2022 method a base64 key of the method's length) |
+| VMess (0.4.0, 10.10) | `port` (required), `cipher` (`auto`, written as `aes-128-gcm`, `aes-128-gcm`, `chacha20-poly1305`; `none` and `zero` refused), `security` (`tls`, or none and left out), `tls-sni`, `tls-alpn`, `tls-insecure`, `tls-fingerprint` (TLS only; uTLS on with TLS), `transport` (`tcp` by default, `ws`, `grpc`, `httpupgrade`), `ws-path` and `ws-host`, `grpc-service`, `httpupgrade-path` and `httpupgrade-host` (each for its transport only), `ipv6`; `extra` as Trojan's plus VMess's `global_padding` and `authenticated_length` (`vmess-extra.list`). `alterId` is always 0, so a link with another is refused. A schema 4 service type | `uuid` |
 | AmneziaWG | `address`, `peer-public-key`, `allowed-ips`, `keepalive` (seconds; from schema 2 also a range `N-M`, which amneziawg-tools 3.1 takes and AmneziaVPN's AWG 3.1 servers give, 8.18), `awg-<parameter>` for AmneziaWG parameters (Jc, Jmin, Jmax, S1–S4, H1–H4, I1–I5; from AWG 3.0: ContentPaddingAddition, rekey/keepalive timings, MaxHandshakeAttempts; from 3.1: RandomTrailers, DisableCookies) | `private-key`, `preshared-key`, `awg-headerprotectionkey` |
 
 The list of allowed AmneziaWG parameters is data in the `plasma-nm-vpn-amneziawg` package, not code: a new parameter is added by updating the list together with the amneziawg-go version. The editor shows them as a key–value table restricted to this list. `HeaderProtectionKey` is not part of the table: it is a secret and has its own field.

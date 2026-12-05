@@ -316,6 +316,55 @@ static gboolean trojan_check(const PnvProfile *profile, const PnvList *lists G_G
     return TRUE;
 }
 
+/* VMess (10.10): a schema 4 service type on sing-box; the keys of one transport only with it, the TLS keys only with
+ * TLS. The ciphers none and zero are not in the choice: VMess without TLS is encrypted by its own cipher only. */
+static const Field vmess_fields[] = {
+    {"port", T_PORT, AT(vmess.port), TRUE},
+    {"cipher", T_CHOICE, AT(vmess.cipher), .choices = (const char *const[]){"auto", "aes-128-gcm", "chacha20-poly1305", NULL}},
+    {"security", T_CHOICE, AT(vmess.security), .choices = (const char *const[]){"tls", NULL}},
+    {"tls-sni", T_SNI, AT(vmess.tls_sni)},
+    {"tls-alpn", T_ALPN, AT(vmess.tls_alpn)},
+    {"tls-insecure", T_BOOL, AT(vmess.tls_insecure)},
+    {"tls-fingerprint", T_ENUM_LIST, AT(vmess.tls_fingerprint), .list = "tls-fingerprint/"},
+    {"transport", T_CHOICE, AT(vmess.transport), .choices = (const char *const[]){"tcp", "ws", "grpc", "httpupgrade", NULL}},
+    {"ws-path", T_URL_PATH, AT(vmess.ws_path)},
+    {"ws-host", T_SNI, AT(vmess.ws_host)},
+    {"grpc-service", T_GRPC_SERVICE, AT(vmess.grpc_service)},
+    {"httpupgrade-path", T_URL_PATH, AT(vmess.hu_path)},
+    {"httpupgrade-host", T_SNI, AT(vmess.hu_host)},
+    {"ipv6", T_BOOL, AT(ipv6)},
+    {NULL},
+};
+
+static const Field vmess_secret_fields[] = {
+    {"uuid", T_UUID, AT(vmess.uuid)},
+    {NULL},
+};
+
+static const PnvSecret vmess_secrets[] = {
+    {"uuid", "User ID (UUID)", NULL, FALSE},
+    {NULL},
+};
+
+static gboolean vmess_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
+{
+    const PnvVmess *v = &profile->vmess;
+    const char *t = v->transport, *stray = NULL;
+
+    if (!g_str_equal(t, "ws") && (v->ws_host || !g_str_equal(v->ws_path, "/")))
+        stray = v->ws_host ? "ws-host" : "ws-path";
+    else if (!g_str_equal(t, "grpc") && v->grpc_service)
+        stray = "grpc-service";
+    else if (!g_str_equal(t, "httpupgrade") && (v->hu_host || !g_str_equal(v->hu_path, "/")))
+        stray = v->hu_host ? "httpupgrade-host" : "httpupgrade-path";
+    if (stray)
+        return fail(p, PNV_E_NOT_FOR_TRANSPORT, stray, NULL, 0, 0);
+    if (!v->security && (v->tls_sni || v->tls_alpn || v->tls_insecure))
+        return fail(p, PNV_E_NOT_FOR_SECURITY, v->tls_sni ? "tls-sni" : v->tls_alpn ? "tls-alpn" : "tls-insecure", NULL,
+                    0, 0);
+    return TRUE;
+}
+
 /* Shadowsocks (9.16b). */
 static const Field shadowsocks_fields[] = {
     {"port", T_PORT, AT(shadowsocks.port), TRUE},
@@ -399,6 +448,7 @@ static const Protocol protocols[] = {
     {PNV_SERVICE_SHADOWTLS, shadowtls_fields, shadowtls_secret_fields, shadowtls_secrets, NULL, TRUE, 2,
      shadowtls_check},
     {PNV_SERVICE_TROJAN, trojan_fields, trojan_secret_fields, trojan_secrets, NULL, TRUE, 3, trojan_check},
+    {PNV_SERVICE_VMESS, vmess_fields, vmess_secret_fields, vmess_secrets, NULL, TRUE, 4, vmess_check},
     {PNV_SERVICE_SHADOWSOCKS, shadowsocks_fields, shadowsocks_secret_fields, shadowsocks_secrets, NULL, TRUE, 3,
      shadowsocks_check},
 };
@@ -757,6 +807,11 @@ static PnvProfile *profile_new(const char *service)
     profile->tuic.udp_relay_mode = g_strdup("native");
     profile->anytls.port = 443;
     profile->anytls.tls_fingerprint = g_strdup("chrome");
+    profile->vmess.cipher = g_strdup("auto");
+    profile->vmess.tls_fingerprint = g_strdup("chrome");
+    profile->vmess.transport = g_strdup("tcp");
+    profile->vmess.ws_path = g_strdup("/");
+    profile->vmess.hu_path = g_strdup("/");
     profile->trojan.port = 443;
     profile->trojan.tls_fingerprint = g_strdup("chrome");
     profile->trojan.transport = g_strdup("tcp");
@@ -844,6 +899,18 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->shadowtls.ss_method);
     wipe(profile->shadowtls.password);
     wipe(profile->shadowtls.ss_password);
+    g_free(profile->vmess.cipher);
+    g_free(profile->vmess.security);
+    g_free(profile->vmess.tls_sni);
+    g_clear_pointer(&profile->vmess.tls_alpn, g_ptr_array_unref);
+    g_free(profile->vmess.tls_fingerprint);
+    g_free(profile->vmess.transport);
+    g_free(profile->vmess.ws_path);
+    g_free(profile->vmess.ws_host);
+    g_free(profile->vmess.grpc_service);
+    g_free(profile->vmess.hu_path);
+    g_free(profile->vmess.hu_host);
+    wipe(profile->vmess.uuid);
     g_free(profile->trojan.tls_sni);
     g_clear_pointer(&profile->trojan.tls_alpn, g_ptr_array_unref);
     g_free(profile->trojan.tls_fingerprint);

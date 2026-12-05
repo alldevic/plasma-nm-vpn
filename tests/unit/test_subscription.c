@@ -115,9 +115,10 @@ static void test_panels(void)
         const char *name, *extension;
         guint servers, total;
     } panels[] = {
-        /* VLESS over TLS and gRPC, WebSocket, HTTPUpgrade (10.8): 25 of the links' 30 servers, VMess and SSH left. */
-        {"marzban", ".txt", 4, 6},       {"remnawave", ".txt", 8, 8},       {"3x-ui", ".txt", 4, 5},
-        {"hiddify", ".txt", 9, 11},      {"hiddify-singbox", ".json", 5, 5}, {"remnawave-xray", ".json", 2, 2},
+        /* VLESS over TLS and gRPC, WebSocket, HTTPUpgrade (10.8) and VMess (10.10): 29 of the links' 30 servers, SSH
+         * left. Mihomo's VMess waits for the Clash mapping (10.12). */
+        {"marzban", ".txt", 6, 6},       {"remnawave", ".txt", 8, 8},       {"3x-ui", ".txt", 5, 5},
+        {"hiddify", ".txt", 10, 11},      {"hiddify-singbox", ".json", 5, 5}, {"remnawave-xray", ".json", 2, 2},
         {"mihomo", ".yaml", 8, 10},
     };
     guint usable = 0, all = 0;
@@ -141,7 +142,7 @@ static void test_panels(void)
         }
     }
     g_test_message("usable: %u of %u", usable, all);
-    g_assert_cmpuint(usable, ==, 25);
+    g_assert_cmpuint(usable, ==, 29);
     g_assert_cmpuint(all, ==, 30);
 }
 

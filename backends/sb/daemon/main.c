@@ -62,6 +62,11 @@ static gboolean trojan_connect(PnvSession *session, GError **error)
     return start_core(session, TEMPLATE_DIR "/trojan.json", pnv_sb_trojan_config, error);
 }
 
+static gboolean vmess_connect(PnvSession *session, GError **error)
+{
+    return start_core(session, TEMPLATE_DIR "/vmess.json", pnv_sb_vmess_config, error);
+}
+
 static gboolean shadowsocks_connect(PnvSession *session, GError **error)
 {
     return start_core(session, TEMPLATE_DIR "/shadowsocks.json", pnv_sb_shadowsocks_config, error);
@@ -106,6 +111,16 @@ static const PnvProtocol trojan = {
     .connect = trojan_connect,
 };
 
+static const PnvProtocol vmess = {
+    .service = PNV_SERVICE_VMESS,
+    .name = "vmess",
+    .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/vmess-extra.list"},
+                                   {"tls-fingerprint/", TEMPLATE_DIR "/tls-fingerprint.list"},
+                                   {NULL}},
+    .data_files = (const char *const[]){TEMPLATE_DIR "/vmess.json", NULL},
+    .connect = vmess_connect,
+};
+
 static const PnvProtocol shadowsocks = {
     .service = PNV_SERVICE_SHADOWSOCKS,
     .name = "shadowsocks",
@@ -137,7 +152,7 @@ static const PnvProtocol shadowtls = {
     .connect = shadowtls_connect,
 };
 
-static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, &shadowsocks, NULL};
+static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, &shadowsocks, &vmess, NULL};
 
 int main(int argc, char **argv)
 {

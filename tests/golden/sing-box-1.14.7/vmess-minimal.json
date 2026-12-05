@@ -1,0 +1,52 @@
+{
+  "log" : {
+    "level" : "info",
+    "timestamp" : false
+  },
+  "inbounds" : [
+    {
+      "type" : "tun",
+      "tag" : "tun-in",
+      "interface_name" : "pnv-5ca1ab1e",
+      "address" : [
+        "198.18.0.1/30"
+      ],
+      "auto_route" : false,
+      "stack" : "system",
+      "mtu" : 1400
+    },
+    {
+      "type" : "socks",
+      "tag" : "fetch",
+      "listen" : "127.0.0.1",
+      "listen_port" : 10801,
+      "users" : [
+        {
+          "username" : "pnv",
+          "password" : "golden-fetch"
+        }
+      ]
+    }
+  ],
+  "outbounds" : [
+    {
+      "type" : "vmess",
+      "tag" : "proxy",
+      "server" : "198.51.100.1",
+      "uuid" : "3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c",
+      "server_port" : 10086,
+      "security" : "aes-128-gcm",
+      "alter_id" : 0,
+      "bind_interface" : "eth0"
+    }
+  ],
+  "route" : {
+    "final" : "proxy",
+    "rules" : [
+      {
+        "inbound" : "fetch",
+        "outbound" : "proxy"
+      }
+    ]
+  }
+}

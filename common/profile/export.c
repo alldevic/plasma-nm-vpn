@@ -328,6 +328,58 @@ static char *export_amneziawg(GHashTable *data, GHashTable *secrets, const PnvLi
     return g_string_free(conf, FALSE);
 }
 
+/* vmess:// (10.10): base64 of v2rayN's JSON (v 2), aid 0; gRPC's service name in path, as v2rayN writes it. */
+static char *export_vmess(GHashTable *data, GHashTable *secrets, GArray *warnings)
+{
+    static const char *const carried[] = {"server", "port", "cipher", "security", "tls-sni", "tls-alpn", "tls-insecure",
+                                          "tls-fingerprint", "transport", "ws-path", "ws-host", "grpc-service",
+                                          "httpupgrade-path", "httpupgrade-host", NULL};
+    const char *transport = get(data, "transport") ? get(data, "transport") : "tcp";
+    gboolean ws = g_str_equal(transport, "ws"), hu = g_str_equal(transport, "httpupgrade");
+    gboolean tls = g_strcmp0(get(data, "security"), "tls") == 0;
+    const char *uuid = secret(data, secrets, "uuid", warnings);
+    g_autoptr(JsonBuilder) b = json_builder_new();
+    g_autoptr(JsonGenerator) gen = json_generator_new();
+    g_autoptr(JsonNode) root = NULL;
+    g_autofree char *text = NULL, *b64 = NULL;
+    const char *path, *host;
+
+#define MEMBER(name, value)                                                                                        \
+    do {                                                                                                           \
+        json_builder_set_member_name(b, name);                                                                     \
+        json_builder_add_string_value(b, value);                                                                   \
+    } while (0)
+    json_builder_begin_object(b);
+    MEMBER("v", "2");
+    MEMBER("add", get(data, "server") ? get(data, "server") : "");
+    MEMBER("port", get(data, "port") ? get(data, "port") : "");
+    MEMBER("id", uuid ? uuid : "");
+    MEMBER("aid", "0");
+    MEMBER("scy", get(data, "cipher") ? get(data, "cipher") : "auto");
+    MEMBER("net", transport);
+    MEMBER("type", g_str_equal(transport, "tcp") ? "none" : "");
+    path = ws ? get(data, "ws-path") : hu ? get(data, "httpupgrade-path") : get(data, "grpc-service");
+    host = ws ? get(data, "ws-host") : hu ? get(data, "httpupgrade-host") : NULL;
+    MEMBER("host", host ? host : "");
+    MEMBER("path", path ? path : "");
+    MEMBER("tls", tls ? "tls" : "");
+    if (tls) {
+        MEMBER("sni", get(data, "tls-sni") ? get(data, "tls-sni") : "");
+        MEMBER("alpn", get(data, "tls-alpn") ? get(data, "tls-alpn") : "");
+        MEMBER("fp", get(data, "tls-fingerprint") ? get(data, "tls-fingerprint") : "");
+        if (g_strcmp0(get(data, "tls-insecure"), "yes") == 0)
+            MEMBER("allowInsecure", "1");
+    }
+#undef MEMBER
+    json_builder_end_object(b);
+    root = json_builder_get_root(b);
+    json_generator_set_root(gen, root);
+    text = json_generator_to_data(gen, NULL);
+    b64 = g_base64_encode((const guchar *)text, strlen(text));
+    report_lost(data, carried, warnings);
+    return g_strconcat("vmess://", b64, NULL);
+}
+
 char *pnv_export(const char *service, GHashTable *data, GHashTable *secrets, const PnvList *lists, GArray *warnings)
 {
     if (g_strcmp0(service, PNV_SERVICE_HYSTERIA2) == 0)
@@ -344,5 +396,7 @@ char *pnv_export(const char *service, GHashTable *data, GHashTable *secrets, con
         return export_trojan(data, secrets, warnings);
     if (g_strcmp0(service, PNV_SERVICE_SHADOWSOCKS) == 0)
         return export_shadowsocks(data, secrets, warnings);
+    if (g_strcmp0(service, PNV_SERVICE_VMESS) == 0)
+        return export_vmess(data, secrets, warnings);
     return NULL;
 }

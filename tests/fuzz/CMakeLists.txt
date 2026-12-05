@@ -16,6 +16,11 @@ foreach(format "hysteria2|hy2://" "vless|vless://" "amneziawg|[Interface]\\n" "t
     target_link_libraries(fuzz-import-${name} PRIVATE pnv-profile)
     target_link_options(fuzz-import-${name} PRIVATE -fsanitize=fuzzer)
 endforeach()
+# vmess:// (10.10): the input is the JSON, which the harness encodes (fuzz_import.c).
+add_executable(fuzz-import-vmess fuzz_import.c)
+target_compile_definitions(fuzz-import-vmess PRIVATE "FUZZ_PREFIX=\"\"" FUZZ_VMESS)
+target_link_libraries(fuzz-import-vmess PRIVATE pnv-profile)
+target_link_options(fuzz-import-vmess PRIVATE -fsanitize=fuzzer)
 # vpn:// (8.19): the harness encodes the input as AmneziaVPN does, or passes it as it is (fuzz_import.c).
 add_executable(fuzz-import-amnezia fuzz_import.c)
 target_compile_definitions(fuzz-import-amnezia PRIVATE "FUZZ_PREFIX=\"\"" FUZZ_AMNEZIA)

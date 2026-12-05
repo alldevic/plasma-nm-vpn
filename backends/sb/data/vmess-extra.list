@@ -1,0 +1,17 @@
+# Keys of the vmess outbound that a profile's extra may set, sing-box 1.14.x (design.md, "Validation"; 10.10): SNI
+# off, the TLS versions, the WebSocket early data, the gRPC keepalive and VMess's padding and authenticated length,
+# each checked with sing-box check. Not here: what the generator sets (server, server_port, uuid, security,
+# alter_id, tls.server_name, tls.alpn, tls.insecure, tls.utls, transport.type, transport.path, transport.headers,
+# transport.host, transport.service_name, bind_interface), file paths, detour and the dial fields.
+global_padding
+authenticated_length
+tls
+tls.disable_sni
+tls.min_version
+tls.max_version
+transport
+transport.max_early_data
+transport.early_data_header_name
+transport.idle_timeout
+transport.ping_timeout
+transport.permit_without_stream

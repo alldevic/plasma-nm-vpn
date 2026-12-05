@@ -22,6 +22,7 @@ static const struct {
     {"shadowtls", PNV_SERVICE_SHADOWTLS, pnv_sb_shadowtls_config},
     {"trojan", PNV_SERVICE_TROJAN, pnv_sb_trojan_config},
     {"shadowsocks", PNV_SERVICE_SHADOWSOCKS, pnv_sb_shadowsocks_config},
+    {"vmess", PNV_SERVICE_VMESS, pnv_sb_vmess_config},
 };
 
 static int protocol_of(const char *file)
@@ -358,6 +359,53 @@ static void test_anytls_rules(void)
     }
 }
 
+/* VMess (10.10): a schema 4 service type; AEAD ciphers only; a transport's keys and the TLS keys only with them. */
+static void test_vmess_rules(void)
+{
+    static const struct {
+        const char *pairs;
+        PnvCode code;
+    } cases[] = {
+        {"", PNV_OK},
+        {"cipher=chacha20-poly1305 transport=ws ws-path=/vm ws-host=cdn.example.com", PNV_OK},
+        {"security=tls tls-sni=vm.example.com tls-insecure=yes transport=grpc grpc-service=svc", PNV_OK},
+        {"transport=httpupgrade httpupgrade-path=/hu", PNV_OK},
+        {"cipher=none", PNV_E_BAD_ENUM},
+        {"cipher=zero", PNV_E_BAD_ENUM},
+        {"security=reality", PNV_E_BAD_ENUM},
+        {"transport=kcp", PNV_E_BAD_ENUM},
+        {"tls-sni=vm.example.com", PNV_E_NOT_FOR_SECURITY},
+        {"tls-insecure=yes", PNV_E_NOT_FOR_SECURITY},
+        {"ws-path=/vm", PNV_E_NOT_FOR_TRANSPORT},
+        {"transport=ws grpc-service=svc", PNV_E_NOT_FOR_TRANSPORT},
+        {"extra={\"detour\":\"direct\"}", PNV_E_EXTRA_FORBIDDEN},
+        {"schema=3", PNV_OK},
+    };
+    g_autoptr(PnvList) lists = protocol_lists(6);
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(GHashTable) data = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        g_autoptr(GHashTable) secrets = g_hash_table_new(g_str_hash, g_str_equal);
+        g_auto(GStrv) pairs = g_strsplit(cases[i].pairs, " ", -1);
+        g_auto(PnvProblem) problem = {0};
+        g_autoptr(PnvProfile) profile = NULL;
+
+        g_hash_table_insert(data, g_strdup("server"), g_strdup("198.51.100.1"));
+        g_hash_table_insert(data, g_strdup("port"), g_strdup("443"));
+        g_hash_table_insert(secrets, "uuid", "3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c");
+        for (GStrv kv = pairs; *kv && **kv; kv++) {
+            g_auto(GStrv) parts = g_strsplit(*kv, "=", 2);
+            g_hash_table_insert(data, g_strdup(parts[0]), g_strdup(parts[1]));
+        }
+        profile = pnv_profile_parse(PNV_SERVICE_VMESS, data, secrets, lists, &problem);
+        if (cases[i].code == PNV_OK ? !profile : profile || problem.code != cases[i].code)
+            g_error("vmess case %zu (%s): got %s", i, cases[i].pairs, profile ? "ok" : pnv_code_name(problem.code));
+        /* A schema 4 service type: its profiles are schema 4 whatever they say. */
+        if (profile)
+            g_assert_cmpuint(profile->schema, ==, 4);
+    }
+}
+
 /* ShadowTLS (8.15): a 2022 method takes a key of its length, the legacy methods are refused, the cover domain is
  * required. */
 static void test_shadowtls_rules(void)
@@ -416,5 +464,6 @@ int main(int argc, char **argv)
     g_test_add_func("/sb/tuic-rules", test_tuic_rules);
     g_test_add_func("/sb/anytls-rules", test_anytls_rules);
     g_test_add_func("/sb/shadowtls-rules", test_shadowtls_rules);
+    g_test_add_func("/sb/vmess-rules", test_vmess_rules);
     return g_test_run();
 }

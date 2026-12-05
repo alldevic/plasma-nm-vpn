@@ -40,6 +40,8 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_TROJAN, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
         {PNV_SERVICE_SHADOWSOCKS, "extra/", "backends/sb/data/shadowsocks-extra.list"},
         {PNV_SERVICE_SHADOWSOCKS, "ss-method/", "backends/sb/data/shadowtls-ss-method.list"},
+        {PNV_SERVICE_VMESS, "extra/", "backends/sb/data/vmess-extra.list"},
+        {PNV_SERVICE_VMESS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -278,6 +280,56 @@ static void test_vless_transports(void)
 #undef PIN
 }
 
+/* vmess:// (10.10): v2rayN's base64 JSON. */
+static char *vmess_link(const char *json)
+{
+    g_autofree char *b64 = g_base64_encode((const guchar *)json, strlen(json));
+    return g_strconcat("vmess://", b64, NULL);
+}
+
+static void test_vmess(void)
+{
+#define VM "\"v\": \"2\", \"ps\": \"vm\", \"add\": \"vm.example.com\", \"port\": \"443\", " \
+           "\"id\": \"2dd61d93-75d8-4da4-ac0e-6aece7eac365\", \"aid\": \"0\", \"scy\": \"auto\""
+    g_autofree char *ws = vmess_link("{" VM ", \"net\": \"ws\", \"type\": \"none\", \"host\": \"cdn.example.com\", "
+                                     "\"path\": \"/vm\", \"tls\": \"tls\", \"sni\": \"vm.example.com\", "
+                                     "\"alpn\": \"http/1.1\", \"fp\": \"chrome\", \"allowInsecure\": true}");
+    g_autofree char *tcp = vmess_link("{" VM ", \"net\": \"tcp\", \"type\": \"none\", \"tls\": \"\", \"sni\": \"x\"}");
+    g_autofree char *grpc = vmess_link("{" VM ", \"net\": \"grpc\", \"type\": \"multi\", \"path\": \"pnv-grpc\", "
+                                       "\"tls\": \"tls\"}");
+    g_autofree char *aid = vmess_link("{" VM ", \"aid\": 2}");
+    g_autofree char *kcp = vmess_link("{" VM ", \"net\": \"kcp\"}");
+    g_autofree char *header = vmess_link("{" VM ", \"net\": \"tcp\", \"type\": \"http\"}");
+    g_autofree char *none = vmess_link("{\"add\": \"vm.example.com\", \"port\": 443, \"id\": "
+                                       "\"2dd61d93-75d8-4da4-ac0e-6aece7eac365\", \"scy\": \"none\"}");
+    g_autofree char *reality = vmess_link("{" VM ", \"tls\": \"reality\"}");
+    g_autoptr(PnvImport) w = import_ok(ws), t = import_ok(tcp), g = import_ok(grpc);
+    g_autofree char *tw = warnings(t), *gw = warnings(g);
+
+    g_assert_cmpstr(w->service, ==, PNV_SERVICE_VMESS);
+    g_assert_cmpstr(data(w, "schema"), ==, "4");
+    g_assert_cmpstr(data(w, "transport"), ==, "ws");
+    g_assert_cmpstr(data(w, "ws-path"), ==, "/vm");
+    g_assert_cmpstr(data(w, "ws-host"), ==, "cdn.example.com");
+    g_assert_cmpstr(data(w, "security"), ==, "tls");
+    g_assert_cmpstr(data(w, "tls-alpn"), ==, "http/1.1");
+    g_assert_cmpstr(data(w, "tls-insecure"), ==, "yes");
+    g_assert_cmpstr(data(w, "cipher"), ==, "auto");
+    g_assert_cmpstr(secret(w, "uuid"), ==, "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
+    g_assert_null(data(t, "transport"));
+    g_assert_null(data(t, "security"));
+    g_assert_cmpstr(tw, ==, "dropped:sni:0");
+    g_assert_cmpstr(data(g, "grpc-service"), ==, "pnv-grpc");
+    g_assert_cmpstr(gw, ==, "dropped:type:0");
+    import_fails(aid, PNV_E_IMPORT_UNSUPPORTED);
+    import_fails(kcp, PNV_E_IMPORT_UNSUPPORTED);
+    import_fails(header, PNV_E_IMPORT_UNSUPPORTED);
+    import_fails(none, PNV_E_BAD_ENUM);
+    import_fails(reality, PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("vmess://bm90IGpzb24=", PNV_E_BAD_JSON);
+#undef VM
+}
+
 static void test_bench_amneziawg(void)
 {
     g_autofree char *text = read_data("bench-amneziawg.conf");
@@ -383,7 +435,9 @@ static void test_vectors(void)
     /* Neither format. */
     import_fails("ssr://whatever", PNV_E_IMPORT_FORMAT);
     import_fails("", PNV_E_IMPORT_FORMAT);
-    g_assert_null(pnv_import_service("vmess://x@h:1"));
+    /* VMess (10.10): v2rayN's base64 JSON only. */
+    g_assert_cmpstr(pnv_import_service("vmess://x@h:1"), ==, PNV_SERVICE_VMESS);
+    import_fails("vmess://x@h:1", PNV_E_IMPORT_BAD_LINK);
 }
 
 static void test_codes_named(void)
@@ -720,7 +774,14 @@ static void test_client_xray(void)
     g_assert_cmpstr(data(first, "server"), ==, "203.0.113.10");
     g_assert_cmpstr(wf, ==, "outbound-skipped::0 dropped:dns:0 routing-not-imported::0");
     client_fails("xray-dialer-proxy.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_CHAIN);
-    client_fails("xray-vmess.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_UNSUPPORTED);
+    /* VMess (10.10): over TCP without TLS. */
+    {
+        g_autoptr(PnvImport) vm = client_ok("xray-vmess.json", PNV_SERVICE_VMESS);
+        g_assert_cmpstr(data(vm, "server"), ==, "203.0.113.10");
+        g_assert_null(data(vm, "security"));
+        g_assert_cmpstr(secret(vm, "uuid"), ==, "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
+    }
+    client_fails("xray-vmess.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_OTHER_SERVICE);
     /* TCP with Vision (9.10). */
     {
         g_autoptr(PnvImport) v = client_ok("xray-vision.json", PNV_SERVICE_VLESS);
@@ -791,6 +852,14 @@ static void test_client_refused(void)
     client_fails("sb-urltest.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_SEVERAL);
     /* Reality over WebSocket, which xray does not have (10.8). */
     client_fails("sb-vless-ws.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_NOT_REALITY);
+    /* VMess (10.10), its padding into extra. */
+    {
+        g_autoptr(PnvImport) vm = client_ok("sb-vmess.json", PNV_SERVICE_VMESS);
+        g_assert_cmpstr(data(vm, "transport"), ==, "ws");
+        g_assert_cmpstr(data(vm, "ws-host"), ==, "cdn.example.com");
+        g_assert_cmpstr(data(vm, "security"), ==, "tls");
+        g_assert_cmpstr(data(vm, "extra"), ==, "{\"global_padding\":true}");
+    }
     client_fails("sb-chain.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-cycle.json", PNV_SERVICE_HYSTERIA2, PNV_E_IMPORT_CHAIN);
     client_fails("sb-shadowtls-vmess.json", PNV_SERVICE_SHADOWTLS, PNV_E_IMPORT_UNSUPPORTED);
@@ -895,6 +964,7 @@ int main(int argc, char **argv)
     g_test_add_func("/import/bench-vless", test_bench_vless);
     g_test_add_func("/import/vless-details", test_vless_details);
     g_test_add_func("/import/vless-transports", test_vless_transports);
+    g_test_add_func("/import/vmess", test_vmess);
     g_test_add_func("/import/bench-amneziawg", test_bench_amneziawg);
     g_test_add_func("/import/amneziawg-rules", test_amneziawg_rules);
     g_test_add_func("/import/vectors", test_vectors);

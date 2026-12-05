@@ -75,6 +75,13 @@ int LLVMFuzzerTestOneInput(const guint8 *bytes, size_t size)
 #ifdef FUZZ_AMNEZIA
     g_free(text);
     text = amnezia(bytes, size);
+#elif defined(FUZZ_VMESS)
+    /* vmess:// (10.10): the input is v2rayN's JSON, encoded here, so mutations reach the JSON. */
+    {
+        g_autofree char *b64 = g_base64_encode(bytes, size);
+        g_free(text);
+        text = g_strconcat("vmess://", b64, NULL);
+    }
 #else
     memcpy(text, FUZZ_PREFIX, strlen(FUZZ_PREFIX));
     memcpy(text + strlen(FUZZ_PREFIX), bytes, size);

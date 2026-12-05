@@ -1,0 +1,10 @@
+[VPN Connection]
+name=pnv-vmess
+service=org.freedesktop.NetworkManager.pnv.vmess
+program=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-sb
+supports-multiple-connections=true
+supports-safe-private-file-access=true
+
+[GNOME]
+auth-dialog=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-auth-dialog
+supports-external-ui-mode=true

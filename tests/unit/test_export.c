@@ -27,6 +27,8 @@ static PnvList *lists_for(const char *service)
         {PNV_SERVICE_TUIC, "udp-relay-mode/", "backends/sb/data/tuic-udp-relay-mode.list"},
         {PNV_SERVICE_ANYTLS, "extra/", "backends/sb/data/anytls-extra.list"},
         {PNV_SERVICE_ANYTLS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
+        {PNV_SERVICE_VMESS, "extra/", "backends/sb/data/vmess-extra.list"},
+        {PNV_SERVICE_VMESS, "tls-fingerprint/", "backends/sb/data/tls-fingerprint.list"},
     };
     PnvList *lists = pnv_list_new();
     for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
@@ -203,6 +205,31 @@ static void test_vless_transports(void)
     g_assert_nonnull(strstr(b, "&serviceName=pnv-grpc"));
     g_assert_nonnull(strstr(c, "type=httpupgrade&security=tls&"));
     g_assert_null(strstr(c, "serviceName"));
+}
+
+/* vmess:// (10.10): v2rayN's base64 JSON round-trips. */
+static void test_vmess(void)
+{
+    const char *const ws[] = {"server", "vm.example.com", "port", "443", "schema", "4", "cipher", "chacha20-poly1305",
+                              "security", "tls", "tls-sni", "vm.example.com", "tls-alpn", "http/1.1",
+                              "tls-insecure", "yes", "tls-fingerprint", "firefox", "transport", "ws",
+                              "ws-path", "/vm", "ws-host", "cdn.example.com", NULL};
+    const char *const grpc[] = {"server", "198.51.100.1", "port", "8443", "schema", "4", "transport", "grpc",
+                                "grpc-service", "pnv-grpc", "allow-lan", "no", NULL};
+    const char *const secrets[] = {"uuid", UUID, NULL};
+    const char *const ws_carried[] = {"server", "port", "cipher", "security", "tls-sni", "tls-alpn", "tls-insecure",
+                                      "tls-fingerprint", "transport", "ws-path", "ws-host", NULL};
+    const char *const grpc_carried[] = {"server", "port", "transport", "grpc-service", NULL};
+    g_autofree char *a = NULL, *b = NULL, *plain = NULL;
+    g_autofree char *lost_a = round_trip(PNV_SERVICE_VMESS, ws, secrets, TRUE, ws_carried, &a);
+    g_autofree char *lost_b = round_trip(PNV_SERVICE_VMESS, grpc, secrets, TRUE, grpc_carried, &b);
+    g_autofree char *lost_c = round_trip(PNV_SERVICE_VMESS, grpc, secrets, FALSE, grpc_carried, &plain);
+
+    g_assert_cmpstr(lost_a, ==, "");
+    g_assert_cmpstr(lost_b, ==, "export-lost:allow-lan");
+    g_assert_true(g_str_has_prefix(a, "vmess://"));
+    g_assert_null(strstr(plain, UUID));
+    (void)lost_c;
 }
 
 static void test_amneziawg(void)
@@ -408,6 +435,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/vless", test_vless);
     g_test_add_func("/export/vless-vision", test_vless_vision);
     g_test_add_func("/export/vless-transports", test_vless_transports);
+    g_test_add_func("/export/vmess", test_vmess);
     g_test_add_func("/export/amneziawg", test_amneziawg);
     g_test_add_func("/export/asked-secrets", test_asked_secrets);
     g_test_add_func("/export/routing-lost", test_routing_lost);

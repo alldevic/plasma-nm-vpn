@@ -10,7 +10,7 @@ seconds=${1:-60}
 shift || true
 targets=("$@")
 [ ${#targets[@]} -gt 0 ] || targets=(profile extra import-hysteria2 import-vless import-amneziawg import-tuic import-anytls
-                                    import-amnezia import-client-json import-trojan import-shadowsocks lists subscription)
+                                    import-amnezia import-client-json import-trojan import-shadowsocks import-vmess lists subscription)
 
 cmake -S "$root" -B "$build" -DBUILD_EDITORS=OFF -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=clang -DPNV_FUZZ=ON >/dev/null
 cmake --build "$build" -j"$(nproc)" --target "${targets[@]/#/fuzz-}" >/dev/null

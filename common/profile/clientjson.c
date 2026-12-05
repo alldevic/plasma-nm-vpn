@@ -441,6 +441,77 @@ static PnvImport *xray_trojan(JsonObject *out, const PnvList *lists, PnvProblem 
     return g_steal_pointer(&import);
 }
 
+/* xray's VMess (10.10): vnext[0], AEAD (alterId 0); network tcp without a header, ws, grpc or httpupgrade; security
+ * tls or none. */
+static PnvImport *xray_vmess(JsonObject *out, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const stream_known[] = {"network", "security", "tlsSettings", "wsSettings", "grpcSettings",
+                                               "httpupgradeSettings", "sockopt", "rawSettings", "tcpSettings", NULL};
+    static const char *const networks[] = {"tcp", "raw", "ws", "grpc", "httpupgrade", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VMESS);
+    JsonObject *server = element(array(pnv_json_object(out, "settings"), "vnext"), 0);
+    JsonObject *user = element(array(server, "users"), 0), *stream = pnv_json_object(out, "streamSettings");
+    g_autofree char *network = pnv_json_scalar(stream, "network"), *security = pnv_json_scalar(stream, "security");
+    g_autofree char *aid = pnv_json_scalar(user, "alterId"), *header = NULL;
+    JsonObjectIter it;
+    const char *name;
+    JsonNode *node;
+
+    if (network && !g_strv_contains(networks, network)) {
+        g_autofree char *what = g_strconcat("vmess over ", network, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    header = pnv_json_scalar(pnv_json_object(pnv_json_object(stream, pnv_json_object(stream, "rawSettings")
+                                                                          ? "rawSettings" : "tcpSettings"), "header"),
+                             "type");
+    if (header && !g_str_equal(header, "none"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "header", 0, 0), NULL;
+    if (aid && !g_str_equal(aid, "0"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "alterId", 0, 0), NULL;
+    if (security && !g_str_equal(security, "tls") && !g_str_equal(security, "none")) {
+        g_autofree char *what = g_strconcat("vmess with security=", security, NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    put(import->data, "server", pnv_json_scalar(server, "address"));
+    put(import->data, "port", pnv_json_scalar(server, "port"));
+    put(import->secrets, "uuid", pnv_json_scalar(user, "id"));
+    put(import->data, "cipher", pnv_json_scalar(user, "security"));
+    if (network && !g_str_equal(network, "tcp") && !g_str_equal(network, "raw"))
+        put(import->data, "transport", g_strdup(network));
+    if (g_strcmp0(security, "tls") == 0) {
+        JsonObject *tls = pnv_json_object(stream, "tlsSettings");
+        JsonArray *alpn = array(tls, "alpn");
+        put(import->data, "security", g_strdup("tls"));
+        put(import->data, "tls-sni", pnv_json_scalar(tls, "serverName"));
+        put_fingerprint(import, pnv_json_scalar(tls, "fingerprint"), "fingerprint", lists);
+        if (is_true(tls, "allowInsecure"))
+            put(import->data, "tls-insecure", g_strdup("yes"));
+        if (alpn) {
+            g_autoptr(GString) s = g_string_new(NULL);
+            for (guint i = 0; i < json_array_get_length(alpn); i++)
+                g_string_append_printf(s, "%s%s", s->len ? "," : "", json_array_get_string_element(alpn, i));
+            put(import->data, "tls-alpn", g_strdup(s->str));
+        }
+    }
+    if (g_strcmp0(network, "ws") == 0 || g_strcmp0(network, "httpupgrade") == 0) {
+        gboolean ws = g_str_equal(network, "ws");
+        JsonObject *w = pnv_json_object(stream, ws ? "wsSettings" : "httpupgradeSettings");
+        g_autofree char *host = pnv_json_scalar(w, "host");
+        put(import->data, ws ? "ws-path" : "httpupgrade-path", pnv_json_scalar(w, "path"));
+        put(import->data, ws ? "ws-host" : "httpupgrade-host",
+            host ? g_steal_pointer(&host) : pnv_json_scalar(pnv_json_object(w, "headers"), "Host"));
+    } else if (g_strcmp0(network, "grpc") == 0) {
+        put(import->data, "grpc-service", pnv_json_scalar(pnv_json_object(stream, "grpcSettings"), "serviceName"));
+    }
+    if (stream) {
+        json_object_iter_init_ordered(&it, stream);
+        while (json_object_iter_next_ordered(&it, &name, &node))
+            if (!g_strv_contains(stream_known, name))
+                warn(import, PNV_W_DROPPED, name, NULL);
+    }
+    return g_steal_pointer(&import);
+}
+
 /* xray's Shadowsocks (9.16b): servers[0] over plain TCP and UDP. */
 static PnvImport *xray_shadowsocks(JsonObject *out, PnvProblem *p)
 {
@@ -476,12 +547,14 @@ PnvImport *pnv_import_xray(JsonObject *root, const char *prefer, const PnvList *
     if (!out || !xray_proxy(out))
         return fail(p, PNV_E_MISSING, "outbounds", NULL, 0, 0), NULL;
     protocol = pnv_json_scalar(out, "protocol");
-    if (!g_str_equal(protocol, "vless") && !g_str_equal(protocol, "trojan") && !g_str_equal(protocol, "shadowsocks")) {
+    if (!g_str_equal(protocol, "vless") && !g_str_equal(protocol, "trojan") && !g_str_equal(protocol, "shadowsocks") &&
+        !g_str_equal(protocol, "vmess")) {
         g_autofree char *what = g_strconcat("xray ", protocol, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
     }
     service = g_str_equal(protocol, "trojan")        ? PNV_SERVICE_TROJAN
               : g_str_equal(protocol, "shadowsocks") ? PNV_SERVICE_SHADOWSOCKS
+              : g_str_equal(protocol, "vmess")       ? PNV_SERVICE_VMESS
                                                      : PNV_SERVICE_VLESS;
     if (prefer && !g_str_equal(prefer, service))
         return fail(p, PNV_E_IMPORT_OTHER_SERVICE, NULL, service, 0, 0), NULL;
@@ -493,6 +566,7 @@ PnvImport *pnv_import_xray(JsonObject *root, const char *prefer, const PnvList *
         return fail(p, PNV_E_IMPORT_CHAIN, NULL, chain, 0, 0), NULL;
     if (!(import = g_str_equal(service, PNV_SERVICE_TROJAN)        ? xray_trojan(out, lists, p)
                    : g_str_equal(service, PNV_SERVICE_SHADOWSOCKS) ? xray_shadowsocks(out, p)
+                   : g_str_equal(service, PNV_SERVICE_VMESS)       ? xray_vmess(out, lists, p)
                                                                    : xray_vless(out, lists, p)))
         return NULL;
     for (guint i = 0; i < length; i++) {
@@ -839,6 +913,48 @@ static PnvImport *sb_vless(JsonObject *o, const PnvList *lists, PnvProblem *p)
     return g_steal_pointer(&import);
 }
 
+/* sing-box's VMess (10.10): alter_id 0; no transport, ws, grpc or httpupgrade; TLS or none. */
+static PnvImport *sb_vmess(JsonObject *o, const PnvList *lists, PnvProblem *p)
+{
+    static const char *const known[] = {"type", "tag", "server", "server_port", "uuid", "security", "alter_id", "tls",
+                                        "transport", "packet_encoding", NULL};
+    static const char *const transports[] = {"ws", "grpc", "httpupgrade", NULL};
+    g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VMESS);
+    g_autoptr(JsonObject) extra = json_object_new();
+    JsonObject *tls = pnv_json_object(o, "tls"), *transport = pnv_json_object(o, "transport");
+    g_autofree char *type = pnv_json_scalar(transport, "type"), *aid = pnv_json_scalar(o, "alter_id");
+
+    if (transport && !g_strv_contains(transports, type ? type : "")) {
+        g_autofree char *what = g_strconcat("sing-box vmess over ", type ? type : "a transport", NULL);
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
+    }
+    if (aid && !g_str_equal(aid, "0"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "alterId", 0, 0), NULL;
+    if (pnv_json_object(tls, "reality"))
+        return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "vmess with reality", 0, 0), NULL;
+    sb_server(import, o);
+    put(import->secrets, "uuid", pnv_json_scalar(o, "uuid"));
+    put(import->data, "cipher", pnv_json_scalar(o, "security"));
+    if (type)
+        put(import->data, "transport", g_strdup(type));
+    if (tls && is_true(tls, "enabled")) {
+        put(import->data, "security", g_strdup("tls"));
+        sb_tls(import, extra, tls, TRUE, lists);
+    }
+    if (g_strcmp0(type, "ws") == 0) {
+        put(import->data, "ws-path", pnv_json_scalar(transport, "path"));
+        put(import->data, "ws-host", pnv_json_scalar(pnv_json_object(transport, "headers"), "Host"));
+    } else if (g_strcmp0(type, "httpupgrade") == 0) {
+        put(import->data, "httpupgrade-path", pnv_json_scalar(transport, "path"));
+        put(import->data, "httpupgrade-host", pnv_json_scalar(transport, "host"));
+    } else if (g_strcmp0(type, "grpc") == 0) {
+        put(import->data, "grpc-service", pnv_json_scalar(transport, "service_name"));
+    }
+    rest_to_extra(import, extra, o, NULL, known, lists);
+    put_json(import, "extra", extra);
+    return g_steal_pointer(&import);
+}
+
 /* The pair the daemon writes (8.15): Shadowsocks, detouring through ShadowTLS, which dials the server. */
 static PnvImport *sb_shadowtls(JsonObject *ss, JsonObject *stls, const PnvList *lists, PnvProblem *p)
 {
@@ -876,7 +992,8 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
                  {"anytls", PNV_SERVICE_ANYTLS},
                  {"trojan", PNV_SERVICE_TROJAN},
                  {"shadowsocks", PNV_SERVICE_SHADOWTLS},
-                 {"vless", PNV_SERVICE_VLESS}};
+                 {"vless", PNV_SERVICE_VLESS},
+                 {"vmess", PNV_SERVICE_VMESS}};
     JsonArray *outbounds = array(root, "outbounds");
     JsonObject *o = sb_default(root, outbounds, p), *via = NULL;
     g_autofree char *type = NULL, *tag = NULL, *detour = NULL;
@@ -926,6 +1043,8 @@ static PnvImport *import_singbox(JsonObject *root, const char *prefer, const Pnv
         import = sb_shadowsocks(o, lists, p);
     else if (g_str_equal(service, PNV_SERVICE_VLESS))
         import = sb_vless(o, lists, p);
+    else if (g_str_equal(service, PNV_SERVICE_VMESS))
+        import = sb_vmess(o, lists, p);
     else
         import = sb_shadowtls(o, via, lists, p);
     if (!import)

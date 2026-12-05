@@ -1,0 +1,17 @@
+{
+  "outbounds": [
+    {
+      "type": "vmess",
+      "tag": "vm",
+      "server": "vm.example.com",
+      "server_port": 443,
+      "uuid": "2dd61d93-75d8-4da4-ac0e-6aece7eac365",
+      "security": "auto",
+      "alter_id": 0,
+      "global_padding": true,
+      "tls": {"enabled": true, "server_name": "vm.example.com", "utls": {"enabled": true, "fingerprint": "chrome"}},
+      "transport": {"type": "ws", "path": "/vm", "headers": {"Host": "cdn.example.com"}}
+    },
+    {"type": "direct", "tag": "direct"}
+  ]
+}

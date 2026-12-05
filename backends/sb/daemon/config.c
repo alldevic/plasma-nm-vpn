@@ -438,6 +438,61 @@ char *pnv_sb_trojan_config(JsonNode *template, const PnvProfile *profile, const 
     return finish(root, outbound, outbound, profile, target);
 }
 
+/* VMess (10.10): AEAD only (alter_id 0). auto becomes aes-128-gcm: sing-box's own auto picks zero over TLS, which
+ * xray's servers refuse (10.4). WebSocket over TLS asks for HTTP/1.1, which it needs, unless the profile has an ALPN. */
+char *pnv_sb_vmess_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target, GError **error)
+{
+    const PnvVmess *v = &profile->vmess;
+    g_autoptr(JsonNode) root = NULL;
+    JsonObject *outbound;
+
+    if (!(root = start(template, target, &outbound, error)))
+        return NULL;
+    set_string(outbound, "server", target->server_ip);
+    json_object_set_int_member(outbound, "server_port", v->port);
+    set_string(outbound, "uuid", v->uuid);
+    set_string(outbound, "security", g_str_equal(v->cipher, "auto") ? "aes-128-gcm" : v->cipher);
+    json_object_set_int_member(outbound, "alter_id", 0);
+    if (v->security) {
+        JsonObject *tls = json_object_new(), *utls = json_object_new();
+        json_object_set_boolean_member(tls, "enabled", TRUE);
+        set_string(tls, "server_name", v->tls_sni ? v->tls_sni : profile->server);
+        if (v->tls_alpn) {
+            json_object_set_array_member(tls, "alpn", strings(v->tls_alpn));
+        } else if (g_str_equal(v->transport, "ws")) {
+            JsonArray *alpn = json_array_new();
+            json_array_add_string_element(alpn, "http/1.1");
+            json_object_set_array_member(tls, "alpn", alpn);
+        }
+        if (v->tls_insecure)
+            json_object_set_boolean_member(tls, "insecure", TRUE);
+        json_object_set_boolean_member(utls, "enabled", TRUE);
+        set_string(utls, "fingerprint", v->tls_fingerprint);
+        json_object_set_object_member(tls, "utls", utls);
+        json_object_set_object_member(outbound, "tls", tls);
+    }
+    if (!g_str_equal(v->transport, "tcp")) {
+        JsonObject *transport = json_object_new();
+        gboolean ws = g_str_equal(v->transport, "ws");
+        set_string(transport, "type", v->transport);
+        if (ws || g_str_equal(v->transport, "httpupgrade")) {
+            const char *host = ws ? v->ws_host : v->hu_host;
+            set_string(transport, "path", ws ? v->ws_path : v->hu_path);
+            if (ws && host) {
+                JsonObject *headers = json_object_new();
+                set_string(headers, "Host", host);
+                json_object_set_object_member(transport, "headers", headers);
+            } else if (host) {
+                set_string(transport, "host", host);
+            }
+        } else if (v->grpc_service) {
+            set_string(transport, "service_name", v->grpc_service);
+        }
+        json_object_set_object_member(outbound, "transport", transport);
+    }
+    return finish(root, outbound, outbound, profile, target);
+}
+
 /* Shadowsocks (9.16b): the method and its password; UDP over TCP when the profile asks for it. */
 char *pnv_sb_shadowsocks_config(JsonNode *template, const PnvProfile *profile, const PnvSbTarget *target,
                                 GError **error)

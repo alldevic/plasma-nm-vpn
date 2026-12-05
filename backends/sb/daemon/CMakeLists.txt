@@ -8,6 +8,7 @@ install(TARGETS plasma-nm-vpn-service-sb DESTINATION lib/plasma-nm-vpn)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-hysteria2.name ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-tuic.name
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-anytls.name ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-shadowtls.name
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-trojan.name ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-shadowsocks.name
+        ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-vmess.name
         DESTINATION lib/NetworkManager/VPN)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-sb.conf DESTINATION share/dbus-1/system.d)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2-extra.list
@@ -20,4 +21,5 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2.json ${CMAKE_CURRENT
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowsocks.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowsocks-extra.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-extra.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-ss-method.list
+        ${CMAKE_CURRENT_SOURCE_DIR}/../data/vmess.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/vmess-extra.list
         DESTINATION ${PNV_SHARE}/sb)

@@ -6,3 +6,4 @@ org.freedesktop.NetworkManager.pnv.anytls
 org.freedesktop.NetworkManager.pnv.shadowtls
 org.freedesktop.NetworkManager.pnv.trojan
 org.freedesktop.NetworkManager.pnv.shadowsocks
+org.freedesktop.NetworkManager.pnv.vmess
