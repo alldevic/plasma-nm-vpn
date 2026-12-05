@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include "pnv-lists.h"
+#include "pnv-names.h"
 
 static void domains_fail(const char *text, gboolean direct, const char *why)
 {
@@ -183,6 +184,46 @@ static void test_manifest(void)
     g_rmdir(dir);
 }
 
+/* The compiled names (10.16): the name and its parents of two labels or more, nothing else; malformed files refused. */
+static void test_names(void)
+{
+    g_autoptr(GPtrArray) names = g_ptr_array_new();
+    g_autoptr(GBytes) file = NULL;
+    g_autofree guint8 *copy = NULL;
+    const guint64 *hashes;
+    guint64 count, first;
+    gconstpointer data;
+    gsize size;
+
+    g_ptr_array_add(names, "blocked-svc.stand.test");
+    g_ptr_array_add(names, "xn--80adxhks.xn--p1ai");
+    g_ptr_array_add(names, "blocked-svc.stand.test");
+    file = pnv_names_compile(names);
+    data = g_bytes_get_data(file, &size);
+    copy = g_memdup2(data, size);
+    g_assert_cmpuint(size, ==, PNV_NAMES_HEADER + 2 * 8);
+    g_assert_true(pnv_names_check(copy, size, &hashes, &count));
+    g_assert_cmpuint(count, ==, 2);
+    g_assert_true(pnv_names_match(hashes, count, "blocked-svc.stand.test", 22));
+    g_assert_true(pnv_names_match(hashes, count, "cdn.blocked-svc.stand.test", 26));
+    g_assert_true(pnv_names_match(hashes, count, "a.b.xn--80adxhks.xn--p1ai", 25));
+    g_assert_false(pnv_names_match(hashes, count, "stand.test", 10));
+    g_assert_false(pnv_names_match(hashes, count, "notblocked-svc.stand.test", 25));
+    g_assert_false(pnv_names_match(hashes, count, "test", 4));
+    g_assert_cmpuint(pnv_names_hash("", 0), ==, 0xcbf29ce484222325ull);
+
+    g_assert_false(pnv_names_check(copy, size - 1, &hashes, &count));
+    memcpy(&first, copy + PNV_NAMES_HEADER, 8);
+    memcpy(copy + PNV_NAMES_HEADER, copy + PNV_NAMES_HEADER + 8, 8);
+    g_assert_false(pnv_names_check(copy, size, &hashes, &count));
+    memcpy(copy + PNV_NAMES_HEADER, &first, 8);
+    copy[8] = 2;
+    g_assert_false(pnv_names_check(copy, size, &hashes, &count));
+    copy[8] = 1;
+    copy[0] = 'X';
+    g_assert_false(pnv_names_check(copy, size, &hashes, &count));
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -191,5 +232,6 @@ int main(int argc, char **argv)
     g_test_add_func("/lists/sha256-and-release", test_sha256_and_release);
     g_test_add_func("/lists/check", test_check);
     g_test_add_func("/lists/manifest", test_manifest);
+    g_test_add_func("/lists/names", test_names);
     return g_test_run();
 }

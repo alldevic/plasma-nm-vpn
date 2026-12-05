@@ -94,6 +94,8 @@ static void manifest_changed(GFileMonitor *monitor G_GNUC_UNUSED, GFile *file G_
     if (event != G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT && event != G_FILE_MONITOR_EVENT_CREATED &&
         event != G_FILE_MONITOR_EVENT_RENAMED && event != G_FILE_MONITOR_EVENT_MOVED_IN)
         return;
+    if (s->protocol->names)
+        pnv_session_resolver_refresh(s);
     if (!(paths = usable(list_of(s->profile), s->routing_ext, &reason, &published)))
         return;
     if (!s->routing_fallback) {
@@ -111,6 +113,14 @@ static void manifest_changed(GFileMonitor *monitor G_GNUC_UNUSED, GFile *file G_
 static void unwatch(PnvSession *s)
 {
     g_clear_object(&s->lists_monitor);
+}
+
+char *pnv_session_names(PnvSession *s G_GNUC_UNUSED, gint64 *published)
+{
+    g_autofree char *reason = NULL;
+    g_auto(GStrv) paths = usable("blocked", ".names", &reason, published);
+
+    return paths ? g_strdup(paths[0]) : NULL;
 }
 
 /* The store watched for the list: to apply it once it arrives, or, where the core takes it in place, each newer one. */
@@ -141,7 +151,7 @@ const char *const *pnv_session_rule_sets(PnvSession *s, const char *ext)
         return NULL;
     }
     s->routing_ext = ext;
-    pnv_state_set_string(s->run_dir, "lists", list);
+    pnv_state_set_string(s->run_dir, "lists", s->protocol->names && !g_str_equal(list, "blocked") ? "ru;blocked" : list);
     s->rule_sets = usable(list, ext, &reason, &s->lists_published);
     if (s->rule_sets) {
         pnv_message(s, "routing: %s, list %s (%u rule-sets)", s->profile->routing, list, g_strv_length(s->rule_sets));

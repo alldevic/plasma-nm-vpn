@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: MIT */
-/* plasma-nm-vpn-resolver TUN SERVER... (10.14): AmneziaWG's session resolver for the domain rules. systemd starts it
+/* plasma-nm-vpn-resolver [--names] TUN SERVER... (10.14, 10.16): AmneziaWG's session resolver for the domain rules. systemd starts it
  * from the session's socket unit (a UDP and a TCP socket on its address on the TUN) as a dynamic user without
  * capabilities. Each query goes to the profile's DNS servers through the TUN, in turn until one answers; the answer's
  * TTLs are clamped, and when it has addresses, root is told the name asked and those addresses over the link and
  * the client is answered only after root's ack, so that its first packet finds the set element. A truncated UDP
  * answer is passed on as it is, and the client asks again over TCP, which is forwarded over TCP. Firefox's canary
- * use-application-dns.net gets NXDOMAIN, so it keeps its own DoH off. Without the link it exits, and systemd starts
- * it again; the queries wait in the socket meanwhile. It logs no names. */
+ * use-application-dns.net gets NXDOMAIN, so it keeps its own DoH off. With --names it maps the blocked list's
+ * compiled names at PNV_RESLINK_NAMES and marks a record whose name is there. Without the link it exits, and systemd
+ * starts it again; the queries wait in the socket meanwhile. It logs no names. */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
@@ -14,11 +15,15 @@
 #include <poll.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
 
 #include "dns.h"
+#include "pnv-names.h"
 
 #define UPSTREAM_UDP_MS 2000
 #define UPSTREAM_TCP_MS 4000
@@ -31,6 +36,8 @@ static const char *tun;
 static GPtrArray *servers; /* struct sockaddr_storage */
 static int udp_fd = -1, link_fd = -1;
 static GMutex link_lock;
+static const guint64 *names;
+static guint64 names_count;
 
 typedef struct {
     guint8 query[TCP_MAX];
@@ -116,6 +123,9 @@ static gsize forward(const guint8 *query, gsize length, gboolean tcp, guint8 *an
 static void tell_root(const PnvDnsQuestion *q, const PnvResAddress *addresses, guint count)
 {
     PnvResRecord record = {.version = PNV_RESLINK_VERSION, .count = count, .name_length = q->name_length};
+
+    if (names && pnv_names_match(names, names_count, q->name, q->name_length))
+        record.flags = PNV_RESLINK_BLOCKED;
     guint8 ack = 0;
 
     memcpy(record.name, q->name, q->name_length);
@@ -210,6 +220,24 @@ static gboolean add_server(const char *text)
     return TRUE;
 }
 
+/* The compiled names, mapped read-only; a file that does not check out is not used, and the IP lists decide. */
+static void map_names(void)
+{
+    struct stat st;
+    void *data;
+    int fd = open(PNV_RESLINK_NAMES, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+
+    if (fd < 0 || fstat(fd, &st) != 0 || st.st_size <= 0 ||
+        (data = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0)) == MAP_FAILED) {
+        g_printerr("cannot map the compiled names: %s\n", g_strerror(errno));
+    } else if (!pnv_names_check(data, st.st_size, &names, &names_count)) {
+        g_printerr("the compiled names are malformed: not used\n");
+        munmap(data, st.st_size);
+    }
+    if (fd >= 0)
+        close(fd);
+}
+
 static int connect_link(void)
 {
     struct sockaddr_un a = {.sun_family = AF_UNIX};
@@ -230,13 +258,19 @@ int main(int argc, char **argv)
     guint n = 0;
     GThreadPool *udp_pool, *tcp_pool;
 
-    if (argc < 3) {
-        g_printerr("usage: %s TUN SERVER...\n", argv[0]);
+    int first = 1;
+
+    if (argc > 1 && g_str_equal(argv[1], "--names")) {
+        map_names();
+        first++;
+    }
+    if (argc < first + 2) {
+        g_printerr("usage: %s [--names] TUN SERVER...\n", argv[0]);
         return EXIT_FAILURE;
     }
-    tun = argv[1];
+    tun = argv[first];
     servers = g_ptr_array_new_with_free_func(g_free);
-    for (int i = 2; i < argc; i++)
+    for (int i = first + 1; i < argc; i++)
         if (!add_server(argv[i])) {
             g_printerr("not an IP address: %s\n", argv[i]);
             return EXIT_FAILURE;

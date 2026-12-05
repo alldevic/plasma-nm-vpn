@@ -358,6 +358,7 @@ static gboolean check_list(const char *state, const char *name, GError **error)
 {
     const PnvListSource *s = pnv_lists_source(name);
     g_autofree char *raw = g_build_filename(state, "raw", name, NULL), *out = g_build_filename(state, "out", name, NULL);
+    g_autofree char *names = g_strconcat(name, ".names", NULL);
     g_autoptr(PnvRuleList) list = pnv_rule_list_new();
     g_autoptr(PnvManifest) stored = store_manifest();
     PnvManifestList *previous = pnv_manifest_find(stored, name);
@@ -406,7 +407,8 @@ static gboolean check_list(const char *state, const char *name, GError **error)
         return g_set_error(error, PNV_LISTS_ERROR, 0, "older than %u days", caps.age_max_days), FALSE;
     if (previous && published < previous->published)
         return g_set_error(error, PNV_LISTS_ERROR, 0, "older than the stored list (a rollback)"), FALSE;
-    if (previous && published == previous->published) {
+    /* A store from before 0.4.0 lacks the compiled names (10.16): the same publication is compiled again. */
+    if (previous && published == previous->published && (!s->domains || g_hash_table_contains(previous->files, names))) {
         g_print("%s: unchanged\n", name);
         return TRUE;
     }

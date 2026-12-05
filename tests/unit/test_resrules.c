@@ -49,6 +49,14 @@ static void test_parse(void)
     bad = r;
     bad.addresses[0].ttl = 30;
     g_assert_false(pnv_reslink_parse(&bad, sizeof bad, &out));
+    bad = r;
+    bad.flags = PNV_RESLINK_BLOCKED;
+    g_assert_true(pnv_reslink_parse(&bad, sizeof bad, &out));
+    bad.flags = 2;
+    g_assert_false(pnv_reslink_parse(&bad, sizeof bad, &out));
+    bad = r;
+    bad.reserved[1] = 1;
+    g_assert_false(pnv_reslink_parse(&bad, sizeof bad, &out));
 }
 
 static void test_under(void)
@@ -97,6 +105,11 @@ static void test_decide(void)
     /* A name nobody listed: the IP lists decide, whatever its suffix. */
     g_assert_cmpint(pnv_res_decide(rules, &other, 0, now), ==, PNV_RES_LISTS);
     g_assert_cmpint(pnv_res_decide(rules, &other, 1, now), ==, PNV_RES_LISTS);
+    /* The resolver's word that the name is in the blocked list: proxied, never direct. */
+    other.flags = PNV_RESLINK_BLOCKED;
+    g_assert_cmpint(pnv_res_decide(rules, &other, 1, now), ==, PNV_RES_PROXIED);
+    direct.flags = PNV_RESLINK_BLOCKED;
+    g_assert_cmpint(pnv_res_decide(rules, &direct, 0, now), ==, PNV_RES_PROXIED);
 }
 
 int main(int argc, char **argv)

@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "pnv-lists.h"
+#include "pnv-names.h"
 
 static gboolean fail(GError **error, const char *fmt, ...) G_GNUC_PRINTF(2, 3);
 
@@ -186,8 +187,11 @@ gboolean pnv_lists_write(const PnvRuleList *list, const char *dir, const char *n
             return FALSE;
     }
     if (list->domains->len) {
+        g_autoptr(GBytes) names = pnv_names_compile(list->domains);
         site = geosite(list);
-        if (!write_file(dir, name, "-site.dat", site->data, site->len, error))
+        /* AmneziaWG's session resolver matches the names by these (10.16). */
+        if (!write_file(dir, name, "-site.dat", site->data, site->len, error) ||
+            !write_file(dir, name, ".names", g_bytes_get_data(names, NULL), g_bytes_get_size(names), error))
             return FALSE;
     }
     if (list->v4->len || list->v6->len) {

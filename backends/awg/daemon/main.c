@@ -292,6 +292,7 @@ static const PnvProtocol amneziawg = {
     .probe = awg_probe,
     .connect = awg_connect,
     .lists_changed = awg_lists_changed,
+    .names = TRUE,
 };
 
 static const PnvProtocol *const protocols[] = {&amneziawg, NULL};

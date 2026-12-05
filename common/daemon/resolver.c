@@ -440,6 +440,26 @@ static void resolver_cleanup(PnvSession *s)
     s->resolver_down = FALSE;
 }
 
+void pnv_session_resolver_refresh(PnvSession *s)
+{
+    g_autoptr(GError) error = NULL;
+    g_auto(GStrv) servers = NULL;
+    g_autofree char *names = NULL;
+    gint64 published = 0;
+
+    if (!pnv_session_resolver_up(s) || !s->resolver_servers)
+        return;
+    names = pnv_session_names(s, &published);
+    if (!names || published == s->names_published)
+        return;
+    pnv_message(s, "resolver: newer compiled names, starting it again");
+    servers = g_strdupv(s->resolver_servers);
+    if (!pnv_session_resolver_start(s, (const char *const *)servers, &error))
+        domain_rules_off(s, error->message);
+    else if (s->config_sent)
+        pnv_session_send_config(s);
+}
+
 gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, GError **error)
 {
     g_autofree char *socket_unit = unit(s->uuid, "socket"), *service = unit(s->uuid, "service");
@@ -447,11 +467,16 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
     g_autofree char *description = g_strdup_printf("plasma-nm-vpn resolver for %s", s->uuid);
     g_autofree char *listen_at = NULL, *cidr = NULL;
     g_autoptr(GPtrArray) argv = g_ptr_array_new();
-    GVariantBuilder p, sp, listen, allowed, denied, binds;
+    g_autofree char *names = NULL;
+    GVariantBuilder p, sp, listen, allowed, denied, binds, read_only;
     char address[16];
 
     resolver_cleanup(s);
     pnv_session_add_cleanup(s, "resolver", resolver_cleanup);
+    if (s->resolver_servers != (GStrv)servers) {
+        g_strfreev(s->resolver_servers);
+        s->resolver_servers = g_strdupv((char **)servers);
+    }
     s->res_rules = pnv_res_rules_new();
     s->res_direct = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, (GDestroyNotify)g_bytes_unref, g_free);
     for (guint i = 0; s->profile->direct_domains && i < s->profile->direct_domains->len; i++)
@@ -478,6 +503,10 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
         return FALSE;
 
     g_ptr_array_add(argv, (gpointer)PNV_RESOLVER);
+    s->names_published = 0;
+    names = pnv_session_names(s, &s->names_published);
+    if (names)
+        g_ptr_array_add(argv, "--names");
     g_ptr_array_add(argv, s->tun);
     g_variant_builder_init(&allowed, G_VARIANT_TYPE("a(iayu)"));
     allow(&allowed, address);
@@ -490,6 +519,9 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
     deny_all(&denied);
     g_variant_builder_init(&binds, G_VARIANT_TYPE("a(ssbt)"));
     g_variant_builder_add(&binds, "(ssbt)", link, PNV_RESLINK_PATH, FALSE, (guint64)0);
+    g_variant_builder_init(&read_only, G_VARIANT_TYPE("a(ssbt)"));
+    if (names)
+        g_variant_builder_add(&read_only, "(ssbt)", names, PNV_RESLINK_NAMES, FALSE, (guint64)0);
 
     g_variant_builder_init(&sp, G_VARIANT_TYPE("a(sv)"));
     pnv_prop(&sp, "Description", g_variant_new_string(description));
@@ -518,6 +550,7 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
     pnv_prop(&sp, "IPAddressDeny", g_variant_builder_end(&denied));
     pnv_prop(&sp, "IPAddressAllow", g_variant_builder_end(&allowed));
     pnv_prop(&sp, "BindPaths", g_variant_builder_end(&binds));
+    pnv_prop(&sp, "BindReadOnlyPaths", g_variant_builder_end(&read_only));
     pnv_prop(&sp, "MemoryMax", g_variant_new_uint64(MEMORY_MAX));
     pnv_prop(&sp, "TasksMax", g_variant_new_uint64(64));
     pnv_prop(&sp, "Restart", g_variant_new_string("on-failure"));
@@ -549,6 +582,7 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
                                                                "org.freedesktop.DBus.Properties", "PropertiesChanged",
                                                                path, "org.freedesktop.systemd1.Unit",
                                                                G_DBUS_SIGNAL_FLAGS_NONE, resolver_changed, s, NULL);
-    pnv_message(s, "resolver: %s on %s, forwarding to %u servers", address, s->tun, argv->len - 3);
+    pnv_message(s, "resolver: %s on %s, forwarding to %u servers, %s", address, s->tun, argv->len - (names ? 4 : 3),
+                names ? "with the blocked names" : "without the blocked names yet");
     return TRUE;
 }

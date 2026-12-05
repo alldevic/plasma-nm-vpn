@@ -28,8 +28,8 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvResRules, pnv_res_rules_free)
 /* The session's server or DNS address: never added. FALSE for text that is not an address. */
 gboolean pnv_res_rules_never(PnvResRules *rules, const char *address);
 
-/* A record as it came off the link: exactly a PnvResRecord, of this version, a name of letters, digits, '-', '_' and
- * dots, 1 to 32 addresses of a known family, each TTL within the bounds. */
+/* A record as it came off the link: exactly a PnvResRecord, of this version, no flags but BLOCKED, a name of letters,
+ * digits, '-', '_' and dots, 1 to 32 addresses of a known family, each TTL within the bounds. */
 gboolean pnv_reslink_parse(const void *data, gsize length, PnvResRecord *record);
 /* The name asked is the listed name or below it. */
 gboolean pnv_res_name_under(const char *name, gsize length, const GPtrArray *listed);

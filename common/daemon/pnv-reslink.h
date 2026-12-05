@@ -18,6 +18,8 @@
 #define PNV_DNS_SET_CAP 65536
 /* Where the resolver finds the socket in its namespace. */
 #define PNV_RESLINK_PATH "/run/plasma-nm-vpn-resolver/link"
+/* The blocked list's compiled names in its namespace, read-only, when the store has them. */
+#define PNV_RESLINK_NAMES "/run/plasma-nm-vpn-resolver/names"
 
 typedef struct {
     uint8_t family; /* AF_INET or AF_INET6 */
@@ -26,10 +28,16 @@ typedef struct {
     uint8_t address[16]; /* network byte order; IPv4 in the first 4 */
 } PnvResAddress;
 
+/* The name asked, or a parent of it, is in the blocked list's compiled names (10.16). It only ever sends more through
+ * the tunnel, so root may take the resolver's word for it. */
+#define PNV_RESLINK_BLOCKED 1
+
 typedef struct {
     uint16_t version;
     uint8_t count;
     uint8_t name_length;
+    uint8_t flags;
+    uint8_t reserved[3];
     char name[256]; /* the name asked: lowercase letters, digits, '-', '_' and dots, no final dot, not terminated */
     PnvResAddress addresses[PNV_RESLINK_MAX_ADDRESSES];
 } PnvResRecord;

@@ -67,7 +67,8 @@ gboolean pnv_reslink_parse(const void *data, gsize length, PnvResRecord *r)
     if (length != sizeof *r)
         return FALSE;
     memcpy(r, data, sizeof *r);
-    if (r->version != PNV_RESLINK_VERSION || !r->count || r->count > PNV_RESLINK_MAX_ADDRESSES || !r->name_length ||
+    if (r->version != PNV_RESLINK_VERSION || (r->flags & ~PNV_RESLINK_BLOCKED) || r->reserved[0] || r->reserved[1] ||
+        r->reserved[2] || !r->count || r->count > PNV_RESLINK_MAX_ADDRESSES || !r->name_length ||
         r->name_length > 253 || r->name[0] == '.' || r->name[r->name_length - 1] == '.')
         return FALSE;
     for (guint i = 0; i < r->name_length; i++)
@@ -145,7 +146,7 @@ PnvResVerdict pnv_res_decide(PnvResRules *r, const PnvResRecord *record, guint i
     if (v4 ? in4(r->never4, address4) : in6(r->never6, a->address))
         return PNV_RES_NEVER;
     /* Proxied may be filled freely: it only sends more through the tunnel. */
-    if (pnv_res_name_under(record->name, record->name_length, r->proxied_names)) {
+    if ((record->flags & PNV_RESLINK_BLOCKED) || pnv_res_name_under(record->name, record->name_length, r->proxied_names)) {
         gint64 *expiry = g_new(gint64, 1);
         *expiry = now + (gint64)(a->ttl + 60) * G_USEC_PER_SEC;
         g_hash_table_replace(r->live, g_bytes_ref(k), expiry);

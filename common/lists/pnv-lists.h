@@ -74,7 +74,7 @@ gdouble pnv_lists_cover4(const GArray *v4);
 /* The compiled files of a list, written into dir: <name>.<k>.json for k from 1 to pnv_lists_rule_sets() (sing-box
  * source rule-sets of PNV_LISTS_CHUNK domains each, the prefixes in the first, compiled to <name>.<k>.srs by the
  * caller), <name>-site.dat and <name>-ip.dat (xray geosite and geoip, entry "pnv"), <name>.cidr (AmneziaWG: a
- * "pnv-cidr 1" line, then one prefix a line). */
+ * "pnv-cidr 1" line, then one prefix a line), <name>.names (AmneziaWG's resolver, pnv-names.h). */
 #define PNV_LISTS_CHUNK 200000
 guint pnv_lists_rule_sets(const PnvRuleList *list);
 gboolean pnv_lists_write(const PnvRuleList *list, const char *dir, const char *name, GError **error);

@@ -55,7 +55,7 @@ def lists(mode, seed=1):
     ru4.append("5.255.255.0/24")
     ru6.append("2a020" + "6b8" + "0" * 24 + "/32")
     # stand.test itself is blocked by its address (203.0.113.0/24): as a suffix it would take in other.stand.test.
-    domains = [f"site{i}.example" for i in range(700000)] + ["blocked.stand.test"]
+    domains = [f"site{i}.example" for i in range(700000)] + ["blocked.stand.test", "blocked-svc.stand.test"]
     if mode == "broad":
         ru4.append("16.0.0.0/4")
     if mode == "default":

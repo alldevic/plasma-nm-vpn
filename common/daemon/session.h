@@ -53,6 +53,8 @@ struct PnvSession {
     gint64 rate_window;
     guint rate_count, rate_timer;
     GArray *held4, *held6;
+    GStrv resolver_servers;
+    gint64 names_published; /* of the compiled names the resolver maps, 0: none */
     PnvIpv6Cache ipv6_cache;
     const char *banner;
     /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */

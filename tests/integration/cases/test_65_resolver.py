@@ -154,6 +154,18 @@ def test_a_proxied_name_goes_through_the_tunnel(names):
     assert through("http://other.stand.test/")
 
 
+def test_a_blocked_name_goes_through_the_tunnel(names):
+    """10.16: in "all except Russian sites" the session fetches the blocked list too, and its resolver, started again
+    with the compiled names, sends a blocked service at a Russian (CDN) address through the tunnel; a Russian name at
+    the same address follows it while the element lives."""
+    uuid, since = domains(names, "except-ru")
+    assert wait_for(lambda: "with the blocked names" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=180)
+    assert DIRECT in fetch(RU_SITE, timeout=5)
+    assert through("http://cdn.blocked-svc.stand.test/")
+    assert "5.255.255.77" in elements(uuid, "dp")
+    assert through("http://ya.ru/")
+
+
 def test_nothing_left(session):
     uuid, _ = session
     res = address(uuid)

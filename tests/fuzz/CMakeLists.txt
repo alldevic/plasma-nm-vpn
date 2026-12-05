@@ -39,3 +39,7 @@ target_link_options(fuzz-dns PRIVATE -fsanitize=fuzzer)
 add_executable(fuzz-reslink fuzz_reslink.c)
 target_link_libraries(fuzz-reslink PRIVATE pnv-resrules)
 target_link_options(fuzz-reslink PRIVATE -fsanitize=fuzzer)
+# The compiled names the session resolver maps (10.16).
+add_executable(fuzz-names fuzz_names.c)
+target_link_libraries(fuzz-names PRIVATE pnv-dns)
+target_link_options(fuzz-names PRIVATE -fsanitize=fuzzer)

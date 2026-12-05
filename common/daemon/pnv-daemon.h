@@ -44,6 +44,8 @@ typedef struct {
     /* A newer list of the session's mode is in the store, verified (its files, as pnv_session_rule_sets() gives
      * them): applied in place. Without this, a list waits for the next core start. */
     void (*lists_changed)(PnvSession *session, const char *const *paths);
+    /* The blocked list's compiled names in either mode, for AmneziaWG's session resolver (10.16). */
+    gboolean names;
 } PnvProtocol;
 
 /* Needed (its `when` key is set; an optional one has <key>-flags), not in vpn.secrets, and its <key>-flags do
@@ -106,6 +108,10 @@ gboolean pnv_nft_exempt_direct(GError **error);
  * gives up restarting it, the session goes to the full tunnel. Removal by UUID and run directory, for the session's
  * end, --daemon-gone and orphans. */
 gboolean pnv_session_resolver_start(PnvSession *session, const char *const *servers, GError **error);
+/* The blocked list's compiled names, verified against the manifest, and their publication; NULL while there are
+ * none (routing.c). The resolver starts again when they arrive or a newer publication does. */
+char *pnv_session_names(PnvSession *session, gint64 *published);
+void pnv_session_resolver_refresh(PnvSession *session);
 /* The resolver serves this core start: NM's DNS for the session is its address. */
 gboolean pnv_session_resolver_up(PnvSession *session);
 /* The prefixes of the list that go through the tunnel changed (a reload): what a direct name may not take. */
