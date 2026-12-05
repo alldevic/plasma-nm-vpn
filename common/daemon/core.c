@@ -1137,7 +1137,8 @@ static void send_ip6_config(PnvSession *s)
     GVariantBuilder b, servers, routes;
 
     g_variant_builder_init(&servers, G_VARIANT_TYPE("aay"));
-    for (guint i = 0; i < plan->dns->len; i++) {
+    /* The session resolver forwards to the profile's IPv6 servers itself (10.15). */
+    for (guint i = 0; !pnv_session_resolver_up(s) && i < plan->dns->len; i++) {
         struct in6_addr a;
         inet_pton(AF_INET6, plan->dns->pdata[i], &a);
         g_variant_builder_add_value(&servers, ip6(a.s6_addr));
@@ -1264,7 +1265,10 @@ void pnv_session_send_config(PnvSession *s)
     s->config_sent = TRUE;
 
     g_variant_builder_init(&servers, G_VARIANT_TYPE("au"));
-    for (guint i = 0; i < plan->dns->len; i++)
+    /* AmneziaWG's domain rules (10.15): the system asks the session resolver, which asks the profile's servers. */
+    if (pnv_session_resolver_up(s))
+        g_variant_builder_add_value(&servers, g_variant_new_uint32(htonl(s->resolver_address)));
+    for (guint i = 0; !pnv_session_resolver_up(s) && i < plan->dns->len; i++)
         g_variant_builder_add_value(&servers, ip4(plan->dns->pdata[i]));
 #ifdef PNV_TEST_HOOKS
     /* cycle-dns: a different DNS list from the cycle shows whether NM applied it (5.8). */

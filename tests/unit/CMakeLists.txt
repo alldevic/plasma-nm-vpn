@@ -17,6 +17,10 @@ add_executable(test-resolver-dns test_resolver_dns.c)
 target_link_libraries(test-resolver-dns PRIVATE pnv-dns)
 add_test(NAME resolver-dns COMMAND test-resolver-dns)
 
+add_executable(test-resrules test_resrules.c)
+target_link_libraries(test-resrules PRIVATE pnv-resrules)
+add_test(NAME resrules COMMAND test-resrules)
+
 add_executable(test-lists test_lists.c)
 target_link_libraries(test-lists PRIVATE pnv-lists)
 add_test(NAME lists COMMAND test-lists)

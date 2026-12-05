@@ -71,10 +71,17 @@ static const Field common_fields[] = {
     {NULL},
 };
 
-/* The proxies' routing by name (schema 3, 9.12); AmneziaWG routes by address only. */
+/* The proxies' routing by name (schema 3, 9.12); AmneziaWG's from schema 4 (10.15), by its session resolver's
+ * answers, and before that by address only. */
 static const Field routing_domain_fields[] = {
     {"direct-domains", T_DOMAIN_LIST, AT(direct_domains), FALSE, 0, ROUTING_MAX, .since = 3},
     {"proxied-domains", T_DOMAIN_LIST, AT(proxied_domains), FALSE, 0, ROUTING_MAX, .since = 3},
+    {NULL},
+};
+
+static const Field awg_domain_fields[] = {
+    {"direct-domains", T_DOMAIN_LIST, AT(direct_domains), FALSE, 0, ROUTING_MAX, .since = 4},
+    {"proxied-domains", T_DOMAIN_LIST, AT(proxied_domains), FALSE, 0, ROUTING_MAX, .since = 4},
     {NULL},
 };
 
@@ -462,6 +469,11 @@ static gboolean fail(PnvProblem *p, PnvCode code, const char *key, const char *d
     return FALSE;
 }
 
+static const Field *domain_fields(const Protocol *protocol)
+{
+    return protocol->proxy ? routing_domain_fields : awg_domain_fields;
+}
+
 static const Protocol *find_protocol(const char *service)
 {
     for (gsize i = 0; i < G_N_ELEMENTS(protocols); i++)
@@ -484,7 +496,7 @@ char **pnv_service_keys(const char *service)
     if (!protocol)
         return NULL;
     for (const Field *const *fields = (const Field *const[]){common_fields, protocol->fields, protocol->secret_fields,
-                                                               protocol->proxy ? routing_domain_fields : NULL, NULL};
+                                                               domain_fields(protocol), NULL};
          *fields; fields++)
         for (const Field *f = *fields; f->key; f++)
             g_strv_builder_add(keys, f->key);
@@ -505,8 +517,8 @@ static const Field *find_data_field(const Protocol *protocol, const char *key, c
 
     if (!f)
         f = find_in(protocol->fields, key);
-    if (!f && protocol->proxy)
-        f = find_in(routing_domain_fields, key);
+    if (!f)
+        f = find_in(domain_fields(protocol), key);
     if (!f && protocol->param_prefix && g_str_has_prefix(key, protocol->param_prefix)) {
         g_autofree char *entry = g_strconcat("awg/", key, NULL);
         if (pnv_list_contains(allowlist, entry))
@@ -1016,7 +1028,7 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
             continue;
         }
         f = find_data_field(protocol, key, allowlist);
-        if (!f && !protocol->proxy && find_in(routing_domain_fields, key)) {
+        if (f && !protocol->proxy && f->since > schema && find_in(awg_domain_fields, key)) {
             fail(p, PNV_E_ADDRESSES_ONLY, key, NULL, 0, 0);
             return NULL;
         }
@@ -1080,8 +1092,6 @@ gboolean pnv_check_field(const char *service, const char *key, const char *value
     if (strcmp(key, "schema") == 0)
         return pnv_check_string(key, value, 16, p) && pnv_parse_uint(key, value, 1, PNV_SCHEMA_VERSION, &n, p);
     f = find_data_field(protocol, key, allowlist);
-    if (!f && !protocol->proxy && find_in(routing_domain_fields, key))
-        return fail(p, PNV_E_ADDRESSES_ONLY, key, NULL, 0, 0);
     if (!f)
         f = find_in(protocol->secret_fields, key);
     if (!f)
@@ -1108,8 +1118,8 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
 
         if (!f)
             f = find_in(protocol->fields, key);
-        if (!f && protocol->proxy)
-            f = find_in(routing_domain_fields, key);
+        if (!f)
+            f = find_in(domain_fields(protocol), key);
         if (!f)
             continue;
         needed = MAX(needed, f->since);

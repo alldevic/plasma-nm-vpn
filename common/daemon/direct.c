@@ -13,11 +13,15 @@
 #include <unistd.h>
 
 #include "pnv-lists.h"
+#include "pnv-reslink.h"
 #include "session.h"
 
 #define IP "/usr/sbin/ip"
 #define SLOTS 64
 #define MARK(slot) (0x50000000u | (guint32)(slot) << 16)
+/* The conntrack mark of a flow pinned to the tunnel by a proxied element (10.15): outside 0x50000000, which the
+ * guard exempts. */
+#define TUNNEL_MARK(slot) (0x51000000u | (guint32)(slot) << 16)
 #define TABLE(slot) (0x5000u + (slot))
 #define PRIORITY(slot) (100u + 2u * (slot))
 #define CAPS PNV_SHARE_DIR "/lists.conf"
@@ -159,9 +163,38 @@ static void write_sets(GString *script, PnvSession *s, const GArray *list4, cons
     }
 }
 
+/* The sets the session resolver fills (10.15), emptied with each core start; a list's reload keeps them. */
+static void timeout_sets(GString *script, PnvSession *s)
+{
+    for (const char *const *k = (const char *const[]){"dd4", "dp4", "dd6", "dp6", NULL}; *k; k++) {
+        g_autofree char *set = set_name(*k, s->uuid);
+        g_string_append_printf(script,
+                               "add set inet plasma_nm_vpn %1$s { type %2$s; flags timeout; size %3$u; }\n"
+                               "flush set inet plasma_nm_vpn %1$s\n",
+                               set, (*k)[2] == '4' ? "ipv4_addr" : "ipv6_addr", PNV_DNS_SET_CAP);
+    }
+}
+
 /* The marking of one chain: DNS and local destinations never; then proxied before direct; in "only blocked sites"
  * the rest of the family direct. IPv6 only in a session that carries it: otherwise the guard rejects it. */
-static void marking(GString *script, PnvSession *s, const char *chain, guint32 mark)
+/* The elements the session resolver's answers add (10.15): proxied before direct, each pinning its flow with a
+ * conntrack mark, and before the IP lists' sets. A flow that hit no element is never pinned. */
+static void dns_filled(GString *script, PnvSession *s, const char *chain, guint family, guint32 mark,
+                       guint32 tunnel_mark, const char *set)
+{
+    g_autofree char *dd = g_strdup_printf("dd%u", family), *dp = g_strdup_printf("dp%u", family);
+    g_autofree char *direct = set_name(dd, s->uuid), *proxied = set_name(dp, s->uuid);
+    const char *daddr = family == 4 ? "ip daddr" : "ip6 daddr";
+
+    g_string_append_printf(script,
+                           "add rule inet plasma_nm_vpn %1$s %2$s @%3$s ct mark set ct mark and 0x0000ffff or 0x%4$08x "
+                           "return\n"
+                           "add rule inet plasma_nm_vpn %1$s %2$s @%5$s ct mark set ct mark and 0x0000ffff or 0x%6$08x "
+                           "%7$s return\n",
+                           chain, daddr, proxied, tunnel_mark, direct, mark, set);
+}
+
+static void marking(GString *script, PnvSession *s, const char *chain, guint32 mark, guint32 tunnel_mark)
 {
     gboolean blocked = g_str_equal(s->profile->routing, "blocked");
     g_autofree char *d4 = set_name("direct4", s->uuid), *p4 = set_name("proxied4", s->uuid);
@@ -172,6 +205,12 @@ static void marking(GString *script, PnvSession *s, const char *chain, guint32 m
                            "add rule inet plasma_nm_vpn %1$s meta l4proto { tcp, udp } th dport { 53, 853 } return\n"
                            "add rule inet plasma_nm_vpn %1$s ip daddr { 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, "
                            "255.255.255.255 } return\n"
+                           /* A pinned flow keeps its path when its element expires. */
+                           "add rule inet plasma_nm_vpn %1$s ct mark and 0xffff0000 == 0x%3$08x %2$s return\n"
+                           "add rule inet plasma_nm_vpn %1$s ct mark and 0xffff0000 == 0x%4$08x return\n",
+                           chain, set, mark, tunnel_mark);
+    dns_filled(script, s, chain, 4, mark, tunnel_mark, set);
+    g_string_append_printf(script,
                            "add rule inet plasma_nm_vpn %1$s ip daddr @%2$s return\n"
                            "add rule inet plasma_nm_vpn %1$s ip daddr @%3$s %4$s\n",
                            chain, p4, d4, set);
@@ -179,8 +218,10 @@ static void marking(GString *script, PnvSession *s, const char *chain, guint32 m
         g_string_append_printf(script, "add rule inet plasma_nm_vpn %s meta nfproto ipv4 %s\n", chain, set);
     if (!s->has_ip6)
         return;
+    g_string_append_printf(script, "add rule inet plasma_nm_vpn %s ip6 daddr { ::1, fe80::/10, ff00::/8 } return\n",
+                           chain);
+    dns_filled(script, s, chain, 6, mark, tunnel_mark, set);
     g_string_append_printf(script,
-                           "add rule inet plasma_nm_vpn %1$s ip6 daddr { ::1, fe80::/10, ff00::/8 } return\n"
                            "add rule inet plasma_nm_vpn %1$s ip6 daddr @%2$s return\n"
                            "add rule inet plasma_nm_vpn %1$s ip6 daddr @%3$s %4$s\n",
                            chain, p6, d6, set);
@@ -256,6 +297,8 @@ static gboolean rules_install(PnvSession *s, guint slot, GError **error)
 static void direct_cleanup(PnvSession *s)
 {
     g_clear_handle_id(&s->direct_timer, g_source_remove);
+    g_clear_pointer(&s->held4, g_array_unref);
+    g_clear_pointer(&s->held6, g_array_unref);
     pnv_direct_remove(s->uuid, s->run_dir);
 }
 
@@ -306,6 +349,8 @@ gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **er
         s->direct_timer = g_timeout_add_seconds(10, exempt_again, NULL);
     }
     write_sets(script, s, v4, v6);
+    pnv_session_resolver_held(s, g_str_equal(s->profile->routing, "blocked") ? v4 : NULL,
+                              g_str_equal(s->profile->routing, "blocked") ? v6 : NULL);
     g_string_append_printf(script,
                            "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
                            "flush chain inet plasma_nm_vpn %1$s\n"
@@ -314,8 +359,9 @@ gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **er
                            "add rule inet plasma_nm_vpn %2$s iifname \"pnv-*\" return\n"
                            "add rule inet plasma_nm_vpn %2$s fib daddr type local return\n",
                            rt, rtp);
-    marking(script, s, rt, MARK(slot));
-    marking(script, s, rtp, MARK(slot));
+    timeout_sets(script, s);
+    marking(script, s, rt, MARK(slot), TUNNEL_MARK(slot));
+    marking(script, s, rtp, MARK(slot), TUNNEL_MARK(slot));
     g_string_append_printf(script,
                            "add chain inet plasma_nm_vpn nat-%1$s { type nat hook postrouting priority srcnat; policy accept; }\n"
                            "flush chain inet plasma_nm_vpn nat-%1$s\n"
@@ -345,6 +391,8 @@ gboolean pnv_session_direct_reload(PnvSession *s, const char *list, GError **err
     write_sets(script, s, v4, v6);
     if (!pnv_nft_run(script->str, error))
         return FALSE;
+    pnv_session_resolver_held(s, g_str_equal(s->profile->routing, "blocked") ? v4 : NULL,
+                              g_str_equal(s->profile->routing, "blocked") ? v6 : NULL);
     pnv_message(s, "routing: the list reloaded, %u IPv4 and %u IPv6 prefixes", v4->len, v6->len);
     return TRUE;
 }
@@ -359,7 +407,9 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     g_string_append_printf(script, "destroy chain inet plasma_nm_vpn rt-%1$s\ndestroy chain inet plasma_nm_vpn rtp-%1$s\n"
                                    "destroy chain inet plasma_nm_vpn nat-%1$s\n",
                            uuid);
-    for (const char *const *k = (const char *const[]){"direct4", "proxied4", "direct6", "proxied6", NULL}; *k; k++) {
+    for (const char *const *k = (const char *const[]){"direct4", "proxied4", "direct6", "proxied6", "dd4", "dp4", "dd6",
+                                                     "dp6", NULL};
+         *k; k++) {
         g_autofree char *set = set_name(*k, uuid);
         g_string_append_printf(script, "destroy set inet plasma_nm_vpn %s\n", set);
     }

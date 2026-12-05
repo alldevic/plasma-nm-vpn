@@ -35,3 +35,7 @@ target_link_options(fuzz-lists PRIVATE -fsanitize=fuzzer)
 add_executable(fuzz-dns fuzz_dns.c)
 target_link_libraries(fuzz-dns PRIVATE pnv-dns)
 target_link_options(fuzz-dns PRIVATE -fsanitize=fuzzer)
+# Root's reading of the resolver's records (10.15).
+add_executable(fuzz-reslink fuzz_reslink.c)
+target_link_libraries(fuzz-reslink PRIVATE pnv-resrules)
+target_link_options(fuzz-reslink PRIVATE -fsanitize=fuzzer)

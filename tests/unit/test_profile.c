@@ -738,11 +738,14 @@ static void test_routing(void)
     }
     g_hash_table_insert(awg, "direct-subnets", "5.255.255.0/24");
     g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, awg), ==, 3);
+    /* AmneziaWG routes by name from schema 4 (10.15), by its resolver's answers. */
     g_hash_table_insert(awg, "direct-domains", "ya.ru");
+    g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, awg), ==, 4);
+    g_assert_true(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "direct-domains", "ya.ru", NULL, NULL));
     {
         g_auto(PnvProblem) q = {0};
-        g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "direct-domains", "ya.ru", NULL, &q));
-        g_assert_cmpint(q.code, ==, PNV_E_ADDRESSES_ONLY);
+        g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "proxied-domains", "co.uk", NULL, &q));
+        g_assert_cmpint(q.code, ==, PNV_E_PUBLIC_SUFFIX);
     }
     g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "direct-domains", "ya.ru", NULL, NULL));
 }

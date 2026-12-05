@@ -106,6 +106,10 @@ gboolean pnv_nft_exempt_direct(GError **error);
  * gives up restarting it, the session goes to the full tunnel. Removal by UUID and run directory, for the session's
  * end, --daemon-gone and orphans. */
 gboolean pnv_session_resolver_start(PnvSession *session, const char *const *servers, GError **error);
+/* The resolver serves this core start: NM's DNS for the session is its address. */
+gboolean pnv_session_resolver_up(PnvSession *session);
+/* The prefixes of the list that go through the tunnel changed (a reload): what a direct name may not take. */
+void pnv_session_resolver_held(PnvSession *session, const GArray *list4, const GArray *list6);
 void pnv_resolver_remove(const char *uuid, const char *run_dir);
 
 /* guard-status (status.c): reason is gave-up, daemon-gone or inherited. */

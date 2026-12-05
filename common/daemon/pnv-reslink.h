@@ -14,6 +14,8 @@
 /* The TTLs the resolver's answers carry and root's elements live by, plus a minute (10.5). */
 #define PNV_RESLINK_TTL_MIN 300
 #define PNV_RESLINK_TTL_MAX 3600
+/* The elements of each of a session's DNS-filled sets: reaching it takes the session to the full tunnel. */
+#define PNV_DNS_SET_CAP 65536
 /* Where the resolver finds the socket in its namespace. */
 #define PNV_RESLINK_PATH "/run/plasma-nm-vpn-resolver/link"
 

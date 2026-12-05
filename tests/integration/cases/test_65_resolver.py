@@ -1,16 +1,19 @@
-# AmneziaWG's session resolver (10.14): in a routing mode the session runs its resolver, socket-activated on an
-# address of the TUN from the TUN pool, as a dynamic user, forwarding to the profile's DNS through the tunnel. Its
-# answers carry clamped TTLs, the canary gets NXDOMAIN, TCP works, a kill -9 loses no query, and when systemd gives up
-# restarting it the session goes to the full tunnel. Nothing of it stays after the session.
+# AmneziaWG's session resolver (10.14) and its sets (10.15): in a routing mode the session runs its resolver,
+# socket-activated on an address of the TUN from the TUN pool, as a dynamic user, forwarding to the profile's DNS
+# through the tunnel, and NM's DNS for the session is the resolver. Its answers carry clamped TTLs, the canary gets
+# NXDOMAIN, TCP works, a kill -9 loses no query. Root fills the sets from its records: a name the user listed as
+# direct goes direct at the addresses it resolved to, but never at one the tunnel holds; a proxied name goes through
+# the tunnel. When systemd gives up restarting it, the session goes to the full tunnel with the profile's DNS.
+# Nothing of it stays after the session.
 import time
 
 import pytest
 
 from conftest import sh
-from helpers import journal, no_traces, ok, wait_for
+from helpers import fetch, ip4_dns, journal, no_traces, ok, wait_for
 from test_60_killswitch import names  # noqa: F401
 from test_61_routing import DIRECT, SERVER, Uplink, routing_up
-from test_63_routing_awg import RU_SITE, routed, rules
+from test_63_routing_awg import RU_SITE, mirror, routed, rules  # noqa: F401
 
 pytestmark = pytest.mark.routing
 
@@ -33,13 +36,30 @@ def main_pid(uuid):
     return sh(f"systemctl show -P MainPID {service(uuid)}").strip()
 
 
-@pytest.fixture
-def session(names):
+NEUTRAL = "http://mine.stand.test/"
+
+
+def through(url):
+    """The bench's echo site reached through the tunnel: it sees another address than the client's."""
+    out = fetch(url, timeout=5)
+    return "direct site, you are" in out and DIRECT not in out
+
+
+def domains(names, mode, **fields):
     names.append("pnv-a-res")
-    uuid = routed("pnv-a-res", "except-ru")
-    since = routing_up("pnv-a-res", uuid, "except-ru")
+    uuid = routed("pnv-a-res", mode, schema="4", **fields)
+    since = routing_up("pnv-a-res", uuid, mode)
     assert wait_for(lambda: "resolver: " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=20)
     return uuid, since
+
+
+def elements(uuid, kind):
+    return sh(f"nft list set inet plasma_nm_vpn {kind}4_{uuid.replace('-', '_')}", check=False)
+
+
+@pytest.fixture
+def session(names):
+    return domains(names, "except-ru")
 
 
 def test_answers_through_the_tunnel(session):
@@ -89,6 +109,49 @@ def test_the_full_tunnel_when_it_keeps_failing(session):
                     timeout=30)
     assert wait_for(lambda: not rules(), timeout=10)
     assert DIRECT not in sh(f"curl -s -m 5 {RU_SITE}", check=False)
+    # NM's DNS is the profile's again.
+    assert wait_for(lambda: ip4_dns(f"pnv-{uuid[:8]}") == "203.0.113.1", timeout=10)
+
+
+def test_dns_is_the_resolver(session):
+    uuid, _ = session
+    assert ip4_dns(f"pnv-{uuid[:8]}") == address(uuid)
+    assert "pnv stand: internet" in fetch("http://stand.test/")
+
+
+def test_a_direct_name_goes_direct(names):
+    uuid, _ = domains(names, "except-ru", direct_domains="mine.stand.test, hint.stand.test")
+    # Through the tunnel by the lists: the neutral site is in neither.
+    assert through("http://198.51.100.77/")
+    cap = Uplink()
+    assert DIRECT in fetch(NEUTRAL, timeout=5)
+    far, lines = cap.stop()
+    assert far <= {"198.51.100.77"}, lines
+    assert "198.51.100.77" in elements(uuid, "dd")
+    # The sets hold addresses: a name nobody listed at the same address goes direct beside it.
+    assert DIRECT in fetch("http://evil.ru/", timeout=5)
+    # An HTTPS record's ipv4hint counts as an address of the name.
+    sh(f"nft flush set inet plasma_nm_vpn dd4_{uuid.replace('-', '_')}")
+    sh(f"dig +short @{address(uuid)} hint.stand.test HTTPS")
+    assert "198.51.100.77" in elements(uuid, "dd")
+
+
+def test_a_direct_name_at_a_tunnel_address_stays(names):
+    uuid, _ = domains(names, "except-ru", direct_domains="mine-blocked.stand.test", proxied_subnets="203.0.113.0/24")
+    cap = Uplink()
+    assert "pnv stand: internet" in fetch("http://mine-blocked.stand.test/", timeout=5)
+    far, lines = cap.stop()
+    assert not any(a.startswith("203.0.113.") for a in far), lines
+    assert "203.0.113.1" not in elements(uuid, "dd")
+
+
+def test_a_proxied_name_goes_through_the_tunnel(names):
+    uuid, _ = domains(names, "blocked", proxied_domains="direct.stand.test")
+    assert DIRECT in fetch("http://other.stand.test/", timeout=5)
+    assert through("http://direct.stand.test/")
+    assert "5.255.255.77" in elements(uuid, "dp")
+    # The flow's conntrack mark keeps it there; a name at the same address now follows the element too.
+    assert through("http://other.stand.test/")
 
 
 def test_nothing_left(session):

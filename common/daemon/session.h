@@ -44,7 +44,15 @@ struct PnvSession {
     guint32 resolver_address;
     int link_fd;
     guint link_source, resolver_watch;
-    GHashTable *link_peers; /* fd → its source id */
+    GHashTable *link_peers; /* fd → its source id, 0 while paused by the rate limit */
+    /* Root's side (10.15): the rules, the direct elements added (key → expiry), the domain rules off for this core
+     * start, the rate limit's window, the list's prefixes that go through the tunnel. */
+    struct _PnvResRules *res_rules;
+    GHashTable *res_direct;
+    gboolean resolver_down;
+    gint64 rate_window;
+    guint rate_count, rate_timer;
+    GArray *held4, *held6;
     PnvIpv6Cache ipv6_cache;
     const char *banner;
     /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */

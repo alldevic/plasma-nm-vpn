@@ -28,8 +28,8 @@ def mirror():
 def routed(name, mode, second=False, **fields):
     """The bench's AmneziaWG profile as a default-route tunnel with the mode; second: the other peer."""
     peer = {"client": CLIENT6, "server": "2001:db8:100::1", "address": "100.64.0.3/24"} if second else {}
-    return awg(name, schema="3", routing=mode, allowed_ips="0.0.0.0/0",
-               **peer, **{k.replace("_", "-"): v for k, v in fields.items()})
+    fields = {"schema": "3", **fields}
+    return awg(name, routing=mode, allowed_ips="0.0.0.0/0", **peer, **{k.replace("_", "-"): v for k, v in fields.items()})
 
 
 def marking(uuid):

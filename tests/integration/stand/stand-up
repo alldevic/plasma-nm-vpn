@@ -321,7 +321,11 @@ EOF
     --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=lists.stand.test,203.0.113.10 \
     --host-record=panel.stand.test,203.0.113.11 --host-record=other.panel.stand.test,203.0.113.12 \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
-    --host-record=ech.stand.test,203.0.113.1 --dns-rr=ech.stand.test,65,$ech_https
+    --host-record=ech.stand.test,203.0.113.1 --dns-rr=ech.stand.test,65,$ech_https \
+    --host-record=mine.stand.test,198.51.100.77 --host-record=mine-blocked.stand.test,203.0.113.1 \
+    --host-record=evil.ru,198.51.100.77 --cname=trick.stand.test,mine.stand.test \
+    --host-record=hint.stand.test,203.0.113.1 --dns-rr=hint.stand.test,65,0001000001000302683200040004c633644d \
+    --host-record=cdn.blocked-svc.stand.test,5.255.255.77
 
   mkdir -p "$run/www-inet" "$run/www-lan"
   echo "pnv stand: internet" > "$run/www-inet/index.html"
@@ -339,6 +343,10 @@ EOF
   ns ip addr add 2a02:6b8::77/128 dev ru0 nodad
   ns ip link set ru0 up
   start echo-ru4 "$here/echo-http" 5.255.255.77
+  # A neutral site (10.15), in neither the RU nor the blocked list, for the names AmneziaWG's domain rules send
+  # direct: mine.stand.test, evil.ru and trick.stand.test's CNAME, hint.stand.test's ipv4hint.
+  ns ip addr add 198.51.100.77/32 dev ru0
+  start echo-neutral "$here/echo-http" 198.51.100.77
   start echo-ru6 "$here/echo-http" 2a02:6b8::77
   start http-inet6 python3 -m http.server -b 2001:db8:113::1 -d "$run/www-inet" 80
   start http-lan python3 -m http.server -b 192.168.77.1 -d "$run/www-lan" 80
