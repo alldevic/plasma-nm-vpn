@@ -305,14 +305,18 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     if (!raw && !g_str_equal(network, "xhttp"))
         put(import->data, "transport", g_strdup(network));
     if (tls) {
-        static const char *const tls_known[] = {"serverName", "fingerprint", "alpn", "allowInsecure", NULL};
+        static const char *const tls_known[] = {"serverName", "fingerprint", "alpn", "allowInsecure",
+                                                "pinnedPeerCertSha256", NULL};
         JsonObject *t = pnv_json_object(stream, "tlsSettings");
         JsonArray *alpn = array(t, "alpn");
         /* xray 26 checks every certificate: a pin the profile cannot carry, or no check at all, is refused. */
         if (is_true(t, "allowInsecure"))
             return fail(p, PNV_E_IMPORT_INSECURE, "allowInsecure", NULL, 0, 0), NULL;
-        if (t && json_object_has_member(t, "pinnedPeerCertSha256"))
+        g_autofree char *pin = pnv_json_scalar(t, "pinnedPeerCertSha256");
+        /* One pin, as the profile carries (10.9). */
+        if (pin && strchr(pin, ','))
             return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "pinnedPeerCertSha256", 0, 0), NULL;
+        put(import->data, "tls-pin-sha256", g_steal_pointer(&pin));
         put(import->data, "security", g_strdup("tls"));
         put(import->data, "tls-sni", pnv_json_scalar(t, "serverName"));
         put_fingerprint(import, pnv_json_scalar(t, "fingerprint"), "fingerprint", lists);

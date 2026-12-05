@@ -103,6 +103,7 @@ static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warning
         const char *param, *key, *transport; /* transport: the only one the field is for; NULL: any */
     } fields[] = {{"pbk", "reality-pbk"},     {"sid", "reality-sid"},        {"spx", "reality-spx"},
                   {"fp", "tls-fingerprint"},  {"sni", "tls-sni"},            {"alpn", "tls-alpn"},
+                  {"pcs", "tls-pin-sha256"},
                   {"path", "xhttp-path", "xhttp"}, {"host", "xhttp-host", "xhttp"}, {"mode", "xhttp-mode", "xhttp"},
                   {"extra", "xhttp-extra", "xhttp"}, {"path", "ws-path", "ws"}, {"host", "ws-host", "ws"},
                   {"serviceName", "grpc-service", "grpc"}, {"path", "httpupgrade-path", "httpupgrade"},
@@ -110,7 +111,8 @@ static char *export_vless(GHashTable *data, GHashTable *secrets, GArray *warning
     static const char *const carried[] = {"server", "port", "encryption", "reality-pbk", "reality-sid", "reality-spx",
                                           "tls-fingerprint", "tls-sni", "tls-alpn", "xhttp-path", "xhttp-host",
                                           "xhttp-mode", "xhttp-extra", "transport", "flow", "security", "ws-path",
-                                          "ws-host", "grpc-service", "httpupgrade-path", "httpupgrade-host", NULL};
+                                          "ws-host", "grpc-service", "httpupgrade-path", "httpupgrade-host",
+                                          "tls-pin-sha256", NULL};
     const char *transport = get(data, "transport") ? get(data, "transport") : "xhttp";
     gboolean raw = g_str_equal(transport, "raw");
     const char *uuid = secret(data, secrets, "uuid", warnings);

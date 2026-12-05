@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The VLESS XHTTP Reality editor form (6.4): setting() for a loaded profile, the choices from the value lists, the
+// The VLESS editor form (6.4, 10.9): setting() for a loaded profile, its security and transports, the choices from the value lists, the
 // encryption field, the uuid secret and the prompt.
 #include <QComboBox>
 #include <QFile>
@@ -95,6 +95,48 @@ private Q_SLOTS:
         QCOMPARE(vpn.data(), full);
         QCOMPARE(vpn.secrets(), (NMStringMap{{QStringLiteral("uuid"), uuid}}));
         QVERIFY(vpn.persistent());
+    }
+
+    // 10.9: TLS over WebSocket and Reality over gRPC load and save as they were; each security and transport writes
+    // only its own keys, and the form shows only its own fields.
+    void transports()
+    {
+        const NMStringMap ws = map({{"schema", "4"}, {"server", "ws.example.com"}, {"port", "443"},
+                                    {"encryption", "none"}, {"security", "tls"}, {"transport", "ws"},
+                                    {"tls-sni", "ws.example.com"}, {"tls-alpn", "http/1.1"}, {"tls-fingerprint", "firefox"},
+                                    {"ws-path", "/vl"}, {"ws-host", "cdn.example.com"}, {"kill-switch", "no"},
+                                    {"allow-lan", "yes"}, {"uuid-flags", "0"}});
+        const NMStringMap grpc = map({{"schema", "4"}, {"server", "198.51.100.1"}, {"port", "443"},
+                                      {"encryption", "none"}, {"transport", "grpc"}, {"tls-sni", "www.stand.test"},
+                                      {"reality-pbk", "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw"},
+                                      {"tls-fingerprint", "firefox"}, {"grpc-service", "pnv-grpc"}, {"kill-switch", "no"},
+                                      {"allow-lan", "yes"}, {"uuid-flags", "0"}});
+        const NMStringMap secrets = map({{"uuid", uuid.toUtf8().constData()}});
+        for (const NMStringMap &data : {ws, grpc}) {
+            VlessWidget widget(profile(data, secrets), nullptr, DataDir);
+            QVERIFY(widget.isValid());
+            QCOMPARE(saved(widget).data(), data);
+        }
+        VlessWidget widget(profile(ws, secrets), nullptr, DataDir);
+        QVERIFY(widget.findChild<QLineEdit *>(QStringLiteral("pbk"))->isHidden());
+        QVERIFY(!widget.findChild<QLineEdit *>(QStringLiteral("alpn"))->isHidden());
+        QVERIFY(widget.findChild<QLineEdit *>(QStringLiteral("grpcService"))->isHidden());
+        // To gRPC: the WebSocket keys go; to Reality: the ALPN goes and the key is asked for.
+        auto *transport = widget.findChild<QComboBox *>(QStringLiteral("transport"));
+        transport->setCurrentIndex(transport->findData(QStringLiteral("grpc")));
+        widget.findChild<QLineEdit *>(QStringLiteral("grpcService"))->setText(QStringLiteral("svc"));
+        NMStringMap data = saved(widget).data();
+        QVERIFY(!data.contains(QStringLiteral("ws-path")) && !data.contains(QStringLiteral("ws-host")));
+        QCOMPARE(data.value(QStringLiteral("grpc-service")), QStringLiteral("svc"));
+        auto *security = widget.findChild<QComboBox *>(QStringLiteral("security"));
+        security->setCurrentIndex(security->findData(QStringLiteral("reality")));
+        QVERIFY(!widget.isValid());
+        data = saved(widget).data();
+        QVERIFY(!data.contains(QStringLiteral("security")) && !data.contains(QStringLiteral("tls-alpn")));
+        // Reality over WebSocket is refused, and the form says so at the transport.
+        transport->setCurrentIndex(transport->findData(QStringLiteral("ws")));
+        widget.findChild<QLineEdit *>(QStringLiteral("pbk"))->setText(QStringLiteral("Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw"));
+        QVERIFY(!widget.isValid());
     }
 
     void newProfile()

@@ -280,7 +280,8 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
         if (v->reality_spx)
             json_object_set_string_member(reality, "spiderX", v->reality_spx);
     } else {
-        /* xray checks the certificate by the server name; it has no way to skip the check (10.4). */
+        /* xray checks the certificate by its own roots and the server name, or by a pin (10.4, 10.9); it has no way
+         * to skip the check. */
         json_object_remove_member(stream, "realitySettings");
         json_object_set_string_member(stream, "security", "tls");
         settings = child(stream, "tlsSettings");
@@ -291,6 +292,15 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
             for (guint i = 0; i < v->tls_alpn->len; i++)
                 json_array_add_string_element(alpn, v->tls_alpn->pdata[i]);
             json_object_set_array_member(settings, "alpn", alpn);
+        }
+        if (v->tls_pin_sha256) {
+            gsize n;
+            const guint8 *b = g_bytes_get_data(v->tls_pin_sha256, &n);
+            GString *hex = g_string_new(NULL);
+            for (gsize i = 0; i < n; i++)
+                g_string_append_printf(hex, "%02x", b[i]);
+            json_object_set_string_member(settings, "pinnedPeerCertSha256", hex->str);
+            g_string_free(hex, TRUE);
         }
     }
     json_object_set_string_member(member(stream, "sockopt"), "interface", target->parent);

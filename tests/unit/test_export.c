@@ -176,7 +176,8 @@ static void test_vless_transports(void)
 {
     const char *const ws[] = {"server", "ws.example.com", "port", "443", "schema", "4", "transport", "ws",
                               "security", "tls", "tls-sni", "ws.example.com", "tls-alpn", "http/1.1",
-                              "ws-path", "/vl", "ws-host", "cdn.example.com", NULL};
+                              "ws-path", "/vl", "ws-host", "cdn.example.com", "tls-pin-sha256",
+                              "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", NULL};
     const char *const grpc[] = {"server", "198.51.100.1", "port", "443", "schema", "4", "transport", "grpc",
                                 "reality-pbk", "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA", "tls-sni",
                                 "www.stand.test", "grpc-service", "pnv-grpc", NULL};
@@ -184,7 +185,7 @@ static void test_vless_transports(void)
                               "security", "tls", "tls-sni", "hu.example.com", "httpupgrade-path", "/hu", NULL};
     const char *const secrets[] = {"uuid", UUID, NULL};
     const char *const ws_carried[] = {"server", "port", "transport", "security", "tls-sni", "tls-alpn", "ws-path",
-                                      "ws-host", NULL};
+                                      "ws-host", "tls-pin-sha256", NULL};
     const char *const grpc_carried[] = {"server", "port", "transport", "reality-pbk", "tls-sni", "grpc-service", NULL};
     const char *const hu_carried[] = {"server", "port", "transport", "security", "tls-sni", "httpupgrade-path", NULL};
     g_autofree char *a = NULL, *b = NULL, *c = NULL;
@@ -195,7 +196,8 @@ static void test_vless_transports(void)
     g_assert_cmpstr(lost_a, ==, "");
     g_assert_cmpstr(lost_b, ==, "");
     g_assert_cmpstr(lost_c, ==, "");
-    g_assert_nonnull(strstr(a, "type=ws&security=tls&encryption=none&sni=ws.example.com&alpn=http%2F1.1&path=%2Fvl"
+    g_assert_nonnull(strstr(a, "type=ws&security=tls&encryption=none&sni=ws.example.com&alpn=http%2F1.1&pcs="
+                                "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08&path=%2Fvl"
                                 "&host=cdn.example.com"));
     g_assert_nonnull(strstr(b, "type=grpc&security=reality&"));
     g_assert_nonnull(strstr(b, "&serviceName=pnv-grpc"));

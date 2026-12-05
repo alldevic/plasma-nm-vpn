@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-04 16:31+0000\n"
+"POT-Creation-Date: 2026-12-05 05:50+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -56,7 +56,7 @@ msgid "Seconds or a range such as 25-35; off when empty"
 msgstr "Секунды или диапазон, например 25-35; пусто — выключено"
 
 #: backends/awg/editor/awgwidget.cpp:140
-#: backends/xray/editor/vlesswidget.cpp:104
+#: backends/xray/editor/vlesswidget.cpp:119
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Public key:"
@@ -128,7 +128,7 @@ msgstr "Ключ защиты заголовков:"
 #: backends/sb/editor/shadowtlswidget.cpp:143
 #: backends/sb/editor/trojanwidget.cpp:172
 #: backends/sb/editor/tuicwidget.cpp:118
-#: backends/xray/editor/vlesswidget.cpp:272
+#: backends/xray/editor/vlesswidget.cpp:388
 #, kde-format
 msgctxt "@title:group"
 msgid "Protection"
@@ -140,7 +140,7 @@ msgstr "Защита"
 #: backends/sb/editor/shadowtlswidget.cpp:144
 #: backends/sb/editor/trojanwidget.cpp:173
 #: backends/sb/editor/tuicwidget.cpp:119
-#: backends/xray/editor/vlesswidget.cpp:273
+#: backends/xray/editor/vlesswidget.cpp:389
 #, kde-format
 msgctxt "@title:group"
 msgid "Routing"
@@ -152,7 +152,7 @@ msgstr "Маршрутизация"
 #: backends/sb/editor/shadowtlswidget.cpp:145
 #: backends/sb/editor/trojanwidget.cpp:174
 #: backends/sb/editor/tuicwidget.cpp:120
-#: backends/xray/editor/vlesswidget.cpp:274
+#: backends/xray/editor/vlesswidget.cpp:390
 #, kde-format
 msgctxt "@title:group"
 msgid "Advanced"
@@ -182,7 +182,7 @@ msgstr ""
 #: backends/sb/editor/shadowtlswidget.cpp:138
 #: backends/sb/editor/trojanwidget.cpp:167
 #: backends/sb/editor/tuicwidget.cpp:111
-#: backends/xray/editor/vlesswidget.cpp:264
+#: backends/xray/editor/vlesswidget.cpp:377
 #, kde-format
 msgctxt "@title:group"
 msgid "Server"
@@ -192,7 +192,7 @@ msgstr "Сервер"
 #: backends/sb/editor/hysteria2widget.cpp:124
 #: backends/sb/editor/trojanwidget.cpp:168
 #: backends/sb/editor/tuicwidget.cpp:112
-#: backends/xray/editor/vlesswidget.cpp:265
+#: backends/xray/editor/vlesswidget.cpp:378
 #, kde-format
 msgctxt "@title:group"
 msgid "Authentication"
@@ -358,7 +358,7 @@ msgid "As the server sets it; may be empty"
 msgstr "Как задано на сервере; может быть пустым"
 
 #: backends/sb/editor/trojanwidget.cpp:64
-#: backends/xray/editor/vlesswidget.cpp:154
+#: backends/xray/editor/vlesswidget.cpp:223
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Transport:"
@@ -389,7 +389,7 @@ msgid "Empty for TLS; for Reality, the server's public key"
 msgstr "Пусто для TLS; для Reality — открытый ключ сервера"
 
 #: backends/sb/editor/trojanwidget.cpp:132
-#: backends/xray/editor/vlesswidget.cpp:100
+#: backends/xray/editor/vlesswidget.cpp:112
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Hex, up to 16 digits; may be empty"
@@ -402,14 +402,14 @@ msgid "Reality public key:"
 msgstr "Открытый ключ Reality:"
 
 #: backends/sb/editor/trojanwidget.cpp:135
-#: backends/xray/editor/vlesswidget.cpp:105
+#: backends/xray/editor/vlesswidget.cpp:120
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Short ID:"
 msgstr "Short ID:"
 
 #: backends/sb/editor/trojanwidget.cpp:169
-#: backends/xray/editor/vlesswidget.cpp:271
+#: backends/xray/editor/vlesswidget.cpp:387
 #, kde-format
 msgctxt "@title:group"
 msgid "Transport"
@@ -450,133 +450,196 @@ msgid "Heartbeat:"
 msgstr "Heartbeat:"
 
 #: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:129
-#: backends/xray/editor/vlesswidget.cpp:266
-#: backends/xray/editor/vlesswidget.cpp:284
+#: backends/xray/editor/vlesswidget.cpp:379
+#: backends/xray/editor/vlesswidget.cpp:400
 #, kde-format
 msgctxt "@label:textbox"
 msgid "UUID:"
 msgstr "UUID:"
 
-#: backends/xray/editor/vlesswidget.cpp:63
+#: backends/xray/editor/vlesswidget.cpp:71
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "none, or a VLESS Encryption (ML-KEM) key"
 msgstr "none или ключ VLESS Encryption (ML-KEM)"
 
-#: backends/xray/editor/vlesswidget.cpp:67
+#: backends/xray/editor/vlesswidget.cpp:75
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Encryption:"
 msgstr "Шифрование:"
 
-#: backends/xray/editor/vlesswidget.cpp:98
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "The site the server borrows its TLS from"
-msgstr "Сайт, у которого сервер заимствует TLS"
-
-#: backends/xray/editor/vlesswidget.cpp:99
+#: backends/xray/editor/vlesswidget.cpp:111
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server's public key, base64url"
 msgstr "Открытый ключ сервера, base64url"
 
-#: backends/xray/editor/vlesswidget.cpp:103 common/widgets/*.ui:30
+#: backends/xray/editor/vlesswidget.cpp:114
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Comma-separated, for example h2,http/1.1; may be empty"
+msgstr "Через запятую, например h2,http/1.1; можно оставить пустым"
+
+#: backends/xray/editor/vlesswidget.cpp:115
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Empty for a certificate of a public authority"
+msgstr "Пусто для сертификата публичного удостоверяющего центра"
+
+#: backends/xray/editor/vlesswidget.cpp:117
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Security:"
+msgstr "Защита:"
+
+#: backends/xray/editor/vlesswidget.cpp:118 common/widgets/*.ui:30
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Server name (SNI):"
 msgstr "Имя сервера (SNI):"
 
-#: backends/xray/editor/vlesswidget.cpp:106
+#: backends/xray/editor/vlesswidget.cpp:121
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Spider path:"
 msgstr "Путь spider:"
 
-#: backends/xray/editor/vlesswidget.cpp:107 common/widgets/*.ui:38
+#: backends/xray/editor/vlesswidget.cpp:122 common/widgets/*.ui:34
+#, kde-format
+msgctxt "@label:textbox"
+msgid "ALPN:"
+msgstr "ALPN:"
+
+#: backends/xray/editor/vlesswidget.cpp:123 common/widgets/*.ui:40
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Certificate SHA-256:"
+msgstr "SHA-256 сертификата:"
+
+#: backends/xray/editor/vlesswidget.cpp:124 common/widgets/*.ui:38
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Fingerprint:"
 msgstr "Отпечаток:"
 
-#: backends/xray/editor/vlesswidget.cpp:147
+#: backends/xray/editor/vlesswidget.cpp:127
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The server's certificate is always checked: by a public authority, or, for a "
+"server with a certificate of its own, by its SHA-256. Xray has no way to "
+"turn the check off."
+msgstr ""
+"Сертификат сервера проверяется всегда: публичным удостоверяющим центром или, "
+"если у сервера свой сертификат, по его SHA-256. Отключить проверку в Xray "
+"нельзя."
+
+#: backends/xray/editor/vlesswidget.cpp:152
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The site the server borrows its TLS from"
+msgstr "Сайт, у которого сервер заимствует TLS"
+
+#: backends/xray/editor/vlesswidget.cpp:153
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "The name in the server's certificate"
+msgstr "Имя в сертификате сервера"
+
+#: backends/xray/editor/vlesswidget.cpp:210
 #, kde-format
 msgctxt "@item:inlistbox VLESS transport"
 msgid "XHTTP"
 msgstr "XHTTP"
 
-#: backends/xray/editor/vlesswidget.cpp:148
+#: backends/xray/editor/vlesswidget.cpp:211
 #, kde-format
 msgctxt "@item:inlistbox VLESS transport"
 msgid "TCP"
 msgstr "TCP"
 
-#: backends/xray/editor/vlesswidget.cpp:149
+#: backends/xray/editor/vlesswidget.cpp:215
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "None"
 msgstr "Нет"
 
-#: backends/xray/editor/vlesswidget.cpp:150
+#: backends/xray/editor/vlesswidget.cpp:216
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "Vision (xtls-rprx-vision)"
 msgstr "Vision (xtls-rprx-vision)"
 
-#: backends/xray/editor/vlesswidget.cpp:151
+#: backends/xray/editor/vlesswidget.cpp:217
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "Vision, UDP 443 too (xtls-rprx-vision-udp443)"
 msgstr "Vision, и UDP 443 тоже (xtls-rprx-vision-udp443)"
 
-#: backends/xray/editor/vlesswidget.cpp:156
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Flow:"
-msgstr "Поток:"
-
-#: backends/xray/editor/vlesswidget.cpp:208 common/widgets/*.ui:32
+#: backends/xray/editor/vlesswidget.cpp:220
+#: backends/xray/editor/vlesswidget.cpp:321 common/widgets/*.ui:32
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server address"
 msgstr "Адрес сервера"
 
-#: backends/xray/editor/vlesswidget.cpp:209
+#: backends/xray/editor/vlesswidget.cpp:221
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "May be empty"
+msgstr "Можно оставить пустым"
+
+#: backends/xray/editor/vlesswidget.cpp:224
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Flow:"
+msgstr "Поток:"
+
+#: backends/xray/editor/vlesswidget.cpp:225
+#: backends/xray/editor/vlesswidget.cpp:325
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Path:"
+msgstr "Путь:"
+
+#: backends/xray/editor/vlesswidget.cpp:226
+#: backends/xray/editor/vlesswidget.cpp:326
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Host:"
+msgstr "Хост:"
+
+#: backends/xray/editor/vlesswidget.cpp:227
+#, kde-format
+msgctxt "@label:textbox"
+msgid "gRPC service name:"
+msgstr "Имя сервиса gRPC:"
+
+#: backends/xray/editor/vlesswidget.cpp:322
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
 msgstr "Настройки XHTTP, например {\"xPaddingBytes\": \"100-1000\"}"
 
-#: backends/xray/editor/vlesswidget.cpp:211 common/kcm/subscriptionskcm.cpp:210
+#: backends/xray/editor/vlesswidget.cpp:324 common/kcm/subscriptionskcm.cpp:210
 #: common/widgets/routingblock.cpp:62
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Mode:"
 msgstr "Режим:"
 
-#: backends/xray/editor/vlesswidget.cpp:212
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Path:"
-msgstr "Путь:"
-
-#: backends/xray/editor/vlesswidget.cpp:213
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Host:"
-msgstr "Хост:"
-
-#: backends/xray/editor/vlesswidget.cpp:214
+#: backends/xray/editor/vlesswidget.cpp:327
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Additional XHTTP parameters (JSON):"
 msgstr "Дополнительные параметры XHTTP (JSON):"
 
-#: backends/xray/editor/vlesswidget.cpp:267
+#: backends/xray/editor/vlesswidget.cpp:381
 #, kde-format
 msgctxt "@title:group"
-msgid "Reality"
-msgstr "Reality"
+msgid "Security"
+msgstr "Защита"
 
 #: common/editor/pnv-editor.cpp:122
 #, kde-format
@@ -1711,8 +1774,8 @@ msgid ""
 "The link's %1 is not supported: VLESS takes Reality over TCP, XHTTP or gRPC, "
 "or TLS over XHTTP, WebSocket, gRPC or HTTPUpgrade"
 msgstr ""
-"%1 в ссылке не поддерживается: VLESS работает с Reality поверх TCP, XHTTP или "
-"gRPC либо с TLS поверх XHTTP, WebSocket, gRPC или HTTPUpgrade"
+"%1 в ссылке не поддерживается: VLESS работает с Reality поверх TCP, XHTTP "
+"или gRPC либо с TLS поверх XHTTP, WebSocket, gRPC или HTTPUpgrade"
 
 #: common/widgets/messages.cpp:60
 msgctxt "@info"
@@ -2398,29 +2461,22 @@ msgctxt "@label:textbox"
 msgid "Port:"
 msgstr "Порт:"
 
-#: common/widgets/*.ui:34
-#, kde-format
-msgctxt "@label:textbox"
-msgid "ALPN:"
-msgstr "ALPN:"
-
 #: common/widgets/*.ui:36
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "For example h3, comma-separated"
 msgstr "Например h3, через запятую"
 
-#: common/widgets/*.ui:40
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Certificate SHA-256:"
-msgstr "SHA-256 сертификата:"
-
 #: common/widgets/*.ui:42
 #, kde-format
 msgctxt "@option:check"
 msgid "Do not verify the server certificate (insecure)"
 msgstr "Не проверять сертификат сервера (небезопасно)"
+
+#, kde-format
+#~ msgctxt "@title:group"
+#~ msgid "Reality"
+#~ msgstr "Reality"
 
 #, kde-format
 #~ msgctxt "@info"

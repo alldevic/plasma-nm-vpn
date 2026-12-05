@@ -101,10 +101,12 @@ ca_crt, ca_key = os.path.join(run, "bench-ca.crt"), os.path.join(run, "bench-ca.
 crt, key = os.path.join(run, "panel.crt"), os.path.join(run, "panel.key")
 if not os.path.exists(crt):
     names = "DNS:panel.stand.test,DNS:other.panel.stand.test"
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
-                    "-days", "3650", "-subj", "/CN=pnv bench CA", "-addext", "basicConstraints=critical,CA:TRUE",
-                    "-addext", "keyUsage=critical,keyCertSign", "-keyout", ca_key, "-out", ca_crt],
-                   check=True, capture_output=True)
+    # The CA once: the bench's VLESS TLS certificate (10.9) is from it too.
+    if not os.path.exists(ca_crt):
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                        "-nodes", "-days", "3650", "-subj", "/CN=pnv bench CA", "-addext",
+                        "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign", "-keyout",
+                        ca_key, "-out", ca_crt], check=True, capture_output=True)
     csr = subprocess.run(["openssl", "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                           "-nodes", "-subj", "/CN=panel.stand.test", "-keyout", key], check=True,
                          capture_output=True).stdout

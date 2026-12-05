@@ -140,6 +140,19 @@ ContentPaddingAddition = 0-32"
 }
 EOF
 
+  # VLESS over TLS (10.9): WebSocket, gRPC, HTTPUpgrade and XHTTP with a certificate of the bench's CA for
+  # vl.stand.test (made in servers()); gRPC with Reality; WebSocket with the self-signed hy2 certificate, which
+  # clients must refuse.
+  vless_in() { # port network settings security
+    local a
+    for a in 198.51.100.1 2001:db8:100::1; do
+      printf '\n    {"listen": "%s", "port": %s, "protocol": "vless", "settings": {"clients": [{"id": "%s"}], "decryption": "none"},\n     "streamSettings": {"network": "%s", %s, %s}},' \
+        "$a" "$1" "$VLESS_UUID" "$2" "$3" "$4"
+    done
+  }
+  local tls="\"security\": \"tls\", \"tlsSettings\": {\"certificates\": [{\"certificateFile\": \"$run/vl.crt\", \"keyFile\": \"$run/vl.key\"}]}"
+  local self="\"security\": \"tls\", \"tlsSettings\": {\"certificates\": [{\"certificateFile\": \"$sec/hy2.crt\", \"keyFile\": \"$sec/hy2.key\"}]}"
+  local reality="\"security\": \"reality\", \"realitySettings\": {\"target\": \"127.0.0.1:8443\", \"serverNames\": [\"www.stand.test\"], \"privateKey\": \"$REALITY_PRIVATE\", \"shortIds\": [\"$VLESS_SHORT_ID\"]}"
   cat > "$run/vless.json" <<EOF
 {
   "log": {"loglevel": "warning"},
@@ -149,6 +162,12 @@ EOF
      \"streamSettings\": {\"network\": \"xhttp\", \"xhttpSettings\": {\"path\": \"$VLESS_PATH\"},
        \"security\": \"reality\", \"realitySettings\": {\"target\": \"127.0.0.1:8443\", \"serverNames\": [\"www.stand.test\"],
          \"privateKey\": \"$REALITY_PRIVATE\", \"shortIds\": [\"$VLESS_SHORT_ID\"]}}},"; done)
+$(vless_in 8460 ws '"wsSettings": {"path": "/vl"}' "$tls")
+$(vless_in 8461 grpc '"grpcSettings": {"serviceName": "pnv-grpc"}' "$tls")
+$(vless_in 8462 httpupgrade '"httpupgradeSettings": {"path": "/hu"}' "$tls")
+$(vless_in 8463 xhttp "\"xhttpSettings\": {\"path\": \"$VLESS_PATH\"}" "$tls")
+$(vless_in 8464 grpc '"grpcSettings": {"serviceName": "pnv-grpc"}' "$reality")
+$(vless_in 8465 ws '"wsSettings": {"path": "/vl"}' "$self")
 $(for a in 198.51.100.1 2001:db8:100::1; do for port in 8447 8448; do
     flow=; [ $port = 8447 ] && flow='"flow": "xtls-rprx-vision", '
     printf '%s' "
@@ -403,11 +422,20 @@ servers() {
     touch "$run/hy2.up"
   fi
   if [[ $what == vless || $what == all ]] && [ ! -f "$run/vless.up" ]; then
+    # The TLS inbounds' certificate (10.9), from the bench's CA, which the panel made and the guest trusts.
+    if ! openssl verify -CAfile "$run/bench-ca.crt" "$run/vl.crt" >/dev/null 2>&1; then
+      openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=vl.stand.test \
+        -keyout "$run/vl.key" -out "$run/vl.csr" 2>/dev/null
+      printf 'subjectAltName=DNS:vl.stand.test\nextendedKeyUsage=serverAuth\n' > "$run/vl.ext"
+      openssl x509 -req -CA "$run/bench-ca.crt" -CAkey "$run/bench-ca.key" -CAcreateserial -days 3650 \
+        -extfile "$run/vl.ext" -in "$run/vl.csr" -out "$run/vl.crt" 2>/dev/null
+    fi
     start reality-target "$here/tls-target" 127.0.0.1 8443 "$sec/target.crt" "$sec/target.key"
     start vless "$bin/xray" run -c "$run/vless.json"
     wait_port tcp 443
     wait_port tcp 8447
     wait_port tcp 8448
+    for port in 8460 8461 8462 8463 8464 8465; do wait_port tcp $port; done
     touch "$run/vless.up"
   fi
   if [[ $what == awg || $what == all ]] && [ ! -f "$run/awg.up" ]; then

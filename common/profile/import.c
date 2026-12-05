@@ -372,9 +372,14 @@ static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProble
                 warn(import, PNV_W_DROPPED, name, 0);
             continue;
         }
-        if (g_str_equal(name, "pcs") && !reality)
-            /* A pinned certificate the profile cannot carry: dropping it would weaken the check. */
-            return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "pcs", 0, 0), NULL;
+        if (g_str_equal(name, "pcs") && !reality) {
+            /* The pinned certificate (10.9); several pins are more than the profile carries, and dropping one would
+             * refuse a server the link accepts. */
+            if (strchr(value, ','))
+                return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "pcs", 0, 0), NULL;
+            put(import->data, "tls-pin-sha256", value);
+            continue;
+        }
         for (guint f = 0; !known && f < G_N_ELEMENTS(fields); f++) {
             if (!g_str_equal(name, fields[f].param))
                 continue;

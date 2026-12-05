@@ -231,6 +231,7 @@ static void test_vless_transports(void)
 {
 #define ID "a3f1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a59"
 #define PBK "6lgzU9D_m5zHBBWGxPuMXCYjkmwrlbWLh4LyUOoOdXA"
+#define PIN "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
     g_autoptr(PnvImport) ws = import_ok("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com"
                                         "&fp=chrome&alpn=http%2F1.1&path=%2Fvl&host=cdn.example.com&encryption=none#ws");
     g_autoptr(PnvImport) grpc = import_ok("vless://" ID "@198.51.100.1:443?type=grpc&security=reality&pbk=" PBK
@@ -262,11 +263,19 @@ static void test_vless_transports(void)
                  PNV_E_IMPORT_INSECURE);
     import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&insecure=true",
                  PNV_E_IMPORT_INSECURE);
-    import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&pcs=ab", PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&pcs=" PIN "," PIN,
+                 PNV_E_IMPORT_UNSUPPORTED);
+    import_fails("vless://" ID "@ws.example.com:443?type=ws&security=tls&sni=ws.example.com&pcs=ab", PNV_E_BAD_LENGTH);
+    {
+        g_autoptr(PnvImport) pinned = import_ok("vless://" ID "@ws.example.com:443?type=ws&security=tls"
+                                                "&sni=ws.example.com&pcs=" PIN);
+        g_assert_cmpstr(data(pinned, "tls-pin-sha256"), ==, PIN);
+    }
     import_fails("vless://" ID "@g.example.com:443?type=grpc&security=reality&pbk=" PBK "&sni=g.example.com"
                  "&serviceName=%2Fbad", PNV_E_BAD_GRPC_SERVICE);
 #undef ID
 #undef PBK
+#undef PIN
 }
 
 static void test_bench_amneziawg(void)

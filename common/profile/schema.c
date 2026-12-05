@@ -136,6 +136,8 @@ static const Field vless_fields[] = {
     {"tls-sni", T_SNI, AT(vless.tls_sni), TRUE},
     {"tls-fingerprint", T_ENUM_LIST, AT(vless.tls_fingerprint), .list = "tls-fingerprint/"},
     {"tls-alpn", T_ALPN, AT(vless.tls_alpn), .since = 4},
+    /* xray trusts only its own roots and cannot skip the check: a server without a public certificate is pinned. */
+    {"tls-pin-sha256", T_SHA256_HEX, AT(vless.tls_pin_sha256), .since = 4},
     {"xhttp-mode", T_ENUM_LIST, AT(vless.xhttp_mode), .list = "xhttp-mode/"},
     {"xhttp-path", T_URL_PATH, AT(vless.xhttp_path)},
     {"xhttp-host", T_SNI, AT(vless.xhttp_host)},
@@ -375,8 +377,9 @@ static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GN
     if (stray)
         return fail(p, PNV_E_NOT_FOR_TRANSPORT, stray, NULL, 0, 0);
     if (g_str_equal(v->security, "reality")) {
-        if (g_str_equal(t, "ws") || g_str_equal(t, "httpupgrade") || v->tls_alpn)
-            return fail(p, PNV_E_NOT_FOR_SECURITY, v->tls_alpn ? "tls-alpn" : "transport", NULL, 0, 0);
+        if (g_str_equal(t, "ws") || g_str_equal(t, "httpupgrade") || v->tls_alpn || v->tls_pin_sha256)
+            return fail(p, PNV_E_NOT_FOR_SECURITY,
+                        v->tls_alpn ? "tls-alpn" : v->tls_pin_sha256 ? "tls-pin-sha256" : "transport", NULL, 0, 0);
         return v->reality_pbk || fail(p, PNV_E_MISSING, "reality-pbk", NULL, 0, 0);
     }
     if (g_str_equal(t, "raw") || v->reality_pbk || v->reality_sid || v->reality_spx)
@@ -806,6 +809,7 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->vless.flow);
     g_free(profile->vless.security);
     g_clear_pointer(&profile->vless.tls_alpn, g_ptr_array_unref);
+    g_clear_pointer(&profile->vless.tls_pin_sha256, g_bytes_unref);
     g_free(profile->vless.ws_path);
     g_free(profile->vless.ws_host);
     g_free(profile->vless.grpc_service);

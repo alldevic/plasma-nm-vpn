@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
-// The VLESS Reality editor (6.4, 9.10): the 6.1 blocks without "TLS", the encryption field, and its own "Reality"
-// and "Transport" blocks (XHTTP or TCP with Vision), whose choices come from the value lists of plasma-nm-vpn-xray.
+// The VLESS editor (6.4, 9.10, 10.9): the 6.1 blocks without "TLS", the encryption field, and its own "Security"
+// (Reality or TLS) and "Transport" blocks (XHTTP, TCP with Vision, WebSocket, gRPC, HTTPUpgrade), whose choices come
+// from the value lists of plasma-nm-vpn-xray.
 #pragma once
 
 #include "pnv-editor.h"
 
 class QComboBox;
+class QFormLayout;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -27,25 +29,36 @@ private:
     QLabel *m_label;
 };
 
-// "Reality": tls-sni, reality-pbk, reality-sid, reality-spx, tls-fingerprint.
-class VlessRealityBlock : public PnvBlock
+// "Security": security (Reality, the default and left out, or TLS), tls-sni, tls-fingerprint; Reality's
+// reality-pbk, reality-sid, reality-spx, or TLS's tls-alpn and tls-pin-sha256.
+class VlessSecurityBlock : public PnvBlock
 {
     Q_OBJECT
 public:
-    VlessRealityBlock(const QString &fingerprintList, QWidget *parent = nullptr);
+    VlessSecurityBlock(const QString &fingerprintList, QWidget *parent = nullptr);
     void load(const NMStringMap &data) override;
     void write(NMStringMap &data) const override;
+    bool reality() const;
+
+Q_SIGNALS:
+    void securityChanged(bool reality);
 
 protected:
     QList<Field> fields() const override;
+    QStringList extraProblems() const override;
 
 private:
-    QLineEdit *m_sni, *m_pbk, *m_sid, *m_spx;
+    void update();
+    QComboBox *m_security;
+    QLineEdit *m_sni, *m_pbk, *m_sid, *m_spx, *m_alpn, *m_pin;
     QComboBox *m_fingerprint;
+    QLabel *m_tlsNote;
+    QFormLayout *m_form;
     QList<QLabel *> m_labels;
 };
 
-// The transport (9.10): transport (XHTTP, left out as the default, or TCP, "raw") and, for TCP, flow.
+// The transport (9.10, 10.9): transport (XHTTP, left out as the default, TCP as "raw", ws, grpc, httpupgrade); for
+// TCP the flow, for WebSocket and HTTPUpgrade a path and a Host, for gRPC the service name.
 class VlessTransportBlock : public PnvBlock
 {
     Q_OBJECT
@@ -53,18 +66,26 @@ public:
     explicit VlessTransportBlock(QWidget *parent = nullptr);
     void load(const NMStringMap &data) override;
     void write(NMStringMap &data) const override;
+    QString transport() const;
     bool xhttp() const;
+    // The security's choice, which decides the transports allowed.
+    void setReality(bool reality);
 
 Q_SIGNALS:
     void transportChanged(bool xhttp);
 
 protected:
     QList<Field> fields() const override;
+    QStringList extraProblems() const override;
 
 private:
     void update();
     QComboBox *m_transport, *m_flow;
+    QLineEdit *m_path, *m_host, *m_service;
     QLabel *m_transportLabel, *m_flowLabel;
+    QFormLayout *m_form;
+    QList<QLabel *> m_labels;
+    bool m_reality = true;
 };
 
 // The XHTTP settings: xhttp-mode, xhttp-path, xhttp-host, xhttp-extra; shown and written only for XHTTP.

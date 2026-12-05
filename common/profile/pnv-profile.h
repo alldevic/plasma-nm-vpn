@@ -230,6 +230,7 @@ typedef struct {
     char *flow;       /* raw only: xtls-rprx-vision or xtls-rprx-vision-udp443; NULL: none (schema 3) */
     char *security;   /* "reality", or "tls" for every transport but raw (schema 4) */
     GPtrArray *tls_alpn; /* TLS only; NULL: xray's default (schema 4) */
+    GBytes *tls_pin_sha256; /* TLS only: the server certificate's SHA-256, which xray then trusts (schema 4) */
     char *ws_path, *ws_host; /* ws: path, default "/"; Host, NULL: the server name (schema 4) */
     char *grpc_service;      /* grpc: NULL: xray's default (schema 4) */
     char *hu_path, *hu_host; /* httpupgrade, as ws (schema 4) */

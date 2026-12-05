@@ -9,3 +9,4 @@ data ws-path=/vl
 data ws-host=cdn.example.com
 secret uuid=3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c
 ip 198.51.100.1
+data tls-pin-sha256=9F:86:D0:81:88:4C:7D:65:9A:2F:EA:A0:C5:5A:D0:15:A3:BF:4F:1B:2B:0B:82:2C:D1:5D:6C:15:B0:F0:0A:08
