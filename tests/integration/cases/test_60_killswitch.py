@@ -17,7 +17,7 @@ pytestmark = pytest.mark.test_build
 PROTOCOLS = ["hysteria2", "amneziawg", "vless"]
 # The other sing-box protocols get the block itself too (0.2.0 acceptance, 8.22); the rest of the suite stays once
 # per core (design.md, "Testing").
-SB_MORE = ["tuic", "anytls", "shadowtls", "trojan", "shadowsocks"]
+SB_MORE = ["tuic", "anytls", "shadowtls", "trojan", "shadowsocks", "vmess"]
 SERVERS = ("198.51.100.1", "2001:db8:100::1")
 # Direct traffic that a block allows: DHCP, DHCPv6, ND, MLD and local networks (unique local ones too, 8.7); and
 # the core's own to the server.
@@ -51,6 +51,9 @@ def make(protocol, name, release=None, **fields):
     if protocol == "shadowsocks":
         from test_39_shadowsocks import shadowsocks
         return shadowsocks(name, release=release, **fields)
+    if protocol == "vmess":
+        from test_53_vmess import vmess
+        return vmess(name, release=release, **fields)
     return (awg if protocol == "amneziawg" else vless)(name, release=release, **fields)
 
 

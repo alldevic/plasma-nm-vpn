@@ -4,6 +4,7 @@ usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_tuicui.so
 usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_anytlsui.so
 usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_trojanui.so
 usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_shadowsocksui.so
+usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_vmessui.so
 usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_shadowtlsui.so
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-hysteria2.name
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-tuic.name

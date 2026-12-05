@@ -108,7 +108,8 @@ if(BUILD_EDITORS)
     set_tests_properties(hysteria2-editor PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
     add_executable(test-sb-editors editors/test_sb_editors.cpp)
     target_compile_definitions(test-sb-editors PRIVATE PNV_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-    target_link_libraries(test-sb-editors PRIVATE pnv-tuic-editor pnv-anytls-editor pnv-shadowtls-editor Qt6::Test)
+    target_link_libraries(test-sb-editors PRIVATE pnv-tuic-editor pnv-anytls-editor pnv-shadowtls-editor pnv-vmess-editor
+                          Qt6::Test)
     add_test(NAME sb-editors COMMAND test-sb-editors)
     set_tests_properties(sb-editors PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
     add_executable(test-vless-editor editors/test_vless_editor.cpp)
@@ -140,7 +141,8 @@ if(BUILD_EDITORS)
                                               ${locpath}/ru_RU.UTF-8/LC_MESSAGES/SYS_LC_MESSAGES)
     set(modules plasmanetworkmanagement_pnv_hysteria2ui plasmanetworkmanagement_pnv_tuicui
         plasmanetworkmanagement_pnv_anytlsui plasmanetworkmanagement_pnv_shadowtlsui plasmanetworkmanagement_pnv_vlessui
-        plasmanetworkmanagement_pnv_amneziawgui plasmanetworkmanagement_pnv_trojanui plasmanetworkmanagement_pnv_shadowsocksui)
+        plasmanetworkmanagement_pnv_amneziawgui plasmanetworkmanagement_pnv_trojanui plasmanetworkmanagement_pnv_shadowsocksui
+        plasmanetworkmanagement_pnv_vmessui)
     add_executable(test-editor-plugins editors/test_editor_plugins.cpp)
     add_dependencies(test-editor-plugins test-catalog-ru ${modules})
     target_compile_definitions(test-editor-plugins PRIVATE PNV_LOCALE_DIR="${locale}" PNV_LOCPATH="${locpath}")

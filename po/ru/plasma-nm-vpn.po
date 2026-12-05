@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-05 05:50+0000\n"
+"POT-Creation-Date: 2026-12-05 06:20+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -127,7 +127,7 @@ msgstr "Ключ защиты заголовков:"
 #: backends/sb/editor/shadowsockswidget.cpp:106
 #: backends/sb/editor/shadowtlswidget.cpp:143
 #: backends/sb/editor/trojanwidget.cpp:172
-#: backends/sb/editor/tuicwidget.cpp:118
+#: backends/sb/editor/tuicwidget.cpp:118 backends/sb/editor/vmesswidget.cpp:222
 #: backends/xray/editor/vlesswidget.cpp:388
 #, kde-format
 msgctxt "@title:group"
@@ -139,7 +139,7 @@ msgstr "Защита"
 #: backends/sb/editor/shadowsockswidget.cpp:107
 #: backends/sb/editor/shadowtlswidget.cpp:144
 #: backends/sb/editor/trojanwidget.cpp:173
-#: backends/sb/editor/tuicwidget.cpp:119
+#: backends/sb/editor/tuicwidget.cpp:119 backends/sb/editor/vmesswidget.cpp:223
 #: backends/xray/editor/vlesswidget.cpp:389
 #, kde-format
 msgctxt "@title:group"
@@ -151,7 +151,7 @@ msgstr "Маршрутизация"
 #: backends/sb/editor/shadowsockswidget.cpp:108
 #: backends/sb/editor/shadowtlswidget.cpp:145
 #: backends/sb/editor/trojanwidget.cpp:174
-#: backends/sb/editor/tuicwidget.cpp:120
+#: backends/sb/editor/tuicwidget.cpp:120 backends/sb/editor/vmesswidget.cpp:224
 #: backends/xray/editor/vlesswidget.cpp:390
 #, kde-format
 msgctxt "@title:group"
@@ -181,7 +181,7 @@ msgstr ""
 #: backends/sb/editor/shadowsockswidget.cpp:104
 #: backends/sb/editor/shadowtlswidget.cpp:138
 #: backends/sb/editor/trojanwidget.cpp:167
-#: backends/sb/editor/tuicwidget.cpp:111
+#: backends/sb/editor/tuicwidget.cpp:111 backends/sb/editor/vmesswidget.cpp:215
 #: backends/xray/editor/vlesswidget.cpp:377
 #, kde-format
 msgctxt "@title:group"
@@ -191,7 +191,7 @@ msgstr "Сервер"
 #: backends/sb/editor/anytlswidget.cpp:25
 #: backends/sb/editor/hysteria2widget.cpp:124
 #: backends/sb/editor/trojanwidget.cpp:168
-#: backends/sb/editor/tuicwidget.cpp:112
+#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/vmesswidget.cpp:216
 #: backends/xray/editor/vlesswidget.cpp:378
 #, kde-format
 msgctxt "@title:group"
@@ -217,7 +217,7 @@ msgstr "Пароль:"
 #: backends/sb/editor/anytlswidget.cpp:26
 #: backends/sb/editor/hysteria2widget.cpp:126
 #: backends/sb/editor/trojanwidget.cpp:170
-#: backends/sb/editor/tuicwidget.cpp:115
+#: backends/sb/editor/tuicwidget.cpp:115 backends/sb/editor/vmesswidget.cpp:221
 #, kde-format
 msgctxt "@title:group"
 msgid "TLS"
@@ -345,19 +345,19 @@ msgctxt "@label:textbox"
 msgid "Shadowsocks password:"
 msgstr "Пароль Shadowsocks:"
 
-#: backends/sb/editor/trojanwidget.cpp:61
+#: backends/sb/editor/trojanwidget.cpp:61 backends/sb/editor/vmesswidget.cpp:96
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server name when empty"
 msgstr "Имя сервера, если пусто"
 
-#: backends/sb/editor/trojanwidget.cpp:62
+#: backends/sb/editor/trojanwidget.cpp:62 backends/sb/editor/vmesswidget.cpp:97
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "As the server sets it; may be empty"
 msgstr "Как задано на сервере; может быть пустым"
 
-#: backends/sb/editor/trojanwidget.cpp:64
+#: backends/sb/editor/trojanwidget.cpp:64 backends/sb/editor/vmesswidget.cpp:99
 #: backends/xray/editor/vlesswidget.cpp:223
 #, kde-format
 msgctxt "@label:listbox"
@@ -409,6 +409,7 @@ msgid "Short ID:"
 msgstr "Short ID:"
 
 #: backends/sb/editor/trojanwidget.cpp:169
+#: backends/sb/editor/vmesswidget.cpp:218
 #: backends/xray/editor/vlesswidget.cpp:387
 #, kde-format
 msgctxt "@title:group"
@@ -450,12 +451,71 @@ msgid "Heartbeat:"
 msgstr "Heartbeat:"
 
 #: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:129
+#: backends/sb/editor/vmesswidget.cpp:217
+#: backends/sb/editor/vmesswidget.cpp:232
 #: backends/xray/editor/vlesswidget.cpp:379
 #: backends/xray/editor/vlesswidget.cpp:400
 #, kde-format
 msgctxt "@label:textbox"
 msgid "UUID:"
 msgstr "UUID:"
+
+#: backends/sb/editor/vmesswidget.cpp:59
+#, kde-format
+msgctxt "@item:inlistbox VMess cipher"
+msgid "Automatic (AES-128-GCM)"
+msgstr "Автоматически (AES-128-GCM)"
+
+#: backends/sb/editor/vmesswidget.cpp:63
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Cipher:"
+msgstr "Шифр:"
+
+#: backends/sb/editor/vmesswidget.cpp:100
+#: backends/xray/editor/vlesswidget.cpp:225
+#: backends/xray/editor/vlesswidget.cpp:325
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Path:"
+msgstr "Путь:"
+
+#: backends/sb/editor/vmesswidget.cpp:100
+#: backends/xray/editor/vlesswidget.cpp:226
+#: backends/xray/editor/vlesswidget.cpp:326
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Host:"
+msgstr "Хост:"
+
+#: backends/sb/editor/vmesswidget.cpp:101
+#: backends/xray/editor/vlesswidget.cpp:227
+#, kde-format
+msgctxt "@label:textbox"
+msgid "gRPC service name:"
+msgstr "Имя сервиса gRPC:"
+
+#: backends/sb/editor/vmesswidget.cpp:157
+#, kde-format
+msgctxt "@item:inlistbox VMess security"
+msgid "None"
+msgstr "Нет"
+
+#: backends/sb/editor/vmesswidget.cpp:160
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Without TLS, VMess is encrypted by its cipher only, and DPI recognizes it "
+"more easily."
+msgstr ""
+"Без TLS VMess защищён только своим шифром, и DPI распознаёт его легче."
+
+#: backends/sb/editor/vmesswidget.cpp:162
+#: backends/xray/editor/vlesswidget.cpp:117
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Security:"
+msgstr "Защита:"
 
 #: backends/xray/editor/vlesswidget.cpp:71
 #, kde-format
@@ -486,12 +546,6 @@ msgstr "Через запятую, например h2,http/1.1; можно ос
 msgctxt "@info:placeholder"
 msgid "Empty for a certificate of a public authority"
 msgstr "Пусто для сертификата публичного удостоверяющего центра"
-
-#: backends/xray/editor/vlesswidget.cpp:117
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Security:"
-msgstr "Защита:"
 
 #: backends/xray/editor/vlesswidget.cpp:118 common/widgets/*.ui:30
 #, kde-format
@@ -595,26 +649,6 @@ msgstr "Можно оставить пустым"
 msgctxt "@label:listbox"
 msgid "Flow:"
 msgstr "Поток:"
-
-#: backends/xray/editor/vlesswidget.cpp:225
-#: backends/xray/editor/vlesswidget.cpp:325
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Path:"
-msgstr "Путь:"
-
-#: backends/xray/editor/vlesswidget.cpp:226
-#: backends/xray/editor/vlesswidget.cpp:326
-#, kde-format
-msgctxt "@label:textbox"
-msgid "Host:"
-msgstr "Хост:"
-
-#: backends/xray/editor/vlesswidget.cpp:227
-#, kde-format
-msgctxt "@label:textbox"
-msgid "gRPC service name:"
-msgstr "Имя сервиса gRPC:"
 
 #: backends/xray/editor/vlesswidget.cpp:322
 #, kde-format
@@ -1377,7 +1411,7 @@ msgctxt "@item:inlistbox file filter"
 msgid "All files (*)"
 msgstr "Все файлы (*)"
 
-#: common/widgets/importwidget.cpp:116
+#: common/widgets/importwidget.cpp:118
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1388,31 +1422,31 @@ msgstr ""
 "Это адрес подписки: добавьте его в Параметрах системы → VPN-подписки, где из "
 "её серверов создаются подключения и обновляются."
 
-#: common/widgets/importwidget.cpp:134
+#: common/widgets/importwidget.cpp:136
 #, kde-format
 msgctxt "@info"
 msgid "Cannot read %1: %2"
 msgstr "Не удалось прочитать %1: %2"
 
-#: common/widgets/importwidget.cpp:150
+#: common/widgets/importwidget.cpp:152
 #, kde-format
 msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr "Это соединение %1: добавьте его как «%1» в списке типов VPN."
 
-#: common/widgets/importwidget.cpp:172
+#: common/widgets/importwidget.cpp:174
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr "Ничего не импортировано:"
 
-#: common/widgets/importwidget.cpp:192
+#: common/widgets/importwidget.cpp:194
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr "Импортировано. Проверьте поля перед сохранением."
 
-#: common/widgets/importwidget.cpp:194
+#: common/widgets/importwidget.cpp:196
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"

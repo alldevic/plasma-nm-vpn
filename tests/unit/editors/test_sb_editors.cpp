@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The TUIC, AnyTLS and ShadowTLS editor forms (8.16): setting() for a loaded profile, the defaults and choices from
+// The TUIC, AnyTLS, ShadowTLS (8.16) and VMess (10.11) editor forms: setting() for a loaded profile, the defaults and choices from
 // the value lists of plasma-nm-vpn-sb, each form's own rules, the secrets and the prompts.
 #include <QCheckBox>
 #include <QComboBox>
@@ -15,6 +15,7 @@
 #include "pnv-profile.h"
 #include "shadowtlswidget.h"
 #include "tuicwidget.h"
+#include "vmesswidget.h"
 
 static const QString DataDir = QStringLiteral(PNV_SOURCE_DIR "/backends/sb/data");
 
@@ -250,6 +251,34 @@ private Q_SLOTS:
         QVERIFY2(tuic.isValid(), qPrintable(problems(tuic)));
         QCOMPARE(tuic.findChild<QComboBox *>(QStringLiteral("congestionControl"))->currentData().toString(), QStringLiteral("bbr"));
         QCOMPARE(tuic.exportText(true), link);
+    }
+
+    // VMess (10.11): TLS or none, each transport's keys; without TLS no TLS key is written.
+    void vmess()
+    {
+        const NMStringMap tls = map({{"schema", "4"}, {"server", "vm.example.com"}, {"port", "443"},
+                                     {"cipher", "chacha20-poly1305"}, {"security", "tls"}, {"tls-sni", "vm.example.com"},
+                                     {"tls-fingerprint", "firefox"}, {"tls-insecure", "no"}, {"transport", "ws"}, {"ws-path", "/vm"},
+                                     {"ws-host", "cdn.example.com"}, {"kill-switch", "no"}, {"allow-lan", "yes"},
+                                     {"uuid-flags", "0"}});
+        const NMStringMap plain = map({{"schema", "4"}, {"server", "198.51.100.1"}, {"port", "8470"},
+                                       {"transport", "httpupgrade"}, {"httpupgrade-path", "/hu"},
+                                       {"kill-switch", "no"}, {"allow-lan", "yes"}, {"uuid-flags", "0"}});
+        const NMStringMap secrets = map({{"uuid", "2dd61d93-75d8-4da4-ac0e-6aece7eac365"}});
+        for (const NMStringMap &data : {tls, plain}) {
+            VmessWidget widget(profile(PNV_SERVICE_VMESS, data, secrets), nullptr, DataDir);
+            QVERIFY(widget.isValid());
+            QCOMPARE(saved(widget).data(), data);
+        }
+        VmessWidget widget(profile(PNV_SERVICE_VMESS, tls, secrets), nullptr, DataDir);
+        auto *security = widget.findChild<QComboBox *>(QStringLiteral("security"));
+        security->setCurrentIndex(security->findData(QString()));
+        const NMStringMap data = saved(widget).data();
+        QVERIFY(!data.contains(QStringLiteral("security")) && !data.contains(QStringLiteral("tls-sni")));
+        QVERIFY(!data.contains(QStringLiteral("tls-fingerprint")));
+        QVERIFY(widget.isValid());
+        auto *cipher = widget.findChild<QComboBox *>(QStringLiteral("cipher"));
+        QCOMPARE(cipher->currentData().toString(), QStringLiteral("chacha20-poly1305"));
     }
 
     void prompts()

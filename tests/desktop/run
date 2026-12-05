@@ -155,7 +155,7 @@ connections_module() {
     exit 1" 2>/dev/null
 }
 
-TYPES=("AmneziaWG" "AnyTLS" "Hysteria2" "Shadowsocks" "ShadowTLS" "Trojan" "TUIC" "VLESS")
+TYPES=("AmneziaWG" "AnyTLS" "Hysteria2" "Shadowsocks" "ShadowTLS" "Trojan" "TUIC" "VLESS" "VMess")
 CHOOSER="Choose a Connection Type"
 
 # "+" lists every type of ours (in the list's order: the view only scrolls on); a profile of each new type (0.3.0) is made in its form from a link, its secret

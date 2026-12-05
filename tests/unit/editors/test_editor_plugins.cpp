@@ -24,7 +24,7 @@ static QStringList Modules;
 // Kept as they are in Russian: protocol, format and field names, units, sample values.
 static const QStringList Terms = {
     QStringLiteral("Hysteria2"), QStringLiteral("TUIC"),     QStringLiteral("AnyTLS"),      QStringLiteral("ShadowTLS"),
-    QStringLiteral("Shadowsocks"), QStringLiteral("VLESS"),  QStringLiteral("XHTTP"),       QStringLiteral("Reality"),
+    QStringLiteral("Shadowsocks"), QStringLiteral("VLESS"),  QStringLiteral("VMess"),  QStringLiteral("XHTTP"),       QStringLiteral("Reality"),
     QStringLiteral("AmneziaWG"), QStringLiteral("AmneziaVPN"), QStringLiteral("WireGuard"), QStringLiteral("Salamander"),
     QStringLiteral("TLS"),       QStringLiteral("SNI"),      QStringLiteral("ALPN"),        QStringLiteral("MTU"),
     QStringLiteral("UUID"),      QStringLiteral("DNS"),      QStringLiteral("IPv4"),        QStringLiteral("IPv6"),
@@ -92,7 +92,7 @@ private Q_SLOTS:
                                         QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral(PNV_SERVICE_SHADOWSOCKS),
                                         QStringLiteral(PNV_SERVICE_SHADOWTLS),
                                         QStringLiteral(PNV_SERVICE_TROJAN), QStringLiteral(PNV_SERVICE_TUIC),
-                                        QStringLiteral(PNV_SERVICE_VLESS)}));
+                                        QStringLiteral(PNV_SERVICE_VLESS), QStringLiteral(PNV_SERVICE_VMESS)}));
     }
 
     void plugins_data()

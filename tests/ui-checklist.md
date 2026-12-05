@@ -73,6 +73,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [x] A `trojan://` link from Marzban, Remnawave, 3x-ui or Hiddify fills the form; one over another transport or without TLS is refused with its message; “Export…” writes the link back. Automated: `test-import`, `test-export`, `test-subscription`.
 - [x] A profile of each transport, and with Reality, made in the form connects. Automated: `test_98_sb_editors.py`, `test_38_trojan.py`.
 
+## VLESS over TLS and the other transports, VMess (0.4.0)
+
+- [ ] The VLESS form's “Security” has Reality (key, short ID, spider path) or TLS (ALPN, certificate SHA-256, the note that the certificate is always checked); “Transport” has XHTTP, TCP, WebSocket, gRPC and HTTPUpgrade, each with its fields only; Reality over WebSocket or HTTPUpgrade, and TLS over TCP, are refused at the transport. Automated: `test-vless-editor`, `test-editor-plugins`; on the desktop in 10.24.
+- [ ] “+” lists “VMess”; its form has Server, Authentication (UUID, cipher), Transport (TCP, WebSocket, gRPC, HTTPUpgrade), TLS (none, with the note, or TLS with the shared block), Protection, Routing, Advanced, “Import and Export”. Automated: `test-sb-editors`, `test-editor-plugins`; on the desktop in 10.24.
+- [ ] A `vless://` link with `security=tls` and a `vmess://` link fill the forms; `allowInsecure` on a VLESS link is refused with its message. Automated: `test-import`, `test_52_vless_transports.py`.
+
 ## Shadowsocks (0.3.0)
 
 - [x] “+” lists “Shadowsocks”; its form has Server, “Shadowsocks” (method from the package's list, password, UDP over TCP with its hint), Protection, Routing, Advanced, “Import and Export”; a 2022 key of the wrong length is refused in the form. Automated: `test-editor-plugins`, `test_98_sb_editors.py`.

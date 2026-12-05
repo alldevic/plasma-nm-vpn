@@ -78,8 +78,8 @@ def connected_old(name, protocol="hysteria2", **fields):
     return uuid, daemon_of(uuid)
 
 
-# A service type each published release lacks; VMess joins for 0.3.0 (10.11).
-NEW_SERVICE = {"0.2.0": "trojan"}
+# A service type each published release lacks.
+NEW_SERVICE = {"0.2.0": "trojan", "0.3.0": "vmess"}
 
 
 def working():
@@ -399,8 +399,10 @@ def test_downgrade_to_the_published_release(names):
     if not version_of_old().startswith("0.3."):
         pytest.skip("downgrades are checked to 0.3.0")
     install(NEW_DEBS)
-    names.append("pnv-u-down")
+    names += ["pnv-u-down", "pnv-u-down-vm"]
     uuid = make("hysteria2", "pnv-u-down")
+    # The downgrade table's rows (design.md): VMess (10.10), a service type 0.3.0 has no plugin for.
+    make("vmess", "pnv-u-down-vm")
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     sh("nmcli connection down pnv-u-down")
@@ -410,3 +412,5 @@ def test_downgrade_to_the_published_release(names):
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     assert f"{version()} on " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn") and working()
+    sh("nmcli connection down pnv-u-down")
+    assert connect("pnv-u-down-vm").returncode != 0
