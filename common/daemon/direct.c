@@ -8,8 +8,13 @@
  * shared exemption "pnv-direct-1" (any slot's mark: DNS rejected, the rest passes) heads every guard and block
  * chain. All of it is session state, removed on every session end, --daemon-gone and orphans included: marking left
  * behind would pass the shared exemption through the profile's own block. */
+#include <errno.h>
 #include <fcntl.h>
+#include <linux/netfilter/nfnetlink.h>
+#include <linux/netfilter/nfnetlink_conntrack.h>
+#include <linux/netlink.h>
 #include <sys/file.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include "pnv-lists.h"
@@ -22,6 +27,8 @@
 /* The conntrack mark of a flow pinned to the tunnel by a proxied element (10.15): outside 0x50000000, which the
  * guard exempts. */
 #define TUNNEL_MARK(slot) (0x51000000u | (guint32)(slot) << 16)
+
+static void conntrack_flush(guint32 mark);
 #define TABLE(slot) (0x5000u + (slot))
 #define PRIORITY(slot) (100u + 2u * (slot))
 #define CAPS PNV_SHARE_DIR "/lists.conf"
@@ -345,6 +352,10 @@ gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **er
         return FALSE;
     }
     if (!s->direct_timer) {
+        /* The session's first core start: flows an earlier session of the slot pinned are not ours. A reconnect keeps
+         * its own pins. */
+        conntrack_flush(MARK(slot));
+        conntrack_flush(TUNNEL_MARK(slot));
         pnv_session_add_cleanup(s, "direct routing", direct_cleanup);
         s->direct_timer = g_timeout_add_seconds(10, exempt_again, NULL);
     }
@@ -397,6 +408,41 @@ gboolean pnv_session_direct_reload(PnvSession *s, const char *list, GError **err
     return TRUE;
 }
 
+/* The conntrack entries of the flows the slot's DNS-filled elements pinned (10.17): a later session of the same slot
+ * would otherwise restore their marks. One ctnetlink flush filtered by mark, for both families. */
+static void conntrack_flush(guint32 mark)
+{
+    struct {
+        struct nlmsghdr nh;
+        struct nfgenmsg nf;
+        struct nlattr mark_attr;
+        guint32 mark;
+        struct nlattr mask_attr;
+        guint32 mask;
+    } req = {
+        .nh = {.nlmsg_len = sizeof req, .nlmsg_type = NFNL_SUBSYS_CTNETLINK << 8 | IPCTNL_MSG_CT_DELETE,
+               .nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK},
+        .nf = {.nfgen_family = AF_UNSPEC, .version = NFNETLINK_V0},
+        .mark_attr = {.nla_len = NLA_HDRLEN + 4, .nla_type = CTA_MARK},
+        .mark = htonl(mark),
+        .mask_attr = {.nla_len = NLA_HDRLEN + 4, .nla_type = CTA_MARK_MASK},
+        .mask = htonl(0xffff0000u),
+    };
+    struct sockaddr_nl kernel = {.nl_family = AF_NETLINK};
+    char reply[256];
+    int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_NETFILTER);
+
+    if (fd < 0)
+        return;
+    if (sendto(fd, &req, sizeof req, 0, (struct sockaddr *)&kernel, sizeof kernel) == sizeof req) {
+        struct timeval tv = {1, 0};
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        if (recv(fd, reply, sizeof reply, 0) < 0)
+            g_debug("conntrack flush of 0x%08x: %s", mark, g_strerror(errno));
+    }
+    close(fd);
+}
+
 void pnv_direct_remove(const char *uuid, const char *run_dir)
 {
     g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
@@ -416,6 +462,8 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     pnv_nft_run(script->str, NULL);
     if (!slot)
         return;
+    conntrack_flush(MARK(slot));
+    conntrack_flush(TUNNEL_MARK(slot));
     rules_remove(batch, slot);
     for (const char *const *f = families; *f; f++)
         run_ip(*f, batch->str, NULL);

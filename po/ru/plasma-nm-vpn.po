@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-05 06:56+0000\n"
+"POT-Creation-Date: 2026-12-05 08:11+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1298,6 +1298,30 @@ msgstr ""
 "Маршрутизация пока выключена: список не готов, поэтому весь трафик идёт "
 "через VPN."
 
+#: common/updater/explain.cpp:62
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Domain rules are off for now: all traffic goes through the VPN, with the "
+"profile's DNS."
+msgstr "Правила по доменам пока выключены: весь трафик идёт через VPN, с DNS профиля."
+
+#: common/updater/explain.cpp:64
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Domain rules see no DNS queries: sites an application resolves by itself "
+"follow the address lists only."
+msgstr "Правила по доменам не видят DNS-запросов: сайты, которые приложение разрешает само, идут только по спискам адресов."
+
+#: common/updater/explain.cpp:67
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Too many addresses for the domain rules: all traffic goes through the VPN "
+"until you reconnect."
+msgstr "Слишком много адресов для правил по доменам: весь трафик идёт через VPN до переподключения."
+
 #: common/updater/updater.cpp:118
 #, kde-format
 msgctxt "@info"
@@ -2468,7 +2492,8 @@ msgstr "%1 и %2"
 #, kde-format
 msgctxt "@info"
 msgid "The file's %1 goes the other way than yours, so it is added as %2."
-msgstr "Список %1 из файла идёт в другую сторону, чем ваш, поэтому добавлен как %2."
+msgstr ""
+"Список %1 из файла идёт в другую сторону, чем ваш, поэтому добавлен как %2."
 
 #: common/widgets/routinglistsdialog.cpp:231
 #, kde-format
@@ -2524,7 +2549,9 @@ msgctxt "@info"
 msgid ""
 "Your direct lists then send %1 IPv4 addresses past the VPN, %2 % of the "
 "space; the downloaded Russian list may send %3 %."
-msgstr "После этого ваши прямые списки отправят мимо VPN %1 адресов IPv4, %2 % пространства; загружаемый российский список может отправлять %3 %."
+msgstr ""
+"После этого ваши прямые списки отправят мимо VPN %1 адресов IPv4, %2 % "
+"пространства; загружаемый российский список может отправлять %3 %."
 
 #: common/widgets/routinglistsdialog.cpp:269
 #, kde-format
@@ -2532,14 +2559,17 @@ msgctxt "@info"
 msgid ""
 "Your direct lists then send %1 IPv4 addresses past the VPN, %2 % of the "
 "space."
-msgstr "После этого ваши прямые списки отправят мимо VPN %1 адресов IPv4, %2 % пространства."
+msgstr ""
+"После этого ваши прямые списки отправят мимо VPN %1 адресов IPv4, %2 % "
+"пространства."
 
 #: common/widgets/routinglistsdialog.cpp:272
 #, kde-format
 msgctxt "@info"
 msgid ""
 "The broadest direct IPv4 prefix is /%1; the Russian list's is /%2 at most."
-msgstr "Самый широкий прямой префикс IPv4 — /%1; у российского списка — не шире /%2."
+msgstr ""
+"Самый широкий прямой префикс IPv4 — /%1; у российского списка — не шире /%2."
 
 #: common/widgets/routinglistsdialog.cpp:274
 #, kde-format
@@ -2552,7 +2582,8 @@ msgstr "Самый широкий прямой префикс IPv4 — /%1."
 msgctxt "@info"
 msgid ""
 "The broadest direct IPv6 prefix is /%1; the Russian list's is /%2 at most."
-msgstr "Самый широкий прямой префикс IPv6 — /%1; у российского списка — не шире /%2."
+msgstr ""
+"Самый широкий прямой префикс IPv6 — /%1; у российского списка — не шире /%2."
 
 #: common/widgets/routinglistsdialog.cpp:279
 #, kde-format
@@ -2567,13 +2598,18 @@ msgid ""
 "That is more than the downloaded Russian list may send past the VPN. Import "
 "it only if you trust where the file came from: it takes these addresses out "
 "of the tunnel."
-msgstr "Это больше, чем может отправить мимо VPN загружаемый российский список. Импортируйте файл, только если доверяете его источнику: он выводит эти адреса из туннеля."
+msgstr ""
+"Это больше, чем может отправить мимо VPN загружаемый российский список. "
+"Импортируйте файл, только если доверяете его источнику: он выводит эти "
+"адреса из туннеля."
 
 #: common/widgets/routinglistsdialog.cpp:297
 #, kde-format
 msgctxt "@option:check"
 msgid "Replace your lists with the file's; yours that it lacks are removed"
-msgstr "Заменить ваши списки списками из файла; ваши списки, которых нет в файле, удаляются"
+msgstr ""
+"Заменить ваши списки списками из файла; ваши списки, которых нет в файле, "
+"удаляются"
 
 #: common/widgets/routinglistsdialog.cpp:300
 #, kde-format

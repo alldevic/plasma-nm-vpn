@@ -388,6 +388,35 @@ def test_old_routing_session_after_the_upgrade(names, release):
         sh(f"rm -rf {STORE}")
 
 
+@session_up
+def test_awg_session_gets_domain_rules_after_the_upgrade(names, release):
+    """10.17: a published release's AmneziaWG routing session runs on without a resolver after the upgrade; this
+    release's next connect starts one, and the published release's store gets the compiled names at its first update
+    (10.16), on which the resolver starts again with them."""
+    if version_of_old().startswith(("0.1.", "0.2.")):
+        pytest.skip("the published release has no routing")
+    from test_40_awg import awg
+    names.append("pnv-u-awgdns")
+    sh(f"rm -rf {STORE}")
+    try:
+        with lists_mirror():
+            uuid = awg("pnv-u-awgdns", release=version(), schema="3", routing="except-ru", allowed_ips="0.0.0.0/0")
+            routing_up("pnv-u-awgdns", uuid, "except-ru")
+            assert not glob.glob(f"{STORE}/*.names")
+            release()
+            assert not [u for u in units(uuid) if "resolver" in u]
+            assert DIRECT in fetch("http://ya.ru/", timeout=5)
+            sh("nmcli connection down pnv-u-awgdns")
+            since = routing_up("pnv-u-awgdns", uuid, "except-ru")
+            assert wait_for(lambda: "with the blocked names" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"),
+                            timeout=300)
+            assert glob.glob(f"{STORE}/blocked.names")
+        sh("nmcli connection down pnv-u-awgdns")
+        assert no_traces(uuid, server_ips=SERVERS) == []
+    finally:
+        sh(f"rm -rf {STORE}")
+
+
 def series():
     return sorted(d for d in os.listdir("/usr/share/plasma-nm-vpn") if d[0].isdigit())
 

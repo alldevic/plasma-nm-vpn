@@ -6,5 +6,11 @@
 
 #define PNV_BANNER_IPV6_OFF "IPv6 is off for this connection: the VPN server does not reach IPv6."
 #define PNV_BANNER_ROUTING_FULL "Routing is off for now: the list is not ready, so all traffic goes through the VPN."
+/* AmneziaWG's domain rules (10.17, design.md, "Decided for 0.4.0", the degraded states). */
+#define PNV_BANNER_RESOLVER_DOWN                                                                                      \
+    "Domain rules are off for now: all traffic goes through the VPN, with the profile's DNS."
+#define PNV_BANNER_NO_QUERIES                                                                                         \
+    "Domain rules see no DNS queries: sites an application resolves by itself follow the address lists only."
+#define PNV_BANNER_SET_FULL "Too many addresses for the domain rules: all traffic goes through the VPN until you reconnect."
 
 #endif

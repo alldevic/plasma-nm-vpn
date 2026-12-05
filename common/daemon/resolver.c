@@ -19,6 +19,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "pnv-banners.h"
 #include "pnv-reslink.h"
 #include "pnv-resrules.h"
 #include "session.h"
@@ -30,6 +31,7 @@
 #define START_LIMIT_USEC (60ull * G_USEC_PER_SEC)
 #define START_LIMIT_BURST 5
 #define RATE 200 /* records a second; the rest wait */
+#define QUIET_S 120
 
 static char *unit(const char *uuid, const char *suffix)
 {
@@ -105,30 +107,32 @@ static char *set_name(const char *kind, guint family, const char *uuid)
     return g_strdelimit(g_strdup_printf("%s%u_%s", kind, family, uuid), "-", '_');
 }
 
-/* The domain rules off for this core start: the full tunnel, NM's DNS the profile's servers again. */
-static void domain_rules_off(PnvSession *s, const char *why)
+/* The domain rules off for this core start: the full tunnel, NM's DNS the profile's servers again, the banner. */
+static void domain_rules_off(PnvSession *s, const char *why, const char *banner)
 {
     if (s->resolver_down)
         return;
     pnv_warning(s, "resolver: %s: the full tunnel until the next connect", why);
     s->resolver_down = TRUE;
+    s->domain_banner = banner;
+    g_clear_handle_id(&s->quiet_timer, g_source_remove);
     pnv_session_direct_remove(s);
     if (s->config_sent)
         pnv_session_send_config(s);
 }
 
-static gboolean room(GHashTable *elements, gint64 now)
+static gboolean room(GHashTable *elements, gint64 now, guint cap)
 {
     GHashTableIter it;
     gpointer expiry;
 
-    if (g_hash_table_size(elements) < PNV_DNS_SET_CAP)
+    if (g_hash_table_size(elements) < cap)
         return TRUE;
     g_hash_table_iter_init(&it, elements);
     while (g_hash_table_iter_next(&it, NULL, &expiry))
         if (*(gint64 *)expiry <= now)
             g_hash_table_iter_remove(&it);
-    return g_hash_table_size(elements) < PNV_DNS_SET_CAP;
+    return g_hash_table_size(elements) < cap;
 }
 
 /* The record's elements, one netlink batch; an element is replaced to take the new timeout, and a proxied one leaves
@@ -137,8 +141,13 @@ static void apply(PnvSession *s, const PnvResRecord *r)
 {
     g_autoptr(GString) script = g_string_new(NULL);
     gint64 now = g_get_monotonic_time();
-    guint direct = 0, proxied = 0, never = 0, held = 0;
+    guint direct = 0, proxied = 0, never = 0, held = 0, cap = PNV_DNS_SET_CAP;
 
+#ifdef PNV_TEST_HOOKS
+    /* resolver-cap: a set holds two elements, so a case reaches the cap. */
+    if (pnv_test_hook(s, "resolver-cap"))
+        cap = 2;
+#endif
     for (guint i = 0; i < r->count && !s->resolver_down; i++) {
         const PnvResAddress *a = &r->addresses[i];
         guint family = a->family == AF_INET ? 4 : 6;
@@ -159,8 +168,8 @@ static void apply(PnvSession *s, const PnvResRecord *r)
         memcpy(k + 1, a->address, 16);
         key = g_bytes_new(k, sizeof k);
         if (v == PNV_RES_DIRECT) {
-            if (!room(s->res_direct, now)) {
-                domain_rules_off(s, "the direct set is full");
+            if (!room(s->res_direct, now, cap)) {
+                domain_rules_off(s, "the direct set is full", PNV_BANNER_SET_FULL);
                 return;
             }
             expiry = g_new(gint64, 1);
@@ -172,8 +181,8 @@ static void apply(PnvSession *s, const PnvResRecord *r)
             direct++;
         } else {
             /* Decided proxied, it is remembered in the rules already. */
-            if (!room(s->res_rules->live, now)) {
-                domain_rules_off(s, "the proxied set is full");
+            if (!room(s->res_rules->live, now, cap)) {
+                domain_rules_off(s, "the proxied set is full", PNV_BANNER_SET_FULL);
                 return;
             }
             g_hash_table_remove(s->res_direct, key);
@@ -259,6 +268,11 @@ static gboolean peer_ready(int fd, GIOCondition condition, gpointer data)
         return G_SOURCE_REMOVE;
     }
     apply(s, &record);
+    if (!s->res_records++ && g_strcmp0(s->domain_banner, PNV_BANNER_NO_QUERIES) == 0) {
+        s->domain_banner = NULL;
+        pnv_message(s, "resolver: it sees queries now");
+        pnv_session_send_config(s);
+    }
     if (send(fd, &ack, 1, MSG_NOSIGNAL) != 1) {
         drop_peer(s, fd);
         return G_SOURCE_REMOVE;
@@ -372,7 +386,13 @@ static void resolver_changed(GDBusConnection *bus G_GNUC_UNUSED, const char *sen
         return;
     g_dbus_connection_signal_unsubscribe(pnv_bus(), s->resolver_watch);
     s->resolver_watch = 0;
-    domain_rules_off(s, "systemd gave up restarting it");
+    domain_rules_off(s, "systemd gave up restarting it", PNV_BANNER_RESOLVER_DOWN);
+}
+
+static gboolean gone(const char *name)
+{
+    g_autofree char *state = pnv_unit_state(name);
+    return g_str_equal(state, "gone");
 }
 
 void pnv_resolver_remove(const char *uuid, const char *run_dir)
@@ -386,6 +406,9 @@ void pnv_resolver_remove(const char *uuid, const char *run_dir)
     pnv_unit_wait_down(service, 5000);
     pnv_unit_reset_failed(socket_unit);
     pnv_unit_reset_failed(service);
+    /* Gone, not just stopped, before a unit of the same name is started again. */
+    for (guint t = 0; t < 5000 && !(gone(socket_unit) && gone(service)); t += 50)
+        g_usleep(50 * 1000);
     unlink(link);
 }
 
@@ -427,6 +450,22 @@ gboolean pnv_session_resolver_up(PnvSession *s)
     return s->resolver_address && s->res_rules && !s->resolver_down;
 }
 
+/* Two minutes into the core start without one record: the system asks another resolver first (another session's,
+ * another connection's), and applications' names follow the IP lists only. */
+static gboolean quiet(gpointer data)
+{
+    PnvSession *s = data;
+
+    s->quiet_timer = 0;
+    if (s->res_records || !pnv_session_resolver_up(s))
+        return G_SOURCE_REMOVE;
+    pnv_warning(s, "resolver: no queries yet, so the system asks another resolver");
+    s->domain_banner = PNV_BANNER_NO_QUERIES;
+    if (s->config_sent)
+        pnv_session_send_config(s);
+    return G_SOURCE_REMOVE;
+}
+
 static void resolver_cleanup(PnvSession *s)
 {
     if (s->resolver_watch) {
@@ -437,7 +476,10 @@ static void resolver_cleanup(PnvSession *s)
     link_close(s);
     g_clear_pointer(&s->res_rules, pnv_res_rules_free);
     g_clear_pointer(&s->res_direct, g_hash_table_unref);
+    g_clear_handle_id(&s->quiet_timer, g_source_remove);
     s->resolver_down = FALSE;
+    s->domain_banner = NULL;
+    s->res_records = 0;
 }
 
 void pnv_session_resolver_refresh(PnvSession *s)
@@ -455,7 +497,7 @@ void pnv_session_resolver_refresh(PnvSession *s)
     pnv_message(s, "resolver: newer compiled names, starting it again");
     servers = g_strdupv(s->resolver_servers);
     if (!pnv_session_resolver_start(s, (const char *const *)servers, &error))
-        domain_rules_off(s, error->message);
+        domain_rules_off(s, error->message, PNV_BANNER_RESOLVER_DOWN);
     else if (s->config_sent)
         pnv_session_send_config(s);
 }
@@ -505,6 +547,7 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
     g_ptr_array_add(argv, (gpointer)PNV_RESOLVER);
     s->names_published = 0;
     names = pnv_session_names(s, &s->names_published);
+    s->names_missing = !names;
     if (names)
         g_ptr_array_add(argv, "--names");
     g_ptr_array_add(argv, s->tun);
@@ -550,7 +593,12 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
     pnv_prop(&sp, "IPAddressDeny", g_variant_builder_end(&denied));
     pnv_prop(&sp, "IPAddressAllow", g_variant_builder_end(&allowed));
     pnv_prop(&sp, "BindPaths", g_variant_builder_end(&binds));
-    pnv_prop(&sp, "BindReadOnlyPaths", g_variant_builder_end(&read_only));
+    /* Only when there are names: systemd keeps both kinds in one list, and an empty one resets it, the link's
+     * mount with it (found in 10.17). */
+    if (names)
+        pnv_prop(&sp, "BindReadOnlyPaths", g_variant_builder_end(&read_only));
+    else
+        g_variant_builder_clear(&read_only);
     pnv_prop(&sp, "MemoryMax", g_variant_new_uint64(MEMORY_MAX));
     pnv_prop(&sp, "TasksMax", g_variant_new_uint64(64));
     pnv_prop(&sp, "Restart", g_variant_new_string("on-failure"));
@@ -582,6 +630,13 @@ gboolean pnv_session_resolver_start(PnvSession *s, const char *const *servers, G
                                                                "org.freedesktop.DBus.Properties", "PropertiesChanged",
                                                                path, "org.freedesktop.systemd1.Unit",
                                                                G_DBUS_SIGNAL_FLAGS_NONE, resolver_changed, s, NULL);
+    guint wait = QUIET_S;
+#ifdef PNV_TEST_HOOKS
+    /* resolver-quiet: the queries are missed after 5 s. */
+    if (pnv_test_hook(s, "resolver-quiet"))
+        wait = 5;
+#endif
+    s->quiet_timer = g_timeout_add_seconds(wait, quiet, s);
     pnv_message(s, "resolver: %s on %s, forwarding to %u servers, %s", address, s->tun, argv->len - (names ? 4 : 3),
                 names ? "with the blocked names" : "without the blocked names yet");
     return TRUE;

@@ -184,31 +184,14 @@ static gboolean install_list(PnvManifest *manifest, const char *name, GError **e
     return TRUE;
 }
 
-static int update(char **named)
+/* One pass through the route: fetched, checked, and what changed installed into the store. */
+static int update_through(char **lists, const char *route)
 {
-    g_autofree char *route = pick_route(), *wanted = NULL;
+    g_autofree char *wanted = g_strjoinv(" ", lists), *text = NULL;
     g_autoptr(GError) error = NULL;
     g_autoptr(PnvManifest) manifest = NULL;
-    g_autofree char *text = NULL;
-    g_auto(GStrv) found = NULL;
-    char **lists = named;
+    guint installed = 0;
 
-    if (!lists || !*lists)
-        lists = found = needed_lists();
-    if (!*lists) {
-        g_print("no session uses a list\n");
-        return 0;
-    }
-    for (char **l = lists; *l; l++)
-        if (!safe_list_name(*l)) {
-            g_printerr("unknown list %s\n", *l);
-            return 2;
-        }
-    if (!route) {
-        g_print("no tunnel of ours is up: the lists are fetched only through one\n");
-        return 0;
-    }
-    wanted = g_strjoinv(" ", lists);
     g_mkdir_with_parents("/run/plasma-nm-vpn-lists", 0700);
     text = g_strdup_printf("%slists=%s\n", route, wanted);
     if (!g_file_set_contents_full(ROUTE, text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, &error) ||
@@ -221,7 +204,6 @@ static int update(char **named)
     unlink(ROUTE);
     g_mkdir_with_parents(PNV_LISTS_STORE, 0755);
     manifest = store_manifest();
-    guint installed = 0;
     for (char **l = lists; *l; l++) {
         g_autofree char *meta = g_build_filename(WORK, "out", *l, "meta", NULL);
         if (!g_file_test(meta, G_FILE_TEST_IS_REGULAR))
@@ -244,6 +226,53 @@ static int update(char **named)
         return 1;
     }
     return 0;
+}
+
+static gboolean all_stored(char **lists)
+{
+    g_autoptr(PnvManifest) manifest = store_manifest();
+
+    for (char **l = lists; *l; l++)
+        if (!pnv_manifest_find(manifest, *l))
+            return FALSE;
+    return TRUE;
+}
+
+static int update(char **named)
+{
+    g_autofree char *route = pick_route(), *again = NULL;
+    g_auto(GStrv) found = NULL;
+    char **lists = named;
+    int rc;
+
+    if (!lists || !*lists)
+        lists = found = needed_lists();
+    if (!*lists) {
+        g_print("no session uses a list\n");
+        return 0;
+    }
+    for (char **l = lists; *l; l++)
+        if (!safe_list_name(*l)) {
+            g_printerr("unknown list %s\n", *l);
+            return 2;
+        }
+    if (!route) {
+        g_print("no tunnel of ours is up: the lists are fetched only through one\n");
+        return 0;
+    }
+    rc = update_through(lists, route);
+    /* The session whose tunnel carried the fetch went meanwhile, and a list is still missing: once more through
+     * another, for the lists the sessions now up use (10.17). A session's own request while this one ran joined it. */
+    if (rc || all_stored(lists) || !(again = pick_route()) || g_str_equal(again, route))
+        return rc;
+    if (!named || !*named) {
+        g_strfreev(found);
+        lists = found = needed_lists();
+        if (!*lists)
+            return 0;
+    }
+    g_print("the tunnel went during the fetch: once more through another\n");
+    return update_through(lists, again);
 }
 
 /* A fetch again after a transport failure, three times at most: sing-box resets its connections once it sees the

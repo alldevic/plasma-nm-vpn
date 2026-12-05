@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-05 06:56+0000\n"
+"POT-Creation-Date: 2026-12-05 08:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1250,6 +1250,30 @@ msgctxt "@info"
 msgid ""
 "Routing is off for now: the list is not ready, so all traffic goes through "
 "the VPN."
+msgstr ""
+
+#: common/updater/explain.cpp:62
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Domain rules are off for now: all traffic goes through the VPN, with the "
+"profile's DNS."
+msgstr ""
+
+#: common/updater/explain.cpp:64
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Domain rules see no DNS queries: sites an application resolves by itself "
+"follow the address lists only."
+msgstr ""
+
+#: common/updater/explain.cpp:67
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Too many addresses for the domain rules: all traffic goes through the VPN "
+"until you reconnect."
 msgstr ""
 
 #: common/updater/updater.cpp:118

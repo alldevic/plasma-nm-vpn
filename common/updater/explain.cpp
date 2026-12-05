@@ -58,5 +58,13 @@ QString pnvBannerText(const QString &line)
         return i18nc("@info", "IPv6 is off for this connection: the VPN server does not reach IPv6.");
     if (line == QLatin1String(PNV_BANNER_ROUTING_FULL))
         return i18nc("@info", "Routing is off for now: the list is not ready, so all traffic goes through the VPN.");
+    if (line == QLatin1String(PNV_BANNER_RESOLVER_DOWN))
+        return i18nc("@info", "Domain rules are off for now: all traffic goes through the VPN, with the profile's DNS.");
+    if (line == QLatin1String(PNV_BANNER_NO_QUERIES))
+        return i18nc("@info", "Domain rules see no DNS queries: sites an application resolves by itself follow the "
+                              "address lists only.");
+    if (line == QLatin1String(PNV_BANNER_SET_FULL))
+        return i18nc("@info", "Too many addresses for the domain rules: all traffic goes through the VPN until you "
+                              "reconnect.");
     return line;
 }

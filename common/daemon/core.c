@@ -368,8 +368,9 @@ void pnv_session_succeeded(PnvSession *s)
     }
     if (!s->server_literal && !pnv_cache_write(PNV_CACHE_DIR, s->uuid, s->profile->server, s->server_ip, &error))
         pnv_warning(s, "cannot cache the server IP: %s", error->message);
-    /* The lists go only through a tunnel that is up: the update picks a session that has succeeded (9.11). */
-    if (s->routing_fallback)
+    /* The lists go only through a tunnel that is up: the update picks a session that has succeeded (9.11). The
+     * resolver's compiled names come with the blocked list (10.16). */
+    if (s->routing_fallback || s->names_missing)
         pnv_session_lists_update(s);
 }
 
@@ -1256,9 +1257,16 @@ void pnv_session_send_config(PnvSession *s)
     if (s->profile->mtu)
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_MTU, g_variant_new_uint32(s->profile->mtu));
     /* The degraded states, one line each (9.4); an empty banner clears the one a reconnect's state left. */
-    if (s->banner || s->routing_fallback || s->config_sent) {
-        g_autofree char *banner = g_strjoin("\n", s->banner ? s->banner : s->routing_fallback ? PNV_BANNER_ROUTING_FULL : "",
-                                            s->banner && s->routing_fallback ? PNV_BANNER_ROUTING_FULL : NULL, NULL);
+    if (s->banner || s->routing_fallback || s->domain_banner || s->config_sent) {
+        const char *lines[] = {s->banner, s->routing_fallback ? PNV_BANNER_ROUTING_FULL : NULL, s->domain_banner};
+        g_autoptr(GPtrArray) shown = g_ptr_array_new();
+        g_autofree char *banner = NULL;
+
+        for (gsize i = 0; i < G_N_ELEMENTS(lines); i++)
+            if (lines[i])
+                g_ptr_array_add(shown, (gpointer)lines[i]);
+        g_ptr_array_add(shown, NULL);
+        banner = g_strjoinv("\n", (char **)shown->pdata);
         g_variant_builder_add(&b, "{sv}", NM_VPN_PLUGIN_CONFIG_BANNER, g_variant_new_string(banner));
     }
     nm_vpn_service_plugin_set_config(s->plugin, g_variant_builder_end(&b));

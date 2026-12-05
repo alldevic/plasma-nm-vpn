@@ -3,16 +3,17 @@
 # through the tunnel, and NM's DNS for the session is the resolver. Its answers carry clamped TTLs, the canary gets
 # NXDOMAIN, TCP works, a kill -9 loses no query. Root fills the sets from its records: a name the user listed as
 # direct goes direct at the addresses it resolved to, but never at one the tunnel holds; a proxied name goes through
-# the tunnel. When systemd gives up restarting it, the session goes to the full tunnel with the profile's DNS.
-# Nothing of it stays after the session.
+# the tunnel. When systemd gives up restarting it, or a set reaches its cap, the session goes to the full tunnel with
+# the profile's DNS and a banner, and a resolver that sees no queries is said in the banner too (10.17). Nothing of
+# it stays after the session, a kill -9 of the daemon included: no unit, set or pinned conntrack entry.
 import time
 
 import pytest
 
 from conftest import sh
-from helpers import fetch, ip4_dns, journal, no_traces, ok, wait_for
-from test_60_killswitch import names  # noqa: F401
-from test_61_routing import DIRECT, SERVER, Uplink, routing_up
+from helpers import fetch, ip4_dns, journal, no_traces, ok, units, wait_for
+from test_60_killswitch import daemon_of, names  # noqa: F401
+from test_61_routing import DIRECT, SERVER, Uplink, banner, routing_up
 from test_63_routing_awg import RU_SITE, mirror, routed, rules  # noqa: F401
 
 pytestmark = pytest.mark.routing
@@ -37,6 +38,9 @@ def main_pid(uuid):
 
 
 NEUTRAL = "http://mine.stand.test/"
+RESOLVER_DOWN = "Domain rules are off for now: all traffic goes through the VPN, with the profile's DNS."
+NO_QUERIES = "Domain rules see no DNS queries: sites an application resolves by itself follow the address lists only."
+SET_FULL = "Too many addresses for the domain rules: all traffic goes through the VPN until you reconnect."
 
 
 def through(url):
@@ -109,8 +113,9 @@ def test_the_full_tunnel_when_it_keeps_failing(session):
                     timeout=30)
     assert wait_for(lambda: not rules(), timeout=10)
     assert DIRECT not in sh(f"curl -s -m 5 {RU_SITE}", check=False)
-    # NM's DNS is the profile's again.
+    # NM's DNS is the profile's again, and the banner says why.
     assert wait_for(lambda: ip4_dns(f"pnv-{uuid[:8]}") == "203.0.113.1", timeout=10)
+    assert RESOLVER_DOWN in shown("pnv-a-res")
 
 
 def test_dns_is_the_resolver(session):
@@ -164,6 +169,59 @@ def test_a_blocked_name_goes_through_the_tunnel(names):
     assert through("http://cdn.blocked-svc.stand.test/")
     assert "5.255.255.77" in elements(uuid, "dp")
     assert through("http://ya.ru/")
+
+
+def test_a_cname_target_does_not_count(names):
+    """The name asked decides, never a CNAME's target: trick.stand.test points at the listed mine.stand.test."""
+    uuid, _ = domains(names, "except-ru", direct_domains="mine.stand.test")
+    assert through("http://trick.stand.test/")
+    assert "198.51.100.77" not in elements(uuid, "dd")
+
+
+def shown(name):
+    """The banner as NM holds it; busctl escapes the quotes."""
+    return banner(name).replace("\\'", "'")
+
+
+def pinned(mark):
+    """Conntrack entries with the mark's slot bits, as the kernel lists them."""
+    return [l for l in sh("cat /proc/net/nf_conntrack", check=False).splitlines()
+            if f"mark={int(mark, 16)}" in l]
+
+
+def test_a_killed_daemon_leaves_nothing(names):
+    uuid, _ = domains(names, "except-ru", direct_domains="mine.stand.test")
+    slot = int(sh(f"sed -n 's/^direct-slot=//p' /run/plasma-nm-vpn/{uuid}/state").strip())
+    mark = f"0x50{slot:02x}0000"
+    assert DIRECT in fetch(NEUTRAL, timeout=5)
+    assert pinned(mark), "the direct flow is not pinned"
+    sh(f"kill -9 {daemon_of(uuid)}")
+    # The guard's --daemon-gone, as systemd runs it once the daemon's scope is gone.
+    assert wait_for(lambda: not units(uuid), timeout=20)
+    assert not pinned(mark)
+    assert uuid.replace("-", "_") not in sh("nft list sets inet plasma_nm_vpn 2>/dev/null || true")
+    assert not rules()
+
+
+@pytest.mark.test_build
+def test_a_full_set_takes_the_full_tunnel(names):
+    uuid, since = domains(names, "except-ru", direct_domains="stand.test", pnv_test_hook="resolver-cap")
+    res = address(uuid)
+    answers = [dig(res, name, "+short") for name in ("mine.stand.test", "lists.stand.test", "panel.stand.test")]
+    assert wait_for(lambda: "the direct set is full" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=10), \
+        (answers, elements(uuid, "dd"))
+    assert wait_for(lambda: SET_FULL in shown("pnv-a-res"), timeout=10)
+    assert not rules()
+    assert ip4_dns(f"pnv-{uuid[:8]}") == "203.0.113.1"
+
+
+@pytest.mark.test_build
+def test_no_queries_said_and_cleared(names):
+    """With its list in the store a session fetches nothing, so nothing asks the resolver until the case does."""
+    uuid, _ = domains(names, "blocked", pnv_test_hook="resolver-quiet")
+    assert wait_for(lambda: NO_QUERIES in shown("pnv-a-res"), timeout=20)
+    assert "203.0.113.1" in sh("dig +short stand.test")
+    assert wait_for(lambda: NO_QUERIES not in shown("pnv-a-res"), timeout=10)
 
 
 def test_nothing_left(session):

@@ -54,7 +54,12 @@ struct PnvSession {
     guint rate_count, rate_timer;
     GArray *held4, *held6;
     GStrv resolver_servers;
+    /* The domain rules' degraded state for the banner (10.17), NULL: none; the records since the core start and the
+     * check that some came. */
+    const char *domain_banner;
+    guint res_records, quiet_timer;
     gint64 names_published; /* of the compiled names the resolver maps, 0: none */
+    gboolean names_missing; /* the resolver runs without them: the lists are updated once the session is up */
     PnvIpv6Cache ipv6_cache;
     const char *banner;
     /* The fetch inbound of the proxy cores (9.9): a SOCKS5 inbound on 127.0.0.1:fetch_port, routed to the proxy. */
