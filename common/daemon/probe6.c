@@ -33,7 +33,7 @@ static void probe_free(Probe *p)
 }
 
 /* "." SOA over TCP: a length-prefixed query; any answer with our ID and QR set counts. */
-static gboolean query(const char *proxy, const char *target, GError **error)
+gboolean pnv_dns_query_via(const char *proxy, const char *target, guint timeout_s, GError **error)
 {
     g_autoptr(GSocketClient) client = g_socket_client_new();
     g_autoptr(GProxyResolver) resolver = g_simple_proxy_resolver_new(proxy, NULL);
@@ -45,7 +45,7 @@ static gboolean query(const char *proxy, const char *target, GError **error)
     gsize n;
 
     g_socket_client_set_proxy_resolver(client, resolver);
-    g_socket_client_set_timeout(client, ATTEMPT_S);
+    g_socket_client_set_timeout(client, timeout_s);
     if (!(connection = g_socket_client_connect(client, to, NULL, error)) ||
         !g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(connection)), out, sizeof out, NULL,
                                    NULL, error) ||
@@ -65,7 +65,7 @@ static void run(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data, GCanc
 
     for (guint i = 0; i < G_N_ELEMENTS(p->targets); i++) {
         g_clear_error(&error);
-        if (query(p->proxy, p->targets[i], &error)) {
+        if (pnv_dns_query_via(p->proxy, p->targets[i], ATTEMPT_S, &error)) {
             g_task_return_pointer(task, g_strdup(p->targets[i]), g_free);
             return;
         }

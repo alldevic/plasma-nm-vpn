@@ -45,6 +45,9 @@ public Q_SLOTS:
     // JSON {id, title}, or empty; and Detach, which leaves the connection as a plain one, never managed again.
     Q_SCRIPTABLE QString ManagedBy(const QString &service, const QString &server, const QString &port);
     Q_SCRIPTABLE void Detach(const QString &service, const QString &server, const QString &port);
+    // Latency on demand (10.22): each server of the subscription measured once, in parallel; Servers() gives the
+    // results ({ms} or {error}, {measuring} meanwhile) until the next fetch, and Changed says when they are in.
+    Q_SCRIPTABLE void Measure(const QString &id);
 
 Q_SIGNALS:
     Q_SCRIPTABLE void Changed(const QString &id);
@@ -64,4 +67,13 @@ private:
     PnvNmConnections m_nm;
     QTimer m_timer;
     QSet<QString> m_running;
+    // Latency (10.22): per subscription, per server identity; the probes waiting and running.
+    QHash<QString, QHash<QString, QJsonObject>> m_latency;
+    struct Probe {
+        QString id, identity, program;
+        QByteArray input;
+    };
+    QList<Probe> m_probes;
+    int m_probing = 0;
+    void probeNext();
 };

@@ -91,6 +91,10 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [ ] The Routing group's hint on “All users may connect” and precedence; a connection for all users says in its banner that the applications are ignored. Automated: `test-routing-block`, `test_66_apps.py`.
 - [ ] A profile made in its form with an application's list, for one user, sends the application directly. Automated: `test_64_routing_editors.py`, `test_66_apps.py`.
 
+## Latency (0.4.0)
+
+- [ ] “VPN Subscriptions” has “Measure Latency” and its sentence (through a VPN of yours when one is up, directly otherwise, nothing switches by itself); the “Latency” column shows milliseconds, “Measuring…”, “No answer” or “Not measured” for AmneziaWG, and sorts by milliseconds, the unknown last. Automated: `test_59_latency.py` (the updater's results); on the desktop in 10.24.
+
 ## The lists' export and import (0.4.0)
 
 - [ ] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop in 10.24.

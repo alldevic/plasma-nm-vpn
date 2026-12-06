@@ -7,7 +7,8 @@
 typedef struct {
     const char *tun;
     const char *server_ip;
-    const char *parent; /* sockopt.interface, always set: xray's autodetection is not used */
+    const char *parent; /* sockopt.interface, set by every session: xray's autodetection is not used; NULL only for
+                         * a latency probe (10.22), which follows the routing table */
     /* The fetch inbound (9.9): SOCKS5 on 127.0.0.1:fetch_port, routed only to the proxy; 0: none. */
     guint fetch_port;
     const char *fetch_user, *fetch_password;

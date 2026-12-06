@@ -224,10 +224,8 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
     g_autoptr(JsonNode) root = NULL;
     JsonObject *outbound, *server, *user, *stream, *xhttp, *reality, *settings;
 
-    if (!JSON_NODE_HOLDS_OBJECT(template) || !target->parent) {
-        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
-                            target->parent ? "the template is not a JSON object"
-                                           : "no parent device for sockopt.interface");
+    if (!JSON_NODE_HOLDS_OBJECT(template)) {
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the template is not a JSON object");
         return NULL;
     }
     root = json_node_copy(template);
@@ -303,7 +301,11 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
             g_string_free(hex, TRUE);
         }
     }
-    json_object_set_string_member(member(stream, "sockopt"), "interface", target->parent);
+    /* Without a parent (a latency probe, 10.22) the dial follows the routing table. */
+    if (target->parent)
+        json_object_set_string_member(member(stream, "sockopt"), "interface", target->parent);
+    else
+        json_object_remove_member(stream, "sockopt");
 
     if (profile->routing && target->lists)
         add_routing(json_node_get_object(root), profile, target);

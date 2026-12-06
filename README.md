@@ -250,6 +250,11 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   and fewer routes are held back and shown under **Servers** until you check them with the provider.
 - **Why the provider's routing is not used**: it comes in each client's own format, often for other countries, and
   would let the provider decide what bypasses the VPN. Choose the mode under **New connections** instead.
+- **Latency**: **Measure Latency** times a short query through each server (a core started for it alone, with
+  credentials of that query only), shown in the **Latency** column, which sorts by it. While a VPN connection of yours
+  is up the measurement goes through it, as the rest of your traffic does; with none up it goes directly, and your
+  provider sees which servers you test, which is why it runs only when you press the button. AmneziaWG servers are
+  not measured. The result is for you to choose with: nothing switches servers by itself.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 

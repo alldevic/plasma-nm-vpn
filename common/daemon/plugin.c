@@ -304,10 +304,11 @@ static void on_quit(NMVpnServicePlugin *plugin G_GNUC_UNUSED, gpointer loop)
 int pnv_daemon_main(int argc, char **argv, const PnvProtocol *const *table)
 {
     g_autofree char *bus_name = NULL;
-    gboolean debug = FALSE;
+    gboolean debug = FALSE, probe = FALSE;
     GOptionEntry options[] = {
         {"bus-name", 0, 0, G_OPTION_ARG_STRING, &bus_name, "D-Bus name to use for this instance", "NAME"},
         {"debug", 0, 0, G_OPTION_ARG_NONE, &debug, "Log debug messages", NULL},
+        {"probe", 0, 0, G_OPTION_ARG_NONE, &probe, "Measure the latency of the server on stdin, as the user", NULL},
         {NULL},
     };
     g_autoptr(GOptionContext) context = g_option_context_new(NULL);
@@ -321,6 +322,8 @@ int pnv_daemon_main(int argc, char **argv, const PnvProtocol *const *table)
     }
     if (debug)
         g_setenv("G_MESSAGES_DEBUG", G_LOG_DOMAIN, TRUE);
+    if (probe)
+        return pnv_daemon_probe(table);
 
     protocols = table;
     session.cleanups = g_ptr_array_new_with_free_func(cleanup_step_free);

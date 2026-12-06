@@ -42,7 +42,7 @@ private:
     QListWidget *m_list;
     QLineEdit *m_url, *m_dns, *m_filter;
     QLabel *m_problem, *m_title, *m_usage, *m_expiry, *m_lastUpdate, *m_result, *m_announce, *m_links, *m_other,
-        *m_routingNote, *m_usable, *m_notices;
+        *m_routingNote, *m_usable, *m_notices, *m_measureNote;
     QComboBox *m_routing, *m_agent;
     QListWidget *m_lists;
     QCheckBox *m_killSwitch, *m_allowLan, *m_ipv6, *m_hwid;

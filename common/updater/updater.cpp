@@ -5,12 +5,17 @@
 #include <KNotification>
 #include <QDateTime>
 #include <QJsonDocument>
+#include <QFile>
 #include <QJsonObject>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QUrl>
+#include <QUuid>
 
 #include "explain.h"
 #include "merge.h"
 #include "parse.h"
+#include "pnv-profile.h"
 
 // Retried after a failure within this, and notified once this many have failed in a row.
 static constexpr qint64 RetryAfter = 30 * 60;
@@ -112,6 +117,8 @@ void PnvUpdater::fetched(const QString &id, bool first, const PnvFetchAnswer &an
     PnvSubscriptionState *s = m_store.find(id);
     if (!s)
         return;
+    // The servers may have changed: their latency is measured again on demand.
+    m_latency.remove(id);
     QString error = pnvExplainFetch(answer, *s, first);
     s->lastFetch = now();
     if (error.isEmpty() && !pnvApplyResponse(*s, answer.body, answer.headers, &error))
@@ -199,12 +206,88 @@ QString PnvUpdater::Servers(const QString &id)
         o.insert(QStringLiteral("chosen"), s->chosen.contains(identity));
         o.insert(QStringLiteral("new"), s->fresh.contains(identity));
         o.insert(QStringLiteral("uuid"), s->managed.value(identity).toObject().value(QStringLiteral("uuid")));
+        if (m_latency.value(id).contains(identity))
+            o.insert(QStringLiteral("latency"), m_latency.value(id).value(identity));
         servers.append(o);
     }
     return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("servers"), servers},
                                                        {QStringLiteral("skipped"), s->skipped},
                                                        {QStringLiteral("notices"), s->notices}})
                                  .toJson(QJsonDocument::Compact));
+}
+
+#define PROBES 8
+#define PROBE_MS 15000
+
+void PnvUpdater::Measure(const QString &id)
+{
+    const PnvSubscriptionState *s = subscription(id);
+    if (!s)
+        return;
+    QHash<QString, QJsonObject> &results = m_latency[id];
+    results.clear();
+    for (const QJsonValue &v : s->servers) {
+        const QJsonObject server = v.toObject();
+        const QString identity = server.value(QStringLiteral("identity")).toString();
+        const QString service = server.value(QStringLiteral("service")).toString();
+        // AmneziaWG's core needs a TUN and the privilege to make one: not measured (10.7).
+        if (service == QLatin1String(PNV_SERVICE_AMNEZIAWG)) {
+            results.insert(identity, {{QStringLiteral("error"), QStringLiteral("not measured")}});
+            continue;
+        }
+        QJsonObject data = server.value(QStringLiteral("data")).toObject();
+        const QString dns = s->defaults.value(QStringLiteral("dns")).toString();
+        if (!dns.isEmpty() && !data.contains(QStringLiteral("dns")))
+            data.insert(QStringLiteral("dns"), dns);
+        const QJsonObject input{{QStringLiteral("service"), service}, {QStringLiteral("data"), data},
+                                {QStringLiteral("secrets"), server.value(QStringLiteral("secrets"))}};
+        const QString program = service == QLatin1String(PNV_SERVICE_VLESS)
+            ? QStringLiteral("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray")
+            : QStringLiteral("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-sb");
+        results.insert(identity, {{QStringLiteral("measuring"), true}});
+        m_probes.append({id, identity, program, QJsonDocument(input).toJson(QJsonDocument::Compact)});
+    }
+    Q_EMIT Changed(id);
+    while (m_probing < PROBES && !m_probes.isEmpty())
+        probeNext();
+}
+
+/* One probe: the protocol's daemon in --probe mode as the user, in a scope of its own, which the watcher of the
+ * applications that go directly never matches (its name is not an app-…). */
+void PnvUpdater::probeNext()
+{
+    const Probe p = m_probes.takeFirst();
+    auto *process = new QProcess(this);
+    const QString run = QStandardPaths::findExecutable(QStringLiteral("systemd-run"));
+    // The user's systemd, as in a Plasma session; without it the probe runs in the updater's own unit.
+    const bool manager = QFile::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + QStringLiteral("/systemd/private"));
+    m_probing++;
+    if (!run.isEmpty() && manager)
+        process->start(run, {QStringLiteral("--user"), QStringLiteral("--scope"), QStringLiteral("--quiet"),
+                             QStringLiteral("--collect"),
+                             QStringLiteral("--unit=plasma-nm-vpn-probe-%1").arg(QUuid::createUuid().toString(QUuid::Id128)),
+                             QStringLiteral("--"), p.program, QStringLiteral("--probe")});
+    else
+        process->start(p.program, {QStringLiteral("--probe")});
+    process->write(p.input);
+    process->closeWriteChannel();
+    QTimer::singleShot(PROBE_MS, process, [process] { process->kill(); });
+    connect(process, &QProcess::finished, this, [this, process, p] {
+        const QJsonObject out = QJsonDocument::fromJson(process->readAllStandardOutput().trimmed()).object();
+        process->deleteLater();
+        m_probing--;
+        if (m_latency.contains(p.id) && m_latency[p.id].contains(p.identity))
+            m_latency[p.id][p.identity] = out.contains(QStringLiteral("ms")) || out.contains(QStringLiteral("error"))
+                ? out
+                : QJsonObject{{QStringLiteral("error"), QStringLiteral("no answer")}};
+        if (!m_probes.isEmpty())
+            probeNext();
+        bool done = true;
+        for (const QJsonObject &r : std::as_const(m_latency[p.id]))
+            done = done && !r.contains(QStringLiteral("measuring"));
+        if (done)
+            Q_EMIT Changed(p.id);
+    });
 }
 
 void PnvUpdater::ImportResponse(const QString &id, const QString &body)

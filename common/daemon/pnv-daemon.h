@@ -46,7 +46,20 @@ typedef struct {
     void (*lists_changed)(PnvSession *session, const char *const *paths);
     /* The blocked list's compiled names in either mode, for AmneziaWG's session resolver (10.16). */
     gboolean names;
+    /* Latency on demand (10.22): the core's config with the server, at server_ip, as its only outbound and a SOCKS
+     * inbound on 127.0.0.1:port for user and password, and the core in PNV_CORE_DIR that runs it ("run -c FILE");
+     * NULL: not measured (AmneziaWG). */
+    char *(*probe_config)(const PnvProfile *profile, const char *server_ip, guint port, const char *user,
+                          const char *password, GError **error);
+    const char *probe_core;
 } PnvProtocol;
+
+/* <daemon> --probe (probe.c, 10.22): one server's latency, as the user; the result on stdout as JSON. */
+int pnv_daemon_probe(const PnvProtocol *const *table);
+/* A session's config without its TUN inbound: the probe keeps the fetch inbound and the proxy. */
+char *pnv_probe_strip(const char *config, GError **error);
+/* "." SOA over TCP through a SOCKS5 proxy URL; TRUE on an answer (probe6.c). */
+gboolean pnv_dns_query_via(const char *proxy, const char *target, guint timeout_s, GError **error);
 
 /* Needed (its `when` key is set; an optional one has <key>-flags), not in vpn.secrets, and its <key>-flags do
  * not say NOT_REQUIRED. */

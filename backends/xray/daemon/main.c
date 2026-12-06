@@ -40,6 +40,24 @@ static gboolean vless_connect(PnvSession *session, GError **error)
     return ok;
 }
 
+/* Latency on demand (10.22): the session's config for a probe, without the TUN, with the fetch inbound as the
+ * probe's SOCKS inbound. */
+static char *vless_probe(const PnvProfile *profile, const char *server_ip, guint port, const char *user,
+                         const char *password, GError **error)
+{
+    g_autoptr(JsonNode) template = pnv_xray_load_template(DATA_DIR "/vless.json", error);
+    PnvXrayTarget target = {.tun = "pnv-probe", .server_ip = server_ip, .fetch_port = port, .fetch_user = user,
+                            .fetch_password = password};
+    g_autofree char *config = NULL;
+    char *out;
+
+    if (!template || !(config = pnv_xray_vless_config(template, profile, &target, error)))
+        return NULL;
+    out = pnv_probe_strip(config, error);
+    explicit_bzero(config, strlen(config));
+    return out;
+}
+
 static const PnvListFile lists[] = {
     {"extra/", DATA_DIR "/vless-extra.list"},
     {"xhttp-extra/", DATA_DIR "/xhttp-extra.list"},
@@ -54,6 +72,8 @@ static const PnvProtocol vless = {
     .lists = lists,
     .data_files = (const char *const[]){DATA_DIR "/vless.json", NULL},
     .connect = vless_connect,
+    .probe_config = vless_probe,
+    .probe_core = "xray",
 };
 
 static const PnvProtocol *const protocols[] = {&vless, NULL};

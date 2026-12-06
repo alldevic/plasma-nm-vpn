@@ -21,7 +21,7 @@ RULE = "/etc/polkit-1/rules.d/90-pnv-test-own.rules"
 DYN = "/run/pnv-stand/panel-dyn"
 URL = "https://panel.stand.test/sub/dyn"
 SIGNATURES = {"Add": "ssb", "Update": "s", "List": "", "Servers": "s", "SetDefaults": "ss", "SetChosen": "ss",
-              "ManagedBy": "sss", "Detach": "sss", "Remove": "sb"}
+              "ManagedBy": "sss", "Detach": "sss", "Remove": "sb", "Measure": "s"}
 SESSION = r"""
 import json, os, subprocess, sys, time
 # The session's notification server first, when given (10.2).
@@ -94,6 +94,7 @@ def session(state, steps, sink=()):
     """sink: the notification server and its file (test_69)."""
     expanded = [s if s[0] in ("wait", "sh") else [s[0], SIGNATURES[s[0]], *s[1:]] for s in steps]
     r = subprocess.run(["sudo", "-u", "pnv", "env", f"XDG_STATE_HOME={state}", "PNV_UPDATER_DELAY=3600",
+                        "XDG_RUNTIME_DIR=/run/user/1000",
                         "dbus-run-session", "--", "python3", "-I", "-c", SESSION, UPDATER, *sink],
                        input=json.dumps(expanded), capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr

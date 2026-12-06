@@ -67,6 +67,38 @@ static QLabel *plain(const QString &name, QWidget *parent)
     return label;
 }
 
+/* A server's row: the latency column sorts by its milliseconds, an unknown latency after every known one. */
+class PnvServerItem : public QTreeWidgetItem
+{
+public:
+    using QTreeWidgetItem::QTreeWidgetItem;
+    bool operator<(const QTreeWidgetItem &other) const override
+    {
+        const int column = treeWidget() ? treeWidget()->sortColumn() : 0;
+        if (column != 3)
+            return QTreeWidgetItem::operator<(other);
+        const QVariant a = data(3, Qt::UserRole), b = other.data(3, Qt::UserRole);
+        return a.isValid() && (!b.isValid() || a.toLongLong() < b.toLongLong());
+    }
+};
+
+/* The latency column (10.22): milliseconds, or why there are none. */
+static void latency(QTreeWidgetItem *row, const QJsonObject &l)
+{
+    if (l.contains(QStringLiteral("ms"))) {
+        row->setText(3, i18nc("@item latency", "%1 ms", l.value(QStringLiteral("ms")).toInteger()));
+        row->setData(3, Qt::UserRole, l.value(QStringLiteral("ms")).toInteger());
+    } else if (l.contains(QStringLiteral("measuring"))) {
+        row->setText(3, i18nc("@item latency", "Measuring…"));
+    } else if (l.value(QStringLiteral("error")).toString() == QLatin1String("not measured")) {
+        row->setText(3, i18nc("@item latency", "Not measured"));
+        row->setToolTip(3, i18nc("@info:tooltip", "AmneziaWG servers are not measured."));
+    } else if (l.contains(QStringLiteral("error"))) {
+        row->setText(3, i18nc("@item latency", "No answer"));
+        row->setToolTip(3, l.value(QStringLiteral("error")).toString());
+    }
+}
+
 static QString protocolName(const QString &service)
 {
     static const QHash<QString, QString> names{{QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral("Hysteria2")},
@@ -231,18 +263,31 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_servers->setObjectName(QStringLiteral("servers"));
     m_servers->setAccessibleName(i18nc("@info accessible name", "Servers of the subscription"));
     m_servers->setHeaderLabels({i18nc("@title:column", "Server"), i18nc("@title:column", "Protocol"),
-                                i18nc("@title:column", "State")});
+                                i18nc("@title:column", "State"), i18nc("@title:column", "Latency")});
+    // The latency sorts as a number, an unknown one last (10.22).
+    m_servers->setSortingEnabled(true);
+    m_servers->sortByColumn(-1, Qt::AscendingOrder);
     m_servers->setRootIsDecorated(false);
     m_servers->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_usable = plain(QStringLiteral("usable"), servers);
     m_notices = plain(QStringLiteral("notices"), servers);
     auto *apply = new QPushButton(i18nc("@action:button", "Use the Checked Servers"), servers);
     apply->setObjectName(QStringLiteral("applyServers"));
+    auto *measure = new QPushButton(i18nc("@action:button", "Measure Latency"), servers);
+    measure->setObjectName(QStringLiteral("measure"));
+    m_measureNote = plain(QStringLiteral("measureNote"), servers);
+    m_measureNote->setText(i18nc("@info", "Each server is measured with a short query through it. While a VPN connection "
+                                          "of yours is up the measurement goes through it; with none up it goes directly, "
+                                          "and your provider sees which servers you test. Nothing switches servers by "
+                                          "itself."));
+    connect(measure, &QPushButton::clicked, this, [this] { call(QStringLiteral("Measure"), {current()}); });
     serversLayout->addWidget(m_filter);
     serversLayout->addWidget(m_servers);
     serversLayout->addWidget(m_usable);
     serversLayout->addWidget(m_notices);
     serversLayout->addWidget(apply);
+    serversLayout->addWidget(measure);
+    serversLayout->addWidget(m_measureNote);
     details->addWidget(servers);
     details->addStretch();
 
@@ -402,11 +447,12 @@ void PnvSubscriptionsKcm::showDetails()
     const QJsonArray usable = servers.value(QStringLiteral("servers")).toArray(), skipped = servers.value(QStringLiteral("skipped")).toArray();
     for (const QJsonValue &v : usable) {
         const QJsonObject o = v.toObject();
-        auto *row = new QTreeWidgetItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
-                                                    protocolName(o.value(QStringLiteral("service")).toString()),
-                                                    o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
-                                                    : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
-                                                                                                  : QString()});
+        auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
+                                                  protocolName(o.value(QStringLiteral("service")).toString()),
+                                                  o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
+                                                  : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
+                                                                                                : QString()});
+        latency(row, o.value(QStringLiteral("latency")).toObject());
         row->setData(0, Qt::UserRole, o.value(QStringLiteral("identity")).toString());
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
         // The provider's own choice, imported with a warning and never turned on by an update (10.4, 9.19).
@@ -431,7 +477,7 @@ void PnvSubscriptionsKcm::showDetails()
     for (const QJsonValue &v : skipped) {
         const QJsonObject o = v.toObject();
         const QString what = o.value(QStringLiteral("what")).toString();
-        auto *row = new QTreeWidgetItem(m_servers, {o.value(QStringLiteral("remark")).toString(), what,
+        auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(), what,
                                                     i18nc("@item skipped server and why", "Skipped: %1",
                                                           reasons.value(o.value(QStringLiteral("reason")).toString()))});
         row->setFlags(Qt::NoItemFlags);

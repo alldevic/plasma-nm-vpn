@@ -47,6 +47,40 @@ static gboolean start_core(PnvSession *session, const char *template_path, Gener
     return ok;
 }
 
+/* Latency on demand (10.22): the session's config for a probe, without the TUN, with the fetch inbound as the
+ * probe's SOCKS inbound. */
+static char *probe(const char *template_path, Generator generate, const PnvProfile *profile, const char *server_ip,
+                   guint port, const char *user, const char *password, GError **error)
+{
+    g_autoptr(JsonNode) template = pnv_sb_load_template(template_path, error);
+    PnvSbTarget target = {.tun = "pnv-probe", .tun_cidr = "198.18.0.1/30", .mtu = 1400, .server_ip = server_ip,
+                          .fetch_port = port, .fetch_user = user, .fetch_password = password};
+    g_autofree char *config = NULL;
+    char *out;
+
+    target.dns = profile->dns && profile->dns->len ? profile->dns->pdata[0] : "1.1.1.1";
+    if (!template || !(config = generate(template, profile, &target, error)))
+        return NULL;
+    out = pnv_probe_strip(config, error);
+    explicit_bzero(config, strlen(config));
+    return out;
+}
+
+#define PROBE(name, file, generator)                                                                                \
+    static char *name##_probe(const PnvProfile *profile, const char *server_ip, guint port, const char *user,       \
+                              const char *password, GError **error)                                                \
+    {                                                                                                                \
+        return probe(TEMPLATE_DIR "/" file, generator, profile, server_ip, port, user, password, error);            \
+    }
+
+PROBE(hysteria2, "hysteria2.json", pnv_sb_hysteria2_config)
+PROBE(tuic, "tuic.json", pnv_sb_tuic_config)
+PROBE(trojan, "trojan.json", pnv_sb_trojan_config)
+PROBE(vmess, "vmess.json", pnv_sb_vmess_config)
+PROBE(shadowsocks, "shadowsocks.json", pnv_sb_shadowsocks_config)
+PROBE(anytls, "anytls.json", pnv_sb_anytls_config)
+PROBE(shadowtls, "shadowtls.json", pnv_sb_shadowtls_config)
+
 static gboolean hysteria2_connect(PnvSession *session, GError **error)
 {
     return start_core(session, TEMPLATE_DIR "/hysteria2.json", pnv_sb_hysteria2_config, error);
@@ -88,6 +122,8 @@ static const PnvProtocol hysteria2 = {
     .lists = (const PnvListFile[]){{"extra/", TEMPLATE_DIR "/hysteria2-extra.list"}, {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/hysteria2.json", NULL},
     .connect = hysteria2_connect,
+    .probe_config = hysteria2_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol tuic = {
@@ -99,6 +135,8 @@ static const PnvProtocol tuic = {
                                     {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/tuic.json", NULL},
     .connect = tuic_connect,
+    .probe_config = tuic_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol trojan = {
@@ -109,6 +147,8 @@ static const PnvProtocol trojan = {
                                    {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/trojan.json", NULL},
     .connect = trojan_connect,
+    .probe_config = trojan_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol vmess = {
@@ -119,6 +159,8 @@ static const PnvProtocol vmess = {
                                    {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/vmess.json", NULL},
     .connect = vmess_connect,
+    .probe_config = vmess_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol shadowsocks = {
@@ -129,6 +171,8 @@ static const PnvProtocol shadowsocks = {
                                    {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/shadowsocks.json", NULL},
     .connect = shadowsocks_connect,
+    .probe_config = shadowsocks_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol anytls = {
@@ -139,6 +183,8 @@ static const PnvProtocol anytls = {
                                     {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/anytls.json", NULL},
     .connect = anytls_connect,
+    .probe_config = anytls_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol shadowtls = {
@@ -150,6 +196,8 @@ static const PnvProtocol shadowtls = {
                                     {NULL}},
     .data_files = (const char *const[]){TEMPLATE_DIR "/shadowtls.json", NULL},
     .connect = shadowtls_connect,
+    .probe_config = shadowtls_probe,
+    .probe_core = "sing-box",
 };
 
 static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, &shadowsocks, &vmess, NULL};
