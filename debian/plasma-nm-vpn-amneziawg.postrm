@@ -6,6 +6,9 @@ set -e
 if [ "$1" = purge ]; then
     rm -f /run/amneziawg/pnv-*.sock
     rmdir /run/amneziawg 2>/dev/null || true
+    # The resolver's mount points, which systemd made in /run for its namespace (10.14); its sessions are down.
+    rm -f /run/plasma-nm-vpn-resolver/link /run/plasma-nm-vpn-resolver/names
+    rmdir /run/plasma-nm-vpn-resolver 2>/dev/null || true
 fi
 
 #DEBHELPER#

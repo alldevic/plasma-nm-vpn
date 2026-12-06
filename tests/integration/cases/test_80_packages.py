@@ -53,6 +53,22 @@ def test_remove_the_core_package_then_common(reinstall):
     assert not wait_for(lambda: sh("test -e /run/plasma-nm-vpn/guard-status && echo yes || true").strip(), timeout=1)
 
 
+def test_purge_amneziawg_with_its_resolver_up(reinstall):
+    """10.23: an AmneziaWG routing session runs its resolver; purging the package brings it down and leaves no unit,
+    set or address of the resolver, and none of its mount points in /run."""
+    from helpers import lists_mirror
+    from test_61_routing import routing_up
+    from test_63_routing_awg import routed
+    with lists_mirror():
+        uuid = routed("pnv-p-remove-awg", "except-ru")
+        routing_up("pnv-p-remove-awg", uuid, "except-ru")
+    assert wait_for(lambda: [u for u in units(uuid) if "resolver" in u], timeout=20)
+    sh("apt-get -o DPkg::Lock::Timeout=300 purge -y -q plasma-nm-vpn-amneziawg", timeout=600)
+    assert no_traces(uuid, server_ips=("198.51.100.1",)) == []
+    assert uuid.replace("-", "_") not in sh("nft list sets inet plasma_nm_vpn 2>/dev/null || true")
+    assert not ok("test -e /run/plasma-nm-vpn-resolver")
+
+
 COMMON_UNITS = ["plasma-nm-vpn-lists.timer", "plasma-nm-vpn-fetch.socket"]
 STORE = "/var/cache/plasma-nm-vpn"
 
