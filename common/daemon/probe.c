@@ -186,10 +186,14 @@ int pnv_daemon_probe(const PnvProtocol *const *table)
         return failed("no free port");
     if (!(config = protocol->probe_config(profile, ip, port, user, password, &error)))
         return failed("%s", error->message);
-    /* The config holds the server's credentials: a 0700 directory of the user's own. */
+    /* The config holds the server's credentials: a 0700 directory of the user's own, in the runtime directory or,
+     * without a session, the temporary one. */
     dir = g_build_filename(g_get_user_runtime_dir(), "plasma-nm-vpn-probe-XXXXXX", NULL);
-    if (!g_mkdtemp_full(dir, 0700))
-        return failed("no directory for the config");
+    if (!g_mkdtemp_full(dir, 0700)) {
+        g_free(dir);
+        if (!(dir = g_dir_make_tmp("plasma-nm-vpn-probe-XXXXXX", NULL)))
+            return failed("no directory for the config");
+    }
     path = g_build_filename(dir, "config.json", NULL);
     if (!g_file_set_contents_full(path, config, -1, G_FILE_SET_CONTENTS_NONE, 0600, &error)) {
         g_rmdir(dir);
