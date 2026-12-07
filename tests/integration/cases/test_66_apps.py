@@ -3,7 +3,7 @@
 # and moving a process into it, puts its cgroup's id into the session's apps_ set, and its sockets go directly,
 # whatever the mode; the others follow the mode. Another user's unit of the same name, a connection for all users
 # (which says so in its banner) and a kill switch block leave the application in the tunnel or blocked. Nothing of it
-# stays after the session, a kill -9 of the daemon included.
+# stays after the session, a kill -9 of the daemon included. Past the watcher's cap, new applications follow the mode.
 import os
 import subprocess
 
@@ -22,6 +22,7 @@ pytestmark = pytest.mark.routing
 
 USER = "pnv"
 SHARED = "Applications in your lists are ignored: this connection is for all users."
+CAPPED = "Too many applications to follow: new ones follow the routing mode."
 
 
 def app_slice():
@@ -79,6 +80,29 @@ def test_a_connection_for_all_users_ignores_them(names):
     assert "applications: ignored" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
     assert SHARED in banner("pnv-p-shared")
     assert f"apps_{uuid.replace('-', '_')}" not in sh("nft list sets inet plasma_nm_vpn")
+
+
+@pytest.mark.test_build
+def test_past_the_cap_new_ones_follow_the_mode(names):
+    """The watcher follows at most PNV_APPS_CAP units (the test hook makes it one): the next listed unit stays out of
+    the set, follows the mode, and the banner says so."""
+    path = app_slice()
+    names.append("pnv-p-cap")
+    uuid = hy2("pnv-p-cap", data={"schema": "4", "direct-apps": "pnv-probe", "pnv-test-hook": "apps-cap"})
+    subprocess.run(["nmcli", "connection", "modify", "pnv-p-cap", "connection.permissions", f"user:{USER}"], check=True)
+    since = up("pnv-p-cap", uuid)
+    first, second = "app-pnv\\x2dprobe@pnvcap1.service", "app-pnv\\x2dprobe@pnvcap2.service"
+    try:
+        os.mkdir(os.path.join(path, first))
+        assert wait_for(lambda: f"app.slice/{first}\"" in elements(uuid), timeout=5), elements(uuid)
+        os.mkdir(os.path.join(path, second))
+        assert wait_for(lambda: "new ones follow the mode" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=5)
+        assert f"app.slice/{second}\"" not in elements(uuid)
+        assert CAPPED in banner("pnv-p-cap")
+    finally:
+        for unit in (first, second):
+            if os.path.isdir(os.path.join(path, unit)):
+                os.rmdir(os.path.join(path, unit))
 
 
 def run_in(cgroup, url):

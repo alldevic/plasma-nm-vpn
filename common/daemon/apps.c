@@ -66,14 +66,20 @@ static void add(PnvAppWatch *w, const char *name)
 {
     PnvSession *s = w->session;
     g_autofree char *set = set_name(s->uuid), *script = NULL;
+    guint cap = PNV_APPS_CAP;
     struct stat st;
 
+#ifdef PNV_TEST_HOOKS
+    /* apps-cap: one unit is followed, so a case reaches the cap. */
+    if (pnv_test_hook(s, "apps-cap"))
+        cap = 1;
+#endif
     if (g_hash_table_contains(w->units, name) || !wanted(w, name))
         return;
-    if (g_hash_table_size(w->units) >= PNV_APPS_CAP) {
+    if (g_hash_table_size(w->units) >= cap) {
         if (!w->capped) {
             w->capped = TRUE;
-            pnv_warning(s, "applications: %u followed already, new ones follow the mode", PNV_APPS_CAP);
+            pnv_warning(s, "applications: %u followed already, new ones follow the mode", cap);
             s->apps_banner = PNV_BANNER_APPS_CAP;
             if (s->config_sent)
                 pnv_session_send_config(s);
