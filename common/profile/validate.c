@@ -541,3 +541,19 @@ gboolean pnv_parse_name_list(const char *key, const char *value, guint max, GPtr
     *out = g_steal_pointer(&list);
     return TRUE;
 }
+
+const char *const pnv_doh_names[] = {"dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net",
+                                     "doh.opendns.com", "dns.adguard-dns.com", "common.dot.dns.yandex.net",
+                                     "dns.nextdns.io", "doh.mullvad.net", NULL};
+const char *const pnv_doh_ips[] = {"1.1.1.1/32", "1.0.0.1/32", "8.8.8.8/32", "8.8.4.4/32", "9.9.9.9/32",
+                                   "149.112.112.112/32", "77.88.8.8/32", "77.88.8.1/32",
+                                   "2606:4700:4700::1111/128", "2606:4700:4700::1001/128",
+                                   "2001:4860:4860::8888/128", "2001:4860:4860::8844/128", "2620:fe::fe/128", NULL};
+
+void pnv_doh_prefixes(GArray **out4, GArray **out6)
+{
+    g_autofree char *value = g_strjoinv(",", (char **)pnv_doh_ips);
+
+    *out4 = *out6 = NULL;
+    pnv_parse_cidr_list("doh", value, 64, out4, out6, NULL);
+}

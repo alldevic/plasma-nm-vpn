@@ -10,7 +10,7 @@ from conftest import sh
 from helpers import core_pid, cursor, daemon_timers, fetch, journal, lists_mirror, no_traces, ok, serve_lists, units, wait_for
 from test_40_awg import CLIENT6, awg
 from test_60_killswitch import daemon_of, kill_switch, names  # noqa: F401
-from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, routing_up, up
+from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, raw, routing_up, up
 
 pytestmark = pytest.mark.routing
 
@@ -61,6 +61,20 @@ def test_except_ru_by_the_oracle(names):
     assert not [l for l in lines if ".53:" in l or ".853:" in l or ".53 " in l], lines
     sh("nmcli connection down pnv-a-ru")
     assert no_traces(uuid, server_ips=SERVER) == [] and not rules()
+
+
+def test_doh_and_dot_go_through_the_tunnel(names):
+    """In "only blocked sites" a browser's own resolver would otherwise go direct (10.27): the known DoH addresses and
+    port 853 go through the tunnel, as with the proxy cores."""
+    names.append("pnv-a-doh")
+    uuid = routed("pnv-a-doh", "blocked")
+    routing_up("pnv-a-doh", uuid, "blocked")
+    cap = Uplink()
+    sh("curl -sk -m 3 https://1.1.1.1/dns-query", check=False)
+    sh("curl -sk -m 3 https://[2606:4700:4700::1111]/dns-query", check=False)
+    raw("5.255.255.77", 853)
+    far, lines = cap.stop()
+    assert not far, lines
 
 
 def test_blocked_by_the_oracle(names):

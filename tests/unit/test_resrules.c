@@ -113,6 +113,22 @@ static void test_decide(void)
     g_assert_cmpint(pnv_res_decide(rules, &direct, 0, now), ==, PNV_RES_PROXIED);
 }
 
+/* A browser's own resolver (10.27): the known DoH names go through the tunnel, whatever the user listed. */
+static void test_doh(void)
+{
+    g_autoptr(PnvResRules) rules = pnv_res_rules_new();
+    PnvResRecord doh = record("cloudflare-dns.com", (const char *const[]){"192.0.2.9", NULL});
+    g_autoptr(GArray) doh4 = NULL, doh6 = NULL;
+
+    g_ptr_array_add(rules->direct_names, g_strdup("cloudflare-dns.com"));
+    g_assert_cmpint(pnv_res_decide(rules, &doh, 0, 0), ==, PNV_RES_PROXIED);
+    pnv_doh_prefixes(&doh4, &doh6);
+    g_assert_nonnull(doh4);
+    g_assert_nonnull(doh6);
+    g_assert_cmpuint(doh4->len + doh6->len, ==, g_strv_length((char **)pnv_doh_ips));
+    g_assert_cmpuint(g_array_index(doh4, PnvCidr4, 0).address, ==, 0x01010101);
+}
+
 /* The application matcher (10.19): KIO's and autostart's services, scopes, byte for byte; never a lookalike. */
 static void test_apps(void)
 {
@@ -146,6 +162,7 @@ int main(int argc, char **argv)
     g_test_add_func("/resrules/parse", test_parse);
     g_test_add_func("/resrules/under", test_under);
     g_test_add_func("/resrules/decide", test_decide);
+    g_test_add_func("/resrules/doh", test_doh);
     g_test_add_func("/resrules/apps", test_apps);
     return g_test_run();
 }

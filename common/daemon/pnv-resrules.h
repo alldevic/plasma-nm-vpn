@@ -16,9 +16,9 @@ typedef enum {
 } PnvResVerdict;
 
 typedef struct _PnvResRules {
-    GPtrArray *direct_names, *proxied_names; /* the profile's direct-domains and proxied-domains */
+    GPtrArray *direct_names, *proxied_names; /* the profile's direct-domains; proxied-domains and the DoH names */
     GArray *never4, *never6;                 /* PnvCidr4, PnvCidr6: the fixed ranges and the session's own */
-    GArray *proxied4, *proxied6;             /* what goes through the tunnel by the IP lists */
+    GArray *proxied4, *proxied6;             /* what goes through the tunnel by the IP lists and the DoH ones */
     GHashTable *live;                        /* proxied addresses added: family and address (17 bytes) → expiry */
 } PnvResRules;
 

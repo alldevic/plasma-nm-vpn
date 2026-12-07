@@ -21,6 +21,9 @@ PnvResRules *pnv_res_rules_new(void)
 
     r->direct_names = g_ptr_array_new_with_free_func(g_free);
     r->proxied_names = g_ptr_array_new_with_free_func(g_free);
+    /* A browser's own resolver never goes direct (10.27). */
+    for (const char *const *n = pnv_doh_names; *n; n++)
+        g_ptr_array_add(r->proxied_names, g_strdup(*n));
     r->proxied4 = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
     r->proxied6 = g_array_new(FALSE, FALSE, sizeof(PnvCidr6));
     r->live = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, (GDestroyNotify)g_bytes_unref, g_free);

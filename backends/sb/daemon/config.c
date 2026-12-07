@@ -185,16 +185,6 @@ static void add_rule(JsonArray *rules, const char *match, JsonArray *values, con
     json_array_add_object_element(rules, rule);
 }
 
-/* Known DoH and DoT endpoints, by name and by address: always through the proxy, so that a browser's own resolver
- * never goes direct (9.5). */
-static const char *const doh_names[] = {"dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net",
-                                        "doh.opendns.com", "dns.adguard-dns.com", "common.dot.dns.yandex.net",
-                                        "dns.nextdns.io", "doh.mullvad.net", NULL};
-static const char *const doh_ips[] = {"1.1.1.1/32", "1.0.0.1/32", "8.8.8.8/32", "8.8.4.4/32", "9.9.9.9/32",
-                                      "149.112.112.112/32", "77.88.8.8/32", "77.88.8.1/32",
-                                      "2606:4700:4700::1111/128", "2606:4700:4700::1001/128",
-                                      "2001:4860:4860::8888/128", "2001:4860:4860::8844/128", "2620:fe::fe/128",
-                                      NULL};
 /* The suffixes that make "all except Russian sites" what it says: never from a list (9.4). */
 static const char *const russian_suffixes[] = {"ru", "su", "xn--p1ai", NULL};
 
@@ -245,8 +235,8 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
         json_object_set_string_member(ports, "outbound", "proxy");
         json_array_add_object_element(rules, ports);
     }
-    add_rule(rules, "domain_suffix", strings_of(doh_names), "proxy");
-    add_rule(rules, "ip_cidr", strings_of(doh_ips), "proxy");
+    add_rule(rules, "domain_suffix", strings_of(pnv_doh_names), "proxy");
+    add_rule(rules, "ip_cidr", strings_of(pnv_doh_ips), "proxy");
     if (!target->tun_cidr6) {
         JsonObject *v6 = json_object_new();
         json_object_set_int_member(v6, "ip_version", 6);

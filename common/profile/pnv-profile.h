@@ -402,6 +402,12 @@ gboolean pnv_parse_name_list(const char *key, const char *value, guint max, GPtr
 /* Applications (10.19): desktop ids as their .desktop files are named, without the suffix: [A-Za-z0-9._-], 1–255
  * bytes, not starting with '.' or '-'. At most max, each once. */
 gboolean pnv_parse_app_list(const char *key, const char *value, guint max, GPtrArray **out, PnvProblem *problem);
+/* Known DoH and DoT endpoints, by name and by address: always through the tunnel in every routing mode, so that a
+ * browser's own resolver never goes direct (9.5; AmneziaWG from 10.27). NULL-terminated. */
+extern const char *const pnv_doh_names[];
+extern const char *const pnv_doh_ips[];
+/* pnv_doh_ips as prefixes of both families. */
+void pnv_doh_prefixes(GArray **out4, GArray **out6);
 /* Normalizes 0.0.0.0/1 + 128.0.0.0/1 to 0.0.0.0/0 and drops duplicates. */
 gboolean pnv_parse_cidr4_list(const char *key, const char *value, guint max, GArray **out, PnvProblem *problem);
 /* Both families, each normalized the same way (::/1 + 8000::/1 to ::/0); max counts all entries. out4 is always

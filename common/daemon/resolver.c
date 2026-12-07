@@ -416,6 +416,7 @@ void pnv_resolver_remove(const char *uuid, const char *run_dir)
 static void held(PnvSession *s)
 {
     PnvResRules *r = s->res_rules;
+    g_autoptr(GArray) doh4 = NULL, doh6 = NULL;
 
     g_array_set_size(r->proxied4, 0);
     g_array_set_size(r->proxied6, 0);
@@ -427,6 +428,11 @@ static void held(PnvSession *s)
         g_array_append_vals(r->proxied4, s->held4->data, s->held4->len);
     if (s->held6)
         g_array_append_vals(r->proxied6, s->held6->data, s->held6->len);
+    pnv_doh_prefixes(&doh4, &doh6);
+    if (doh4)
+        g_array_append_vals(r->proxied4, doh4->data, doh4->len);
+    if (doh6)
+        g_array_append_vals(r->proxied6, doh6->data, doh6->len);
 }
 
 void pnv_session_resolver_held(PnvSession *s, const GArray *list4, const GArray *list6)

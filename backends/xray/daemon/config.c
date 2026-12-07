@@ -135,15 +135,6 @@ static JsonArray *cidrs(const GArray *v4, const GArray *v6)
     return out;
 }
 
-/* The same endpoints as sing-box's (9.5): a browser's own resolver never goes direct. */
-static const char *const doh_names[] = {"dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net",
-                                        "doh.opendns.com", "dns.adguard-dns.com", "common.dot.dns.yandex.net",
-                                        "dns.nextdns.io", "doh.mullvad.net", NULL};
-static const char *const doh_ips[] = {"1.1.1.1/32", "1.0.0.1/32", "8.8.8.8/32", "8.8.4.4/32", "9.9.9.9/32",
-                                      "149.112.112.112/32", "77.88.8.8/32", "77.88.8.1/32",
-                                      "2606:4700:4700::1111/128", "2606:4700:4700::1001/128",
-                                      "2001:4860:4860::8888/128", "2001:4860:4860::8844/128", "2620:fe::fe/128",
-                                      NULL};
 static const char *const russian_suffixes[] = {"ru", "su", "xn--p1ai", NULL};
 
 /* The profile's mode (9.6, 9.13): sniffed names for routing only, nothing resolved; DNS and the DoH endpoints to
@@ -183,8 +174,8 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
         json_object_set_string_member(dns, "port", "53,853");
         json_array_add_object_element(rules, dns);
     }
-    add_rule(rules, "domain", domains(doh_names, NULL), "proxy");
-    add_rule(rules, "ip", strings(doh_ips), "proxy");
+    add_rule(rules, "domain", domains(pnv_doh_names, NULL), "proxy");
+    add_rule(rules, "ip", strings(pnv_doh_ips), "proxy");
     if (!target->ipv6) {
         static const char *const v6[] = {"::/0", NULL};
         add_rule(rules, "ip", strings(v6), "block");

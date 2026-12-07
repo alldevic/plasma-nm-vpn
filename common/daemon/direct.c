@@ -148,6 +148,9 @@ static void write_sets(GString *script, PnvSession *s, const GArray *list4, cons
 {
     gboolean except_ru = g_str_equal(s->profile->routing, "except-ru");
     const char *const kinds[] = {"direct4", "proxied4", "direct6", "proxied6"};
+    g_autoptr(GArray) doh4 = NULL, doh6 = NULL;
+
+    pnv_doh_prefixes(&doh4, &doh6);
 
     for (guint k = 0; k < G_N_ELEMENTS(kinds); k++) {
         g_autofree char *set = set_name(kinds[k], s->uuid);
@@ -162,6 +165,11 @@ static void write_sets(GString *script, PnvSession *s, const GArray *list4, cons
             add_elements6(script, set, s->profile->direct6);
         else
             add_elements6(script, set, s->profile->proxied6);
+        /* A browser's own resolver never goes direct (10.27). */
+        if (k == 1)
+            add_elements4(script, set, doh4);
+        if (k == 3)
+            add_elements6(script, set, doh6);
         /* The list: direct in "all except Russian sites", through the tunnel in "only blocked sites". */
         if ((k == 0 && except_ru) || (k == 1 && !except_ru))
             add_elements4(script, set, list4);
