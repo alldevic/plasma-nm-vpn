@@ -3,7 +3,8 @@
 [Русская версия](README.ru.md)
 
 NetworkManager VPN plugins and KDE Plasma editors for nine censorship-resistant protocols, with a kill switch, IPv6
-through the tunnel, routing that sends Russian or only blocked sites around the VPN, and provider subscriptions:
+through the tunnel, routing that sends Russian or only blocked sites, or applications you choose, around the VPN, and
+provider subscriptions:
 
 | Protocol | Package | Core |
 |----------|---------|------|
@@ -69,9 +70,15 @@ subscription made) with the same message; remove the subscriptions first (System
 
 **To 0.4.0** from 0.3.0 or 0.2.0, likewise log out and back in before you edit a profile or a subscription; until then
 System Settings → VPN Subscriptions asks you to. **From 0.1.0**, disconnect every plasma-nm-vpn connection first: while
-one is up, the upgrade stops with “Disconnect it, then upgrade again”. If you go back to 0.3.0, do not edit
-connections in its editors: they drop the settings of 0.4.0 they do not know. 0.3.0 refuses VMess and VLESS over TLS,
-gRPC, WebSocket or HTTPUpgrade.
+one is up, the upgrade stops with “Disconnect it, then upgrade again”. Profiles of 0.3.0 work unchanged, with one
+change: AmneziaWG connections with a routing mode now also route by the names in the lists (see Routing). The VPN type
+“VLESS XHTTP Reality” is now called “VLESS”.
+
+Going back to 0.3.0 refuses, with the same message, VMess, VLESS over TLS, gRPC, WebSocket or HTTPUpgrade, AmneziaWG
+profiles that carry domains of your lists, and every profile with applications in its lists; your lists file, once it
+holds applications, too. The rest connects as before; AmneziaWG routes by addresses only again. **Do not edit
+connections in 0.3.0's editors**: they drop the settings of 0.4.0 they do not know, and a name or an application you
+sent one way would then follow the mode.
 
 ## Creating a profile
 
@@ -258,6 +265,37 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 
+## How to
+
+**Send one application around the VPN.** Open the connection, and on its **General** tab uncheck **All users may
+connect** (a subscription's connections are yours already). In **Routing**, press **Edit Lists…**, add a list that goes
+**Directly** (or pick one), find the application under **Applications** and check it with Space, then **Save** and let
+the editor update the connections that use the list. Check the list under **Your lists** if it is new, save, and
+reconnect. Start the application from Plasma's menu, after quitting it if it was running.
+
+**No internet with AmneziaWG.** A connection with a routing mode, or with domains in your lists, answers the system's
+DNS itself and asks the profile's **DNS servers** through the VPN. They must answer from the VPN server's side: a DNS
+server on your home network or one the server cannot reach leaves every name unanswered. Set servers that work through
+the VPN (the provider's, or 1.1.1.1 and 9.9.9.9), save and reconnect. If the connection's details say “Domain rules are
+off for now”, its resolver failed and the connection goes entirely through the VPN with the profile's DNS; reconnect,
+and see the journal (Diagnostics).
+
+**An application that does not follow its setting.**
+
+- The connection must be for you alone; otherwise its details say “Applications in your lists are ignored”.
+- The application must be started by Plasma (menu, launcher, autostart). `cat /proc/<pid>/cgroup` ends in
+  `app-<id>@….service` or `app-<id>-<number>.scope` for one that is; a program started from a terminal, a Flatpak and a
+  D-Bus-activated service follow the mode. A new window of an application that was already running usually joins
+  that instance, wherever it was started: quit it and start it from the menu.
+- `<id>` is its menu entry's name without `.desktop`, which the list must hold: an entry the list shows as “(not
+  installed)” no longer matches.
+
+**Your lists on another computer.** **Edit Lists…** → **Export…** saves them to a file (readable by you only); on the
+other computer, **Edit Lists…** → **Import…** shows what the file changes before anything is saved (see Routing).
+
+**The VLESS entry.** “VLESS XHTTP Reality” in **+** is called “VLESS” since 0.4.0, as it now takes TLS and other
+transports too. Existing profiles are unchanged; guides with the old name mean this entry.
+
 ## Kill switch
 
 **Block traffic outside the VPN (kill switch)** in **Protection** keeps traffic from leaving past the tunnel when it
@@ -295,6 +333,7 @@ first, then connect, so that the new address is looked up.
 
 - The daemon: `journalctl -t plasma-nm-vpn-service-sb` (or `-service-xray`, `-service-awg`);
 - the core of a connection: `journalctl -u plasma-nm-vpn-core-<uuid>.service`;
+- AmneziaWG's resolver of a connection: `journalctl -u 'plasma-nm-vpn-resolver-<uuid>.*'`;
 - NetworkManager: `journalctl -u NetworkManager`.
 
 Secrets never appear in these logs.
@@ -311,7 +350,12 @@ Every request the packages make, and its path:
 - With **Send IPv6 through the VPN**: a DNS query over IPv6 through the tunnel when connecting, at most once a day per
   server (see IPv6).
 - The routing lists: every six hours, and when a connection needs a list it does not have, the GitHub API and
-  downloads of runetfreedom's releases, always through a VPN connection that is up, never directly.
+  downloads of runetfreedom's releases (the blocked names for AmneziaWG among them), always through a VPN connection
+  that is up, never directly.
+- AmneziaWG with a routing mode or domains in your lists: the system's DNS queries, answered by the connection's own
+  resolver, which asks the profile's DNS servers through the tunnel. It asks nothing by itself.
+- **Measure Latency** in VPN Subscriptions, only when you press it: a connection to each server and a DNS query
+  through it, through a VPN connection that is up, directly when none is.
 - Subscriptions: the provider's address, through a VPN connection whenever one is up, directly only when none is;
   with the User-Agent you chose and, if you turned it on, the device ID. A redirect to another site gets neither.
 
@@ -330,16 +374,19 @@ addresses). The connections a subscription made are ordinary profiles of that us
 
 ## Not yet
 
-Deferred to later versions (the [plan](docs/plan.md): 0.4.0 is its stage 10, the rest stage 11), and why:
+Deferred to later versions (the [plan](docs/plan.md)'s stage 11), and why:
 
 - **System-wide subscriptions**, for connections of all users: they need an updater running as root on untrusted
-  provider data, a larger attack surface than a user's own.
+  provider data, a larger attack surface than a user's own, and on Debian members of `netdev` and `sudo` may read and
+  edit such connections.
+- **An automatic choice of server** for a subscription: switching servers by itself is easy to get wrong in a way that
+  leaks; latency is measured on demand, and you choose.
+- **Applications forced through the VPN** in a mode that sends the rest directly: it needs a second path per
+  connection that fails closed.
 - **Encrypted (age) subscriptions**: Debian has no C library for age yet, and no provider is known to serve them.
-- **Domain rules for AmneziaWG**, **routing per application** and **export of your lists**: each builds on 0.3.0's
-  routing and comes next.
-- **A latency check and an automatic choice of server** for a subscription.
 - **The AmneziaWG kernel module**: its known bugs are still open upstream, it measured no faster than amneziawg-go,
   and once installed any user can load it (docs/design.md).
+- **VLESS over TCP with TLS** (without Reality): no panel we tested offers it.
 
 ## Licenses
 

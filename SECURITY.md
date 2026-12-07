@@ -27,7 +27,18 @@ So we treat these as vulnerabilities:
   credentials;
 - the rule lists, downloaded at run time, getting past their checks (hashes and bounds) to route traffic around the
   tunnel, or the lists' update running code or writing outside its store;
-- a subscription's address, or the provider's data, reaching logs or files other users can read.
+- a subscription's address, or the provider's data, reaching logs or files other users can read;
+- AmneziaWG's resolver (a dynamic user without privileges): a DNS answer, from the profile's servers or anyone on
+  their path, making it or root run code, read or write files, or put an address in the session's sets for a name
+  other than the one asked (what a name resolves to is trusted by design: docs/design.md), or the resolver reaching
+  anything but those servers through the tunnel;
+- the applications' watcher sending another user's traffic, or a connection's for all users, past the tunnel, or
+  following anything outside its owner's own units (one user's programs naming their units as a listed application's
+  is expected: see README);
+- a latency probe reaching anything but the server measured and its DNS query, an address in a private range, or
+  leaving the server's credentials in files other users can read;
+- the lists' import (your lists from a file) changing anything before you press Save, or sending more past the VPN
+  than its preview showed.
 
 Bugs in the cores themselves (sing-box, Xray, amneziawg-go, awg) belong to their projects; tell us too if our
 packages ship an affected version. The rule lists' content (which sites are listed) belongs to runetfreedom and its
