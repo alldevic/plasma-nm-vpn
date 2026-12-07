@@ -3,8 +3,8 @@
 # the bench up, the build under test installed). AT-SPI reads and fills the session's widgets; QEMU presses the
 # keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
 # Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
-# banner, browser, forms04, apps, export, latency; each says what it checks above its function. The bench needs
-# stand-up's ECH record (9.22).
+# banner, browser, forms04, apps, export, latency, apps_browser, notifications; each says what it checks above its
+# function. The bench needs stand-up's ECH record (9.22).
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 vm=$here/../../proto/vm/ssh
@@ -540,6 +540,60 @@ check_latency() {
   no_subscriptions
 }
 
+# Chromium launched from Plasma's task manager (a unit of its own, app-chromium@….service) on a connection for pnv alone
+# whose applications hold Chromium (10.25): the neutral site goes directly on the uplink, nothing of it in the tunnel,
+# and a shell's request (no application) through the tunnel. Its network service's unit is in the session's set.
+check_apps_browser() {
+  local j
+  $vm "pkill -u pnv -x chromium" >/dev/null 2>&1
+  $vm "$G apps pnv-d-apps" >/dev/null 2>&1 || { result "apps: Chromium from Plasma" "no session"; return; }
+  point 246 768; button left; sleep 8
+  virsh send-key "$domain" KEY_LEFTCTRL KEY_L >/dev/null
+  type_keys "198.51.100.77"
+  virsh send-key "$domain" KEY_ENTER >/dev/null; sleep 5
+  j=$($vm "$G apps-check pnv-d-apps" 2>/dev/null | tail -1)
+  jq -e '(."network service" | length) == 1 and (."network service"[0] | startswith("app-chromium@"))
+    and (."in the set" | index($n)) and .uplink > 0 and .tunnel == 0 and (."shell direct" | not)' \
+    --arg n "$(jq -r '."network service"[0] // ""' <<<"$j" 2>/dev/null)" >/dev/null <<<"$j" 2>&1 \
+    && result "apps: Chromium from Plasma goes directly" ok || result "apps: Chromium from Plasma goes directly" "${j:-no result}"
+}
+
+# The notifications in the session (10.2, 10.25), as plasmashell shows them: a dbus-monitor reads each Notify, AT-SPI
+# finds the popup, and one screenshot (in $PNV_SHOTS, default /tmp) keeps how they look. A connection routing by a
+# list that is not there, then a subscription whose third fetch in a row fails.
+check_notifications() {
+  local m=/tmp/pnv-notes shot=${PNV_SHOTS:-/tmp}/pnv-notifications.ppm id i
+  $vm "$E rm -f $m; (setsid timeout 300 dbus-monitor --session \"type='method_call',interface='org.freedesktop.Notifications',member='Notify'\" > $m 2>&1 &)" >/dev/null 2>&1
+  sleep 1
+  $vm "$G degraded pnv-d-degraded" >/dev/null 2>&1
+  for i in $(seq 20); do $vm "grep -q 'Routing is off for now' $m" 2>/dev/null && break; sleep 1; done
+  virsh screenshot "$domain" "$shot" >/dev/null 2>&1
+  if $vm "grep -A5 'member=Notify' $m | tr -d '\n' | grep -q 'string \"VPN connections of plasma-nm-vpn\".*string \"pnv-d-degraded\" *string \"Routing is off for now: the list is not ready, so all traffic goes through the VPN.\"'" 2>/dev/null; then
+    result "notifications: degraded connection" ok
+  else
+    result "notifications: degraded connection" "not sent"
+  fi
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py plasmashell dump" 2>/dev/null | grep -q "notification 'pnv-d-degraded'" \
+    && result "notifications: the popup in Plasma" ok || result "notifications: the popup in Plasma" "not shown"
+  $vm "sudo nmcli -w 10 connection down pnv-d-degraded >/dev/null 2>&1; $G delete pnv-d-degraded" >/dev/null 2>&1
+  no_subscriptions
+  id=$($vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add ssb https://panel.stand.test/none plasma-nm-vpn false" 2>/dev/null | cut -d'"' -f2)
+  for i in 1 2; do
+    sleep 4
+    [ "$i" = 2 ] && $vm "grep -q 'Subscription not updated' $m" 2>/dev/null && { result "notifications: failing subscription" "shown before the third failure"; break; }
+    $vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Update s $id" >/dev/null 2>&1
+  done
+  for i in $(seq 10); do $vm "grep -q 'Subscription not updated' $m" 2>/dev/null && break; sleep 1; done
+  if [ "$($vm "grep -c 'string \"Subscription not updated\"' $m" 2>/dev/null)" = 1 ] \
+    && $vm "grep -A1 'string \"Subscription not updated\"' $m | grep -q 'string \"panel.stand.test: '" 2>/dev/null; then
+    result "notifications: failing subscription, on the third failure" ok
+  else
+    result "notifications: failing subscription, on the third failure" "$($vm "grep -A1 'Subscription not updated' $m" 2>/dev/null | tr '\n' ' ')"
+  fi
+  no_subscriptions
+  echo "the notifications: $shot"
+}
+
 # No subscription and none of their connections: each check that adds one starts clean.
 no_subscriptions() {
   $vm "$E for id in \$(busctl --user --json=short call io.github.alldevic.PlasmaNmVpn /Subscriptions \
@@ -617,7 +671,7 @@ check_browser() {
 
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
-[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications
 for check in "$@"; do
   "check_$check"
 done

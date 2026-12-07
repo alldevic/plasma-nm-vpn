@@ -158,7 +158,7 @@ Scripted in the VM's Plasma session by `tests/desktop/run` (9.22; design.md, “
 
 ## Desktop checks (0.4.0)
 
-Scripted in the VM's Plasma session by `tests/desktop/run` (10.24), with the build of 10.24 and plasma-nm 6.7.4, on 2026-12-07: 60 of 60 items, #6 known as before. The modules are started with the Plasma session's environment, so the file dialogs are KDE's.
+Scripted in the VM's Plasma session by `tests/desktop/run` (10.24), with the build of 10.24 and plasma-nm 6.7.4, on 2026-12-07: 60 of 60 items, #6 known as before; with 10.25's checks, 64 of 64. The modules are started with the Plasma session's environment, so the file dialogs are KDE's.
 
 - [x] The checks of 0.3.0 above pass again with 0.4.0's build (`prompts`, `keychain`, `create`, `routing`, `lists`, `subscription`, `open_module`, `a11y`, `banner`, `browser`); #6 is recorded as known, as before.
 - [x] The new forms: AmneziaWG's hint on domains by the system's DNS, VLESS's TLS fields (certificate SHA-256, ALPN) once “Security” is TLS, VMess's groups and fields. `forms04`.
@@ -166,4 +166,5 @@ Scripted in the VM's Plasma session by `tests/desktop/run` (10.24), with the bui
 - [x] The applications: Dolphin found by the search and checked with Space, read back checked; Chromium brings the browser warning; Save writes a version 2 file with the desktop id. `apps`.
 - [x] Export… through KDE's file dialog writes a 0600 file of the lists; Import… of it, once its list is removed, shows the preview (“… is new and goes directly”), and the preview's Import then Save bring the list back. `export`.
 - [x] “Measure Latency” fills the “Latency” column with milliseconds, which show without scrolling (before 10.24 the column came after the state and lay past the table's edge); the sentence is shown. In the subscriptions module Tab reaches “Measure Latency” after “Use the Checked Servers”. `latency`, `a11y`.
-
+- [x] A browser launched from Plasma (10.25): Chromium clicked in the task manager, on a connection for pnv alone whose applications hold Chromium, runs in a unit of its own (`app-chromium@….service`, its network service there; Chromium moves only its browser process into `app-org.chromium.Chromium-<pid>.scope`), which the session's set holds; the bench's neutral site typed into it loads directly by the uplink capture, nothing of it in the tunnel, while a shell's request goes through the tunnel. `apps_browser`.
+- [x] The notifications in the session (10.25): a connection routing by a list that is not there and a subscription whose third fetch in a row fails (not the first two) reach plasmashell's notification server, read by a dbus-monitor (“VPN connections of plasma-nm-vpn”, the connection's name and the banner's sentence; “Subscription not updated”, “panel.stand.test: …”); AT-SPI finds the popup, and one screenshot shows it beside plasma-nm's own. `notifications`.

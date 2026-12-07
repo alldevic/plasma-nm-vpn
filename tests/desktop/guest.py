@@ -14,6 +14,12 @@
                          QEMU's private network) whose daemon is killed after success: its block stays
   unblock NAME           the block cleared, the profile gone
   delete NAME...         the profiles go
+  apps NAME              a Hysteria2 session for pnv alone with Chromium (desktop id) going directly; captures of the
+                         neutral site's flows on the uplink and in the tunnel start; prints its UUID
+  apps-check NAME        where those flows went, the units of the user's Chromium and whether the session's set has
+                         them, and where a shell's request (no application) goes, as JSON; then the session and
+                         Chromium go
+  degraded NAME          a session routing by a list that is not there: it runs as the full tunnel and says so
 Run as root from tests/integration/cases (PYTHONPATH=.:..)."""
 import base64
 import configparser
@@ -75,6 +81,59 @@ def captured(interface, expr, seconds, payload=False):
 def chromium(profile, *args):
     return subprocess.run(["sudo", "-u", "pnv", "env", "HOME=/home/pnv", "timeout", "25", "chromium", "--headless=new",
                            "--disable-gpu", f"--user-data-dir={profile}", *args], capture_output=True, text=True)
+
+
+NEUTRAL = "198.51.100.77"
+CAPTURES = {"uplink": "/tmp/pnv-apps-uplink", "tunnel": "/tmp/pnv-apps-tunnel"}
+
+
+def apps(name):
+    from test_32_network import hy2
+    uuid = hy2(name, data={"schema": "4", "direct-apps": "chromium"})
+    sh(f"nmcli connection modify {name} connection.permissions user:pnv")
+    sh(f"nmcli --wait 40 connection up {name}")
+    for where, interface in (("uplink", "stand-cli"), ("tunnel", "pnv-" + uuid[:8])):
+        with open(CAPTURES[where], "w") as out:
+            subprocess.Popen(["timeout", "180", "tcpdump", "-n", "-l", "-q", "-i", interface, f"host {NEUTRAL}"],
+                             stdout=out, stderr=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(1)
+    print(uuid)
+
+
+def apps_check(name):
+    from test_61_routing import DIRECT
+    uuid = sh(f"nmcli -g connection.uuid connection show {name}").strip()
+    try:
+        sh(f"pkill -f 'tcpdump -n -l -q -i .* host {NEUTRAL}'", check=False)
+        time.sleep(0.5)
+        flows = {where: sum(f"{NEUTRAL}.80" in line or f"{NEUTRAL}.443" in line for line in open(path))
+                 for where, path in CAPTURES.items()}
+        # Chromium moves its browser process into a scope of its own app id; its network service, which all its
+        # connections go through, stays in the unit Plasma started.
+        units = {}
+        for pid in sh("pgrep -u pnv -x chromium", check=False).split():
+            try:
+                unit = open(f"/proc/{pid}/cgroup").read().strip().rsplit("/", 1)[1]
+                network = "NetworkService" in open(f"/proc/{pid}/cmdline").read()
+            except OSError:
+                continue
+            units[unit] = units.get(unit, False) or network
+        listed = sh(f"nft list set inet plasma_nm_vpn apps_{uuid.replace('-', '_')}", check=False)
+        shell = DIRECT in fetch(f"http://{NEUTRAL}/", timeout=5)
+        print(json.dumps({"units": sorted(units), "network service": [u for u, n in units.items() if n],
+                          "in the set": [u for u in units if f'app.slice/{u}"' in listed], **flows,
+                          "shell direct": shell}))
+    finally:
+        sh("pkill -u pnv -x chromium", check=False)
+        sh(f"nmcli -w 10 connection down {name}", check=False)
+        sh(f"nmcli connection delete {name}", check=False)
+
+
+def degraded(name):
+    from test_61_routing import STORE, routed
+    sh(f"rm -rf {STORE}")
+    routed(name, "except-ru")
+    sh(f"nmcli --wait 40 connection up {name}")
 
 
 def browser(mode):
@@ -179,6 +238,12 @@ elif sys.argv[1] == "unblock":
     uuid = sh(f"nmcli -g connection.uuid connection show {sys.argv[2]}").strip()
     sh(f"plasma-nm-vpn-guard --clear {uuid}", check=False)
     sh(f"nmcli connection delete {sys.argv[2]}", check=False)
+elif sys.argv[1] == "apps":
+    apps(sys.argv[2])
+elif sys.argv[1] == "apps-check":
+    apps_check(sys.argv[2])
+elif sys.argv[1] == "degraded":
+    degraded(sys.argv[2])
 elif sys.argv[1] == "delete":
     for name in sys.argv[2:]:
         sh(f"nmcli connection delete {name}", check=False)
