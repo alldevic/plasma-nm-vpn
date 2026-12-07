@@ -12,7 +12,8 @@ lists on another computer.
 - **AmneziaWG connections with a routing mode** now also route by name, with no change on your side: a blocked service
   at a Russian address goes through the VPN, and the domains of your lists count. The connection answers the system's
   DNS itself and asks the profile's DNS servers through the VPN, so these servers must answer from the VPN server's
-  side. A browser with its own DNS over HTTPS is routed by addresses only.
+  side. A browser's own DNS over HTTPS goes through the VPN, and the sites it finds that way are routed by address
+  only.
 - **“VLESS XHTTP Reality”** in the list of VPN types is now called **“VLESS”**; existing profiles are unchanged.
 - Everything else keeps working as it did in 0.3.0.
 
@@ -97,7 +98,8 @@ VLESS поверх TLS и других транспортов, правилам�
 - **Подключения AmneziaWG с режимом маршрутизации** теперь учитывают и имена, без изменений с вашей стороны:
   заблокированный сервис на российском адресе идёт через VPN, а домены ваших списков работают. Подключение само
   отвечает на DNS-запросы системы и спрашивает DNS-серверы профиля через VPN, поэтому они должны отвечать со стороны
-  VPN-сервера. Браузер со своим DNS over HTTPS маршрутизируется только по адресам.
+  VPN-сервера. Собственный DNS over HTTPS браузера идёт через VPN, а сайты, найденные так, маршрутизируются только
+  по адресам.
 - **«VLESS XHTTP Reality»** в списке типов VPN теперь называется **«VLESS»**; существующие профили не меняются.
 - Всё остальное работает как в 0.3.0.
 
