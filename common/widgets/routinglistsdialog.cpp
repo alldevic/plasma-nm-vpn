@@ -59,10 +59,13 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     m_domains->setPlaceholderText(i18nc("@info:placeholder", "One domain a line, e.g. bank.example; its subdomains "
                                                              "are included"));
     m_subnets->setObjectName(QStringLiteral("listSubnets"));
+    m_domains->setTabChangesFocus(true);
+    m_subnets->setTabChangesFocus(true);
     m_subnets->setPlaceholderText(i18nc("@info:placeholder", "One address or subnet a line, e.g. 192.0.2.0/24"));
     m_appSearch->setObjectName(QStringLiteral("listAppSearch"));
     m_appSearch->setPlaceholderText(i18nc("@info:placeholder", "Type to search the applications"));
     m_appSearch->setClearButtonEnabled(true);
+    m_appSearch->setAccessibleName(i18nc("@info accessible name", "Search the applications"));
     m_apps->setObjectName(QStringLiteral("listApps"));
     m_apps->setAccessibleName(i18nc("@info accessible name", "Applications that go directly"));
     m_appWarning->setObjectName(QStringLiteral("appWarning"));
@@ -119,6 +122,7 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(columns);
     layout->addWidget(m_buttons);
+    QWidget::setTabOrder({m_names, add, remove, m_name});
 
     auto *importButton = m_buttons->addButton(i18nc("@action:button", "Import…"), QDialogButtonBox::ActionRole);
     auto *exportButton = m_buttons->addButton(i18nc("@action:button", "Export…"), QDialogButtonBox::ActionRole);

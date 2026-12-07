@@ -32,6 +32,9 @@
    </item>
    <item row="1" column="1">
     <widget class="QPlainTextEdit" name="extra">
+     <property name="tabChangesFocus">
+      <bool>true</bool>
+     </property>
      <property name="placeholderText">
       <string comment="@info:placeholder">Settings of the core's outbound, for example {&quot;tcp_fast_open&quot;: true}</string>
      </property>

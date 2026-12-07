@@ -121,6 +121,9 @@ private Q_SLOTS:
         QVERIFY(form);
         const QStringList formTexts = untranslated(form.get());
         QVERIFY2(formTexts.isEmpty(), qPrintable(formTexts.join(QStringLiteral(" | "))));
+        // Tab leaves a multi-line field: the keyboard reaches what follows it.
+        for (const QPlainTextEdit *w : form->findChildren<QPlainTextEdit *>())
+            QVERIFY2(w->tabChangesFocus(), qPrintable(w->objectName()));
         std::unique_ptr<SettingWidget> prompt(plugin->askUser(setting, {}, nullptr));
         QVERIFY(prompt);
         const QStringList promptTexts = untranslated(prompt.get());

@@ -1,6 +1,7 @@
 """where.py APP WINDOW NAME [ROLE]: the screen point at the middle of the showing accessible NAME (of ROLE, e.g.
 "list item") in the window WINDOW of APP, as "x y" for a QEMU click; "above" or "below" when it exists but lies
-outside the window's view, "none" when it does not exist (yet: a list creates its delegates near the view)."""
+outside the window's view or a scroll area's, "none" when it does not exist (yet: a list creates its delegates near
+the view)."""
 import os
 import subprocess
 import sys
@@ -28,9 +29,16 @@ if not found:
     sys.exit(print("none"))
 fx, fy, fw, fh = frame.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
 x, y, w, h = found[0].queryComponent().getExtents(pyatspi.WINDOW_COORDS)
-if y < fy + 30:
+top, bottom = fy + 30, fy + fh - 30
+# What it lies in clips it too: a scroll area's viewport.
+a = found[0].parent
+while a is not None and a != frame:
+    _, ay, _, ah = a.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+    top, bottom = max(top, ay), min(bottom, ay + ah)
+    a = a.parent
+if y < top:
     sys.exit(print("above"))
-if y + h > fy + fh - 30:
+if y + h > bottom:
     sys.exit(print("below"))
 ox, oy = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "geometry.sh"), window],
                         capture_output=True, text=True, check=True).stdout.split()

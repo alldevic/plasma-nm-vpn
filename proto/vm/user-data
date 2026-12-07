@@ -16,6 +16,11 @@ write_files:
     content: |
       [Sleep]
       MemorySleepMode=deep
+  # Every connection from the host comes through passt from 192.168.1.1: another client's failed logins on the
+  # forwarded port would otherwise shut ours out too.
+  - path: /etc/ssh/sshd_config.d/pnv-passt.conf
+    content: |
+      PerSourcePenaltyExemptList 192.168.1.1
 runcmd:
   - DEBIAN_FRONTEND=noninteractive apt-get install -y task-kde-desktop openssh-server
   # 0.2: is pkexec part of a stock KDE install, and what pulls it in?

@@ -75,30 +75,30 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 ## VLESS over TLS and the other transports, VMess (0.4.0)
 
-- [ ] The VLESS form's “Security” has Reality (key, short ID, spider path) or TLS (ALPN, certificate SHA-256, the note that the certificate is always checked); “Transport” has XHTTP, TCP, WebSocket, gRPC and HTTPUpgrade, each with its fields only; Reality over WebSocket or HTTPUpgrade, and TLS over TCP, are refused at the transport. Automated: `test-vless-editor`, `test-editor-plugins`; on the desktop in 10.24.
-- [ ] “+” lists “VMess”; its form has Server, Authentication (UUID, cipher), Transport (TCP, WebSocket, gRPC, HTTPUpgrade), TLS (none, with the note, or TLS with the shared block), Protection, Routing, Advanced, “Import and Export”. Automated: `test-sb-editors`, `test-editor-plugins`; on the desktop in 10.24.
+- [x] The VLESS form's “Security” has Reality (key, short ID, spider path) or TLS (ALPN, certificate SHA-256, the note that the certificate is always checked); “Transport” has XHTTP, TCP, WebSocket, gRPC and HTTPUpgrade, each with its fields only; Reality over WebSocket or HTTPUpgrade, and TLS over TCP, are refused at the transport. Automated: `test-vless-editor`, `test-editor-plugins`; on the desktop: `forms04` (10.24).
+- [x] “+” lists “VMess”; its form has Server, Authentication (UUID, cipher), Transport (TCP, WebSocket, gRPC, HTTPUpgrade), TLS (none, with the note, or TLS with the shared block), Protection, Routing, Advanced, “Import and Export”. Automated: `test-sb-editors`, `test-editor-plugins`; on the desktop: `forms04` (10.24).
 - [ ] A `vless://` link with `security=tls` and a `vmess://` link fill the forms; `allowInsecure` on a VLESS link is refused with its message. Automated: `test-import`, `test_52_vless_transports.py`.
 
 ## AmneziaWG's domain rules (0.4.0)
 
-- [ ] AmneziaWG's “Routing” says that domains count by the system's DNS and that a browser's own DoH goes by addresses; a list's domains are saved (schema 4), and the lists dialog's note says the same. Automated: `test-routing-block`; on the desktop in 10.24.
+- [x] AmneziaWG's “Routing” says that domains count by the system's DNS and that a browser's own DoH goes by addresses; a list's domains are saved (schema 4), and the lists dialog's note says the same. Automated: `test-routing-block`; on the desktop: `forms04` (10.24).
 - [ ] A profile made in its form with a direct domain routes that name directly. Automated: `test_64_routing_editors.py`, `test_65_resolver.py`.
 - [ ] The banners of the domain rules (the resolver down, a set full, no queries) read as written and are translated. Automated: `test_65_resolver.py`; checked with `msgfmt --statistics` (all translated).
 
 ## Applications that go directly (0.4.0)
 
-- [ ] The lists dialog's “Applications” for a direct list: the installed applications with names and icons, type to search, Space to choose, each read with its state; a removed application stays as “(not installed)”; a browser is warned about; a list through the VPN refuses applications. Automated: `test-routing-block`; on the desktop in 10.24.
+- [x] The lists dialog's “Applications” for a direct list: the installed applications with names and icons, type to search, Space to choose, each read with its state; a removed application stays as “(not installed)”; a browser is warned about; a list through the VPN refuses applications. Automated: `test-routing-block`; on the desktop: `apps` (10.24).
 - [ ] The Routing group's hint on “All users may connect” and precedence; a connection for all users says in its banner that the applications are ignored. Automated: `test-routing-block`, `test_66_apps.py`.
 - [ ] A profile made in its form with an application's list, for one user, sends the application directly. Automated: `test_64_routing_editors.py`, `test_66_apps.py`.
 
 ## Latency (0.4.0)
 
-- [ ] “VPN Subscriptions” has “Measure Latency” and its sentence (through a VPN of yours when one is up, directly otherwise, nothing switches by itself); the “Latency” column shows milliseconds, “Measuring…”, “No answer” or “Not measured” for AmneziaWG, and sorts by milliseconds, the unknown last. Automated: `test_59_latency.py` (the updater's results); on the desktop in 10.24.
+- [x] “VPN Subscriptions” has “Measure Latency” and its sentence (through a VPN of yours when one is up, directly otherwise, nothing switches by itself); the “Latency” column, before the state so that it shows without scrolling, shows milliseconds, “Measuring…”, “No answer” or “Not measured” for AmneziaWG, and sorts by milliseconds, the unknown last. Automated: `test_59_latency.py` (the updater's results); on the desktop: `latency` (10.24).
 
 ## The lists' export and import (0.4.0)
 
-- [ ] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop in 10.24.
-- [ ] Import shows what it changes (lists new, removed, going the other way; entries added and removed; the IPv4 share and the broadest prefixes the direct lists then send past the VPN, against the Russian list's bounds) and offers to replace; past the bounds, “Import” is enabled only with “Send these addresses past the VPN” checked. Nothing is saved before “Save”. Automated: `test-routing-block`; on the desktop in 10.24.
+- [x] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop: `export` (10.24).
+- [x] Import shows what it changes (lists new, removed, going the other way; entries added and removed; the IPv4 share and the broadest prefixes the direct lists then send past the VPN, against the Russian list's bounds) and offers to replace; past the bounds, “Import” is enabled only with “Send these addresses past the VPN” checked. Nothing is saved before “Save”. Automated: `test-routing-block`; on the desktop: `export` (10.24).
 - [ ] A file that is not an export, too large, too deep, from a newer version, with a duplicate or bad name or a public suffix is refused with its sentence under the form. Automated: `test-profile`, `test-routing-block`, fuzz target `user-lists`.
 - [ ] The strings are translated (Russian). Checked with `msgfmt --statistics` (all translated).
 
@@ -155,3 +155,15 @@ Scripted in the VM's Plasma session by `tests/desktop/run` (9.22; design.md, “
 - [x] The applet's entries: every profile the checks make is found in the applet by its name (its search field) and connected from its row.
 - [x] A browser against the bench, in both modes (`browser`): Chromium 156's QUIC Initial (post-quantum, three 1250-byte packets) is sniffed, so ya.ru goes through the VPN by the user's list where its Russian address alone would send it directly; Chromium's own DoH (1.1.1.1, by policy) goes through the VPN; ECH (the bench's HTTPS record) is routed by its outer name, ech-public.ru: directly in “All except Russian sites”, by the blocked address through the VPN in “Only blocked sites”; the inner name never appears in the clear.
 - [x] The block banner on the desktop: with a block left by a killed daemon, a form opened from System Settings shows “Kill switch block active” naming the blocked profile. plasma-nm's applet itself shows no banner of ours. `banner`.
+
+## Desktop checks (0.4.0)
+
+Scripted in the VM's Plasma session by `tests/desktop/run` (10.24), with the build of 10.24 and plasma-nm 6.7.4, on 2026-12-07: 60 of 60 items, #6 known as before. The modules are started with the Plasma session's environment, so the file dialogs are KDE's.
+
+- [x] The checks of 0.3.0 above pass again with 0.4.0's build (`prompts`, `keychain`, `create`, `routing`, `lists`, `subscription`, `open_module`, `a11y`, `banner`, `browser`); #6 is recorded as known, as before.
+- [x] The new forms: AmneziaWG's hint on domains by the system's DNS, VLESS's TLS fields (certificate SHA-256, ALPN) once “Security” is TLS, VMess's groups and fields. `forms04`.
+- [x] The lists dialog's Tab order: the lists, Add, Remove, Name, Goes, Domains, Addresses and subnets, the applications' search and list, Import…, Export…, Save, Cancel, each named or labelled; Tab leaves the multi-line fields (before 10.24 it typed a tab there and kept the focus, as in the other multi-line fields of the forms). `apps`.
+- [x] The applications: Dolphin found by the search and checked with Space, read back checked; Chromium brings the browser warning; Save writes a version 2 file with the desktop id. `apps`.
+- [x] Export… through KDE's file dialog writes a 0600 file of the lists; Import… of it, once its list is removed, shows the preview (“… is new and goes directly”), and the preview's Import then Save bring the list back. `export`.
+- [x] “Measure Latency” fills the “Latency” column with milliseconds, which show without scrolling (before 10.24 the column came after the state and lay past the table's edge); the sentence is shown. In the subscriptions module Tab reaches “Measure Latency” after “Use the Checked Servers”. `latency`, `a11y`.
+

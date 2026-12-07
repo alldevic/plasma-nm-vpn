@@ -317,6 +317,7 @@ VlessXhttpBlock::VlessXhttpBlock(const QString &modeList, const QString &extraAl
     loadList(modeList, "xhttp-mode/");
     loadList(extraAllowlist, "xhttp-extra/");
     PnvChoice::fill(m_mode, listEntries("xhttp-mode/"));
+    m_extra->setTabChangesFocus(true);
     m_path->setPlaceholderText(QStringLiteral("/"));
     m_host->setPlaceholderText(i18nc("@info:placeholder", "The server address"));
     m_extra->setPlaceholderText(i18nc("@info:placeholder", "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"));

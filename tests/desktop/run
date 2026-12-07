@@ -3,12 +3,15 @@
 # the bench up, the build under test installed). AT-SPI reads and fills the session's widgets; QEMU presses the
 # keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
 # Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
-# banner, browser; each says what it checks above its function. The bench needs stand-up's ECH record (9.22).
+# banner, browser, forms04, apps, export, latency; each says what it checks above its function. The bench needs
+# stand-up's ECH record (9.22).
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 vm=$here/../../proto/vm/ssh
 domain=${PNV_DOMAIN:-pnv-forky}
 E='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus;'
+# A module started over ssh gets the Plasma session's environment, so that it has Plasma's dialogs (KDE's file dialog).
+K='export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6'
 G='cd ~/plasma-nm-vpn/tests/integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py'
 PROTOCOLS=(hysteria2 tuic anytls shadowtls trojan shadowsocks vless amneziawg)
 passed=0 total=0
@@ -34,6 +37,20 @@ point() {
 button() {
   qmp "{\"type\":\"btn\",\"data\":{\"down\":true,\"button\":\"$1\"}}"; sleep 0.08
   qmp "{\"type\":\"btn\",\"data\":{\"down\":false,\"button\":\"$1\"}}"; sleep 0.08
+}
+
+# Type TEXT (lower case letters, digits, "/", "-", ".", "_") with QEMU's keys into the focused field.
+type_keys() {
+  local c k i
+  for ((i = 0; i < ${#1}; i++)); do
+    c=${1:i:1}
+    case $c in
+      /) k=KEY_SLASH ;; -) k=KEY_MINUS ;; .) k=KEY_DOT ;; _) k="KEY_LEFTSHIFT KEY_MINUS" ;;
+      [a-z]) k=KEY_${c^^} ;; [0-9]) k=KEY_$c ;;
+      *) return 1 ;;
+    esac
+    virsh send-key "$domain" $k >/dev/null
+  done
 }
 
 # Make ITEM current in the combo box of WINDOW in APP that offers OTHER and ITEM: its popup opened by AT-SPI, the
@@ -149,7 +166,7 @@ check_keychain() {
 
 # The Connections module, fresh: it loads the editor plugins when it starts.
 connections_module() {
-  $vm "pkill -x kcmshell6; sleep 1; $E export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+  $vm "pkill -x kcmshell6; sleep 1; $E $K
     (setsid kcmshell6 kcm_networkmanagement >/dev/null 2>&1 &)
     for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Add new connection' && exit 0; sleep 0.25; done
     exit 1" 2>/dev/null
@@ -234,11 +251,11 @@ check_open_module() {
   $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py systemsettings 'click:Remove With Its Connections'; sleep 2; pkill -x systemsettings" >/dev/null 2>&1
 }
 
-# Tab from START in WINDOW of APP, N times: the focused control after each press, with the label a screen reader
-# reads for it (focused.py).
+# Tab from START (of ROLE, a text field by default) in WINDOW of APP, N times: the focused control after each press,
+# with the label a screen reader reads for it (focused.py).
 tab_walk() {
-  local app=$1 window=$2 start=$3 n=$4 i
-  pick "$app" "$window" "$start" text; sleep 0.3
+  local app=$1 window=$2 start=$3 n=$4 role=${5:-text} i
+  pick "$app" "$window" "$start" "$role"; sleep 0.3
   for ((i = 0; i <= n; i++)); do
     [ "$i" -gt 0 ] && { virsh send-key "$domain" KEY_TAB >/dev/null; sleep 0.25; }
     $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/focused.py '$app' '$window'" 2>/dev/null
@@ -268,7 +285,7 @@ combo box:All traffic through the VPN [Mode:]
 list:Your lists used by this connection [Your lists:]
 button:Edit Lists…" "$(tab_walk kcmshell6 "$W" "DNS servers:" 3)"
   no_subscriptions
-  $vm "pkill -x kcmshell6; $G panel 2; $E export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+  $vm "pkill -x kcmshell6; $G panel 2; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &); sleep 4
     cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$M' 'text:Address of a subscription to add=https://panel.stand.test/sub/dyn' click:Add wait:4" >/dev/null 2>&1
   compare "a11y: Tab through the subscriptions module" "text:Address of a subscription to add (https:// address of a subscription)
@@ -289,9 +306,10 @@ button:Apply to the Connections [New connections]
 text:Filter the servers [Servers] (Filter by name or protocol)
 tree:Servers of the subscription [Servers]
 button:Use the Checked Servers [Servers]
+button:Measure Latency [Servers]
 button:Close (Close the current window or document)
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 20)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 21)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }
@@ -380,6 +398,148 @@ check_routing() {
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
 }
 
+# 0.4.0's forms (10.24), read through AT-SPI, in the chooser's order (its view only scrolls on): AmneziaWG's hint on
+# domains by the system's DNS, VLESS's TLS fields once its security is TLS, VMess with its groups and fields.
+check_forms04() {
+  local t p n
+  connections_module || { result "forms04" "no Connections module"; return; }
+  for t in AmneziaWG:amneziawg VLESS:vless VMess:vmess; do
+    p=${t#*:} t=${t%%:*}
+    $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+    sleep 1; point 640 400
+    if ! pick kcmshell6 "$CHOOSER" "$t" "list item"; then result "form $t" "not in the chooser"; continue; fi
+    sleep 1.5
+    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN ($p)'" >/dev/null 2>&1
+    # The certificate's pin shows under TLS only.
+    [ "$p" = vless ] && choose kcmshell6 'New Connection (vpn)' Reality TLS
+    dump=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null)
+    case $p in
+      vmess) want=("Cipher:" "Transport:" "UUID:" "Routing") ;;
+      vless) want=("Security:" "Transport:" "Certificate SHA-256:" "ALPN:") ;;
+      *) want=("AmneziaWG learns which addresses a domain has" "Applications in your lists go directly only") ;;
+    esac
+    n=""
+    for w in "${want[@]}"; do grep -qF "$w" <<<"$dump" || n="$n “$w”"; done
+    [ -z "$n" ] && result "form $t" ok || result "form $t" "missing$n"
+    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' click:Cancel" >/dev/null 2>&1
+    sleep 0.5
+  done
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+}
+
+# Open the lists dialog from a new Trojan form; LIST is shown, selected.
+lists_dialog() {
+  $vm "mkdir -p ~/.config/plasma-nm-vpn && printf '%s' '$1' > ~/.config/plasma-nm-vpn/routing-lists.json" >/dev/null 2>&1
+  connections_module || return 1
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item" || return 1
+  sleep 1.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' 'click:Edit Lists…' wait:1" >/dev/null 2>&1
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "dialog 'Your Routing Lists'"
+}
+
+# The picker (10.21): Tab goes through the dialog in its order, past the multi-line fields; in a direct list, the
+# search finds Dolphin, Space checks it as AT-SPI reads it back, Chromium brings the browser warning, and Save writes
+# them as a version 2 file.
+check_apps() {
+  local L="Your Routing Lists" s
+  lists_dialog '{"version": 1, "lists": [{"name": "Мои", "purpose": "direct", "domains": [], "subnets": []}]}' \
+    || { result "apps: the dialog" "not shown"; return; }
+  compare "apps: Tab through the lists dialog" "list:Your lists
+button:Add
+button:Remove
+text:Name: [Name:]
+combo box:Directly [Goes:]
+text:Domains: [Domains:]
+text:Addresses and subnets: [Addresses and subnets:]
+text:Search the applications (Type to search the applications)
+list:Applications that go directly [Applications:]
+button:Import…
+button:Export…
+button:Save
+button:Cancel
+list:Your lists" "$(tab_walk kcmshell6 "$L" "Мои" 13 "list item")"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Dolphin'" >/dev/null 2>&1
+  pick kcmshell6 "$L" "Dolphin" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
+  s=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 state.py kcmshell6 Dolphin" 2>/dev/null)
+  [ "$s" = checked ] && result "apps: Space checks, read with its state" ok || result "apps: Space checks, read with its state" "${s:-no item}"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Chromium'" >/dev/null 2>&1
+  pick kcmshell6 "$L" "Chromium Web Browser" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
+  sleep 0.5
+  if $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 read.py kcmshell6 'is a browser'" 2>/dev/null | grep -q "Chromium"; then
+    result "apps: the browser warning" ok
+  else
+    result "apps: the browser warning" "not shown"
+  fi
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Save wait:1" >/dev/null 2>&1
+  s=$($vm "cat ~/.config/plasma-nm-vpn/routing-lists.json" 2>/dev/null)
+  if grep -q '"version": 2' <<<"$s" && grep -q 'org.kde.dolphin' <<<"$s"; then
+    result "apps: saved" ok
+  else
+    result "apps: saved" "$s"
+  fi
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+}
+
+# KDE's file dialog takes PATH in its name field, which has the focus and offers no text to AT-SPI: QEMU types it.
+file_name() {
+  virsh send-key "$domain" KEY_LEFTCTRL KEY_A >/dev/null
+  type_keys "$1"
+  virsh send-key "$domain" KEY_ENTER >/dev/null; sleep 1.5
+}
+
+# Export… and Import… through KDE's file dialogs (10.13): the file written (mode 0600), read back after its list is
+# removed, the preview's Import applies it.
+check_export() {
+  local L="Your Routing Lists" f=/home/pnv/pnv-lists-export.json s
+  $vm "rm -f $f" >/dev/null 2>&1
+  lists_dialog '{"version": 1, "lists": [{"name": "Свои", "purpose": "direct", "domains": ["bank.example"], "subnets": []}]}' \
+    || { result "export: the dialog" "not shown"; return; }
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Export…" >/dev/null 2>&1
+  sleep 2
+  file_name "$f"
+  s=$($vm "stat -c %a $f && cat $f" 2>/dev/null)
+  [ "$(head -1 <<<"$s")" = 600 ] && grep -q 'bank.example' <<<"$s" && result "export: through the file dialog" ok \
+    || result "export: through the file dialog" "${s:-no file}"
+  # The list removed, then imported again from the file.
+  pick kcmshell6 "$L" "Свои" "list item"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Remove click:Import…" >/dev/null 2>&1
+  sleep 2
+  file_name "$f"
+  if $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "is new and goes directly"; then
+    result "import: the preview" ok
+    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'Import Routing Lists' click:Import wait:1 &&
+      python3 form.py kcmshell6 '$L' click:Save wait:1" >/dev/null 2>&1
+    grep -q 'bank.example' <<<"$($vm "cat ~/.config/plasma-nm-vpn/routing-lists.json" 2>/dev/null)" \
+      && result "import: applied and saved" ok || result "import: applied and saved" "not in the file"
+  else
+    result "import: the preview" "not shown"
+  fi
+  $vm "pkill -x kcmshell6; rm -f $f" >/dev/null 2>&1
+}
+
+# Latency (10.22): the module's button measures the bench panel's servers; the column reads milliseconds where they
+# show without scrolling (AT-SPI gives showing cells only), before the long state (10.24).
+check_latency() {
+  local W="VPN Subscriptions" t
+  no_subscriptions
+  $vm "$G panel 2; pkill -x kcmshell6; sleep 1; $E $K
+    (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
+    for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Address of a subscription' && exit 0; sleep 0.25; done
+    exit 1" >/dev/null 2>&1 || { result "latency" "no module"; return; }
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'text:Address of a subscription to add=https://panel.stand.test/sub/dyn' click:Add wait:4 'click:Measure Latency' wait:10" >/dev/null 2>&1
+  t=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -cE "'[0-9]+ ms'")
+  [ "$t" -ge 1 ] && result "latency: measured in the module" ok || result "latency: measured in the module" "no milliseconds"
+  if $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "Nothing switches servers by itself"; then
+    result "latency: the sentence" ok
+  else
+    result "latency: the sentence" "not shown"
+  fi
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+  no_subscriptions
+}
+
 # No subscription and none of their connections: each check that adds one starts clean.
 no_subscriptions() {
   $vm "$E for id in \$(busctl --user --json=short call io.github.alldevic.PlasmaNmVpn /Subscriptions \
@@ -395,7 +555,7 @@ no_subscriptions() {
 check_subscription() {
   local W="VPN Subscriptions" n
   no_subscriptions
-  $vm "$G panel 12; pkill -x kcmshell6; sleep 1; $E export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+  $vm "$G panel 12; pkill -x kcmshell6; sleep 1; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
     for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Address of a subscription' && exit 0; sleep 0.25; done
     exit 1" >/dev/null 2>&1 || { result "subscription" "no module"; return; }
@@ -457,7 +617,7 @@ check_browser() {
 
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
-[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency
 for check in "$@"; do
   "check_$check"
 done

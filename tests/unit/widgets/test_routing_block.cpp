@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
@@ -159,6 +160,9 @@ private Q_SLOTS:
                            {QStringLiteral("0.0.0.0/0")}, {}};
         QCOMPARE(PnvRoutingListsDialog::problems(bad, {bad}).size(), 3);
         QCOMPARE(PnvRoutingListsDialog::problems(lists[0], {lists[0], lists[0]}).size(), 1);
+        PnvRoutingListsDialog dialog;
+        for (const QPlainTextEdit *w : dialog.findChildren<QPlainTextEdit *>())
+            QVERIFY2(w->tabChangesFocus(), qPrintable(w->objectName()));
     }
 
     void exportedListsRoundTrip()

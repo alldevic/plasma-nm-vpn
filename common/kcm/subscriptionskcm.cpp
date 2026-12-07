@@ -67,6 +67,9 @@ static QLabel *plain(const QString &name, QWidget *parent)
     return label;
 }
 
+/* The servers' columns: the latency before the state, which may be long, so that it shows without scrolling. */
+enum ServerColumn { NameColumn, ProtocolColumn, LatencyColumn, StateColumn };
+
 /* A server's row: the latency column sorts by its milliseconds, an unknown latency after every known one. */
 class PnvServerItem : public QTreeWidgetItem
 {
@@ -75,9 +78,9 @@ public:
     bool operator<(const QTreeWidgetItem &other) const override
     {
         const int column = treeWidget() ? treeWidget()->sortColumn() : 0;
-        if (column != 3)
+        if (column != LatencyColumn)
             return QTreeWidgetItem::operator<(other);
-        const QVariant a = data(3, Qt::UserRole), b = other.data(3, Qt::UserRole);
+        const QVariant a = data(LatencyColumn, Qt::UserRole), b = other.data(LatencyColumn, Qt::UserRole);
         return a.isValid() && (!b.isValid() || a.toLongLong() < b.toLongLong());
     }
 };
@@ -86,16 +89,16 @@ public:
 static void latency(QTreeWidgetItem *row, const QJsonObject &l)
 {
     if (l.contains(QStringLiteral("ms"))) {
-        row->setText(3, i18nc("@item latency", "%1 ms", l.value(QStringLiteral("ms")).toInteger()));
-        row->setData(3, Qt::UserRole, l.value(QStringLiteral("ms")).toInteger());
+        row->setText(LatencyColumn, i18nc("@item latency", "%1 ms", l.value(QStringLiteral("ms")).toInteger()));
+        row->setData(LatencyColumn, Qt::UserRole, l.value(QStringLiteral("ms")).toInteger());
     } else if (l.contains(QStringLiteral("measuring"))) {
-        row->setText(3, i18nc("@item latency", "Measuring…"));
+        row->setText(LatencyColumn, i18nc("@item latency", "Measuring…"));
     } else if (l.value(QStringLiteral("error")).toString() == QLatin1String("not measured")) {
-        row->setText(3, i18nc("@item latency", "Not measured"));
-        row->setToolTip(3, i18nc("@info:tooltip", "AmneziaWG servers are not measured."));
+        row->setText(LatencyColumn, i18nc("@item latency", "Not measured"));
+        row->setToolTip(LatencyColumn, i18nc("@info:tooltip", "AmneziaWG servers are not measured."));
     } else if (l.contains(QStringLiteral("error"))) {
-        row->setText(3, i18nc("@item latency", "No answer"));
-        row->setToolTip(3, l.value(QStringLiteral("error")).toString());
+        row->setText(LatencyColumn, i18nc("@item latency", "No answer"));
+        row->setToolTip(LatencyColumn, l.value(QStringLiteral("error")).toString());
     }
 }
 
@@ -263,7 +266,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_servers->setObjectName(QStringLiteral("servers"));
     m_servers->setAccessibleName(i18nc("@info accessible name", "Servers of the subscription"));
     m_servers->setHeaderLabels({i18nc("@title:column", "Server"), i18nc("@title:column", "Protocol"),
-                                i18nc("@title:column", "State"), i18nc("@title:column", "Latency")});
+                                i18nc("@title:column", "Latency"), i18nc("@title:column", "State")});
     // The latency sorts as a number, an unknown one last (10.22).
     m_servers->setSortingEnabled(true);
     m_servers->sortByColumn(-1, Qt::AscendingOrder);
@@ -448,24 +451,25 @@ void PnvSubscriptionsKcm::showDetails()
     for (const QJsonValue &v : usable) {
         const QJsonObject o = v.toObject();
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
-                                                  protocolName(o.value(QStringLiteral("service")).toString()),
-                                                  o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
-                                                  : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
-                                                                                                : QString()});
+                                                  protocolName(o.value(QStringLiteral("service")).toString())});
+        row->setText(StateColumn, o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
+                                  : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
+                                                                                : QString());
         latency(row, o.value(QStringLiteral("latency")).toObject());
-        row->setData(0, Qt::UserRole, o.value(QStringLiteral("identity")).toString());
+        row->setData(NameColumn, Qt::UserRole, o.value(QStringLiteral("identity")).toString());
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
         // The provider's own choice, imported with a warning and never turned on by an update (10.4, 9.19).
         if (o.value(QStringLiteral("data")).toObject().value(QStringLiteral("tls-insecure")).toString() == QStringLiteral("yes")) {
             const QString warning = i18nc("@info", "The server's certificate is not checked, as the provider set it: "
                                                    "anyone on the path can pose as the server.");
-            row->setIcon(0, QIcon::fromTheme(QStringLiteral("dialog-warning")));
-            row->setToolTip(0, warning);
-            row->setText(2, row->text(2).isEmpty() ? i18nc("@item server state", "Certificate not checked")
-                                                   : i18nc("@item server state, then a warning", "%1, certificate not checked",
-                                                           row->text(2)));
+            row->setIcon(NameColumn, QIcon::fromTheme(QStringLiteral("dialog-warning")));
+            row->setToolTip(NameColumn, warning);
+            row->setText(StateColumn, row->text(StateColumn).isEmpty()
+                                          ? i18nc("@item server state", "Certificate not checked")
+                                          : i18nc("@item server state, then a warning", "%1, certificate not checked",
+                                                  row->text(StateColumn)));
         }
-        row->setCheckState(0, o.value(QStringLiteral("chosen")).toBool() ? Qt::Checked : Qt::Unchecked);
+        row->setCheckState(NameColumn, o.value(QStringLiteral("chosen")).toBool() ? Qt::Checked : Qt::Unchecked);
     }
     static const QHash<QString, QString> reasons{
         {QStringLiteral("protocol"), i18nc("@item skipped server", "protocol not supported")},
@@ -477,9 +481,9 @@ void PnvSubscriptionsKcm::showDetails()
     for (const QJsonValue &v : skipped) {
         const QJsonObject o = v.toObject();
         const QString what = o.value(QStringLiteral("what")).toString();
-        auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(), what,
-                                                    i18nc("@item skipped server and why", "Skipped: %1",
-                                                          reasons.value(o.value(QStringLiteral("reason")).toString()))});
+        auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(), what});
+        row->setText(StateColumn, i18nc("@item skipped server and why", "Skipped: %1",
+                                        reasons.value(o.value(QStringLiteral("reason")).toString())));
         row->setFlags(Qt::NoItemFlags);
     }
     m_usable->setText(i18nc("@info", "%1 of %2 servers usable", usable.size(), usable.size() + skipped.size()));
@@ -543,8 +547,8 @@ void PnvSubscriptionsKcm::applyServers()
     QJsonArray chosen;
     for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
         QTreeWidgetItem *row = m_servers->topLevelItem(i);
-        if ((row->flags() & Qt::ItemIsUserCheckable) && row->checkState(0) == Qt::Checked)
-            chosen.append(row->data(0, Qt::UserRole).toString());
+        if ((row->flags() & Qt::ItemIsUserCheckable) && row->checkState(NameColumn) == Qt::Checked)
+            chosen.append(row->data(NameColumn, Qt::UserRole).toString());
     }
     call(QStringLiteral("SetChosen"), {current(), QString::fromUtf8(QJsonDocument(chosen).toJson(QJsonDocument::Compact))});
 }
@@ -554,8 +558,8 @@ void PnvSubscriptionsKcm::filter()
     const QString text = m_filter->text().trimmed();
     for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
         QTreeWidgetItem *row = m_servers->topLevelItem(i);
-        row->setHidden(!text.isEmpty() && !row->text(0).contains(text, Qt::CaseInsensitive)
-                       && !row->text(1).contains(text, Qt::CaseInsensitive));
+        row->setHidden(!text.isEmpty() && !row->text(NameColumn).contains(text, Qt::CaseInsensitive)
+                       && !row->text(ProtocolColumn).contains(text, Qt::CaseInsensitive));
     }
 }
 
@@ -568,8 +572,8 @@ QString PnvSubscriptionsKcm::state()
     QJsonArray rows;
     for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
         QTreeWidgetItem *row = m_servers->topLevelItem(i);
-        rows.append(QJsonArray{row->text(0), row->text(1), row->text(2),
-                               (row->flags() & Qt::ItemIsUserCheckable) && row->checkState(0) == Qt::Checked});
+        rows.append(QJsonArray{row->text(NameColumn), row->text(ProtocolColumn), row->text(StateColumn),
+                               (row->flags() & Qt::ItemIsUserCheckable) && row->checkState(NameColumn) == Qt::Checked});
     }
     out.insert(QStringLiteral("servers"), rows);
     out.insert(QStringLiteral("subscriptions"), m_list->count());

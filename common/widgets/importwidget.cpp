@@ -26,6 +26,7 @@ PnvImportWidget::PnvImportWidget(const QString &service, const QList<ListFile> &
     , m_message(new KMessageWidget(this))
 {
     m_paste->setObjectName(QStringLiteral("importText"));
+    m_paste->setTabChangesFocus(true);
     m_paste->setPlaceholderText(i18nc("@info:placeholder", "Paste a link or a configuration here"));
     m_paste->setAccessibleName(i18nc("@info accessible name", "Link or configuration to import"));
     m_paste->setMaximumHeight(m_paste->fontMetrics().lineSpacing() * 4);
