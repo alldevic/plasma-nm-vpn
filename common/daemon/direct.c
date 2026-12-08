@@ -38,6 +38,9 @@ static void conntrack_flush(guint32 mark);
 #define FORCED_PRIORITY(slot) (300u + 2u * (slot))
 /* A local network's rules share the first priority: deleted one at a time. */
 #define LOCAL_RULES_MAX 16
+/* The forced tag (11.11): a bit of the mark's low 16, which the direct marking keeps and every ip rule of ours masks
+ * off, and the same bit of the flow's ct mark, for the packets the kernel sends on its own socket. */
+#define FORCED_TAG 0x100u
 #define PRIORITY(slot) (100u + 2u * (slot))
 #define CAPS PNV_SHARE_DIR "/lists.conf"
 #define CHUNK 2000
@@ -217,18 +220,37 @@ static void dns_filled(GString *script, PnvSession *s, const char *chain, guint 
                            chain, daddr, proxied, tunnel_mark, direct, mark, set);
 }
 
-/* Applications forced through the tunnel (11.9): their sockets get the forced mark first, before any return, so
- * their DNS and local traffic take the forced path too (the local network's own rule leads it to main). */
+/* Applications forced through the tunnel (11.9, 11.11): the owner's sockets jump to the session's predicate, which
+ * returns for a unit classified as not forced (apps.c) and otherwise tags the packet and its flow and ends the
+ * marking: with the forced mark into the forced table for the proxy cores, unmarked into the TUN for AmneziaWG. A
+ * packet of a tagged flow without a socket (the kernel's own) takes the same verdict. First in the chain, before
+ * any return. */
+static char *forced_verdict(PnvSession *s, guint slot)
+{
+    guint32 mark = s->protocol->forced_unmarked ? 0 : FORCED_MARK(slot);
+
+    return g_strdup_printf("meta mark set meta mark and 0x0000feff or 0x%08x ct mark set ct mark or 0x%08x accept",
+                           mark | FORCED_TAG, FORCED_TAG);
+}
+
 static void forced_marking(GString *script, PnvSession *s, const char *chain, guint slot)
 {
-    g_autofree char *forced = set_name("forced", s->uuid);
+    g_autofree char *fx = g_strdup_printf("fx-%s", s->uuid), *verdict = NULL;
+    g_autofree char *c5 = set_name("fcls5", s->uuid), *c4 = set_name("fcls4", s->uuid);
+    uid_t uid;
 
-    if (!s->forced)
+    if (!s->forced || !pnv_session_owner(s, &uid))
         return;
+    verdict = forced_verdict(s, slot);
     g_string_append_printf(script,
-                           "add rule inet plasma_nm_vpn %s socket cgroupv2 level 5 @%s meta mark set meta mark and "
-                           "0x0000ffff or 0x%08x return\n",
-                           chain, forced, FORCED_MARK(slot));
+                           "add chain inet plasma_nm_vpn %1$s\n"
+                           "flush chain inet plasma_nm_vpn %1$s\n"
+                           "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 5 @%2$s return\n"
+                           "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 4 @%3$s return\n"
+                           "add rule inet plasma_nm_vpn %1$s %4$s\n"
+                           "add rule inet plasma_nm_vpn %5$s ct mark and 0x%6$08x == 0x%6$08x %4$s\n"
+                           "add rule inet plasma_nm_vpn %5$s meta skuid %7$u jump %1$s\n",
+                           fx, c5, c4, verdict, chain, FORCED_TAG, (guint)uid);
 }
 
 /* Applications that go directly (10.20): their sockets, in the output chain only (forwarded traffic has none). IPv6
@@ -258,6 +280,9 @@ static void marking(GString *script, PnvSession *s, const char *chain, guint32 m
     g_autofree char *d6 = set_name("direct6", s->uuid), *p6 = set_name("proxied6", s->uuid);
     g_autofree char *set = g_strdup_printf("meta mark set meta mark and 0x0000ffff or 0x%08x", mark);
 
+    /* Forced applications (11.11) before anything: no conntrack pin, set or list marks them. */
+    if (output)
+        forced_marking(script, s, chain, slot_of(s->run_dir));
     g_string_append_printf(script,
                            "add rule inet plasma_nm_vpn %1$s meta l4proto { tcp, udp } th dport { 53, 853 } return\n"
                            "add rule inet plasma_nm_vpn %1$s ip daddr { 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, "
@@ -540,8 +565,8 @@ gboolean pnv_session_direct_apps(PnvSession *s, GError **error)
         return FALSE;
     /* The forced TUN is attached once its core runs: its address and the route into it, again after each start (a
      * link going down takes its routes); until then its table leads nowhere. No core but sing-box sets its address,
-     * and NM knows nothing of it. */
-    if (s->forced) {
+     * and NM knows nothing of it. AmneziaWG's forced path is its tunnel. */
+    if (s->forced && !s->protocol->forced_unmarked) {
         /* xray (forced_source): the main TUN, which its address of the forced /30 reaches back through; NM brings it
          * up only after the Config, so up here first. */
         g_autofree char *route =
@@ -646,6 +671,18 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     g_string_append_printf(script, "destroy chain inet plasma_nm_vpn rt-%1$s\ndestroy chain inet plasma_nm_vpn rtp-%1$s\n"
                                    "destroy chain inet plasma_nm_vpn nat-%1$s\n",
                            uuid);
+    /* The forced path (11.11): its predicate after the route chain that jumps to it, its drops, its interfaces. */
+    {
+        char tun[IFNAMSIZ], forced[IFNAMSIZ];
+        pnv_tun_name(uuid, tun);
+        pnv_tun_forced_name(uuid, forced);
+        g_string_append_printf(script,
+                               "destroy chain inet plasma_nm_vpn fx-%1$s\ndestroy chain inet plasma_nm_vpn fxd-%1$s\n"
+                               "destroy chain inet plasma_nm_vpn fxs-%1$s\ndestroy chain inet plasma_nm_vpn fxt-%1$s\n"
+                               "add set inet plasma_nm_vpn forced_ifs { type ifname; }\n"
+                               "destroy element inet plasma_nm_vpn forced_ifs { \"%2$s\", \"%3$s\" }\n",
+                               uuid, tun, forced);
+    }
     for (const char *const *k = (const char *const[]){"direct4", "proxied4", "direct6", "proxied6", "dd4", "dp4", "dd6",
                                                      "dp6", NULL};
          *k; k++) {
@@ -661,6 +698,63 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     forced_rules_remove(batch, slot);
     for (const char *const *f = families; *f; f++)
         run_ip(*f, batch->str, NULL);
+}
+
+/* The reject (11.11), the backstop under the forced path: a tagged packet, or one of a tagged flow, is dropped on
+ * postrouting, before mangle (so that another program's MARK or CONNMARK cannot clear the tag first), unless it
+ * leaves on a forced path (the shared set forced_ifs: an AmneziaWG session's TUN, a proxy core's forced TUN or
+ * xray's main TUN), on lo, or to the parent's own links with "Allow the local network" (DNS excepted). postrouting
+ * takes no socket match and no reject, hence the tag and the drop. xray's TUN passes only with its forced source,
+ * checked after srcnat. */
+static void forced_drop(GString *script, PnvSession *s, const char *path)
+{
+    g_autofree char *fxd = g_strdup_printf("fxd-%s", s->uuid), *fxs = g_strdup_printf("fxs-%s", s->uuid);
+    g_autofree char *fxt = g_strdup_printf("fxt-%s", s->uuid);
+    g_autofree char *c5 = set_name("fcls5", s->uuid), *c4 = set_name("fcls4", s->uuid);
+    const char *untagged = "meta mark and 0x00000100 == 0x0 ct mark and 0x00000100 == 0x0";
+    uid_t uid;
+
+    /* The tag again, apart from the marking, so that a marking that went wrong is still caught. */
+    if (pnv_session_owner(s, &uid))
+        g_string_append_printf(script,
+                               "add chain inet plasma_nm_vpn %1$s { type filter hook output priority mangle + 10; "
+                               "policy accept; }\n"
+                               "flush chain inet plasma_nm_vpn %1$s\n"
+                               "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 5 @%3$s return\n"
+                               "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 4 @%4$s return\n"
+                               /* A packet without a socket matches no skuid: never tagged here, but by its flow. */
+                               "add rule inet plasma_nm_vpn %1$s meta skuid %2$u meta mark set meta mark or 0x%5$08x "
+                               "ct mark set ct mark or 0x%5$08x\n",
+                               fxt, (guint)uid, c5, c4, FORCED_TAG);
+
+    g_string_append_printf(script,
+                           "add set inet plasma_nm_vpn forced_ifs { type ifname; }\n"
+                           "add element inet plasma_nm_vpn forced_ifs { \"%2$s\" }\n"
+                           "add chain inet plasma_nm_vpn %1$s { type filter hook postrouting priority -300; "
+                           "policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn %1$s\n"
+                           "add rule inet plasma_nm_vpn %1$s %3$s return\n"
+                           "add rule inet plasma_nm_vpn %1$s oifname \"lo\" return\n"
+                           "add rule inet plasma_nm_vpn %1$s oifname @forced_ifs return\n",
+                           fxd, path, untagged);
+    if (s->profile->allow_lan && s->parent) {
+        g_autoptr(GPtrArray) local = local_prefixes("-4", s->parent);
+        for (guint i = 0; i < local->len; i++)
+            g_string_append_printf(script,
+                                   "add rule inet plasma_nm_vpn %1$s ip daddr %2$s meta l4proto { tcp, udp } th dport "
+                                   "{ 53, 853 } counter drop\n"
+                                   "add rule inet plasma_nm_vpn %1$s ip daddr %2$s return\n",
+                                   fxd, (char *)local->pdata[i]);
+    }
+    g_string_append_printf(script, "add rule inet plasma_nm_vpn %s counter drop\n", fxd);
+    if (s->protocol->forced_source)
+        g_string_append_printf(script,
+                               "add chain inet plasma_nm_vpn %1$s { type filter hook postrouting priority srcnat + 10; "
+                               "policy accept; }\n"
+                               "flush chain inet plasma_nm_vpn %1$s\n"
+                               "add rule inet plasma_nm_vpn %1$s %2$s return\n"
+                               "add rule inet plasma_nm_vpn %1$s oifname \"%3$s\" ip saddr != %4$s counter drop\n",
+                               fxs, untagged, s->tun, s->forced_source);
 }
 
 gboolean pnv_session_forced_check(PnvSession *s, GError **error)
@@ -713,7 +807,7 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
                a & 0xff);
     g_snprintf(s->forced_source, sizeof s->forced_source, "%u.%u.%u.%u", a >> 24, a >> 16 & 0xff, a >> 8 & 0xff,
                a & 0xff);
-    if (!s->protocol->forced_source) {
+    if (!s->protocol->forced_source && !s->protocol->forced_unmarked) {
         pnv_tun_forced_name(s->uuid, s->forced_tun);
         if (pnv_tun_exists(s->forced_tun))
             pnv_tun_delete(s->forced_tun);
@@ -724,18 +818,19 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
     if (!(slot = take_slot(s, error)))
         return FALSE;
     s->forced = TRUE;
-    if (!forced_rules_install(s, slot, error))
+    if (!s->protocol->forced_unmarked && !forced_rules_install(s, slot, error))
         return FALSE;
     g_string_append_printf(script,
                            "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
                            "flush chain inet plasma_nm_vpn %1$s\n",
                            rt);
     forced_marking(script, s, rt, slot);
+    forced_drop(script, s, *s->forced_tun ? s->forced_tun : s->tun);
     if (!pnv_nft_run(script->str, error))
         return FALSE;
     pnv_message(s, "applications through the VPN: %u, by %s at %s, slot %u", s->profile->proxied_apps->len,
-                s->protocol->forced_source ? s->tun : s->forced_tun,
-                s->protocol->forced_source ? s->forced_source : s->forced_cidr, slot);
+                *s->forced_tun ? s->forced_tun : s->tun,
+                s->protocol->forced_source ? s->forced_source : *s->forced_tun ? s->forced_cidr : "its tunnel", slot);
     return TRUE;
 }
 

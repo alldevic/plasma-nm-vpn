@@ -12,22 +12,40 @@ from conftest import sh
 from helpers import cursor, journal, lists_mirror, no_traces, ok, wait_for
 from test_32_network import hy2
 from test_50_xray import vless
+from test_63_routing_awg import routed as awg_routed
 from test_60_killswitch import SERVERS, connect, daemon_of, names  # noqa: F401
 from test_61_routing import Uplink, routing_up
-from test_66_apps import NEUTRAL, UNIT, USER, app_slice, run_in
+from test_66_apps import NEUTRAL, UNIT, USER, app_slice
 
 pytestmark = [pytest.mark.routing, pytest.mark.test_build]
 
 
 # A site the mode sends direct that the protocol's bench server reaches: the neutral one for sing-box in "only blocked
 # sites"; a Russian one in "all except Russian sites" for xray, whose bench server reaches no neutral site.
-CORES = {"hysteria2": ("blocked", NEUTRAL), "vless": ("except-ru", "http://5.255.255.77/")}
+RU = "http://5.255.255.77/"
+CORES = {"hysteria2": ("blocked", NEUTRAL), "vless": ("except-ru", RU), "amneziawg": ("except-ru", RU)}
 DIRECT_ANY = "you are 192.0.2.2"
+
+
+def run_in(cgroup, url):
+    """curl as the owner from a process moved into the cgroup first, as an application's would be: the forced path
+    takes the owner's sockets alone (11.11)."""
+    os.makedirs(cgroup, exist_ok=True)
+    try:
+        r = subprocess.run(["sh", "-c", f'echo $$ > "{cgroup}/cgroup.procs" && exec setpriv --reuid={USER} '
+                                        f'--regid={USER} --clear-groups curl -g -s -m 5 {url}'],
+                           capture_output=True, text=True)
+        return r.stdout
+    finally:
+        os.rmdir(cgroup)
 
 
 def forced(name, mode="blocked", owner=True, protocol="hysteria2", **data):
     fields = {"schema": "5", "routing": mode, "proxied-apps": "pnv-probe", **data}
-    uuid = hy2(name, data=fields) if protocol == "hysteria2" else vless(name, **fields)
+    if protocol == "amneziawg":
+        uuid = awg_routed(name, mode, **{k.replace("-", "_"): v for k, v in fields.items() if k != "routing"})
+    else:
+        uuid = hy2(name, data=fields) if protocol == "hysteria2" else vless(name, **fields)
     if owner:
         subprocess.run(["nmcli", "connection", "modify", name, "connection.permissions", f"user:{USER}"], check=True)
     return uuid
@@ -45,8 +63,9 @@ def test_a_forced_application_goes_through_the_proxy(names, protocol):
     uuid = forced("pnv-f-sb", mode=mode, protocol=protocol)
     with lists_mirror():
         since = routing_up("pnv-f-sb", uuid, mode)
-    # sing-box by a TUN of its own; xray by the main TUN with a source of its own (11.10).
-    path_ = forced_tun(uuid) if protocol == "hysteria2" else f"pnv-{uuid[:8]} at 198.1"
+    # sing-box by a TUN of its own; xray by the main TUN with a source of its own (11.10); AmneziaWG by its tunnel.
+    path_ = {"hysteria2": forced_tun(uuid), "vless": f"pnv-{uuid[:8]} at 198.1",
+             "amneziawg": f"pnv-{uuid[:8]} at its tunnel"}[protocol]
     assert f"[{uuid}] applications through the VPN: 1, by {path_}" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
     # The site is direct by the mode; the forced application reaches it from the server's side.
     assert DIRECT_ANY in sh(f"curl -s -m 5 {site}", check=False)
@@ -55,8 +74,10 @@ def test_a_forced_application_goes_through_the_proxy(names, protocol):
     far, lines = cap.stop()
     assert "direct site" in out and DIRECT_ANY not in out, out
     assert not far, lines
-    # The same name outside the owner's app.slice follows the mode.
-    assert DIRECT_ANY in run_in(f"/sys/fs/cgroup/system.slice/{UNIT}", site)
+    # Forced by default (11.11): the owner's process in a unit the watcher has not classified goes the same way;
+    # another user's, root's here, follows the mode.
+    assert DIRECT_ANY not in run_in(f"/sys/fs/cgroup/system.slice/{UNIT}", site)
+    assert DIRECT_ANY in sh(f"curl -s -m 5 {site}", check=False)
     sh("nmcli connection down pnv-f-sb")
     assert wait_for(lambda: not ok(f"ip link show {forced_tun(uuid)}") and "0x52" not in sh("ip rule; ip -6 rule"),
                     timeout=20)
@@ -97,3 +118,43 @@ def test_nothing_left_after_the_daemon_dies(names):
     assert wait_for(lambda: not ok(f"ip link show {forced_tun(uuid)}"), timeout=30)
     assert wait_for(lambda: "0x52" not in sh("ip rule; ip -6 rule"), timeout=10)
     assert f"forced_{uuid.replace('-', '_')}" not in sh("nft list sets inet plasma_nm_vpn", check=False)
+
+
+def test_the_drop_holds_where_the_marking_fails(names):
+    """11.11: with the jump to the predicate gone, as a bug would, AmneziaWG's lists mark the forced application's
+    flow direct; the tag and the drop on postrouting stop it, and nothing reaches the uplink."""
+    path = app_slice()
+    names.append("pnv-f-bs")
+    uuid = forced("pnv-f-bs", mode="except-ru", protocol="amneziawg")
+    with lists_mirror():
+        routing_up("pnv-f-bs", uuid, "except-ru")
+    jump = [line for line in sh(f"nft -a list chain inet plasma_nm_vpn rt-{uuid}").splitlines() if "jump fx-" in line]
+    sh(f"nft delete rule inet plasma_nm_vpn rt-{uuid} handle {jump[0].split('handle ')[1].strip()}")
+    cap = Uplink()
+    out = run_in(os.path.join(path, UNIT), RU)
+    far, lines = cap.stop()
+    assert "direct site" not in out, out
+    assert "5.255.255.77" not in far, lines
+    assert "packets 0 " not in sh(f"nft list chain inet plasma_nm_vpn fxd-{uuid} | grep 'counter.*drop$' | tail -1")
+
+
+def test_a_clobbering_mark_does_not_clear_the_tag(names):
+    """11.8's review: another program setting the mark after ours (a route chain later in mangle) sends the flow
+    direct; the flow's ct tag still drops it on postrouting."""
+    path = app_slice()
+    names.append("pnv-f-cl")
+    uuid = forced("pnv-f-cl", mode="except-ru", protocol="amneziawg")
+    with lists_mirror():
+        routing_up("pnv-f-cl", uuid, "except-ru")
+    slot_mark = sh(f"nft list chain inet plasma_nm_vpn nat-{uuid}").split("== ")[1].split()[0]
+    sh("nft add table inet tst-clobber && nft add chain inet tst-clobber o "
+       "'{ type route hook output priority mangle + 20; }' && "
+       f"nft add rule inet tst-clobber o ip daddr 5.255.255.77 meta mark set {slot_mark}")
+    try:
+        cap = Uplink()
+        out = run_in(os.path.join(path, UNIT), RU)
+        far, lines = cap.stop()
+        assert "direct site" not in out, out
+        assert "5.255.255.77" not in far, lines
+    finally:
+        sh("nft delete table inet tst-clobber", check=False)

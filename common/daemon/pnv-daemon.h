@@ -50,6 +50,8 @@ typedef struct {
      * refused at Connect. forced_source: instead, the forced traffic enters the main TUN with a source address of
      * its own, which the core routes to the proxy first (xray, which takes one TUN descriptor, 11.10). */
     gboolean forced, forced_source;
+    /* AmneziaWG (11.11): the tunnel is the forced path; the forced traffic is only left unmarked. */
+    gboolean forced_unmarked;
     /* Latency on demand (10.22): the core's config with the server, at server_ip, as its only outbound and a SOCKS
      * inbound on 127.0.0.1:port for user and password, and the core in PNV_CORE_DIR that runs it ("run -c FILE");
      * NULL: not measured (AmneziaWG). */

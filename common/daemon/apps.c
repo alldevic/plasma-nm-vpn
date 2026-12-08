@@ -6,8 +6,10 @@
  * the directory goes. An overflow rescans. At most PNV_APPS_CAP units are followed, past which new ones follow the
  * mode and the session says so. Without the owner's app.slice (no session of theirs yet, or it ended) the watcher
  * looks again every few seconds. The marking that sends the set's sockets direct is direct.c's (10.20). From 0.5.0
- * (11.9) a second kind, the applications forced through the tunnel (proxied-apps), fills forced_<uuid> the same
- * way; the cap counts both. */
+ * (11.9) a second kind, the applications forced through the tunnel (proxied-apps). With them, forced is the default
+ * (11.11): the watcher classifies the units it has seen that are not forced, into fcls5_<uuid> (app units, level 5)
+ * and fcls4_<uuid> (the manager's other slices, level 4), and everything else of the owner's is forced; so a unit
+ * not seen yet, one past the cap and the slice recreated at login are on the safe side. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -39,10 +41,15 @@ struct PnvAppWatch {
     PnvSession *session;
     uid_t uid;
     Kind kinds[KINDS];
+    gboolean forced;        /* classify (11.11) */
+    GHashTable *classified; /* name → inode (guint64): units in fcls5 */
     int slice, inotify;
     guint source, retry;
     gboolean capped;
 };
+
+/* The units classified as not forced, at most: past it, new ones stay forced. */
+#define CLASSIFIED_CAP 4096
 
 static char *set_name(const char *prefix, const char *uuid)
 {
@@ -78,6 +85,17 @@ static guint kind_of(PnvAppWatch *w, const char *name)
     return KINDS;
 }
 
+static void classify(PnvAppWatch *w, const char *name, guint64 inode)
+{
+    g_autofree char *set = set_name("fcls5", w->session->uuid), *script = NULL;
+
+    if (!w->forced || g_hash_table_contains(w->classified, name) || g_hash_table_size(w->classified) >= CLASSIFIED_CAP)
+        return;
+    script = g_strdup_printf("add element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, inode);
+    if (nft(w->session, script))
+        g_hash_table_insert(w->classified, g_strdup(name), g_memdup2(&inode, sizeof inode));
+}
+
 static void add(PnvAppWatch *w, const char *name)
 {
     PnvSession *s = w->session;
@@ -85,6 +103,10 @@ static void add(PnvAppWatch *w, const char *name)
     g_autofree char *set = NULL, *script = NULL;
     guint cap = PNV_APPS_CAP;
     struct stat st;
+
+    /* Not forced: classified as soon as seen, the directory itself and no link. */
+    if (k != FORCED && fstatat(w->slice, name, &st, AT_SYMLINK_NOFOLLOW) == 0 && S_ISDIR(st.st_mode))
+        classify(w, name, st.st_ino);
 
 #ifdef PNV_TEST_HOOKS
     /* apps-cap: one unit is followed, so a case reaches the cap. */
@@ -114,6 +136,15 @@ static void add(PnvAppWatch *w, const char *name)
 
 static void drop(PnvAppWatch *w, const char *name)
 {
+    guint64 *classified = w->forced ? g_hash_table_lookup(w->classified, name) : NULL;
+
+    if (classified) {
+        g_autofree char *set = set_name("fcls5", w->session->uuid);
+        g_autofree char *script =
+            g_strdup_printf("destroy element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, *classified);
+        nft(w->session, script);
+        g_hash_table_remove(w->classified, name);
+    }
     for (guint k = 0; k < KINDS; k++) {
         g_autofree char *set = NULL, *script = NULL;
         guint64 *inode = g_hash_table_lookup(w->kinds[k].units, name);
@@ -152,6 +183,10 @@ static void rescan(PnvAppWatch *w)
             if (!g_hash_table_contains(present, name))
                 g_ptr_array_add(gone, g_strdup(name));
     }
+    g_hash_table_iter_init(&it, w->classified);
+    while (g_hash_table_iter_next(&it, &name, NULL))
+        if (!g_hash_table_contains(present, name) && !g_ptr_array_find_with_equal_func(gone, name, g_str_equal, NULL))
+            g_ptr_array_add(gone, g_strdup(name));
     for (guint i = 0; i < gone->len; i++)
         drop(w, gone->pdata[i]);
     g_hash_table_iter_init(&it, present);
@@ -193,6 +228,10 @@ static void lost(PnvAppWatch *w)
         while (g_hash_table_iter_next(&it, &name, NULL))
             g_ptr_array_add(all, g_strdup(name));
     }
+    g_hash_table_iter_init(&it, w->classified);
+    while (g_hash_table_iter_next(&it, &name, NULL))
+        if (!g_ptr_array_find_with_equal_func(all, name, g_str_equal, NULL))
+            g_ptr_array_add(all, g_strdup(name));
     for (guint i = 0; i < all->len; i++)
         drop(w, all->pdata[i]);
     if (!w->retry)
@@ -225,6 +264,20 @@ static gboolean events(int fd, GIOCondition condition G_GNUC_UNUSED, gpointer da
     return G_SOURCE_CONTINUE;
 }
 
+static void classify_manager(PnvAppWatch *w, int manager)
+{
+    g_autofree char *set = set_name("fcls4", w->session->uuid);
+    g_autoptr(GString) script = g_string_new(NULL);
+    struct stat st;
+
+    g_string_append_printf(script, "flush set inet plasma_nm_vpn %s\n", set);
+    for (const char *const *n = (const char *const[]){"session.slice", "background.slice", "init.scope", NULL}; *n; n++)
+        if (fstatat(manager, *n, &st, AT_SYMLINK_NOFOLLOW) == 0 && S_ISDIR(st.st_mode))
+            g_string_append_printf(script, "add element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set,
+                                   (guint64)st.st_ino);
+    nft(w->session, script->str);
+}
+
 /* user.slice/user-<uid>.slice/user@<uid>.service/app.slice, each a directory and no link. */
 static gboolean open_slice(PnvAppWatch *w)
 {
@@ -235,7 +288,12 @@ static gboolean open_slice(PnvAppWatch *w)
     int fd = open("/sys/fs/cgroup", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 
     for (gsize i = 0; fd >= 0 && i < G_N_ELEMENTS(parts); i++) {
-        int next = openat(fd, parts[i], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        int next;
+        /* In user@<uid>.service: its other children are not forced (11.11), the app.slice's units are classified
+         * one by one. */
+        if (w->forced && i == G_N_ELEMENTS(parts) - 1)
+            classify_manager(w, fd);
+        next = openat(fd, parts[i], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         close(fd);
         fd = next;
     }
@@ -265,6 +323,7 @@ void pnv_app_watch_free(PnvAppWatch *w)
         g_hash_table_unref(w->kinds[k].units);
         g_ptr_array_unref(w->kinds[k].escaped);
     }
+    g_hash_table_unref(w->classified);
     g_free(w);
 }
 
@@ -275,14 +334,17 @@ gboolean pnv_app_watch_direct(const PnvAppWatch *w)
 
 void pnv_apps_remove(const char *uuid)
 {
-    g_autofree char *apps = set_name("apps", uuid), *forced = set_name("forced", uuid), *script = NULL;
+    g_autoptr(GString) script = g_string_new(NULL);
     struct nft_ctx *ctx;
 
     g_return_if_fail(pnv_uuid_valid(uuid));
-    script = g_strdup_printf("destroy set inet plasma_nm_vpn %s\ndestroy set inet plasma_nm_vpn %s\n", apps, forced);
+    for (const char *const *k = (const char *const[]){"apps", "forced", "fcls5", "fcls4", NULL}; *k; k++) {
+        g_autofree char *set = set_name(*k, uuid);
+        g_string_append_printf(script, "destroy set inet plasma_nm_vpn %s\n", set);
+    }
     ctx = nft_ctx_new(NFT_CTX_DEFAULT);
     nft_ctx_buffer_error(ctx);
-    nft_run_cmd_from_buffer(ctx, script);
+    nft_run_cmd_from_buffer(ctx, script->str);
     nft_ctx_free(ctx);
 }
 
@@ -333,12 +395,22 @@ void pnv_session_apps_start(PnvSession *s)
                                "flush set inet plasma_nm_vpn %1$s\n",
                                set, PNV_APPS_CAP);
     }
+    if (s->forced_wanted)
+        for (const char *const *k = (const char *const[]){"fcls5", "fcls4", NULL}; *k; k++) {
+            g_autofree char *set = set_name(*k, s->uuid);
+            g_string_append_printf(script,
+                                   "add set inet plasma_nm_vpn %1$s { type cgroupsv2; size %2$u; }\n"
+                                   "flush set inet plasma_nm_vpn %1$s\n",
+                                   set, CLASSIFIED_CAP);
+        }
     if (!nft(s, script->str))
         return;
     w = g_new0(PnvAppWatch, 1);
     w->session = s;
     w->uid = uid;
     w->slice = w->inotify = -1;
+    w->forced = s->forced_wanted;
+    w->classified = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     for (guint k = 0; k < KINDS; k++) {
         w->kinds[k].set = prefixes[k];
         w->kinds[k].units = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
