@@ -50,6 +50,11 @@ def version_of_old():
     return sh(f"dpkg-deb -f {deb} Version").strip()
 
 
+def same_series():
+    """The published release's data series (major.minor) is this one's: its series directory stays."""
+    return version_of_old().split(".")[:2] == version().split(".")[:2]
+
+
 def from_010():
     return version_of_old().startswith("0.1.")
 
@@ -359,7 +364,7 @@ def test_old_routing_session_after_the_upgrade(names, release):
     """10.1: the published release's series directory goes with the upgrade (nothing of 0.3.0 is frozen,
     compat/README.md). Its sing-box session takes a newer list as sing-box reloads it, checked by this release's
     fetcher; after a core crash it goes entirely through the tunnel, without its lists.conf: never more traffic
-    direct."""
+    direct. A release of the same series keeps the directory, so the session routes by the newer list again."""
     if version_of_old().startswith(("0.1.", "0.2.")):
         pytest.skip("the published release has no routing")
     names.append("pnv-u-route3")
@@ -377,6 +382,10 @@ def test_old_routing_session_after_the_upgrade(names, release):
             since = cursor()
             sh(f"kill -9 {core_pid(uuid)}")
             assert wait_for(lambda: f"[{uuid}] reconnected" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=60)
+            if same_series():
+                assert "routing: blocked, list blocked" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+                assert "you are 192.0.2.2" not in fetch("http://other.stand.test/", timeout=5)
+                return
             assert "all traffic through the tunnel for now" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
             cap = Uplink()
             for site in ("other.stand.test", "ya.ru"):
@@ -415,8 +424,8 @@ def test_awg_session_gets_domain_rules_after_the_upgrade(names, release):
     """10.17: a published release's AmneziaWG routing session runs on without a resolver after the upgrade; this
     release's next connect starts one, and the published release's store gets the compiled names at its first update
     (10.16), on which the resolver starts again with them."""
-    if version_of_old().startswith(("0.1.", "0.2.")):
-        pytest.skip("the published release has no routing")
+    if not version_of_old().startswith("0.3."):
+        pytest.skip("only 0.3.0's AmneziaWG sessions have no domain rules")
     from test_40_awg import awg
     names.append("pnv-u-awgdns")
     sh(f"rm -rf {STORE}")
