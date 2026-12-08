@@ -41,7 +41,7 @@ gboolean pnv_daemon_gone(const char *uuid)
     g_autofree char *run = pnv_run_dir(uuid);
     g_autofree char *core = pnv_unit_name("core", uuid);
     g_autofree char *socket_path = NULL;
-    char tun[IFNAMSIZ];
+    char tun[IFNAMSIZ], forced[IFNAMSIZ];
     gboolean ok;
 
     if (!g_file_test(run, G_FILE_TEST_IS_DIR))
@@ -51,8 +51,8 @@ gboolean pnv_daemon_gone(const char *uuid)
     pnv_tun_name(uuid, tun);
     pnv_tun_delete(tun);
     pnv_tun_flush_rules(tun);
-    pnv_tun_forced_name(uuid, tun);
-    pnv_tun_delete(tun);
+    pnv_tun_forced_name(uuid, forced);
+    pnv_tun_delete(forced);
     g_unlink(socket_path = pnv_uapi_socket(tun));
     pnv_direct_remove(uuid, run);
     pnv_resolver_remove(uuid, run);

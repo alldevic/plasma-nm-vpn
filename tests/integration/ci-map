@@ -51,9 +51,9 @@ backends/awg/resolver/*                 test_65_resolver.py test_63_routing_awg.
 
 # Parts of the shared daemon library that only their own cases reach.
 common/daemon/probe.c                   test_59_latency.py
-common/daemon/apps.c                    test_66_apps.py test_66_forced.py test_80_packages.py test_99_upgrade.py
-common/daemon/appmatch.c                test_66_apps.py test_66_forced.py
-common/daemon/pnv-apps.h                test_66_apps.py test_66_forced.py
+common/daemon/apps.c                    test_66_apps.py test_66_forced.py test_66_forced_life.py test_80_packages.py test_99_upgrade.py
+common/daemon/appmatch.c                test_66_apps.py test_66_forced.py test_66_forced_life.py
+common/daemon/pnv-apps.h                test_66_apps.py test_66_forced.py test_66_forced_life.py
 common/daemon/resolver.c                test_65_resolver.py test_63_routing_awg.py test_66_apps.py test_80_packages.py test_99_upgrade.py
 common/daemon/resrules.c                test_65_resolver.py test_63_routing_awg.py test_59_latency.py
 common/daemon/pnv-resrules.h            test_65_resolver.py test_63_routing_awg.py test_59_latency.py

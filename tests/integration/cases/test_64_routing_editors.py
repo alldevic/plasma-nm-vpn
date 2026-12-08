@@ -34,7 +34,8 @@ def user_lists(tmp_path, monkeypatch):
         entries = [{"name": n, "purpose": p, "domains": d, "subnets": s} for n, p, d, s in lists]
         if apps:
             entries[0]["apps"] = apps
-        path.write_text(json.dumps({"version": 2 if apps else 1, "lists": entries}))
+        version = (3 if entries[0]["purpose"] == "proxied" else 2) if apps else 1
+        path.write_text(json.dumps({"version": version, "lists": entries}))
     return write
 
 
@@ -113,3 +114,23 @@ def test_form_routes_an_application_directly(names, user_lists):
     sh("nmcli connection up pnv-f-app")
     assert DIRECT in run_in(f"{path}/{UNIT}", NEUTRAL)
     assert DIRECT not in fetch(NEUTRAL, timeout=10)
+
+
+def test_form_forces_an_application_through_the_vpn(names, user_lists):
+    """11.14: a list through the VPN with an application, through the Hysteria2 form in "only blocked sites", gives
+    proxied-apps, schema 5; on a connection for pnv alone the application reaches a site the mode sends direct only
+    through the tunnel."""
+    from test_66_apps import NEUTRAL, UNIT, USER, app_slice
+    from test_66_forced import DIRECT_ANY, run_in
+    path = app_slice()
+    names.append("pnv-f-frc")
+    user_lists(("Через VPN", "proxied", [], []), apps=["pnv-probe"])
+    out = new_hy2("pnv-f-frc", **{"routing-lists": "Через VPN", "routing": "blocked"})
+    assert out["valid"] and "error" not in out, out
+    data = show("pnv-f-frc", "vpn.data")
+    assert data["proxied-apps"] == "pnv-probe" and data["schema"] == "5"
+    sh(f"nmcli connection modify pnv-f-frc connection.permissions user:{USER}")
+    with lists_mirror():
+        routing_up("pnv-f-frc", uuid_of("pnv-f-frc"), "blocked")
+    out = run_in(f"{path}/{UNIT}", NEUTRAL)
+    assert "direct site" in out and DIRECT_ANY not in out, out
