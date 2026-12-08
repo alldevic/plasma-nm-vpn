@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""ci-select integration|fuzz|upgrade <base> <head>: what a workflow must run for the commits between base and head,
+as a line for $GITHUB_OUTPUT. A base that is empty, "full" or not a known commit selects everything.
+
+integration: matrix={"include": [...]} with the jobs whose suite has selected cases, each with "cases" (the case
+             files, or "cases" for all); by tests/integration/ci-map.
+fuzz:        matrix={"target": [...]} with the selected fuzz targets; by tests/fuzz/ci-map.
+upgrade:     run=true when any integration case is selected (the upgrade runs the packages a change builds).
+
+A map holds one rule a line: a path pattern (fnmatch, where * also crosses /), then what it selects: names, ALL,
+NONE, marker:<m> (the case files whose pytestmark has m), grep:<regex> (the case files whose text matches) or SELF
+(the changed case file and every case file that imports it, transitively). A changed file takes the union of every
+rule it matches; one that matches none takes the map's DEFAULT line."""
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CASES = os.path.join(ROOT, "tests/integration/cases")
+JOBS = [("resolvconf", "main"), ("resolved", "main"), ("resolvconf", "routing")]
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+
+
+def changed(base, head):
+    if not base or base == "full" or git("cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
+        return None
+    return [f for f in git("diff", "--name-only", base, head).stdout.splitlines() if f]
+
+
+def load(path):
+    rules, default = [], ["ALL"]
+    for line in open(os.path.join(ROOT, path)):
+        line = line.split("#", 1)[0].split()
+        if not line:
+            continue
+        if line[0] == "DEFAULT":
+            default = line[1:]
+        else:
+            rules.append((line[0], line[1:]))
+    return rules, default
+
+
+def case_files():
+    return sorted(f for f in os.listdir(CASES) if f.endswith(".py"))
+
+
+def text(name):
+    return open(os.path.join(CASES, name)).read()
+
+
+def importers(name):
+    """name and every case file that imports it, transitively."""
+    found, todo = {name}, [name]
+    while todo:
+        module = todo.pop()[:-3]
+        for f in case_files():
+            if f not in found and re.search(rf"^\s*(from|import)\s+{re.escape(module)}\b", text(f), re.M):
+                found.add(f)
+                todo.append(f)
+    return found
+
+
+def marked(name, marker):
+    m = re.search(r"^pytestmark\s*=\s*(.+)$", text(name), re.M)
+    return bool(m) and f"mark.{marker}" in m.group(1)
+
+
+def select(rules, default, files, universe, resolve):
+    if files is None:
+        return set(universe)
+    out = set()
+    for f in files:
+        targets = [t for pattern, ts in rules if fnmatch.fnmatch(f, pattern) for t in ts] or default
+        for t in targets:
+            if t == "ALL":
+                return set(universe)
+            if t != "NONE":
+                out |= resolve(t, f)
+    return out & set(universe)
+
+
+def resolve_case(t, f):
+    names = [n for n in case_files() if n.startswith("test_")]
+    if t == "SELF":
+        return importers(os.path.basename(f))
+    if t.startswith("marker:"):
+        return {n for n in names if marked(n, t[7:])}
+    if t.startswith("grep:"):
+        return {n for n in names if re.search(t[5:], text(n))}
+    return {t}
+
+
+def integration(base, head):
+    universe = [n for n in case_files() if n.startswith("test_")]
+    rules, default = load("tests/integration/ci-map")
+    chosen = select(rules, default, changed(base, head), universe, resolve_case)
+    include = []
+    for mode, suite in JOBS:
+        mine = sorted(n for n in chosen if (marked(n, "routing") or marked(n, "once")) == (suite == "routing"))
+        if mine:
+            full = len(mine) == len([n for n in universe if (marked(n, "routing") or marked(n, "once")) == (suite == "routing")])
+            include.append({"dns-mode": mode, "suite": suite,
+                            "cases": "cases" if full else " ".join(f"cases/{n}" for n in mine)})
+    return include
+
+
+def main():
+    kind, base, head = sys.argv[1:4]
+    if kind == "integration":
+        print("matrix=" + json.dumps({"include": integration(base, head)}, separators=(",", ":")))
+    elif kind == "upgrade":
+        print("run=" + ("true" if integration(base, head) else "false"))
+    elif kind == "fuzz":
+        corpus = os.path.join(ROOT, "tests/fuzz/corpus")
+        universe = sorted(os.listdir(corpus))
+        rules, default = load("tests/fuzz/ci-map")
+        chosen = select(rules, default, changed(base, head), universe, lambda t, f: {t})
+        print("matrix=" + json.dumps({"target": sorted(chosen)}, separators=(",", ":")))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

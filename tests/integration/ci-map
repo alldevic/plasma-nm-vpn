@@ -1,0 +1,68 @@
+# Which integration cases a change can affect (scripts/ci-select). A pattern, then what it selects: case files,
+# ALL, NONE, marker:<m>, grep:<regex> or SELF (the case file and the case files that import it). A changed file takes
+# the union of the rules it matches; one that matches none selects ALL. A release, and a run with `full`, runs all.
+
+# What the cases cannot see.
+docs/*                                  NONE
+*.md                                    NONE
+LICENSE                                 NONE
+.gitignore                              NONE
+proto/*                                 NONE
+tests/desktop/*                         NONE
+tests/unit/*                            NONE
+tests/fuzz/*                            NONE
+tests/golden/*                          NONE
+tests/tools/*                           NONE
+tests/integration/ci-map                NONE
+scripts/ci-*                            NONE
+scripts/check-golden                    NONE
+scripts/check-tag                       NONE
+scripts/extract-messages                NONE
+scripts/fetch-release                   NONE
+scripts/make-index                      NONE
+scripts/make-sources                    NONE
+scripts/mirror-to-test                  NONE
+scripts/publish-release                 NONE
+scripts/upstream-watch                  NONE
+.github/workflows/build.yml             NONE
+.github/workflows/fuzz.yml              NONE
+.github/workflows/release.yml           NONE
+.github/workflows/upgrade.yml           NONE
+.github/workflows/upstream-watch.yml    NONE
+
+# The cases themselves: a case file and every case file that imports it (helpers.py: all of them).
+tests/integration/cases/*.py            SELF
+
+# The editors, the module and their translations: the cases that drive them.
+backends/*/editor/*                     marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
+common/editor/*                         marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
+common/widgets/*                        marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
+third_party/*                           marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
+po/*                                    marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
+common/kcm/*                            test_68_subscriptions_kcm.py test_80_packages.py
+common/updater/*                        test_59_latency.py test_65_subscription_fetch.py test_66_subscription_updater.py test_67_subscription_merge.py test_68_subscriptions_kcm.py test_69_notifications.py test_80_packages.py test_99_upgrade.py
+
+# The protocol daemons other than sing-box's (whose Hysteria2 most cases use): the cases that name the protocol.
+backends/xray/daemon/*                  grep:vless|xray|VLESS test_80_packages.py test_99_upgrade.py
+backends/xray/data/*                    grep:vless|xray|VLESS test_80_packages.py test_99_upgrade.py
+backends/awg/daemon/*                   grep:awg|amneziawg|AmneziaWG test_80_packages.py test_99_upgrade.py
+backends/awg/data/*                     grep:awg|amneziawg|AmneziaWG test_80_packages.py test_99_upgrade.py
+backends/awg/resolver/*                 test_65_resolver.py test_63_routing_awg.py test_66_apps.py test_80_packages.py test_99_upgrade.py
+
+# Parts of the shared daemon library that only their own cases reach.
+common/daemon/probe.c                   test_59_latency.py
+common/daemon/apps.c                    test_66_apps.py test_80_packages.py test_99_upgrade.py
+common/daemon/appmatch.c                test_66_apps.py
+common/daemon/pnv-apps.h                test_66_apps.py
+common/daemon/resolver.c                test_65_resolver.py test_63_routing_awg.py test_66_apps.py test_80_packages.py test_99_upgrade.py
+common/daemon/resrules.c                test_65_resolver.py test_63_routing_awg.py test_59_latency.py
+common/daemon/pnv-resrules.h            test_65_resolver.py test_63_routing_awg.py test_59_latency.py
+common/daemon/pnv-reslink.h             test_65_resolver.py test_63_routing_awg.py
+
+# The rule lists: the routing cases.
+common/lists/*                          marker:routing test_80_packages.py test_99_upgrade.py
+compat/*                                test_12_compat.py
+data/keyring/*                          test_80_packages.py
+
+# Everything else (the shared daemon library, the profile, the guard, sing-box's daemon, the packaging, the cores, the
+# build, the bench and the harness) matches no rule above and selects all the cases.

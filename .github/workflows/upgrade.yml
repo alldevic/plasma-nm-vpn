@@ -22,12 +22,50 @@ on:
         description: The published release to upgrade from (a tag); empty is the latest
         type: string
         default: ''
+      full:
+        description: Run even if nothing an upgrade depends on changed
+        type: boolean
+        default: false
+
+run-name: upgrade from ${{ inputs.from || 'the latest release' }}
 
 permissions:
   contents: read
 
 jobs:
+  # A manual run is skipped when nothing the upgrade depends on changed since the last run from the same release
+  # that passed (scripts/ci-select, tests/integration/ci-map); a release always runs it.
+  changes:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL: ${{ inputs.full }}
+          TITLE: upgrade from ${{ inputs.from || 'the latest release' }}
+        run: |
+          if [ "$FULL" = true ]; then
+            base=full
+          else
+            base=$(gh run list -R "$GITHUB_REPOSITORY" -w upgrade.yml -b master -s success -L 100 --json headSha,displayTitle \
+              -q "[.[] | select(.displayTitle == \"$TITLE\")][0].headSha // \"\"")
+          fi
+          echo "base: ${base:-none}"
+          scripts/ci-select upgrade "$base" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+
   upgrade:
+    needs: changes
+    if: always() && (needs.changes.result == 'skipped' || needs.changes.outputs.run == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

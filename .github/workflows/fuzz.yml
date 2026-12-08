@@ -1,7 +1,8 @@
 name: fuzz
 
-# Once a week: each libFuzzer target in tests/fuzz for 30 minutes under ASan and UBSan. The corpus grows across
-# runs in the cache; a crash fails the run and its input is kept as an artifact.
+# Once a week, and by hand: each libFuzzer target in tests/fuzz whose code changed since the last run that passed,
+# for 30 minutes under ASan and UBSan. The corpus grows across runs in the cache; a crash fails the run and its input
+# is kept as an artifact.
 on:
   schedule:
     - cron: '41 2 * * 0'
@@ -10,44 +11,51 @@ on:
       seconds:
         description: Time per target
         default: '1800'
+      full:
+        description: Fuzz every target, whatever changed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  # The weekly run is skipped when the fuzzed code (the profile library, the targets and their seeds) has not changed
-  # in the last week; a manual run always runs.
+  # The targets whose code changed since the last fuzz run on master that passed (scripts/ci-select,
+  # tests/fuzz/ci-map), for the weekly run and a manual one alike; `full` fuzzes them all.
   changes:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: diff
+      - id: select
         env:
-          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          FULL: ${{ inputs.full }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            echo code=true
+          if [ "$FULL" = true ]; then
+            base=full
           else
-            scripts/ci-changes "$(git rev-list -1 --before='8 days ago' HEAD)" HEAD common/profile common/lists common/daemon/resrules.c common/daemon/appmatch.c backends/awg/resolver tests/fuzz
-          fi >> "$GITHUB_OUTPUT"
+            base=$(gh run list -R "$GITHUB_REPOSITORY" -w fuzz.yml -b master -s success -L 1 --json headSha -q '.[0].headSha // ""')
+          fi
+          echo "base: ${base:-none}"
+          scripts/ci-select fuzz "$base" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
 
   fuzz:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.matrix != '{"target":[]}'
     runs-on: ubuntu-24.04
     container: debian:forky
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      matrix:
-        target: [profile, extra, import-hysteria2, import-vless, import-amneziawg, import-tuic, import-anytls, import-amnezia,
-                 import-client-json, import-trojan, import-shadowsocks, import-vmess, lists,
-                 subscription, user-lists, dns, reslink, names, appmatch]
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - name: Install tools
         run: |

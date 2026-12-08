@@ -4,6 +4,11 @@ name: integration
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run every case, whatever changed (before a release)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,40 +19,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Whether the change can affect what the jobs below check: documentation alone (docs/, *.md, LICENSE) cannot.
-  # Jobs skipped by their condition count as passed for required checks. A manual run always runs.
+  # What the change can affect (scripts/ci-select, tests/integration/ci-map): the case files of each job, against a
+  # pull request's base, or, for a manual run, against the last run on master that passed. Documentation alone selects
+  # nothing; `full` selects everything. Jobs skipped by their condition count as passed for required checks.
   changes:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: diff
+      - id: select
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FULL: ${{ inputs.full }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then echo code=true; else scripts/ci-changes "$BASE" "$HEAD"; fi >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE
+          elif [ "$FULL" = true ]; then
+            base=full
+          else
+            base=$(gh run list -R "$GITHUB_REPOSITORY" -w integration.yml -b master -s success -L 1 --json headSha -q '.[0].headSha // ""')
+          fi
+          echo "base: ${base:-none}"
+          scripts/ci-select integration "$base" "$HEAD" | tee -a "$GITHUB_OUTPUT"
 
   integration:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.matrix != '{"include":[]}'
+    name: integration (${{ matrix.dns-mode }}, ${{ matrix.suite }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      # Three jobs in parallel, each within 30 minutes (9.4): the main suite in both DNS modes, and routing,
+      # Up to three jobs in parallel, each within 30 minutes (9.4): the main suite in both DNS modes, and routing,
       # subscriptions and the cases independent of the DNS mode (the editors and import, marker "once", 10.2) in
-      # resolvconf, a stock Debian install's mode.
-      matrix:
-        include:
-          - {dns-mode: resolvconf, suite: main}
-          - {dns-mode: resolved, suite: main}
-          - {dns-mode: resolvconf, suite: routing}
+      # resolvconf, a stock Debian install's mode; each with the case files the change selects.
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,7 +132,7 @@ jobs:
       - name: Run the cases
         run: |
           tests/integration/run.sh --dns-mode ${{ matrix.dns-mode }} --image image.qcow2 --cores cores-staging \
-            --debs debs --test-build test-build --suite ${{ matrix.suite }}
+            --debs debs --test-build test-build --suite ${{ matrix.suite }} --cases "${{ matrix.cases }}"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

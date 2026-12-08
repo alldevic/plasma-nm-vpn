@@ -1,0 +1,47 @@
+# Which fuzz targets a change can affect (scripts/ci-select): a pattern, then target names, ALL or NONE. A changed file
+# takes the union of the rules it matches; one that matches none takes DEFAULT. A run with `full` fuzzes all.
+DEFAULT NONE
+
+common/profile/*                        ALL
+tests/fuzz/CMakeLists.txt               ALL
+.github/workflows/fuzz.yml              ALL
+common/lists/names.c                    names lists
+common/lists/pnv-names.h                names lists
+common/lists/*                          lists
+backends/awg/resolver/dns.*             dns names
+backends/awg/resolver/CMakeLists.txt    dns names
+common/daemon/pnv-reslink.h             reslink dns
+common/daemon/resrules.c                reslink
+common/daemon/pnv-resrules.h            reslink appmatch
+common/daemon/appmatch.c                appmatch
+common/daemon/pnv-apps.h                appmatch
+common/daemon/CMakeLists.txt            reslink appmatch
+tests/fuzz/fuzz_import.c                import-hysteria2 import-vless import-amneziawg import-tuic import-anytls import-trojan import-shadowsocks import-client-json import-vmess import-amnezia
+tests/fuzz/fuzz_profile.c               profile
+tests/fuzz/fuzz_extra.c                 extra
+tests/fuzz/fuzz_subscription.c          subscription
+tests/fuzz/fuzz_user_lists.c            user-lists
+tests/fuzz/fuzz_lists.c                 lists
+tests/fuzz/fuzz_dns.c                   dns
+tests/fuzz/fuzz_reslink.c               reslink
+tests/fuzz/fuzz_names.c                 names
+tests/fuzz/fuzz_appmatch.c              appmatch
+tests/fuzz/corpus/appmatch/*            appmatch
+tests/fuzz/corpus/dns/*                 dns
+tests/fuzz/corpus/extra/*               extra
+tests/fuzz/corpus/import-amnezia/*      import-amnezia
+tests/fuzz/corpus/import-amneziawg/*    import-amneziawg
+tests/fuzz/corpus/import-anytls/*       import-anytls
+tests/fuzz/corpus/import-client-json/*  import-client-json
+tests/fuzz/corpus/import-hysteria2/*    import-hysteria2
+tests/fuzz/corpus/import-shadowsocks/*  import-shadowsocks
+tests/fuzz/corpus/import-trojan/*       import-trojan
+tests/fuzz/corpus/import-tuic/*         import-tuic
+tests/fuzz/corpus/import-vless/*        import-vless
+tests/fuzz/corpus/import-vmess/*        import-vmess
+tests/fuzz/corpus/lists/*               lists
+tests/fuzz/corpus/names/*               names
+tests/fuzz/corpus/profile/*             profile
+tests/fuzz/corpus/reslink/*             reslink
+tests/fuzz/corpus/subscription/*        subscription
+tests/fuzz/corpus/user-lists/*          user-lists
