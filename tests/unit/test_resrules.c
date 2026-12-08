@@ -154,6 +154,15 @@ static void test_apps(void)
     g_assert_cmpstr(esr, ==, "firefox\\x2desr");
     for (gsize i = 0; i < G_N_ELEMENTS(cases); i++)
         g_assert_true(pnv_app_unit_matches(cases[i].unit, strlen(cases[i].unit), cases[i].escaped) == cases[i].match);
+    /* Aliases (11.11): Chromium's own scope; none for others. */
+    {
+        const char *const *a = pnv_app_aliases("chromium");
+        g_autofree char *alias = pnv_app_escape(a[0]);
+        g_assert_cmpstr(a[0], ==, "org.chromium.Chromium");
+        g_assert_null(a[1]);
+        g_assert_true(pnv_app_unit_matches("app-org.chromium.Chromium-495498.scope", 38, alias));
+        g_assert_null(pnv_app_aliases("firefox-esr")[0]);
+    }
 }
 
 int main(int argc, char **argv)

@@ -15,6 +15,24 @@ char *pnv_app_escape(const char *desktop_id)
     return g_string_free(out, FALSE);
 }
 
+/* Checked in the VM: KIO starts the application, and its browser process moves itself into the alias's scope. */
+static const struct {
+    const char *id;
+    const char *const aliases[2];
+} aliases[] = {
+    {"chromium", {"org.chromium.Chromium", NULL}},
+};
+
+const char *const *pnv_app_aliases(const char *desktop_id)
+{
+    static const char *const none[] = {NULL};
+
+    for (gsize i = 0; i < G_N_ELEMENTS(aliases); i++)
+        if (g_str_equal(aliases[i].id, desktop_id))
+            return aliases[i].aliases;
+    return none;
+}
+
 gboolean pnv_app_unit_matches(const char *unit, gsize length, const char *escaped)
 {
     gsize n = strlen(escaped), at = 4 + n;

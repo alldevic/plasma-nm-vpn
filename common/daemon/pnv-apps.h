@@ -12,5 +12,8 @@
 char *pnv_app_escape(const char *desktop_id);
 /* app-<escaped>@<instance>.service (KIO's, autostart's) or app-<escaped>-<digits>.scope. */
 gboolean pnv_app_unit_matches(const char *unit, gsize length, const char *escaped);
+/* The ids an application's own scopes carry when it moves itself out of the unit Plasma started it in (11.11):
+ * Chromium's browser process goes to app-org.chromium.Chromium-<pid>.scope. NULL-terminated, empty for most. */
+const char *const *pnv_app_aliases(const char *desktop_id);
 
 #endif

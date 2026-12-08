@@ -415,8 +415,11 @@ void pnv_session_apps_start(PnvSession *s)
         w->kinds[k].set = prefixes[k];
         w->kinds[k].units = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
         w->kinds[k].escaped = g_ptr_array_new_with_free_func(g_free);
-        for (guint i = 0; lists[k] && i < lists[k]->len; i++)
+        for (guint i = 0; lists[k] && i < lists[k]->len; i++) {
             g_ptr_array_add(w->kinds[k].escaped, pnv_app_escape(lists[k]->pdata[i]));
+            for (const char *const *a = pnv_app_aliases(lists[k]->pdata[i]); *a; a++)
+                g_ptr_array_add(w->kinds[k].escaped, pnv_app_escape(*a));
+        }
     }
     s->apps = w;
     pnv_session_add_cleanup(s, "applications", apps_cleanup);

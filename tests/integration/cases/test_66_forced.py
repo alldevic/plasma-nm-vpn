@@ -40,8 +40,8 @@ def run_in(cgroup, url):
         os.rmdir(cgroup)
 
 
-def forced(name, mode="blocked", owner=True, protocol="hysteria2", **data):
-    fields = {"schema": "5", "routing": mode, "proxied-apps": "pnv-probe", **data}
+def forced(name, mode="blocked", owner=True, protocol="hysteria2", proxied_apps="pnv-probe", **data):
+    fields = {"schema": "5", "routing": mode, "proxied-apps": proxied_apps, **data}
     if protocol == "amneziawg":
         uuid = awg_routed(name, mode, **{k.replace("-", "_"): v for k, v in fields.items() if k != "routing"})
     else:
@@ -158,3 +158,48 @@ def test_a_clobbering_mark_does_not_clear_the_tag(names):
         assert "5.255.255.77" not in far, lines
     finally:
         sh("nft delete table inet tst-clobber", check=False)
+
+
+@pytest.mark.parametrize("protocol", list(CORES))
+def test_names_and_ipv6_stay_off_the_uplink(names, protocol):
+    """11.11: the forced application's own DNS query to the ISP's resolver, and its IPv6 in a session without it,
+    reach nothing on the uplink, for each core."""
+    path = app_slice()
+    mode, _ = CORES[protocol]
+    names.append("pnv-f-dns")
+    uuid = forced("pnv-f-dns", mode=mode, protocol=protocol)
+    with lists_mirror():
+        routing_up("pnv-f-dns", uuid, mode)
+    cgroup = os.path.join(path, UNIT)
+    cap = Uplink()
+    os.makedirs(cgroup, exist_ok=True)
+    try:
+        for command in ("dig +time=2 +tries=1 @192.0.2.1 ya.ru", "curl -6 -g -s -m 4 http://[2a02:6b8::77]/"):
+            subprocess.run(["sh", "-c", f'echo $$ > "{cgroup}/cgroup.procs" && exec setpriv --reuid={USER} '
+                                        f'--regid={USER} --clear-groups {command}'], capture_output=True, text=True)
+    finally:
+        os.rmdir(cgroup)
+    far, lines = cap.stop()
+    assert not [line for line in lines if "192.0.2.1.53" in line or "2a02:6b8::77" in line], lines
+
+
+def test_an_alias_scope_is_forced_and_a_classified_one_is_not(names):
+    """11.11: Chromium's browser process moves itself into app-org.chromium.Chromium-<pid>.scope, which the listed
+    id "chromium" covers; a scope the watcher has classified as not listed follows the mode."""
+    path = app_slice()
+    names.append("pnv-f-al")
+    uuid = forced("pnv-f-al", mode="except-ru", protocol="amneziawg", proxied_apps="chromium")
+    with lists_mirror():
+        routing_up("pnv-f-al", uuid, "except-ru")
+    assert "you are 100.64.0.2" in run_in(os.path.join(path, "app-org.chromium.Chromium-4711.scope"), RU)
+    other = os.path.join(path, "app-org.kde.konsole-4712.scope")
+    os.makedirs(other)
+    try:
+        inode = str(os.stat(other).st_ino)
+        assert wait_for(lambda: inode in sh(f"nft list set inet plasma_nm_vpn fcls5_{uuid.replace('-', '_')}"),
+                        timeout=5) or "app.slice/app-org.kde.konsole-4712.scope" in sh(
+            f"nft list set inet plasma_nm_vpn fcls5_{uuid.replace('-', '_')}")
+        assert DIRECT_ANY in run_in(other, RU)
+    finally:
+        if os.path.isdir(other):
+            os.rmdir(other)
