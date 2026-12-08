@@ -203,3 +203,24 @@ def test_an_alias_scope_is_forced_and_a_classified_one_is_not(names):
     finally:
         if os.path.isdir(other):
             os.rmdir(other)
+
+
+def test_another_session_s_direct_marking_never_takes_it(names):
+    """11.13: beside a forced sing-box session, an AmneziaWG session in "all except Russian sites" would mark a
+    Russian site direct; every route chain jumps to fx-all first, so the forced application leaves by its own
+    session's forced path, neither direct nor through the other tunnel."""
+    path = app_slice()
+    names += ["pnv-f-two-a", "pnv-f-two-b"]
+    a = forced("pnv-f-two-a")
+    b = awg_routed("pnv-f-two-b", "except-ru")
+    subprocess.run(["nmcli", "connection", "modify", "pnv-f-two-b", "connection.permissions", f"user:{USER}"],
+                   check=True)
+    with lists_mirror():
+        routing_up("pnv-f-two-a", a, "blocked")
+        routing_up("pnv-f-two-b", b, "except-ru")
+    assert DIRECT_ANY in sh(f"curl -s -m 5 {RU}", check=False)
+    cap = Uplink()
+    out = run_in(os.path.join(path, UNIT), RU)
+    far, lines = cap.stop()
+    assert "direct site" in out and DIRECT_ANY not in out and "100.64.0.2" not in out, out
+    assert "5.255.255.77" not in far, lines

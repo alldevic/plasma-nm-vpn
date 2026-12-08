@@ -13,6 +13,7 @@
 #include <linux/netfilter/nfnetlink.h>
 #include <linux/netfilter/nfnetlink_conntrack.h>
 #include <linux/netlink.h>
+#include <nftables/libnftables.h>
 #include <sys/file.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -220,37 +221,74 @@ static void dns_filled(GString *script, PnvSession *s, const char *chain, guint 
                            chain, daddr, proxied, tunnel_mark, direct, mark, set);
 }
 
-/* Applications forced through the tunnel (11.9, 11.11): the owner's sockets jump to the session's predicate, which
- * returns for a unit classified as not forced (apps.c) and otherwise tags the packet and its flow and ends the
- * marking: with the forced mark into the forced table for the proxy cores, unmarked into the TUN for AmneziaWG. A
- * packet of a tagged flow without a socket (the kernel's own) takes the same verdict. First in the chain, before
- * any return. */
+/* Applications forced through the tunnel (11.9, 11.11, 11.13). Every route chain of ours, forced or not, starts by
+ * jumping to the shared chain fx-all, which holds for each forced session a jump of its owner's sockets to its
+ * predicate fx-<uuid>, and the same verdict for the packets of its tagged flows (the kernel's own): so another
+ * session's lists or pins never mark an application one session forces. The predicate returns for a unit the
+ * watcher classified as not forced (apps.c) and otherwise tags the packet and its flow with the session's own tag,
+ * 0x100 and its slot in the low byte, and ends the marking: with the forced mark for the proxy cores, unmarked for
+ * AmneziaWG, whose tunnel is its forced path. */
+#define FORCED_TAG_OF(slot) (FORCED_TAG | (guint32)(slot))
+
 static char *forced_verdict(PnvSession *s, guint slot)
 {
     guint32 mark = s->protocol->forced_unmarked ? 0 : FORCED_MARK(slot);
 
-    return g_strdup_printf("meta mark set meta mark and 0x0000feff or 0x%08x ct mark set ct mark or 0x%08x accept",
-                           mark | FORCED_TAG, FORCED_TAG);
+    return g_strdup_printf("meta mark set meta mark and 0x0000fe00 or 0x%08x ct mark set ct mark and 0xfffffe00 or "
+                           "0x%08x accept",
+                           mark | FORCED_TAG_OF(slot), FORCED_TAG_OF(slot));
 }
 
-static void forced_marking(GString *script, PnvSession *s, const char *chain, guint slot)
+static void forced_marking(GString *script, PnvSession *s G_GNUC_UNUSED, const char *chain,
+                           guint slot G_GNUC_UNUSED)
 {
-    g_autofree char *fx = g_strdup_printf("fx-%s", s->uuid), *verdict = NULL;
-    g_autofree char *c5 = set_name("fcls5", s->uuid), *c4 = set_name("fcls4", s->uuid);
-    uid_t uid;
-
-    if (!s->forced || !pnv_session_owner(s, &uid))
-        return;
-    verdict = forced_verdict(s, slot);
     g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn fx-all\n"
+                           "add rule inet plasma_nm_vpn %s jump fx-all\n",
+                           chain);
+}
+
+/* The session's predicate and its rules in fx-all, once at its start. */
+static void forced_predicate(GString *script, PnvSession *s, guint slot, uid_t uid)
+{
+    g_autofree char *fx = g_strdup_printf("fx-%s", s->uuid), *verdict = forced_verdict(s, slot);
+    g_autofree char *c5 = set_name("fcls5", s->uuid), *c4 = set_name("fcls4", s->uuid);
+
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn fx-all\n"
                            "add chain inet plasma_nm_vpn %1$s\n"
                            "flush chain inet plasma_nm_vpn %1$s\n"
                            "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 5 @%2$s return\n"
                            "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 4 @%3$s return\n"
                            "add rule inet plasma_nm_vpn %1$s %4$s\n"
-                           "add rule inet plasma_nm_vpn %5$s ct mark and 0x%6$08x == 0x%6$08x %4$s\n"
-                           "add rule inet plasma_nm_vpn %5$s meta skuid %7$u jump %1$s\n",
-                           fx, c5, c4, verdict, chain, FORCED_TAG, (guint)uid);
+                           "add rule inet plasma_nm_vpn fx-all ct mark and 0x000001ff == 0x%5$08x %4$s comment "
+                           "\"pnv-forced-%6$s\"\n"
+                           "add rule inet plasma_nm_vpn fx-all meta skuid %7$u jump %1$s comment \"pnv-forced-%6$s\"\n",
+                           fx, c5, c4, verdict, FORCED_TAG_OF(slot), s->uuid, (guint)uid);
+}
+
+/* The session's rules in fx-all, by their comment. */
+static void fx_all_remove(const char *uuid)
+{
+    struct nft_ctx *ctx = nft_ctx_new(NFT_CTX_DEFAULT);
+    g_autofree char *comment = g_strdup_printf("\"pnv-forced-%s\"", uuid);
+    g_autoptr(GString) script = g_string_new(NULL);
+    g_auto(GStrv) lines = NULL;
+
+    nft_ctx_output_set_flags(ctx, NFT_CTX_OUTPUT_HANDLE);
+    nft_ctx_buffer_output(ctx);
+    nft_ctx_buffer_error(ctx);
+    if (nft_run_cmd_from_buffer(ctx, "list chain inet plasma_nm_vpn fx-all") == 0) {
+        lines = g_strsplit(nft_ctx_get_output_buffer(ctx), "\n", -1);
+        for (char **l = lines; *l; l++) {
+            const char *handle = strstr(*l, "# handle ");
+            if (strstr(*l, comment) && handle)
+                g_string_append_printf(script, "delete rule inet plasma_nm_vpn fx-all handle %s\n", handle + 9);
+        }
+    }
+    nft_ctx_free(ctx);
+    if (script->len)
+        pnv_nft_run(script->str, NULL);
 }
 
 /* Applications that go directly (10.20): their sockets, in the output chain only (forwarded traffic has none). IPv6
@@ -671,7 +709,8 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     g_string_append_printf(script, "destroy chain inet plasma_nm_vpn rt-%1$s\ndestroy chain inet plasma_nm_vpn rtp-%1$s\n"
                                    "destroy chain inet plasma_nm_vpn nat-%1$s\n",
                            uuid);
-    /* The forced path (11.11): its predicate after the route chain that jumps to it, its drops, its interfaces. */
+    /* The forced path (11.11): its rules in fx-all and its predicate, its drops, its interfaces. */
+    fx_all_remove(uuid);
     {
         char tun[IFNAMSIZ], forced[IFNAMSIZ];
         pnv_tun_name(uuid, tun);
@@ -711,7 +750,9 @@ static void forced_drop(GString *script, PnvSession *s, const char *path)
     g_autofree char *fxd = g_strdup_printf("fxd-%s", s->uuid), *fxs = g_strdup_printf("fxs-%s", s->uuid);
     g_autofree char *fxt = g_strdup_printf("fxt-%s", s->uuid);
     g_autofree char *c5 = set_name("fcls5", s->uuid), *c4 = set_name("fcls4", s->uuid);
-    const char *untagged = "meta mark and 0x00000100 == 0x0 ct mark and 0x00000100 == 0x0";
+    g_autofree char *untagged = g_strdup_printf("meta mark and 0x000001ff != 0x%1$08x ct mark and 0x000001ff != "
+                                                "0x%1$08x",
+                                                FORCED_TAG_OF(slot_of(s->run_dir)));
     uid_t uid;
 
     /* The tag again, apart from the marking, so that a marking that went wrong is still caught. */
@@ -723,9 +764,9 @@ static void forced_drop(GString *script, PnvSession *s, const char *path)
                                "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 5 @%3$s return\n"
                                "add rule inet plasma_nm_vpn %1$s socket cgroupv2 level 4 @%4$s return\n"
                                /* A packet without a socket matches no skuid: never tagged here, but by its flow. */
-                               "add rule inet plasma_nm_vpn %1$s meta skuid %2$u meta mark set meta mark or 0x%5$08x "
-                               "ct mark set ct mark or 0x%5$08x\n",
-                               fxt, (guint)uid, c5, c4, FORCED_TAG);
+                               "add rule inet plasma_nm_vpn %1$s meta skuid %2$u meta mark set meta mark and 0xfffffe00 "
+                               "or 0x%5$08x ct mark set ct mark and 0xfffffe00 or 0x%5$08x\n",
+                               fxt, (guint)uid, c5, c4, FORCED_TAG_OF(slot_of(s->run_dir)));
 
     g_string_append_printf(script,
                            "add set inet plasma_nm_vpn forced_ifs { type ifname; }\n"
@@ -834,6 +875,12 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
                            "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
                            "flush chain inet plasma_nm_vpn %1$s\n",
                            rt);
+    {
+        uid_t uid;
+        fx_all_remove(s->uuid);
+        if (pnv_session_owner(s, &uid))
+            forced_predicate(script, s, slot, uid);
+    }
     forced_marking(script, s, rt, slot);
     forced_drop(script, s, *s->forced_tun ? s->forced_tun : s->tun);
     if (!pnv_nft_run(script->str, error))
