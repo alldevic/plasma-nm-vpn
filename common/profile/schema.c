@@ -71,6 +71,8 @@ static const Field common_fields[] = {
     {"routing-lists", T_NAME_LIST, AT(routing_lists), FALSE, 0, 32, .since = 3},
     /* Applications that go directly (10.19): only on a connection for one user, which the daemon checks. */
     {"direct-apps", T_APP_LIST, AT(direct_apps), FALSE, 0, 256, .since = 4},
+    /* Applications forced through the tunnel in a split mode (11.9): never one that also goes directly. */
+    {"proxied-apps", T_APP_LIST, AT(proxied_apps), FALSE, 0, 256, .since = 5},
     {NULL},
 };
 
@@ -891,6 +893,7 @@ void pnv_profile_free(PnvProfile *profile)
     g_free(profile->vless.hu_host);
     g_free(profile->routing);
     g_clear_pointer(&profile->direct_domains, g_ptr_array_unref);
+    g_clear_pointer(&profile->proxied_apps, g_ptr_array_unref);
     g_clear_pointer(&profile->proxied_domains, g_ptr_array_unref);
     g_clear_pointer(&profile->routing_lists, g_ptr_array_unref);
     g_clear_pointer(&profile->direct_apps, g_ptr_array_unref);
@@ -990,6 +993,18 @@ static gboolean check_dns(const Protocol *protocol, const PnvProfile *profile, P
     return TRUE;
 }
 
+/* An application goes one way (11.9): one in both lists is refused, not resolved by precedence. */
+static gboolean check_apps(const PnvProfile *profile, PnvProblem *p)
+{
+    if (!profile->direct_apps || !profile->proxied_apps)
+        return TRUE;
+    for (guint i = 0; i < profile->proxied_apps->len; i++)
+        for (guint j = 0; j < profile->direct_apps->len; j++)
+            if (g_str_equal(profile->proxied_apps->pdata[i], profile->direct_apps->pdata[j]))
+                return fail(p, PNV_E_APP_BOTH, "proxied-apps", profile->proxied_apps->pdata[i], 0, 0);
+    return TRUE;
+}
+
 /* Required fields are pointers (set means not NULL) or ports (set means not 0). */
 static gboolean check_required(const Field *fields, PnvProfile *profile, PnvProblem *p)
 {
@@ -1060,7 +1075,8 @@ static PnvProfile *parse(const char *service, GHashTable *data, GHashTable *secr
             return NULL;
     }
     if (!check_required(common_fields, profile, p) || !check_required(protocol->fields, profile, p) ||
-        !check_dns(protocol, profile, p) || (protocol->check && !protocol->check(profile, allowlist, p)))
+        !check_dns(protocol, profile, p) || !check_apps(profile, p) ||
+        (protocol->check && !protocol->check(profile, allowlist, p)))
         return NULL;
     for (const PnvSecret *s = protocol->secrets; s->key; s++) {
         const char *when = s->when && data ? g_hash_table_lookup(data, s->when) : NULL;

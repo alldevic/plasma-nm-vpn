@@ -109,6 +109,8 @@ typedef enum {
     PNV_E_BAD_APP,               /* key, position: not a desktop id (10.19) */
     /* The import parsers, added in 0.4.0. */
     PNV_E_IMPORT_INSECURE,       /* key: a VLESS server's certificate not checked, which xray 26 no longer allows (10.8) */
+    /* The validators, added in 0.5.0. */
+    PNV_E_APP_BOTH,              /* key, detail: an application in direct-apps and proxied-apps (11.9) */
 } PnvCode;
 
 /* The codes are grouped by origin, each group a range: the validators (2.2), the import parsers (6.6), the
@@ -131,7 +133,9 @@ typedef enum {
 #define PNV_CODES_VALIDATOR4_LAST PNV_E_BAD_APP
 #define PNV_CODES_PARSER4_FIRST PNV_E_IMPORT_INSECURE
 #define PNV_CODES_PARSER4_LAST PNV_E_IMPORT_INSECURE
-#define PNV_CODES_LAST PNV_CODES_PARSER4_LAST
+#define PNV_CODES_VALIDATOR5_FIRST PNV_E_APP_BOTH
+#define PNV_CODES_VALIDATOR5_LAST PNV_E_APP_BOTH
+#define PNV_CODES_LAST PNV_CODES_VALIDATOR5_LAST
 
 /* Never carries a value from the profile: only key names, JSON paths, positions and limits. */
 typedef struct {
@@ -329,6 +333,7 @@ typedef struct {
     GArray *direct4, *direct6, *proxied4, *proxied6; /* PnvCidr4, PnvCidr6; NULL: none */
     GPtrArray *routing_lists;
     GPtrArray *direct_apps; /* desktop ids, unescaped (schema 4, 10.19); NULL: none */
+    GPtrArray *proxied_apps; /* desktop ids forced through the tunnel (schema 5, 11.9); NULL: none */
     gboolean kill_switch;
     gboolean allow_lan;
     guint mtu; /* 0: not set */

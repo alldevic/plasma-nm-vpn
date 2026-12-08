@@ -93,6 +93,7 @@ constexpr Message messages[] = {
     {PNV_E_NOT_FOR_SECURITY, kli18nc("@info", "%1 is not used with the security this connection has"), "k"},
     {PNV_E_BAD_APP, kli18nc("@info", "%1: entry %2 is not an application's desktop id"), "kp"},
     {PNV_E_IMPORT_INSECURE, kli18nc("@info", "%1: the server's certificate would not be checked, which Xray no longer allows. Ask the provider for a server with a valid certificate"), "k"},
+    {PNV_E_APP_BOTH, kli18nc("@info", "%1: %2 cannot go both directly and through the VPN"), "kd"},
     {PNV_W_ROUTING_NOT_IMPORTED, kli18nc("@info", "The provider's routing rules were not imported: choose the mode and your lists under Routing"), ""},
 };
 

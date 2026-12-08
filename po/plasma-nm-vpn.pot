@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 15:42+0000\n"
+"POT-Creation-Date: 2026-12-08 17:53+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2092,6 +2092,12 @@ msgid ""
 msgstr ""
 
 #: common/widgets/messages.cpp:96
+#, kde-format
+msgctxt "@info"
+msgid "%1: %2 cannot go both directly and through the VPN"
+msgstr ""
+
+#: common/widgets/messages.cpp:97
 msgctxt "@info"
 msgid ""
 "The provider's routing rules were not imported: choose the mode and your "

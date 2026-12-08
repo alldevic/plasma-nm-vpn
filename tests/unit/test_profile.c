@@ -758,6 +758,27 @@ static void test_routing(void)
     g_hash_table_remove(awg, "direct-domains");
     g_hash_table_insert(awg, "direct-apps", "org.kde.dolphin");
     g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, awg), ==, 4);
+    /* Applications forced through the tunnel (11.9): schema 5, never one that also goes directly. */
+    g_hash_table_insert(awg, "proxied-apps", "org.mozilla.firefox");
+    g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_AMNEZIAWG, awg), ==, 5);
+    {
+        const char *data[] = {"server=198.51.100.1", "ports=443", "schema=5", "direct-apps=org.kde.dolphin",
+                              "proxied-apps=org.mozilla.firefox", NULL};
+        const char *const secrets[] = {"password=x", NULL};
+        g_auto(PnvProblem) q1 = {0}, q2 = {0}, q3 = {0};
+        g_autoptr(PnvProfile) ok = parse(data, secrets, &q1);
+        g_assert_nonnull(ok);
+        g_assert_cmpstr(ok->proxied_apps->pdata[0], ==, "org.mozilla.firefox");
+        data[3] = "direct-apps=org.kde.dolphin, org.mozilla.firefox";
+        g_autoptr(PnvProfile) both = parse(data, secrets, &q2);
+        g_assert_null(both);
+        g_assert_cmpint(q2.code, ==, PNV_E_APP_BOTH);
+        g_assert_cmpstr(q2.detail, ==, "org.mozilla.firefox");
+        data[2] = "schema=4";
+        data[3] = "direct-apps=org.kde.dolphin";
+        g_autoptr(PnvProfile) old = parse(data, secrets, &q3);
+        g_assert_null(old);
+    }
 }
 
 /* Trojan (9.16a): a transport's keys only with it; Reality with its key and the cover name. */
