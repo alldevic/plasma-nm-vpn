@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 04:48+0000\n"
+"POT-Creation-Date: 2026-12-08 15:42+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -674,35 +674,47 @@ msgctxt "@title:group"
 msgid "Security"
 msgstr "Защита"
 
-#: common/editor/pnv-editor.cpp:122
+#: common/editor/pnv-editor.cpp:130
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr "Импорт и экспорт"
 
-#: common/editor/pnv-editor.cpp:122
+#: common/editor/pnv-editor.cpp:130
 #, kde-format
 msgctxt "@title:group"
 msgid "Import"
 msgstr "Импорт"
 
-#: common/editor/pnv-editor.cpp:132 common/widgets/routinglistsdialog.cpp:128
+#: common/editor/pnv-editor.cpp:140 common/widgets/routinglistsdialog.cpp:128
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr "Экспорт…"
 
-#: common/editor/pnv-editor.cpp:178
+#: common/editor/pnv-editor.cpp:186
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr "Заменить поля?"
 
-#: common/editor/pnv-editor.cpp:179
+#: common/editor/pnv-editor.cpp:187
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
 msgstr "Импортированные настройки заменят те, что в форме."
+
+#: common/editor/pnv-editor.cpp:225
+#, kde-format
+msgctxt "@info"
+msgid ""
+"This connection was made by a newer version of plasma-nm-vpn (schema %1; "
+"this one knows %2). Saving it here would drop the settings this version does "
+"not know, so it cannot be saved here."
+msgstr ""
+"Это подключение создано более новой версией plasma-nm-vpn (схема %1; эта "
+"знает %2). При сохранении здесь пропали бы настройки, которых эта версия не "
+"знает, поэтому сохранить его здесь нельзя."
 
 #: common/kcm/subscriptionskcm.cpp:92
 #, kde-format
@@ -1014,9 +1026,9 @@ msgid ""
 msgstr ""
 "Каждый сервер измеряется коротким запросом через него. Пока ваше VPN-"
 "подключение пропускает весь трафик, измерение идёт через него; пока оно "
-"маршрутизирует по режиму, замер не выполняется, ведь пробы ушли бы мимо него; "
-"если ни одного нет, напрямую, и провайдер видит, какие серверы вы проверяете. "
-"Сервер сам по себе не переключается."
+"маршрутизирует по режиму, замер не выполняется, ведь пробы ушли бы мимо "
+"него; если ни одного нет, напрямую, и провайдер видит, какие серверы вы "
+"проверяете. Сервер сам по себе не переключается."
 
 #: common/kcm/subscriptionskcm.cpp:308
 #, kde-format

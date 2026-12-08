@@ -2,6 +2,7 @@
 #include "pnv-editor.h"
 
 #include <KLocalizedString>
+#include <KMessageWidget>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -65,6 +66,13 @@ PnvEditorWidget::PnvEditorWidget(const QString &service, const NetworkManager::V
     m_content = new QVBoxLayout(content);
     m_content->addWidget(new PnvKillSwitchBanner(content));
     m_content->addWidget(m_managed = new PnvManagedBanner(content));
+    m_tooNew = new KMessageWidget(content);
+    m_tooNew->setObjectName(QStringLiteral("tooNew"));
+    m_tooNew->setMessageType(KMessageWidget::Error);
+    m_tooNew->setWordWrap(true);
+    m_tooNew->setCloseButtonVisible(false);
+    m_tooNew->hide();
+    m_content->addWidget(m_tooNew);
 }
 
 // plasma-nm sizes the tab by this hint, between 600 and 800 pixels; a scroll area's own hint stops short of its content.
@@ -211,6 +219,15 @@ void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
         pnvLoadSecretOption({key, field}, data);
     loadSecrets(setting);
     m_managed->check(m_service, data);
+    // The form writes only the keys it knows: saving a newer release's profile would drop the rest silently (11.1).
+    const uint schema = data.value(QStringLiteral("schema"), QStringLiteral("1")).toUInt();
+    if (schema > PNV_SCHEMA_VERSION) {
+        m_tooNew->setText(i18nc("@info", "This connection was made by a newer version of plasma-nm-vpn (schema %1; this one "
+                                         "knows %2). Saving it here would drop the settings this version does not know, so "
+                                         "it cannot be saved here.",
+                                schema, PNV_SCHEMA_VERSION));
+        m_tooNew->show();
+    }
 }
 
 void PnvEditorWidget::loadSecrets(const NetworkManager::Setting::Ptr &setting)
@@ -249,6 +266,8 @@ QVariantMap PnvEditorWidget::setting() const
 
 bool PnvEditorWidget::isValid() const
 {
+    if (!m_tooNew->isHidden())
+        return false;
     for (PnvBlock *block : m_blocks)
         if (!block->isValid())
             return false;

@@ -9,3 +9,7 @@ Nothing more is frozen here. A 0.2.0 daemon reads every data file once at `Conne
 `pnv_data_load`), so its session keeps working when an upgrade replaces them. A 0.3.0 routing session reads its
 series' `lists.conf` again when it reconnects, and AmneziaWG's when a newer list arrives; without it, it goes entirely
 through the tunnel or keeps the list it applied (test_99).
+
+0.5.0 supports upgrades with connections up from 0.4.x only (decided by the owner, 2026-12-08, 11.1); from an older
+release every package's `preinst` waits until its connections are down. A 0.4.x routing session behaves as 0.3.0's
+above when an upgrade takes its series directory.

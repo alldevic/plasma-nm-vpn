@@ -4,6 +4,7 @@
 // catalog, every text of ours is translated or a technical term, and so is every problem message.
 // Usage: test-editor-plugins <module>... (the built plugin files)
 #include <KLocalizedString>
+#include <KMessageWidget>
 #include <KPluginFactory>
 #include <KPluginMetaData>
 #include <QAbstractButton>
@@ -55,6 +56,8 @@ static QStringList untranslated(const QWidget *root)
         texts << w->placeholderText();
     for (const QPlainTextEdit *w : root->findChildren<QPlainTextEdit *>())
         texts << w->placeholderText();
+    for (const KMessageWidget *w : root->findChildren<KMessageWidget *>())
+        texts << w->text();
     for (const QWidget *w : root->findChildren<QWidget *>())
         texts << w->toolTip();
     for (QString t : std::as_const(texts)) {
@@ -124,6 +127,15 @@ private Q_SLOTS:
         // Tab leaves a multi-line field: the keyboard reaches what follows it.
         for (const QPlainTextEdit *w : form->findChildren<QPlainTextEdit *>())
             QVERIFY2(w->tabChangesFocus(), qPrintable(w->objectName()));
+        // A newer release's profile: the form says so and cannot be saved, as it would drop what it does not know (11.1).
+        NetworkManager::VpnSetting::Ptr newer(new NetworkManager::VpnSetting);
+        newer->setServiceType(setting->serviceType());
+        newer->setData({{QStringLiteral("schema"), QString::number(PNV_SCHEMA_VERSION + 1)}});
+        std::unique_ptr<SettingWidget> locked(plugin->widget(newer, nullptr));
+        const auto *tooNew = locked->findChild<KMessageWidget *>(QStringLiteral("tooNew"));
+        QVERIFY(tooNew && !tooNew->isHidden() && !locked->isValid());
+        QVERIFY2(untranslated(locked.get()).isEmpty(), qPrintable(untranslated(locked.get()).join(QStringLiteral(" | "))));
+        QVERIFY(form->findChild<KMessageWidget *>(QStringLiteral("tooNew"))->isHidden());
         std::unique_ptr<SettingWidget> prompt(plugin->askUser(setting, {}, nullptr));
         QVERIFY(prompt);
         const QStringList promptTexts = untranslated(prompt.get());

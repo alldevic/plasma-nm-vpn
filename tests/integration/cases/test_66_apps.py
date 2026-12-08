@@ -12,10 +12,13 @@ import pytest
 from conftest import sh
 from helpers import fetch, journal, lists_mirror, no_traces, units, wait_for
 from test_32_network import hy2
-from test_60_killswitch import SERVERS, daemon_of, kill_switch, make, names  # noqa: F401
+from test_60_killswitch import SERVERS, daemon_of, kill_switch, make, make6, names  # noqa: F401
 from test_61_routing import DIRECT, Uplink, banner, routed, routing_up, up
 
 NEUTRAL = "http://198.51.100.77/"
+# A site reachable directly and through the server over IPv6 (9.12); it answers with the client's address.
+SITE6 = "http://[2a02:6b8::77]/"
+DIRECT6 = "direct site, you are 2001:db8:1::2"
 UNIT = "app-pnv\\x2dprobe@pnvcase.service"
 
 pytestmark = pytest.mark.routing
@@ -109,15 +112,15 @@ def run_in(cgroup, url):
     """curl from a process moved into the cgroup first, as an application's would be."""
     os.makedirs(cgroup, exist_ok=True)
     try:
-        r = subprocess.run(["sh", "-c", f'echo $$ > "{cgroup}/cgroup.procs" && exec curl -s -m 5 {url}'],
+        r = subprocess.run(["sh", "-c", f'echo $$ > "{cgroup}/cgroup.procs" && exec curl -g -s -m 5 {url}'],
                            capture_output=True, text=True)
         return r.stdout
     finally:
         os.rmdir(cgroup)
 
 
-def owned(name, protocol, **fields):
-    uuid = make(protocol, name, kill_switch="no", schema="4", direct_apps="pnv-probe", **fields)
+def owned(name, protocol, six=False, **fields):
+    uuid = (make6 if six else make)(protocol, name, kill_switch="no", schema="4", direct_apps="pnv-probe", **fields)
     subprocess.run(["nmcli", "connection", "modify", name, "connection.permissions", f"user:{USER}"], check=True)
     return uuid
 
@@ -143,6 +146,39 @@ def test_a_listed_application_goes_direct(names, protocol):
     assert "pnv stand: internet" in run_in(f"/sys/fs/cgroup/system.slice/{UNIT}", "http://203.0.113.1/")
     sh("nmcli connection down pnv-p-direct")
     assert no_traces(uuid, server_ips=SERVERS) == []
+
+
+@pytest.mark.parametrize("protocol", ["hysteria2", "vless", "amneziawg"])
+def test_an_application_s_ipv6_goes_direct_with_the_session_s(names, protocol):
+    """11.2, 0.4.0's unchecked case: a session that carries IPv6 marks a listed application's IPv6 too (10.20)."""
+    path = app_slice()
+    names.append("pnv-p-six")
+    uuid = owned("pnv-p-six", protocol, six=True)
+    since = up("pnv-p-six", uuid)
+    assert wait_for(lambda: "applications: " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=10)
+    assert "direct site" in sh(f"curl -g -s -m 5 {SITE6}", check=False)
+    assert DIRECT6 not in sh(f"curl -g -s -m 5 {SITE6}", check=False)
+    cap = Uplink()
+    assert DIRECT6 in run_in(os.path.join(path, UNIT), SITE6)
+    far, lines = cap.stop()
+    assert far <= {"2a02:6b8::77"}, lines
+    sh("nmcli connection down pnv-p-six")
+    assert no_traces(uuid, server_ips=SERVERS) == []
+
+
+@pytest.mark.parametrize("protocol", ["hysteria2", "vless", "amneziawg"])
+def test_an_application_s_ipv6_is_rejected_without_the_session_s(names, protocol):
+    """11.2: in a session without IPv6 a listed application's IPv6 is rejected off the tunnel like any other."""
+    path = app_slice()
+    names.append("pnv-p-no6")
+    uuid = owned("pnv-p-no6", protocol)
+    since = up("pnv-p-no6", uuid)
+    assert wait_for(lambda: "applications: " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=10)
+    cap = Uplink()
+    assert DIRECT in run_in(os.path.join(path, UNIT), NEUTRAL)
+    assert "direct site" not in run_in(os.path.join(path, UNIT), SITE6)
+    far, lines = cap.stop()
+    assert far <= {"198.51.100.77"}, lines
 
 
 def test_direct_in_only_blocked_sites(names):

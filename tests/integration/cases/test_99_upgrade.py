@@ -55,16 +55,17 @@ def same_series():
     return version_of_old().split(".")[:2] == version().split(".")[:2]
 
 
-def from_010():
-    return version_of_old().startswith("0.1.")
+def before_040():
+    return version_of_old().startswith(("0.1.", "0.2.", "0.3."))
 
 
 @pytest.fixture
 def release(request):
-    """The published release installed; returns the upgrade to the build under test. From 0.1.0 the upgrade is
-    refused while a 0.1.0 session is up (10.1), so the cases that upgrade under one run from later releases only."""
-    if from_010() and "session_up" in request.keywords:
-        pytest.skip("0.1.0 upgrades only with its connections down (10.1)")
+    """The published release installed; returns the upgrade to the build under test. From a release before 0.4.0
+    the upgrade is refused while one of its sessions is up (11.1), so the cases that upgrade under one run from 0.4.x
+    only."""
+    if before_040() and "session_up" in request.keywords:
+        pytest.skip("releases before 0.4.0 upgrade only with their connections down (11.1)")
     install(OLD_DEBS)
     old = version()
 
@@ -83,8 +84,8 @@ def connected_old(name, protocol="hysteria2", **fields):
     return uuid, daemon_of(uuid)
 
 
-# A service type each published release lacks.
-NEW_SERVICE = {"0.2.0": "trojan", "0.3.0": "vmess"}
+# A service type each published release lacks: none since 0.4.0.
+NEW_SERVICE = {}
 
 
 def working():
@@ -338,35 +339,33 @@ def test_old_session_beside_an_awg_routing_session(names, release):
     assert no_traces(new, server_ips=SERVERS) == []
 
 
-def test_upgrade_from_010_waits_for_its_sessions(names):
-    """10.1: 0.1.0's data files are not shipped any more, so every package's preinst refuses while a 0.1.0 daemon
-    runs; with its connections down the upgrade goes through."""
-    if not from_010():
-        pytest.skip("from 0.1.0 only")
+def test_upgrade_from_before_040_waits_for_its_sessions(names):
+    """11.1: upgrades with connections up are supported from 0.4.x only, so every package's preinst refuses while a
+    daemon of an older release runs; with its connections down the upgrade goes through."""
+    if not before_040():
+        pytest.skip("from a release before 0.4.0 only")
     install(OLD_DEBS)
     old = version()
-    names.append("pnv-u-010")
-    uuid, daemon = connected_old("pnv-u-010", server="198.51.100.1")
+    names.append("pnv-u-old")
+    uuid, daemon = connected_old("pnv-u-old", server="198.51.100.1")
     r = dpkg_install(NEW_DEBS)
     assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
     assert version() == old and daemon_of(uuid) == daemon and working()
-    sh("nmcli connection down pnv-u-010")
+    sh("nmcli connection down pnv-u-old")
     assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-'"), timeout=30)
     install(NEW_DEBS)
     assert version() != old
     since = cursor()
-    assert connect("pnv-u-010").returncode == 0 and succeeded(since, uuid)
+    assert connect("pnv-u-old").returncode == 0 and succeeded(since, uuid)
     assert isolated(uuid, core_pid(uuid)) and working()
 
 
 @session_up
 def test_old_routing_session_after_the_upgrade(names, release):
-    """10.1: the published release's series directory goes with the upgrade (nothing of 0.3.0 is frozen,
+    """10.1: an upgrade to another series takes the published release's series directory (nothing is frozen,
     compat/README.md). Its sing-box session takes a newer list as sing-box reloads it, checked by this release's
     fetcher; after a core crash it goes entirely through the tunnel, without its lists.conf: never more traffic
     direct. A release of the same series keeps the directory, so the session routes by the newer list again."""
-    if version_of_old().startswith(("0.1.", "0.2.")):
-        pytest.skip("the published release has no routing")
     names.append("pnv-u-route3")
     try:
         with lists_mirror():
@@ -419,54 +418,19 @@ def test_old_session_beside_an_application_path(names, release):
     assert no_traces(new, server_ips=SERVERS) == []
 
 
-@session_up
-def test_awg_session_gets_domain_rules_after_the_upgrade(names, release):
-    """10.17: a published release's AmneziaWG routing session runs on without a resolver after the upgrade; this
-    release's next connect starts one, and the published release's store gets the compiled names at its first update
-    (10.16), on which the resolver starts again with them."""
-    if not version_of_old().startswith("0.3."):
-        pytest.skip("only 0.3.0's AmneziaWG sessions have no domain rules")
-    from test_40_awg import awg
-    names.append("pnv-u-awgdns")
-    sh(f"rm -rf {STORE}")
-    try:
-        with lists_mirror():
-            uuid = awg("pnv-u-awgdns", release=version(), schema="3", routing="except-ru", allowed_ips="0.0.0.0/0")
-            routing_up("pnv-u-awgdns", uuid, "except-ru")
-            assert not glob.glob(f"{STORE}/*.names")
-            release()
-            assert not [u for u in units(uuid) if "resolver" in u]
-            assert DIRECT in fetch("http://ya.ru/", timeout=5)
-            sh("nmcli connection down pnv-u-awgdns")
-            since = routing_up("pnv-u-awgdns", uuid, "except-ru")
-            assert wait_for(lambda: "with the blocked names" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"),
-                            timeout=300)
-            assert glob.glob(f"{STORE}/blocked.names")
-        sh("nmcli connection down pnv-u-awgdns")
-        assert no_traces(uuid, server_ips=SERVERS) == []
-    finally:
-        sh(f"rm -rf {STORE}")
-
-
 def series():
     return sorted(d for d in os.listdir("/usr/share/plasma-nm-vpn") if d[0].isdigit())
 
 
 def test_downgrade_to_the_published_release(names):
-    """10.1, design.md, "Downgrade to 0.3.0": a profile of this release that uses nothing new connects with the
+    """11.1, design.md, "Downgrade to 0.4.0": a profile of this release that uses nothing new connects with the
     published release's daemon after a downgrade, and nothing of this release outlives it. The milestones that add
     keys add their rows' checks here."""
-    if not version_of_old().startswith("0.3."):
-        pytest.skip("downgrades are checked to 0.3.0")
+    if not version_of_old().startswith("0.4."):
+        pytest.skip("downgrades are checked to 0.4.x")
     install(NEW_DEBS)
-    names += ["pnv-u-down", "pnv-u-down-vm", "pnv-u-down-awg", "pnv-u-down-apps"]
+    names.append("pnv-u-down")
     uuid = make("hysteria2", "pnv-u-down")
-    # The downgrade table's rows (design.md): VMess (10.10), a service type 0.3.0 has no plugin for; AmneziaWG's
-    # domain entries (10.15), schema 4.
-    make("vmess", "pnv-u-down-vm")
-    make("amneziawg", "pnv-u-down-awg", schema="4", routing="except-ru", direct_domains="mine.stand.test")
-    # Applications (10.19), schema 4 too.
-    make("hysteria2", "pnv-u-down-apps", schema="4", direct_apps="org.kde.dolphin")
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     sh("nmcli connection down pnv-u-down")
@@ -477,10 +441,3 @@ def test_downgrade_to_the_published_release(names):
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     assert f"{version()} on " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn") and working()
     sh("nmcli connection down pnv-u-down")
-    assert connect("pnv-u-down-vm").returncode != 0
-    since = cursor()
-    assert connect("pnv-u-down-awg").returncode != 0
-    assert "profile rejected (schema-too-new)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
-    since = cursor()
-    assert connect("pnv-u-down-apps").returncode != 0
-    assert "profile rejected (schema-too-new)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
