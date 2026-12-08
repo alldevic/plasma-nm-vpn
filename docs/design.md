@@ -40,7 +40,8 @@ The project is installed by third-party users on their own machines, so the assu
   - **Version 0.2.0** (stage 8 of [plan.md](plan.md)): IPv6 inside the tunnel, per-core isolation (see “Architecture”, item “Core launch”), TUIC, AnyTLS, ShadowTLS, import of `vpn://` and client JSON configs.
   - **Version 0.3.0** (stage 9): rule-based routing, subscriptions with background updates, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module.
   - **Version 0.4.0** (stage 10, laid out 2026-12-04): VMess and VLESS over more transports for subscriptions, domain rules for AmneziaWG, direct routing by application, latency on demand, export and import of the user's lists.
-  - **Later** (stage 11): system-wide subscriptions, age-encrypted subscriptions, an automatic server choice, applications forced through the VPN, the AmneziaWG kernel module.
+  - **Version 0.5.0** (stage 11, laid out 2026-12-07 and revised 2026-12-08): applications forced through the VPN in a split mode, an automatic server choice with an offer of the next server after a failure, Measure through the session (0.4.0's probes went direct while a split session was up), sing-box 1.14.8, a CI layout with the packages built once.
+  - **Later** (stage 12): system-wide subscriptions (moved from 0.5.0 by the owner after its reviews, 2026-12-07), age-encrypted subscriptions, the AmneziaWG kernel module, VLESS over TCP with TLS.
 
 ## Protocols and backends
 

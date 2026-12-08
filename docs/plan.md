@@ -1,6 +1,6 @@
 # Work plan: stages and milestones
 
-Revised 4 December 2026 (stage 10 laid out for version 0.4.0 and revised after two rounds of three reviews; stage 9 laid out on 2 December 2026 and revised after two rounds of three reviews). Based on [design.md](design.md). Each milestone is described in detail in a separate file in the [milestones/](milestones/) directory.
+Revised 7 December 2026 (stage 11 laid out for version 0.5.0 and revised after two rounds of three reviews and a holistic one; stage 10 laid out for version 0.4.0 and revised after two rounds of three reviews; stage 9 laid out on 2 December 2026 and revised after two rounds of three reviews). Based on [design.md](design.md). Each milestone is described in detail in a separate file in the [milestones/](milestones/) directory.
 
 - **Durations** are working days of a single developer; no milestone is longer than 2 days.
 - **Every milestone** ends with a verifiable result (the “Done when” column). If a milestone does not fit its duration, it is split rather than stretched.
@@ -24,7 +24,8 @@ Revised 4 December 2026 (stage 10 laid out for version 0.4.0 and revised after t
 | 8 | Version 0.2.0: IPv6 inside the tunnel, per-core isolation, TUIC, AnyTLS, ShadowTLS, AmneziaVPN `vpn://` and client JSON import | 24 | 42 |
 | 9 | Version 0.3.0: rule-based routing, subscriptions, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module | 28 | 46 (planned 41 + 3 slack; 9.16a and 9.16b added 5 days) |
 | 10 | Version 0.4.0: more protocols for subscriptions (VMess, VLESS over more transports), domain rules for AmneziaWG, direct routing by application, latency on demand, export and import of the user's lists | 28 | 40 (+4 slack) |
-| 11 | Later: system-wide and age-encrypted subscriptions, an automatic server choice, applications forced through the VPN, the AmneziaWG kernel module | — | estimated after 0.4.0 |
+| 11 | Version 0.5.0: applications forced through the VPN in a split mode, an automatic server choice with an offer of the next server after a failure, Measure through the session, sing-box 1.14.8, a CI layout | 24 | 35 (+4 slack) |
+| 12 | Later: system-wide and age-encrypted subscriptions, the AmneziaWG kernel module, VLESS over TCP with TLS | — | estimated after 0.5.0 |
 
 ## Stage 0. Test bench and prototypes
 
@@ -288,14 +289,72 @@ The re-plan gate (10.7, 2026-12-04): all four prototypes went (10.4 with VLESS o
 
 The acceptance criteria are in design.md, “Acceptance criteria for 0.4.0” (written in 10.3).
 
-## Stage 11. Later
+## Stage 11. Version 0.5.0
 
-Estimated after 0.4.0.
+Laid out on 7 December 2026, after the 0.4.0 release, and revised after two rounds of three independent reviews (security, feasibility, users; then consistency, security, feasibility with users) and a third, holistic one. The owner chose the stage's features from stage 11's candidates: applications forced through the VPN in a split mode, an automatic server choice for a subscription, and system-wide subscriptions. The first round put the three at about 48–50 days; the owner moved system-wide subscriptions to stage 12, with the reviews' findings kept there, and added to the choice an offer of the next server when one fails. The second round found the forced path under-specified (the proxy cores' own direct outbound, its life cycle, uncertainty, DNS) and put the stage at 34 days; the owner accepted 34 days and four of slack, a forced application's life cycle like the kill switch's, and Flatpak supported if it can be matched reliably, marked unsupported otherwise (2026-12-08). The holistic review found that the reject must be defined by the forced path rather than by the session's TUN (a proxy core's split session sends unmarked traffic through its main TUN to the direct outbound), and that 0.4.0's Measure sends its probes directly while a split session is up; the owner chose to fix Measure in 0.5.0 (11.15), with the README changed along with the fix, which added a day. sing-box 1.14.8 (#8) comes in this stage, not as a 0.4.1 (the owner's choice). Left for later as well: age-encrypted subscriptions (no known panel serves them) and the AmneziaWG kernel module (upstream #222 and #227 still open).
+
+The decisions go to design.md, “Decided for 0.5.0” (started in 11.4).
+
+Order and reasons:
+
+- **Upgrade safety, the core, 0.4.0's leftovers and the CI layout first (11.1–11.3)**: the downgrade table to 0.4.0 and its rule before any new key, new keys at schema 5 so that 0.4.0 refuses them, each key's row added by the milestone that adds the key; sing-box 1.14.8 checked in our sandbox; the case 0.4.0's acceptance left unchecked (an application's IPv6); the packages built once per run and shared, each integration job within 30 minutes start to end (decided by the owner, 2026-12-07).
+- **Criteria before prototypes (11.4)**: an application that must go through the tunnel fails open wherever 0.4.0's matching is unsure and wherever a proxy core's own direct outbound can reach it, and a choice that switches servers can be steered or probe directly. A life-cycle table (every state from boot to reboot: whether a forced application is rejected off the tunnel, how widely, who removes it), the precedence of applications, lists and modes, and the candidates' rules are written before any code.
+- **Prototypes before code (11.5–11.7)**: the forced path inside the proxy cores, the forced path in the kernel (the reject, uncertainty, AmneziaWG, DNS), and the choice with the offer; each ends with a go, a partial go or a no-go in design.md, within its days.
+- **A design review and the re-plan gate (11.8)**: an independent review of 11.4–11.7 before any feature code; the prototypes' estimates summed, passing only at 35 days or fewer with the four days of slack kept for acceptance; otherwise the owner cuts by the cut order before any code.
+- **Applications through the VPN (11.9–11.14) first among the features**: they build on 0.4.0's watcher, marks and lists, and users of “only blocked sites” ask for them most. sing-box, xray, AmneziaWG with the reject and DNS, the failure paths by the life-cycle table, sessions and precedence, then the dialog.
+- **Measurement through a session (11.15) first among the choice's parts**: it fixes 0.4.0's Measure, which goes direct while a split session is up, and the offer and the choice build on it.
+- **The offer and the server in use (11.16) before the background choice (11.17)**, so that the first cut drops the background choice alone.
+- **CI checkpoints** at the end of 11.14 and of 11.17, half a day of fixes counted inside each: the batch is pushed when the owner decides, all suites run on it, and each job stays within 30 minutes.
+- **An independent security review of the code (11.18)** before packaging and the desktop checks, its fixes charged to the slack and CI run again.
+- **Each feature's README section is written in its milestone**; 11.22 completes and checks them.
+- **Slack**: four days, spent first on the security review's fixes and on acceptance (11.23).
+
+| Milestone | Days | What gets done | Done when |
+|------|------|-------------|---------------|
+| [11.1 Upgrade and downgrade compatibility](milestones/11.01-upgrade-compat-0.5.md) | 1 | 0.5.0~dev; the releases upgrades are supported from (asked of the owner); templates only grow; new keys at schema 5; the downgrade table to 0.4.0 and its rule | `upgrade.yml` green from each supported release; the downgrade table and its rule started. |
+| [11.2 sing-box 1.14.8 and an application's IPv6](milestones/11.02-core-ipv6-apps.md) | 1 | sing-box 1.14.8 without root in our sandbox; the README's licenses; a direct application in sessions with and without IPv6 | The core passes its suites; the IPv6 cases pass; #8 closed. |
+| [11.3 The CI layout](milestones/11.03-ci-layout-0.5.md) | 1 | The packages and the test build made once per run and shared; design.md's budget rule; the layout measured with room for 0.5.0's suites | Each integration job within 30 minutes start to end, measured in CI. |
+| [11.4 Threat model and criteria for 0.5.0](milestones/11.04-threat-model-0.5.md) | 2 | The Goals amended; “Decided for 0.5.0” started; the life-cycle table; the precedence table; the reject's scope and exemptions; refusals; the candidates' rules; the offer's rules; the new degraded states; the criteria with their oracles | design.md has the threat model, the tables, “Decided for 0.5.0” started and the criteria for 0.5.0. |
+| [11.5 Prototype: the forced path in the proxy cores](milestones/11.05-forced-proxy-cores-prototype.md) | 2 | For sing-box and xray, a forced inbound reached by the application's mark whose only route is the proxy, its DNS remote only; no path from it to the direct outbound | Go or no-go per core, with an estimate of 11.9–11.10, recorded in design.md. |
+| [11.6 Prototype: the forced path in the kernel](milestones/11.06-forced-kernel-prototype.md) | 2 | The reject in a chain of its own, passing only the forced path (`lo` and the allowed local network exempt); on uncertainty the owner's `app.slice` steered through the tunnel, the reject as backstop; applications that leave their unit; first packets; AmneziaWG's path; DNS; Flatpak; the life cycle; the test hooks prototyped | Go or no-go, with an estimate of 11.11–11.14, recorded in design.md. |
+| [11.7 Prototype: the choice and the offer](milestones/11.07-choice-offer-prototype.md) | 1 | The model, chosen with the owner; probes through the session's proxy outbound only; ranking; a rewrite as one validated set; blocks; the offer's text, action and limits | Go or no-go for the choice and for the offer, with an estimate of 11.16–11.17, recorded in design.md. |
+| [11.8 Design review and the re-plan gate](milestones/11.08-design-review-gate-0.5.md) | 1 | An independent review of 11.4–11.7 before any feature code; the re-plan gate | Each finding taken into design.md or recorded with its reason; the gate passed or the cuts made. |
+| [11.9 Applications through the VPN: sing-box](milestones/11.09-forced-sing-box.md) | 2 | On 11.5's go: the key at schema 5 (named with the owner) and its validator; the watcher's second set; sing-box's forced inbound; golden configs; fuzzing; its downgrade row and case | Unit tests, golden configs and fuzzing green; a listed application goes only through sing-box's proxy, by a capture of the core's egress, in the VM. |
+| [11.10 Applications through the VPN: xray](milestones/11.10-forced-xray.md) | 1 | xray's forced inbound; golden configs; the bench's xray server reaching the neutral site | The same for xray. |
+| [11.11 Applications through the VPN: AmneziaWG, the reject and DNS](milestones/11.11-forced-awg-reject-dns.md) | 2 | AmneziaWG's path; the reject for every core with its exemptions; the names a listed application asks; IPv6 | No packet or name of a listed application off the tunnel in a session, for each core, by the bench's oracle. |
+| [11.12 Applications through the VPN: the failure paths](milestones/11.12-forced-failures.md) | 2 | Every row of the life-cycle table, with test hooks for the watcher's overflow, error and delay and an absent slice | Each row behaves as the table says, by the bench's oracle. |
+| [11.13 Applications through the VPN: sessions, precedence and refusals](milestones/11.13-forced-sessions.md) | 1 | Two sessions; precedence; a connection for all users and a core without the path refused; the degraded states read back; cleanup | The cases pass; the banners read back in both languages. |
+| [11.14 Applications through the VPN: the lists dialog and the editor](milestones/11.14-forced-lists.md) | 2 | Applications in lists through the VPN; the lists file's version 3, its parser and fuzzing; the hints; Flatpak as 11.6 decided; the README section; the first CI checkpoint | A profile made in its form sends a listed application only through the tunnel in a split mode; CI green at the checkpoint, each job within 30 minutes. |
+| [11.15 Measurement through a session](milestones/11.15-measurement-through-session.md) | 1 | 0.4.0's Measure through the proxy outbound of a session the user owns, never by the routing table; a second server address on the bench; the last measurement and the last success kept; the README corrected | No probe on the uplink in either split mode with a session up, for each core, by an uplink capture. |
+| [11.16 The offer and the server in use](milestones/11.16-offer-server-in-use.md) | 2 | On 11.7's go: the last measurement and the last success; the server in use in the module; the offer after a failure; its downgrade row; the README section | A failed server brings the offer by the rules of 11.4; the module shows the server in use. |
+| [11.17 The background choice](milestones/11.17-background-choice.md) | 2 | On 11.7's go: the choice, off by default, through the proxy outbound only; candidates; hysteresis; never a connection in use, activating or blocked; races; its switch, strings and README section; the second CI checkpoint | The choice follows the bench's servers, probes nothing directly in either split mode and never touches a connection in use; CI green at the checkpoint. |
+| [11.18 Security review](milestones/11.18-security-review-0.5.md) | 1 | An independent review of the code of 11.9–11.17 against 11.4 | Each finding fixed (on the slack, CI run again) or recorded with its reason. |
+| [11.19 Packaging](milestones/11.19-packaging-0.5.md) | 1 | New parts and dependencies; removal; test_80 with no test hook in the release build; test_99's upgrade cases | Packages install, upgrade and remove cleanly; test_80 covers the new parts. |
+| [11.20 Desktop checks: applications through the VPN](milestones/11.20-desktop-forced.md) | 2 | The lists dialog's two pickers by keyboard; an application launched from Plasma only through the VPN in “only blocked sites”; a terminal's program following the mode; what a user sees while it waits | The items pass by the scripts, recorded in `tests/ui-checklist.md`. |
+| [11.21 Desktop checks: the offer and the choice](milestones/11.21-desktop-offer-choice.md) | 1 | The server in use and the choice in the module; the offer's notification and its action | The items pass by the scripts, recorded in `tests/ui-checklist.md`. |
+| [11.22 Documentation and release rehearsal](milestones/11.22-docs-rehearsal-0.5.md) | 1 | README and release notes in both languages, the catalog, design.md, SECURITY.md; a rehearsal from 0.4.0 and the older supported releases | The rehearsal passes; README, release notes, catalog and design.md complete. |
+| [11.23 Acceptance](milestones/11.23-acceptance-0.5.md) | 2 | The 0.5.0 criteria with the method of each | `docs/acceptance-0.5.0.md` complete. |
+| [11.24 Publication of 0.5.0](milestones/11.24-publication-0.5.md) | 1 | Release 0.5.0; installation and upgrade checks | The release is published; installation and `apt upgrade` from each supported release work on clean VMs. |
+
+**Stage outcome:** release 0.5.0.
+
+No-go branches:
+
+- 11.5 no-go for a proxy core: that core refuses a profile with applications through the VPN at Connect, and its editor says so; the kernel's reject alone never makes it safe, as the core's own direct outbound passes it.
+- 11.6 no-go: the forced path has no safe ground for any core; 11.9–11.14 move to stage 12.
+- 11.7 no-go for the choice: 11.17 moves to stage 12. No-go for the offer: 11.16 keeps the server in use and the last measurement only.
+
+If the stage runs late, cut in this order: 11.17, then 11.16, then the forced path of one core after another (xray, then sing-box, then AmneziaWG). 11.1–11.3 and 11.15 (0.4.0's Measure) stay. Each of these ships whole or not at all: the background choice, the offer, and the forced path of a core.
+
+The acceptance criteria will be in design.md, “Acceptance criteria for 0.5.0” (written in 11.4).
+
+## Stage 12. Later
+
+Estimated after 0.5.0.
 
 | Milestone candidate | Estimate | Depends on |
 |-----------------|----------------|------------|
-| System-wide subscriptions (a sandboxed system updater; the parser and an unprivileged NM writer separated; polkit; leak and routing keys restored on every update against local users with `settings.modify.system`) | 4–5 milestones | the 0.4.0 reviews' findings (2026-12-04) |
-| An automatic server choice for a subscription (never switching a connection in use; only chosen servers without held-back notices) | 2 milestones | 10.22 |
-| Applications forced through the VPN in a split mode (a second inbound or TUN per session, failing closed) | 2–3 milestones | 10.19–10.21 |
+| System-wide subscriptions, from the 0.5.0 reviews (2026-12-07): a sandboxed system updater whose fetches go only through a tunnel unless the administrator allows direct ones; the parser apart from an unprivileged NM writer that touches only its own connections, never asks for secrets and has no network; a compromised writer and `netdev` members in the threat model; root checking at Connect a digest of the whole connection the writer made (NM's own keys included) and the writer restoring on NM's `Updated`; polkit `auth_admin`; the address and the device ID never in NM's data or a log; applications ignored on these connections and said so; moving a user's subscription to a system one; “Managed by” and Detach in the editors through polkit; non-administrators read-only; the module; cases with two users and attacks on the system bus; a CI job of their own; an independent security review | 6–7 milestones, about 15 days | 0.5.0 |
 | age-encrypted subscriptions (the format on OpenSSL's primitives with the C2SP test vectors, or the `age` tool) | 2 milestones | a provider that serves them |
 | The AmneziaWG kernel module as an opt-in backend | 2–3 milestones | 9.23's conditions: #222 and #227 fixed upstream, a measured gain |
+| VLESS over TCP with TLS (10.4's no-go) | 1–2 milestones | a panel that offers it |
