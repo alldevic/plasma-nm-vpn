@@ -72,8 +72,11 @@ private:
     struct Probe {
         QString id, identity, program;
         QByteArray input;
+        bool through = false; /* through a session of the user's, by the fetch service (11.15) */
     };
     QList<Probe> m_probes;
     int m_probing = 0;
     void probeNext();
+    void probeThrough(const Probe &p);
+    void probeDone(const Probe &p, const QJsonObject &out);
 };

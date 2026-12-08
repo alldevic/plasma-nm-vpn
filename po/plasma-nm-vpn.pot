@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 19:33+0000\n"
+"POT-Creation-Date: 2026-12-08 21:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -643,7 +643,7 @@ msgctxt "@info:placeholder"
 msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:325 common/kcm/subscriptionskcm.cpp:246
+#: backends/xray/editor/vlesswidget.cpp:325 common/kcm/subscriptionskcm.cpp:256
 #: common/widgets/routingblock.cpp:62
 #, kde-format
 msgctxt "@label:listbox"
@@ -707,151 +707,163 @@ msgctxt "@item latency"
 msgid "%1 ms"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:95
+#: common/kcm/subscriptionskcm.cpp:98
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Measured at %1 through your VPN connection."
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:101
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Measured at %1 directly."
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:105
 #, kde-format
 msgctxt "@item latency"
 msgid "Measuring…"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:97
+#: common/kcm/subscriptionskcm.cpp:107
 #, kde-format
 msgctxt "@item latency"
 msgid "Not measured"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:98
+#: common/kcm/subscriptionskcm.cpp:108
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "AmneziaWG servers are not measured."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:100
+#: common/kcm/subscriptionskcm.cpp:110
 #, kde-format
 msgctxt "@item latency"
 msgid "No answer"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:127
+#: common/kcm/subscriptionskcm.cpp:137
 #, kde-format
 msgctxt "@info a provider's link: what, its domain, the address"
 msgid "%1: %2 (%3)"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:141
+#: common/kcm/subscriptionskcm.cpp:151
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Subscriptions"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:144
+#: common/kcm/subscriptionskcm.cpp:154
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "https:// address of a subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:145
+#: common/kcm/subscriptionskcm.cpp:155
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Address of a subscription to add"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:148 common/widgets/routinglistsdialog.cpp:78
+#: common/kcm/subscriptionskcm.cpp:158 common/widgets/routinglistsdialog.cpp:78
 #, kde-format
 msgctxt "@action:button"
 msgid "Add"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:150
+#: common/kcm/subscriptionskcm.cpp:160
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove…"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:173
+#: common/kcm/subscriptionskcm.cpp:183
 #, kde-format
 msgctxt "@title:group"
 msgid "State"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:184
+#: common/kcm/subscriptionskcm.cpp:194
 #, kde-format
 msgctxt "@label"
 msgid "Title:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:185
+#: common/kcm/subscriptionskcm.cpp:195
 #, kde-format
 msgctxt "@label"
 msgid "Traffic:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:186
+#: common/kcm/subscriptionskcm.cpp:196
 #, kde-format
 msgctxt "@label"
 msgid "Expires:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:187
+#: common/kcm/subscriptionskcm.cpp:197
 #, kde-format
 msgctxt "@label"
 msgid "Last update:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:193
+#: common/kcm/subscriptionskcm.cpp:203
 #, kde-format
 msgctxt "@action:button"
 msgid "Update Now"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:195
+#: common/kcm/subscriptionskcm.cpp:205
 #, kde-format
 msgctxt "@action:button"
 msgid "Paste a Saved Response…"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:203
+#: common/kcm/subscriptionskcm.cpp:213
 #, kde-format
 msgctxt "@title:group"
 msgid "Fetching"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:207
+#: common/kcm/subscriptionskcm.cpp:217
 #, kde-format
 msgctxt "@item:inlistbox subscription format"
 msgid "Share links"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:208
+#: common/kcm/subscriptionskcm.cpp:218
 #, kde-format
 msgctxt "@item:inlistbox subscription format"
 msgid "sing-box configuration"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:209
+#: common/kcm/subscriptionskcm.cpp:219
 #, kde-format
 msgctxt "@item:inlistbox subscription format"
 msgid "Mihomo (Clash) configuration"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:210
+#: common/kcm/subscriptionskcm.cpp:220
 #, kde-format
 msgctxt "@option:check"
 msgid "Send a device ID (HWID)"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:212
+#: common/kcm/subscriptionskcm.cpp:222
 #, kde-format
 msgctxt "@action:button"
 msgid "Reset Device ID"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:214
+#: common/kcm/subscriptionskcm.cpp:224
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Ask for:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:217
+#: common/kcm/subscriptionskcm.cpp:227
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -859,192 +871,193 @@ msgid ""
 "directly only when none is."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:224
+#: common/kcm/subscriptionskcm.cpp:234
 #, kde-format
 msgctxt "@title:group"
 msgid "New connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:228 common/widgets/routingblock.cpp:53
+#: common/kcm/subscriptionskcm.cpp:238 common/widgets/routingblock.cpp:53
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All traffic through the VPN"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:229 common/widgets/routingblock.cpp:54
+#: common/kcm/subscriptionskcm.cpp:239 common/widgets/routingblock.cpp:54
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All except Russian sites"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:230 common/widgets/routingblock.cpp:55
+#: common/kcm/subscriptionskcm.cpp:240 common/widgets/routingblock.cpp:55
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "Only blocked sites"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:233
+#: common/kcm/subscriptionskcm.cpp:243
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Your lists for new connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:235 common/widgets/*.ui:10
+#: common/kcm/subscriptionskcm.cpp:245 common/widgets/*.ui:10
 #, kde-format
 msgctxt "@option:check"
 msgid "Block traffic outside the VPN (kill switch)"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:237 common/widgets/*.ui:14
+#: common/kcm/subscriptionskcm.cpp:247 common/widgets/*.ui:14
 #, kde-format
 msgctxt "@option:check"
 msgid "Allow the local network while blocked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:239 common/widgets/*.ui:16
+#: common/kcm/subscriptionskcm.cpp:249 common/widgets/*.ui:16
 #, kde-format
 msgctxt "@option:check"
 msgid "Send IPv6 through the VPN"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:243
+#: common/kcm/subscriptionskcm.cpp:253
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "1.1.1.1 and 9.9.9.9 when empty"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:244
+#: common/kcm/subscriptionskcm.cpp:254
 #, kde-format
 msgctxt "@action:button"
 msgid "Apply to the Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:247 common/widgets/routingblock.cpp:70
+#: common/kcm/subscriptionskcm.cpp:257 common/widgets/routingblock.cpp:70
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Your lists:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:251 common/widgets/*.ui:20
+#: common/kcm/subscriptionskcm.cpp:261 common/widgets/*.ui:20
 #, kde-format
 msgctxt "@label:textbox"
 msgid "DNS servers:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:252
+#: common/kcm/subscriptionskcm.cpp:262
 #, kde-format
 msgctxt "@info"
 msgid "Applied to new connections and to those you have not changed."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:258
+#: common/kcm/subscriptionskcm.cpp:268
 #, kde-format
 msgctxt "@title:group"
 msgid "Servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:262
+#: common/kcm/subscriptionskcm.cpp:272
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Filter by name or protocol"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:264
+#: common/kcm/subscriptionskcm.cpp:274
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Filter the servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:267
+#: common/kcm/subscriptionskcm.cpp:277
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Servers of the subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:268
+#: common/kcm/subscriptionskcm.cpp:278
 #, kde-format
 msgctxt "@title:column"
 msgid "Server"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:268
+#: common/kcm/subscriptionskcm.cpp:278
 #, kde-format
 msgctxt "@title:column"
 msgid "Protocol"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:269
+#: common/kcm/subscriptionskcm.cpp:279
 #, kde-format
 msgctxt "@title:column"
 msgid "Latency"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:269
+#: common/kcm/subscriptionskcm.cpp:279
 #, kde-format
 msgctxt "@title:column"
 msgid "State"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:277
+#: common/kcm/subscriptionskcm.cpp:287
 #, kde-format
 msgctxt "@action:button"
 msgid "Use the Checked Servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:279
+#: common/kcm/subscriptionskcm.cpp:289
 #, kde-format
 msgctxt "@action:button"
 msgid "Measure Latency"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:282
+#: common/kcm/subscriptionskcm.cpp:292
 #, kde-format
 msgctxt "@info"
 msgid ""
-"Each server is measured with a short query through it. While a VPN "
-"connection of yours carries all traffic the measurement goes through it; "
-"while one routes by a mode nothing is measured, as the probes would go past "
-"it; with none up it goes directly, and your provider sees which servers you "
-"test. Nothing switches servers by itself."
+"Each server is measured with a short query through it. While a connection of "
+"yours to a server other than AmneziaWG is up, the measurement goes through "
+"it and reaches nothing else; while only another connection routes by a mode, "
+"nothing is measured, as the probes would go past it; with none up it goes "
+"directly, and your provider sees which servers you test. Nothing switches "
+"servers by itself."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:308
+#: common/kcm/subscriptionskcm.cpp:319
 #, kde-format
 msgctxt "@info"
 msgid "Remove the subscription “%1”?"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:309
+#: common/kcm/subscriptionskcm.cpp:320
 #, kde-format
 msgctxt "@title:window"
 msgid "Remove Subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:310
+#: common/kcm/subscriptionskcm.cpp:321
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove With Its Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:311
+#: common/kcm/subscriptionskcm.cpp:322
 #, kde-format
 msgctxt "@action:button"
 msgid "Keep the Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:320
+#: common/kcm/subscriptionskcm.cpp:331
 #, kde-format
 msgctxt "@title:window"
 msgid "Saved Response"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:321
+#: common/kcm/subscriptionskcm.cpp:332
 #, kde-format
 msgctxt "@label"
 msgid "The subscription's response as you saved it:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:363
+#: common/kcm/subscriptionskcm.cpp:374
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1052,61 +1065,61 @@ msgid ""
 "subscriptions."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:381
+#: common/kcm/subscriptionskcm.cpp:392
 #, kde-format
 msgctxt "@info"
 msgid "The subscription service does not answer: %1"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:399
+#: common/kcm/subscriptionskcm.cpp:410
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used of %2, %3 left"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:400
+#: common/kcm/subscriptionskcm.cpp:411
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used, no limit given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:401
+#: common/kcm/subscriptionskcm.cpp:412
 #, kde-format
 msgctxt "@info traffic"
 msgid "Not given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:404
+#: common/kcm/subscriptionskcm.cpp:415
 #, kde-format
 msgctxt "@info expiry"
 msgid "Not given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:407
+#: common/kcm/subscriptionskcm.cpp:418
 #, kde-format
 msgctxt "@info"
 msgid "Not yet"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:409
+#: common/kcm/subscriptionskcm.cpp:420
 #, kde-format
 msgctxt "@info"
 msgid "Updated."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:413
+#: common/kcm/subscriptionskcm.cpp:424
 #, kde-format
 msgctxt "@info"
 msgid "Support"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:414
+#: common/kcm/subscriptionskcm.cpp:425
 #, kde-format
 msgctxt "@info"
 msgid "Web page"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:423
+#: common/kcm/subscriptionskcm.cpp:434
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1114,7 +1127,7 @@ msgid ""
 "followed: %1. Add it yourself if you trust it."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:428
+#: common/kcm/subscriptionskcm.cpp:439
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1122,19 +1135,19 @@ msgid ""
 "connections”."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:460
+#: common/kcm/subscriptionskcm.cpp:471
 #, kde-format
 msgctxt "@item server state"
 msgid "New"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:461
+#: common/kcm/subscriptionskcm.cpp:472
 #, kde-format
 msgctxt "@item server state"
 msgid "Connection"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:468
+#: common/kcm/subscriptionskcm.cpp:479
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1142,67 +1155,67 @@ msgid ""
 "the path can pose as the server."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:473
+#: common/kcm/subscriptionskcm.cpp:484
 #, kde-format
 msgctxt "@item server state"
 msgid "Certificate not checked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:474
+#: common/kcm/subscriptionskcm.cpp:485
 #, kde-format
 msgctxt "@item server state, then a warning"
 msgid "%1, certificate not checked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:480
+#: common/kcm/subscriptionskcm.cpp:491
 #, kde-format
 msgctxt "@item skipped server"
 msgid "protocol not supported"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:481
+#: common/kcm/subscriptionskcm.cpp:492
 #, kde-format
 msgctxt "@item skipped server"
 msgid "not supported"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:482
+#: common/kcm/subscriptionskcm.cpp:493
 #, kde-format
 msgctxt "@item skipped server"
 msgid "its package is not installed"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:483
+#: common/kcm/subscriptionskcm.cpp:494
 #, kde-format
 msgctxt "@item skipped server"
 msgid "carries only some subnets"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:484
+#: common/kcm/subscriptionskcm.cpp:495
 #, kde-format
 msgctxt "@item skipped server"
 msgid "Happ's own encrypted link"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:485
+#: common/kcm/subscriptionskcm.cpp:496
 #, kde-format
 msgctxt "@item skipped server"
 msgid "over the limit of 500 servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:490
+#: common/kcm/subscriptionskcm.cpp:501
 #, kde-format
 msgctxt "@item skipped server and why"
 msgid "Skipped: %1"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:494
+#: common/kcm/subscriptionskcm.cpp:505
 #, kde-format
 msgctxt "@info"
 msgid "%1 of %2 servers usable"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:497
+#: common/kcm/subscriptionskcm.cpp:508
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1359,37 +1372,37 @@ msgid ""
 "until you reconnect."
 msgstr ""
 
-#: common/updater/updater.cpp:129
+#: common/updater/updater.cpp:132
 #, kde-format
 msgctxt "@info"
 msgid "The panel's answer is not a subscription: %1"
 msgstr ""
 
-#: common/updater/updater.cpp:139
+#: common/updater/updater.cpp:142
 #, kde-format
 msgctxt "@title"
 msgid "Subscription not updated"
 msgstr ""
 
-#: common/updater/updater.cpp:140
+#: common/updater/updater.cpp:143
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2"
 msgstr ""
 
-#: common/updater/updater.cpp:155
+#: common/updater/updater.cpp:158
 #, kde-format
 msgctxt "@title"
 msgid "Subscription expiring"
 msgstr ""
 
-#: common/updater/updater.cpp:156
+#: common/updater/updater.cpp:159
 #, kde-format
 msgctxt "@info"
 msgid "%1 expires on %2."
 msgstr ""
 
-#: common/updater/updater.cpp:251
+#: common/updater/updater.cpp:275
 #, kde-format
 msgctxt "@info"
 msgid ""

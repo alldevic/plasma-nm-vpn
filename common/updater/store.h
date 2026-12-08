@@ -35,6 +35,8 @@ struct PnvSubscriptionState {
     QJsonObject defaults, managed;
     QStringList chosen, tombstones, fresh, known;
     QJsonArray notices;
+    // The last measurement per server (11.15): {identity: {ms | error, at, through}}; a new server list drops it.
+    QJsonObject measured;
 };
 
 class PnvSubscriptionStore

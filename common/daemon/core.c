@@ -992,6 +992,14 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
     find_parent(s);
     if (!pnv_session_forced_check(s, error))
         return FALSE;
+    /* Whose session it is, for the probes the fetch service runs through it (11.15). */
+    {
+        uid_t owner;
+        if (pnv_session_owner(s, &owner)) {
+            g_autofree char *uid = g_strdup_printf("%u", (guint)owner);
+            pnv_state_set_string(s->run_dir, "owner-uid", uid);
+        }
+    }
     /* Before the core: AmneziaWG's marking at connect takes the applications' set in. */
     pnv_session_apps_start(s);
     /* Removed after the TUN on disconnect, so they are registered first; installed after it, before the core. */

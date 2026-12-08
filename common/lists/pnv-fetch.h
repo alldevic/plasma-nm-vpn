@@ -16,6 +16,10 @@ gboolean pnv_fetch_address_allowed(const char *ip);
 /* A session of ours that has succeeded, by its run directory: its fetch inbound (*proxy, a socks5h URL with the
  * session's credentials) or, for AmneziaWG, its TUN (*interface). FALSE when none is up. */
 gboolean pnv_fetch_route(char **proxy, char **interface);
+/* The user name of the sessions' fetch inbounds, as the daemons set it (pnv-daemon.h). */
+#ifndef PNV_FETCH_USER
+#define PNV_FETCH_USER "pnv"
+#endif
 /* GET url into out_path (written through out_path.part, renamed when complete). */
 gboolean pnv_fetch(const char *url, const PnvFetchPath *path, gsize max, const char *out_path, GError **error);
 

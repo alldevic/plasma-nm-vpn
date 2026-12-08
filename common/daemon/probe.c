@@ -108,6 +108,65 @@ char *pnv_probe_strip(const char *config, GError **error)
     return json_generator_to_data(g, NULL);
 }
 
+/* Through a session (11.15): the outbounds that dial a server dial it through the session's fetch inbound, a SOCKS5
+ * hop on 127.0.0.1 with its credentials, sing-box by detour and xray by dialerProxy; the server's name goes through
+ * the hop unresolved. */
+static char *through(const char *config, const char *core, guint port, const char *user, const char *password,
+                     GError **error)
+{
+    g_autoptr(JsonParser) parser = json_parser_new();
+    g_autoptr(JsonGenerator) g = json_generator_new();
+    gboolean xray = g_str_equal(core, "xray");
+    JsonObject *root, *via = json_object_new();
+    JsonArray *outbounds;
+
+    if (!json_parser_load_from_data(parser, config, -1, error)) {
+        json_object_unref(via);
+        return NULL;
+    }
+    root = json_node_get_object(json_parser_get_root(parser));
+    outbounds = json_object_get_array_member(root, "outbounds");
+    for (guint i = 0; outbounds && i < json_array_get_length(outbounds); i++) {
+        JsonObject *o = json_array_get_object_element(outbounds, i);
+        if (xray && json_object_has_member(o, "streamSettings")) {
+            JsonObject *stream = json_object_get_object_member(o, "streamSettings"), *sockopt;
+            if (!json_object_has_member(stream, "sockopt"))
+                json_object_set_object_member(stream, "sockopt", json_object_new());
+            sockopt = json_object_get_object_member(stream, "sockopt");
+            json_object_remove_member(sockopt, "interface");
+            json_object_set_string_member(sockopt, "dialerProxy", "via");
+        } else if (!xray && json_object_has_member(o, "server") && !json_object_has_member(o, "detour")) {
+            json_object_remove_member(o, "bind_interface");
+            json_object_set_string_member(o, "detour", "via");
+        }
+    }
+    json_object_set_string_member(via, "tag", "via");
+    if (xray) {
+        JsonObject *settings = json_object_new(), *server = json_object_new(), *account = json_object_new();
+        JsonArray *servers = json_array_new(), *users = json_array_new();
+        json_object_set_string_member(account, "user", user);
+        json_object_set_string_member(account, "pass", password);
+        json_array_add_object_element(users, account);
+        json_object_set_string_member(server, "address", "127.0.0.1");
+        json_object_set_int_member(server, "port", port);
+        json_object_set_array_member(server, "users", users);
+        json_array_add_object_element(servers, server);
+        json_object_set_array_member(settings, "servers", servers);
+        json_object_set_string_member(via, "protocol", "socks");
+        json_object_set_object_member(via, "settings", settings);
+    } else {
+        json_object_set_string_member(via, "type", "socks");
+        json_object_set_string_member(via, "server", "127.0.0.1");
+        json_object_set_int_member(via, "server_port", port);
+        json_object_set_string_member(via, "version", "5");
+        json_object_set_string_member(via, "username", user);
+        json_object_set_string_member(via, "password", password);
+    }
+    json_array_add_object_element(outbounds, via);
+    json_generator_set_root(g, json_parser_get_root(parser));
+    return json_generator_to_data(g, NULL);
+}
+
 static guint free_port(void)
 {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
@@ -156,7 +215,7 @@ int pnv_daemon_probe(const PnvProtocol *const *table)
     g_auto(PnvProblem) problem = {0};
     const PnvProtocol *protocol = NULL;
     const char *service, *target;
-    JsonObject *root, *o;
+    JsonObject *root, *o, *via;
     gsize length;
     guint port;
     gint64 start;
@@ -180,12 +239,28 @@ int pnv_daemon_probe(const PnvProtocol *const *table)
             pnv_problem_clear(&problem);
     if (!(profile = pnv_profile_parse(service, data, secrets, allowed, &problem)))
         return failed("invalid profile: %s", pnv_code_name(problem.code));
-    if (!(ip = server_address(profile, &error)))
+    via = json_object_get_object_member(root, "via");
+    /* Through a session the name is resolved past its hop; an address still has to be one on the internet. */
+    if (via && !g_hostname_is_ip_address(profile->server))
+        ip = g_strdup(profile->server);
+    else if (!(ip = server_address(profile, &error)))
         return failed("%s", error->message);
     if (!(port = free_port()))
         return failed("no free port");
     if (!(config = protocol->probe_config(profile, ip, port, user, password, &error)))
         return failed("%s", error->message);
+    if (via) {
+        g_autofree char *plain = g_steal_pointer(&config);
+        const char *via_user = json_object_get_string_member_with_default(via, "user", "");
+        const char *via_password = json_object_get_string_member_with_default(via, "password", "");
+        gint64 via_port = json_object_get_int_member_with_default(via, "port", 0);
+        if (via_port < 1 || via_port > 65535 || !*via_user || !*via_password)
+            return failed("a bad hop");
+        config = through(plain, protocol->probe_core, (guint)via_port, via_user, via_password, &error);
+        explicit_bzero(plain, strlen(plain));
+        if (!config)
+            return failed("%s", error->message);
+    }
     /* The config holds the server's credentials: a 0700 directory of the user's own, in the runtime directory or,
      * without a session, the temporary one. */
     dir = g_build_filename(g_get_user_runtime_dir(), "plasma-nm-vpn-probe-XXXXXX", NULL);

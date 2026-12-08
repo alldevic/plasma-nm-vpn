@@ -274,12 +274,12 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 - **Why the provider's routing is not used**: it comes in each client's own format, often for other countries, and
   would let the provider decide what bypasses the VPN. Choose the mode under **New connections** instead.
 - **Latency**: **Measure Latency** times a short query through each server (a core started for it alone, with
-  credentials of that query only), shown in the **Latency** column, which sorts by it. While a VPN connection of yours
-  carries all traffic the measurement goes through it; with none up it goes directly, and your provider sees which
-  servers you test, which is why it runs only when you press the button. While a connection of yours routes by a mode
-  (Russian or only blocked sites), nothing is measured, as the probes would go past it: choose “All traffic through
-  the VPN” for it, or disconnect it, to measure (0.4.0 measured anyway, and those probes went directly). AmneziaWG
-  servers are not measured. The result is for you to choose with: nothing switches servers by itself.
+  credentials of that query only), shown in the **Latency** column, which sorts by it; its tooltip says when and which
+  way. While a connection of yours to a server other than AmneziaWG is up, in any mode, the measurement goes through
+  it and can reach nothing else (from 0.5.0; 0.4.1 refused while a connection routed by a mode). With none up it goes
+  directly, and your provider sees which servers you test, which is why it runs only when you press the button. While
+  only an AmneziaWG connection, or another user's, routes by a mode, nothing is measured, as the probes would go past
+  it. AmneziaWG servers are not measured. The result is for you to choose with: nothing switches servers by itself.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 
@@ -392,8 +392,8 @@ Every request the packages make, and its path:
 - AmneziaWG with a routing mode or domains in your lists: the system's DNS queries, answered by the connection's own
   resolver, which asks the profile's DNS servers through the tunnel. It asks nothing by itself.
 - **Measure Latency** in VPN Subscriptions, only when you press it: a connection to each server and a DNS query
-  through it, through a VPN connection that carries all traffic, directly when none is up; refused while a connection
-  routes by a mode.
+  through it, through a VPN connection of yours when one is up, directly when none is; refused while only a connection
+  you cannot measure through routes by a mode.
 - Subscriptions: the provider's address, through a VPN connection whenever one is up, directly only when none is;
   with the User-Agent you chose and, if you turned it on, the device ID. A redirect to another site gets neither.
 

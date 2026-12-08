@@ -3,7 +3,13 @@
  * request is one JSON line: {"url": "https://…", "headers": [["User-Agent", "…"], …]}. The fetch goes through a
  * session of ours when one is up (its fetch inbound or TUN, whose credentials never leave root), directly only when
  * none is, and never falls back from one to the other. The answer is one JSON line, {"status", "path", "headers",
- * "length"} or {"error", "reason"}, then the body. The URL is a secret: it is never logged. */
+ * "length"} or {"error", "reason"}, then the body. The URL is a secret: it is never logged.
+ *
+ * From 0.5.0 (11.15) a request {"probe": {"service", "data", "secrets"}} measures a server through a session of the
+ * peer's own: a succeeded proxy-core session whose owner-uid is the peer's, under no block. The protocol's daemon runs
+ * its --probe mode in a unit of root's that reaches only 127.0.0.1 (netlink for the core's interface monitor, no unix
+ * socket), with the session's fetch inbound as its hop; the
+ * hop's credentials go on its stdin, never to the peer. The answer is the probe's own line, {"ms"} or {"error"}. */
 #define _GNU_SOURCE /* struct ucred */
 #include <errno.h>
 #include <glib/gstdio.h>
@@ -68,6 +74,91 @@ static gboolean blocked(void)
     return g_file_get_contents("/run/plasma-nm-vpn/guard-status", &status, NULL, NULL) && strchr(status, '[');
 }
 
+#define PROBE_MAX (64 * 1024)
+
+/* The fetch inbound of a succeeded session the uid owns, and its password; FALSE: none. */
+static gboolean own_session(uid_t uid, guint *port, char **password)
+{
+    g_autoptr(GDir) dir = g_dir_open("/run/plasma-nm-vpn", 0, NULL);
+    const char *name;
+
+    while (dir && (name = g_dir_read_name(dir))) {
+        g_autofree char *path = g_build_filename("/run/plasma-nm-vpn", name, "state", NULL);
+        g_autoptr(GKeyFile) state = g_key_file_new();
+        g_autofree char *owner = NULL, *p = NULL, *secret = NULL;
+
+        if (strlen(name) != 36 || !g_key_file_load_from_file(state, path, G_KEY_FILE_NONE, NULL) ||
+            !g_key_file_get_boolean(state, "session", "succeeded", NULL))
+            continue;
+        owner = g_key_file_get_string(state, "session", "owner-uid", NULL);
+        p = g_key_file_get_string(state, "session", "fetch-port", NULL);
+        secret = g_key_file_get_string(state, "session", "fetch-password", NULL);
+        if (owner && p && secret && g_ascii_strtoull(owner, NULL, 10) == uid && strspn(p, "0123456789") == strlen(p) &&
+            strspn(secret, "0123456789abcdef") == strlen(secret)) {
+            *port = (guint)g_ascii_strtoull(p, NULL, 10);
+            *password = g_steal_pointer(&secret);
+            return *port > 0 && *port < 65536;
+        }
+    }
+    return FALSE;
+}
+
+static int probe(uid_t uid, JsonObject *request)
+{
+    static const char *const unit_args[] = {
+        "systemd-run", "--wait", "--pipe", "--quiet", "--collect", "-p", "DynamicUser=yes", "-p", "IPAddressDeny=any",
+        "-p", "IPAddressAllow=127.0.0.1", "-p", "RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK", "-p",
+        "Environment=HOME=/tmp GSETTINGS_BACKEND=memory", "-p", "NoNewPrivileges=yes",
+        "-p", "PrivateTmp=yes", "-p", "ProtectHome=yes", "-p", "ProtectSystem=strict", "-p", "RuntimeMaxSec=30", NULL};
+    g_autoptr(GPtrArray) argv = g_ptr_array_new();
+    g_autoptr(JsonGenerator) gen = json_generator_new();
+    g_autoptr(JsonNode) input = NULL;
+    g_autoptr(GSubprocess) unit = NULL;
+    g_autoptr(GError) error = NULL;
+    g_autofree char *password = NULL, *text = NULL, *out = NULL;
+    const char *service = json_object_get_string_member_with_default(request, "service", "");
+    JsonObject *via = json_object_new();
+    guint port = 0;
+
+    if (blocked())
+        return refuse("blocked", "a kill switch block is in place");
+    if (!own_session(uid, &port, &password))
+        return refuse("no-session", "no VPN connection of yours with a fetch inbound is up");
+    if (!g_str_has_prefix(service, "org.freedesktop.NetworkManager.pnv.") ||
+        g_str_equal(service, "org.freedesktop.NetworkManager.pnv.amneziawg"))
+        return refuse("request", "not measured for this service");
+    json_object_set_int_member(via, "port", port);
+    json_object_set_string_member(via, "user", PNV_FETCH_USER);
+    json_object_set_string_member(via, "password", password);
+    json_object_set_object_member(request, "via", via);
+    input = json_node_init_object(json_node_alloc(), request);
+    json_generator_set_root(gen, input);
+    text = json_generator_to_data(gen, NULL);
+    for (const char *const *a = unit_args; *a; a++)
+        g_ptr_array_add(argv, (gpointer)*a);
+    g_ptr_array_add(argv, g_str_equal(service, "org.freedesktop.NetworkManager.pnv.vless")
+                              ? "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray"
+                              : "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-sb");
+    g_ptr_array_add(argv, "--probe");
+    g_ptr_array_add(argv, NULL);
+    unit = g_subprocess_newv((const char *const *)argv->pdata,
+                             G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                 G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                             &error);
+    if (!unit || !g_subprocess_communicate_utf8(unit, text, NULL, &out, NULL, &error)) {
+        explicit_bzero(text, strlen(text));
+        return refuse("internal", error->message);
+    }
+    explicit_bzero(text, strlen(text));
+    g_message("uid %u: measured through its session", uid);
+    if (!out || !*out || strlen(out) > PROBE_MAX)
+        return refuse("internal", "the probe gave no answer");
+    g_strchomp(out);
+    if (write(STDOUT_FILENO, out, strlen(out)) < 0 || write(STDOUT_FILENO, "\n", 1) < 0)
+        return 1;
+    return 0;
+}
+
 static char *read_request(void)
 {
     GString *line = g_string_new(NULL);
@@ -102,6 +193,10 @@ int main(void)
     if (!json_parser_load_from_data(parser, request, -1, NULL) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
         return refuse("request", "the request is not a JSON object");
     req = json_node_get_object(json_parser_get_root(parser));
+    if (json_object_has_member(req, "probe")) {
+        JsonObject *p = json_object_get_object_member(req, "probe");
+        return p ? probe(peer.uid, json_object_ref(p)) : refuse("request", "the probe is not an object");
+    }
     url = json_object_get_string_member_with_default(req, "url", NULL);
     if (!url || !printable(url, 4096) || !g_str_has_prefix(url, "https://"))
         return refuse("refused", "only an https:// URL is fetched");

@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QFile>
 #include <QJsonObject>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
@@ -123,6 +124,8 @@ void PnvUpdater::fetched(const QString &id, bool first, const PnvFetchAnswer &an
         return;
     // The servers may have changed: their latency is measured again on demand.
     m_latency.remove(id);
+    if (PnvSubscriptionState *changed = subscription(id))
+        changed->measured = {};
     QString error = pnvExplainFetch(answer, *s, first);
     s->lastFetch = now();
     if (error.isEmpty() && !pnvApplyResponse(*s, answer.body, answer.headers, &error))
@@ -212,6 +215,8 @@ QString PnvUpdater::Servers(const QString &id)
         o.insert(QStringLiteral("uuid"), s->managed.value(identity).toObject().value(QStringLiteral("uuid")));
         if (m_latency.value(id).contains(identity))
             o.insert(QStringLiteral("latency"), m_latency.value(id).value(identity));
+        else if (s->measured.contains(identity))
+            o.insert(QStringLiteral("latency"), s->measured.value(identity));
         servers.append(o);
     }
     return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("servers"), servers},
@@ -240,12 +245,31 @@ static QString splitSession()
     return {};
 }
 
+/* A proxy core's session of this user's, up: its fetch inbound carries the probes, by the fetch service, which runs
+ * them where they reach nothing else (11.15). */
+static bool ownProxySession()
+{
+    const QString me = qEnvironmentVariable("USER");
+    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections()) {
+        if (!ac->vpn() || !ac->connection() || ac->state() != NetworkManager::ActiveConnection::Activated)
+            continue;
+        const auto settings = ac->connection()->settings();
+        const auto vpn = settings->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
+        const QStringList owners = settings->permissions().keys();
+        if (vpn && vpn->serviceType().startsWith(QLatin1String("org.freedesktop.NetworkManager.pnv."))
+            && vpn->serviceType() != QLatin1String(PNV_SERVICE_AMNEZIAWG) && owners == QStringList{me})
+            return true;
+    }
+    return false;
+}
+
 void PnvUpdater::Measure(const QString &id)
 {
     const PnvSubscriptionState *s = subscription(id);
     if (!s)
         return;
-    if (const QString split = splitSession(); !split.isEmpty()) {
+    const bool through = ownProxySession();
+    if (const QString split = splitSession(); !split.isEmpty() && !through) {
         if (calledFromDBus())
             sendErrorReply(QStringLiteral("io.github.alldevic.PlasmaNmVpn.Error.Refused"),
                            i18nc("@info", "Not measured while “%1” routes by a mode: the probes would go past the VPN. "
@@ -274,7 +298,7 @@ void PnvUpdater::Measure(const QString &id)
             ? QStringLiteral("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray")
             : QStringLiteral("/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-sb");
         results.insert(identity, {{QStringLiteral("measuring"), true}});
-        m_probes.append({id, identity, program, QJsonDocument(input).toJson(QJsonDocument::Compact)});
+        m_probes.append({id, identity, program, QJsonDocument(input).toJson(QJsonDocument::Compact), through});
     }
     Q_EMIT Changed(id);
     while (m_probing < PROBES && !m_probes.isEmpty())
@@ -283,9 +307,68 @@ void PnvUpdater::Measure(const QString &id)
 
 /* One probe: the protocol's daemon in --probe mode as the user, in a scope of its own, which the watcher of the
  * applications that go directly never matches (its name is not an app-…). */
+void PnvUpdater::probeDone(const Probe &p, const QJsonObject &out)
+{
+    m_probing--;
+    if (m_latency.contains(p.id) && m_latency[p.id].contains(p.identity)) {
+        QJsonObject result = out.contains(QStringLiteral("ms")) || out.contains(QStringLiteral("error"))
+            ? out
+            : QJsonObject{{QStringLiteral("error"), QStringLiteral("no answer")}};
+        result.insert(QStringLiteral("at"), QDateTime::currentSecsSinceEpoch());
+        result.insert(QStringLiteral("through"), p.through);
+        m_latency[p.id][p.identity] = result;
+        if (PnvSubscriptionState *s = subscription(p.id)) {
+            s->measured.insert(p.identity, result);
+            save();
+        }
+    }
+    if (!m_probes.isEmpty())
+        probeNext();
+    bool done = true;
+    for (const QJsonObject &r : std::as_const(m_latency[p.id]))
+        done = done && !r.contains(QStringLiteral("measuring"));
+    if (done)
+        Q_EMIT Changed(p.id);
+}
+
+/* Through a session (11.15): one request on the fetch socket, whose answer is the probe's own line. */
+void PnvUpdater::probeThrough(const Probe &p)
+{
+    auto *socket = new QLocalSocket(this);
+    auto *answer = new QByteArray;
+    connect(socket, &QLocalSocket::connected, socket, [socket, p] {
+        socket->write("{\"probe\":" + p.input + "}\n");
+    });
+    connect(socket, &QLocalSocket::readyRead, socket, [socket, answer] {
+        answer->append(socket->readAll());
+        if (answer->contains('\n') || answer->size() > 64 * 1024)
+            socket->disconnectFromServer();
+    });
+    connect(socket, &QLocalSocket::disconnected, this, [this, socket, answer, p] {
+        const QJsonObject out = QJsonDocument::fromJson(answer->split('\n').value(0)).object();
+        delete answer;
+        socket->deleteLater();
+        // The fetch service's refusal carries its reason.
+        probeDone(p, out.contains(QStringLiteral("reason"))
+                         ? QJsonObject{{QStringLiteral("error"), out.value(QStringLiteral("reason"))}}
+                         : out);
+    });
+    connect(socket, &QLocalSocket::errorOccurred, socket, [socket](QLocalSocket::LocalSocketError e) {
+        if (e != QLocalSocket::PeerClosedError)
+            socket->disconnectFromServer();
+    });
+    QTimer::singleShot(PROBE_MS, socket, [socket] { socket->abort(); });
+    socket->connectToServer(QStringLiteral("/run/plasma-nm-vpn-fetch.sock"));
+}
+
 void PnvUpdater::probeNext()
 {
     const Probe p = m_probes.takeFirst();
+    if (p.through) {
+        m_probing++;
+        probeThrough(p);
+        return;
+    }
     auto *process = new QProcess(this);
     const QString run = QStandardPaths::findExecutable(QStringLiteral("systemd-run"));
     // The user's systemd, as in a Plasma session; without it the probe runs in the updater's own unit.
@@ -304,18 +387,7 @@ void PnvUpdater::probeNext()
     connect(process, &QProcess::finished, this, [this, process, p] {
         const QJsonObject out = QJsonDocument::fromJson(process->readAllStandardOutput().trimmed()).object();
         process->deleteLater();
-        m_probing--;
-        if (m_latency.contains(p.id) && m_latency[p.id].contains(p.identity))
-            m_latency[p.id][p.identity] = out.contains(QStringLiteral("ms")) || out.contains(QStringLiteral("error"))
-                ? out
-                : QJsonObject{{QStringLiteral("error"), QStringLiteral("no answer")}};
-        if (!m_probes.isEmpty())
-            probeNext();
-        bool done = true;
-        for (const QJsonObject &r : std::as_const(m_latency[p.id]))
-            done = done && !r.contains(QStringLiteral("measuring"));
-        if (done)
-            Q_EMIT Changed(p.id);
+        probeDone(p, out);
     });
 }
 

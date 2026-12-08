@@ -93,3 +93,27 @@ def test_refused_while_a_split_session_is_up(merge_env, names, mode):
     else:
         assert not r[1]["err"] and "ms" in latency, (r[1], latency)
 
+
+@pytest.mark.parametrize("core", ["hysteria2", "vless"])
+def test_measured_through_a_session_of_the_user_s(merge_env, names, core):
+    """11.15: with a proxy core's session of the user's up in "only blocked sites", Measure goes through its fetch
+    inbound, by the fetch service: the server, at the bench's second address, measured, and nothing of the probe on
+    the uplink."""
+    from helpers import cursor, journal, lists_mirror
+    from test_61_routing import routing_up
+    from test_62_routing_xray import routed as xray_routed
+    names.append("pnv-l-via")
+    uuid = routed("pnv-l-via", "blocked") if core == "hysteria2" else xray_routed("pnv-l-via", "blocked")
+    subprocess.run(["nmcli", "connection", "modify", "pnv-l-via", "connection.permissions", "user:pnv"], check=True)
+    with lists_mirror():
+        routing_up("pnv-l-via", uuid, "blocked")
+    serve([link(443, "second").replace("198.51.100.1", "198.51.100.2")])
+    since = cursor()
+    cap = Uplink()
+    r = session(merge_env, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
+                            ["Servers", "@0"]])
+    far, lines = cap.stop()
+    latency = json.loads(r[2]["out"])["servers"][0].get("latency", {})
+    assert not r[1]["err"] and "ms" in latency, (r[1], latency)
+    assert "198.51.100.2" not in far, lines
+    assert "measured through its session" in journal(since, "-u 'plasma-nm-vpn-fetch@*'")

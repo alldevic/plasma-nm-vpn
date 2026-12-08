@@ -193,7 +193,7 @@ $(for a in 198.51.100.1 2001:db8:100::1; do for port in 8447 8448; do
          \"privateKey\": \"$REALITY_PRIVATE\", \"shortIds\": [\"$VLESS_SHORT_ID\"]}}},"; done; done | sed '$ s/,$//')
   ],
   "outbounds": [{"protocol": "freedom", "settings": {"finalRules": [
-    {"action": "allow", "ip": ["203.0.113.0/24", "1.1.1.1", "2001:db8:113::/48"]}]}}]
+    {"action": "allow", "ip": ["203.0.113.0/24", "1.1.1.1", "2001:db8:113::/48", "198.51.100.2"]}]}}]
 }
 EOF
 
@@ -305,6 +305,13 @@ table inet stand {
   chain hop {
     type nat hook prerouting priority dstnat;
     iifname { "stand-srv", "wlan-srv" } ip daddr 198.51.100.1 udp dport 20000-20100 counter dnat ip to 198.51.100.1:443
+    # A second address of the servers (11.15): a probe through a session and a direct one reach it apart from the
+    # session's own server address.
+    ip daddr 198.51.100.2 counter dnat ip to 198.51.100.1
+  }
+  chain alias-out {
+    type nat hook output priority dstnat;
+    ip daddr 198.51.100.2 counter dnat ip to 198.51.100.1
   }
 }
 EOF

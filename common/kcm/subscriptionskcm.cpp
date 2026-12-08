@@ -91,6 +91,16 @@ static void latency(QTreeWidgetItem *row, const QJsonObject &l)
     if (l.contains(QStringLiteral("ms"))) {
         row->setText(LatencyColumn, i18nc("@item latency", "%1 ms", l.value(QStringLiteral("ms")).toInteger()));
         row->setData(LatencyColumn, Qt::UserRole, l.value(QStringLiteral("ms")).toInteger());
+        // When and which way (11.15).
+        if (l.contains(QStringLiteral("at")))
+            row->setToolTip(LatencyColumn,
+                            l.value(QStringLiteral("through")).toBool()
+                                ? i18nc("@info:tooltip", "Measured at %1 through your VPN connection.",
+                                        QDateTime::fromSecsSinceEpoch(l.value(QStringLiteral("at")).toInteger())
+                                            .toString(QStringLiteral("HH:mm")))
+                                : i18nc("@info:tooltip", "Measured at %1 directly.",
+                                        QDateTime::fromSecsSinceEpoch(l.value(QStringLiteral("at")).toInteger())
+                                            .toString(QStringLiteral("HH:mm"))));
     } else if (l.contains(QStringLiteral("measuring"))) {
         row->setText(LatencyColumn, i18nc("@item latency", "Measuring…"));
     } else if (l.value(QStringLiteral("error")).toString() == QLatin1String("not measured")) {
@@ -279,10 +289,11 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *measure = new QPushButton(i18nc("@action:button", "Measure Latency"), servers);
     measure->setObjectName(QStringLiteral("measure"));
     m_measureNote = plain(QStringLiteral("measureNote"), servers);
-    m_measureNote->setText(i18nc("@info", "Each server is measured with a short query through it. While a VPN connection "
-                                          "of yours carries all traffic the measurement goes through it; while one routes "
-                                          "by a mode nothing is measured, as the probes would go past it; with none up it "
-                                          "goes directly, and your provider sees which servers you test. Nothing switches "
+    m_measureNote->setText(i18nc("@info", "Each server is measured with a short query through it. While a connection of "
+                                          "yours to a server other than AmneziaWG is up, the measurement goes through it "
+                                          "and reaches nothing else; while only another connection routes by a mode, "
+                                          "nothing is measured, as the probes would go past it; with none up it goes "
+                                          "directly, and your provider sees which servers you test. Nothing switches "
                                           "servers by itself."));
     connect(measure, &QPushButton::clicked, this, [this] {
         QString error;

@@ -61,6 +61,7 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
             {QStringLiteral("update-hours"), s.updateHours},
             {QStringLiteral("routing-ignored"), s.routingIgnored},
             {QStringLiteral("servers"), s.servers},
+            {QStringLiteral("measured"), s.measured},
             {QStringLiteral("skipped"), s.skipped},
             {QStringLiteral("defaults"), s.defaults},
             {QStringLiteral("managed"), s.managed},
@@ -97,6 +98,7 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     s.updateHours = o.value(QStringLiteral("update-hours")).toInt();
     s.routingIgnored = o.value(QStringLiteral("routing-ignored")).toBool();
     s.servers = o.value(QStringLiteral("servers")).toArray();
+    s.measured = o.value(QStringLiteral("measured")).toObject();
     s.skipped = o.value(QStringLiteral("skipped")).toArray();
     s.defaults = o.value(QStringLiteral("defaults")).toObject();
     s.managed = o.value(QStringLiteral("managed")).toObject();
