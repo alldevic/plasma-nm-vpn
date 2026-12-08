@@ -26,6 +26,7 @@ static gboolean parse_clear(const char *name G_GNUC_UNUSED, const char *value, g
 static void clear_one(const char *uuid)
 {
     pnv_killswitch_remove(uuid);
+    pnv_forced_block_remove(uuid);
     pnv_status_clear(uuid);
     g_message("[%s] kill switch block cleared", uuid);
 }

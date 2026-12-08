@@ -61,10 +61,17 @@ gboolean pnv_daemon_gone(const char *uuid)
     pnv_temp_block_remove(uuid);
     /* Fail closed: after a session that had succeeded, or one that ran under an inherited block, the kill
      * switch outlives the daemon. */
-    if (!pnv_state_get(run, "succeeded") && !pnv_state_get(run, "inherited"))
+    if (!pnv_state_get(run, "succeeded") && !pnv_state_get(run, "inherited")) {
         pnv_killswitch_remove(uuid);
-    else
+    } else {
+        /* A session that forced applications (11.12): the owner's whole traffic stays off the tunnel with the
+         * kill switch's block. */
+        g_autofree char *uid = pnv_state_get_string(run, "forced-uid");
+        if (uid && pnv_killswitch_present(uuid))
+            pnv_forced_block_install(uuid, (guint)g_ascii_strtoull(uid, NULL, 10),
+                                     pnv_state_get(run, "forced-allow-lan"), NULL);
         pnv_status_block(uuid, "daemon-gone");
+    }
 #ifdef PNV_TEST_HOOKS
     {
         g_autofree char *script = g_strdup_printf("add table inet plasma_nm_vpn\n"

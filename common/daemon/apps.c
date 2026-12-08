@@ -308,6 +308,14 @@ static gboolean open_slice(PnvAppWatch *w)
     }
     w->source = g_unix_fd_add(w->inotify, G_IO_IN, events, w);
     rescan(w);
+#ifdef PNV_TEST_HOOKS
+    /* apps-error: the watcher stops after its first scan, as on an error, and is not opened again (11.12). */
+    if (pnv_test_hook(w->session, "apps-error")) {
+        pnv_message(w->session, "test hook: the watcher stops");
+        close_slice(w);
+        return TRUE;
+    }
+#endif
     pnv_message(w->session, "applications: following %u in the app.slice of uid %u",
                 w->kinds[FORCED].escaped->len + w->kinds[DIRECT].escaped->len, (guint)w->uid);
     return TRUE;
@@ -423,6 +431,14 @@ void pnv_session_apps_start(PnvSession *s)
     }
     s->apps = w;
     pnv_session_add_cleanup(s, "applications", apps_cleanup);
+#ifdef PNV_TEST_HOOKS
+    /* apps-delay: the first scan waits, as for a slice not there yet (11.12). */
+    if (pnv_test_hook(s, "apps-delay")) {
+        pnv_message(s, "test hook: the watcher's first scan waits %u s", RETRY_S);
+        w->retry = g_timeout_add_seconds(RETRY_S, retry, w);
+        return;
+    }
+#endif
     if (!open_slice(w)) {
         pnv_message(s, "applications: uid %u has no app.slice yet, looking again every %u s", (guint)uid, RETRY_S);
         w->retry = g_timeout_add_seconds(RETRY_S, retry, w);

@@ -818,6 +818,16 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
     if (!(slot = take_slot(s, error)))
         return FALSE;
     s->forced = TRUE;
+    /* For --daemon-gone: whose traffic stays blocked under the kill switch (11.12). */
+    {
+        g_autofree char *uid = NULL;
+        uid_t owner;
+        if (pnv_session_owner(s, &owner)) {
+            uid = g_strdup_printf("%u", (guint)owner);
+            pnv_state_set_string(s->run_dir, "forced-uid", uid);
+            pnv_state_set(s->run_dir, "forced-allow-lan", s->profile->allow_lan);
+        }
+    }
     if (!s->protocol->forced_unmarked && !forced_rules_install(s, slot, error))
         return FALSE;
     g_string_append_printf(script,

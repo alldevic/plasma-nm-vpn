@@ -100,6 +100,10 @@ gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **err
 void pnv_guard_remove(const char *uuid);
 gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
 void pnv_killswitch_remove(const char *uuid);
+/* The forced applications' block (11.12): the owner's whole traffic tagged and dropped off the tunnel while the kill
+ * switch's block stands after a session that forced them. */
+gboolean pnv_forced_block_install(const char *uuid, guint uid, gboolean allow_lan, GError **error);
+void pnv_forced_block_remove(const char *uuid);
 gboolean pnv_killswitch_present(const char *uuid);
 gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
 void pnv_temp_block_remove(const char *uuid);

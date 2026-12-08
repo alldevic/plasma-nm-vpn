@@ -122,9 +122,16 @@ static void decide_kill_switch(PnvSession *s)
     if (!s->kill_switch)
         return;
     if (succeeded && !explicit) {
+        g_autoptr(GError) error = NULL;
+        uid_t uid;
+
         pnv_warning(s, "the kill switch stays in place (fail closed): the session ended without an explicit "
                        "disconnect (reason %u%s)",
                     s->deactivation_reason, s->give_up ? ", gave up" : "");
+        /* The session's forced chains went with it (direct.c): the owner's whole traffic stays off the tunnel. */
+        if (s->forced && pnv_session_owner(s, &uid) &&
+            !pnv_forced_block_install(s->uuid, (guint)uid, s->profile->allow_lan, &error))
+            pnv_warning(s, "cannot keep the forced applications blocked: %s", error->message);
         pnv_status_block(s->uuid, "gave-up");
         return;
     }
@@ -384,6 +391,8 @@ void pnv_session_succeeded(PnvSession *s)
         } else {
             pnv_killswitch_remove(s->uuid);
         }
+        /* The forced applications' block of the earlier session: this session's own chains, if any, are in place. */
+        pnv_forced_block_remove(s->uuid);
         pnv_message(s, "inherited block %s", s->kill_switch ? "taken over" : "removed (the profile no longer asks for it)");
         pnv_status_clear(s->uuid);
         s->inherited = FALSE;

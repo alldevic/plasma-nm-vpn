@@ -185,6 +185,52 @@ static gboolean block_install(const char *prefix, const char *uuid, gboolean all
     return pnv_nft_run(script, error);
 }
 
+/* The forced applications under the kill switch's block (11.12): after a session that forced them ends without an
+ * explicit disconnect (a give-up, the daemon's death), every socket of the owner's is tagged and dropped off the
+ * forced paths of other sessions, lo and, with allow-lan, the local network as the kill switch allows it (DNS
+ * excepted): with no watcher left to tell units apart, the whole of the owner's. Names of their own, so that Clear
+ * of a session that is up leaves its own forced chains; removed with the block (Clear, a successful connect). */
+gboolean pnv_forced_block_install(const char *uuid, guint uid, gboolean allow_lan, GError **error)
+{
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n"
+                                             "add set inet plasma_nm_vpn forced_ifs { type ifname; }\n");
+
+    g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn fbt-%1$s { type filter hook output priority mangle + 10; "
+                           "policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn fbt-%1$s\n"
+                           "add rule inet plasma_nm_vpn fbt-%1$s meta skuid %2$u meta mark set meta mark or 0x00000100 "
+                           "ct mark set ct mark or 0x00000100\n"
+                           "add chain inet plasma_nm_vpn fbd-%1$s { type filter hook postrouting priority -300; "
+                           "policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn fbd-%1$s\n"
+                           "add rule inet plasma_nm_vpn fbd-%1$s meta mark and 0x00000100 == 0x0 ct mark and "
+                           "0x00000100 == 0x0 return\n"
+                           "add rule inet plasma_nm_vpn fbd-%1$s oifname \"lo\" return\n"
+                           "add rule inet plasma_nm_vpn fbd-%1$s oifname @forced_ifs return\n"
+                           "add rule inet plasma_nm_vpn fbd-%1$s meta l4proto { tcp, udp } th dport { 53, 853 } "
+                           "counter drop\n",
+                           uuid, uid);
+    if (allow_lan) {
+        g_autofree char *chain = g_strdup_printf("fbd-%s", uuid), *lan = lan_rules(chain);
+        g_string_append_printf(script, "%s\n", lan);
+    }
+    g_string_append_printf(script, "add rule inet plasma_nm_vpn fbd-%s counter drop\n", uuid);
+    return pnv_nft_run(script->str, error);
+}
+
+void pnv_forced_block_remove(const char *uuid)
+{
+    g_autofree char *script = NULL;
+
+    g_return_if_fail(pnv_uuid_valid(uuid));
+    script = g_strdup_printf("add table inet plasma_nm_vpn\ndestroy chain inet plasma_nm_vpn fbt-%1$s\n"
+                             "destroy chain inet plasma_nm_vpn fbd-%1$s\n",
+                             uuid);
+    pnv_nft_run(script, NULL);
+}
+
 void pnv_killswitch_remove(const char *uuid)
 {
     g_autofree char *script = NULL;
