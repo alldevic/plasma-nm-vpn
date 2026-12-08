@@ -20,5 +20,7 @@ int main(int argc, char **argv)
     bus.registerObject(QStringLiteral("/Subscriptions"), &updater,
                        QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals);
     PnvNotifier notifier;
+    QObject::connect(&notifier, &PnvNotifier::connectionUp, &updater, &PnvUpdater::connectionUp);
+    QObject::connect(&notifier, &PnvNotifier::connectionFailed, &updater, &PnvUpdater::connectionFailed);
     return app.exec();
 }

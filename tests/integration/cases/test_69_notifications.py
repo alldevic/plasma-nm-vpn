@@ -2,6 +2,7 @@
 # (pnv-notify-sink) as a desktop's would show them: a degraded connection and a subscription whose updates fail.
 import json
 import os
+import subprocess
 import threading
 import time
 
@@ -57,3 +58,33 @@ def test_failing_subscription(notes):
     notes_ = shown(path)
     failing = [n for n in notes_ if n["summary"] == "Subscription not updated"]
     assert len(failing) == 1 and failing[0]["body"].startswith("panel.stand.test: "), notes_
+
+
+@pytest.mark.test_build
+def test_a_failed_server_brings_the_offer(notes):
+    """11.16: a subscription's connection that fails brings, once, the offer of its next chosen server, named in
+    the text; the offer connects nothing by itself."""
+    from helpers import daemon_timers
+    from test_67_subscription_merge import URL, connections, link, serve
+    state, sink, path = notes
+    serve([link(443, "good"), link(4999, "dead")])
+    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["List"]])
+    sid = r[0]["out"]
+    session(state, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1"})], ["wait", 2]])
+    conns = connections()
+    dead, good = conns["Стенд – dead"]["uuid"], conns["Стенд – good"]["uuid"]
+    try:
+        def up():
+            time.sleep(4)
+            subprocess.run(["nmcli", "--wait", "30", "connection", "up", dead], capture_output=True)
+        t = threading.Thread(target=up)
+        t.start()
+        with daemon_timers(liveness_timeout=5, cycle_timeout=10):
+            session(state, [["wait", 45]], sink=sink)
+        t.join()
+        offers = [n for n in shown(path) if n["summary"] == "Connection failed"]
+        assert len(offers) == 1 and "“good”" in offers[0]["body"], shown(path)
+        assert "activated" not in sh(f"nmcli -g GENERAL.STATE connection show {good}", check=False)
+    finally:
+        for uuid in (dead, good):
+            sh(f"nmcli connection delete {uuid}", check=False)

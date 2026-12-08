@@ -13,6 +13,11 @@ class PnvNotifier : public QObject
 public:
     explicit PnvNotifier(QObject *parent = nullptr);
 
+Q_SIGNALS:
+    // A VPN connection of ours came up, or failed without the user's own disconnect (11.16).
+    void connectionUp(const QString &uuid);
+    void connectionFailed(const QString &uuid, const QString &name);
+
 private:
     void watch(const NetworkManager::ActiveConnection::Ptr &connection);
     void banner(const QString &uuid, const QString &name, const QString &text);

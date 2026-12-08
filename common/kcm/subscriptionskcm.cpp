@@ -468,7 +468,8 @@ void PnvSubscriptionsKcm::showDetails()
         const QJsonObject o = v.toObject();
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
                                                   protocolName(o.value(QStringLiteral("service")).toString())});
-        row->setText(StateColumn, o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
+        row->setText(StateColumn, o.value(QStringLiteral("inUse")).toBool() ? i18nc("@item server state", "In use")
+                                  : o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
                                   : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
                                                                                 : QString());
         latency(row, o.value(QStringLiteral("latency")).toObject());

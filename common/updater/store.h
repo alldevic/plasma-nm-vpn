@@ -37,6 +37,8 @@ struct PnvSubscriptionState {
     QJsonArray notices;
     // The last measurement per server (11.15): {identity: {ms | error, at, through}}; a new server list drops it.
     QJsonObject measured;
+    // The last successful connection per server (11.16): {identity: seconds since the epoch}.
+    QJsonObject successes;
 };
 
 class PnvSubscriptionStore

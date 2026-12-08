@@ -23,3 +23,10 @@ Name[ru]=Подписка заканчивается
 Comment=A subscription ends within three days
 Comment[ru]=Подписка закончится в ближайшие три дня
 Action=Popup
+
+[Event/offer]
+Name=Another server offered
+Name[ru]=Предложен другой сервер
+Comment=A subscription's connection failed, and another of its servers is offered
+Comment[ru]=Подключение подписки не удалось, и предложен другой её сервер
+Action=Popup

@@ -33,6 +33,15 @@ void PnvNotifier::watch(const NetworkManager::ActiveConnection::Ptr &ac)
     connect(vpn.data(), &NetworkManager::VpnConnection::bannerChanged, this, [this, uuid, name](const QString &text) {
         banner(uuid, name, text);
     });
+    connect(vpn.data(), &NetworkManager::VpnConnection::stateChanged, this,
+            [this, uuid, name](NetworkManager::VpnConnection::State state, NetworkManager::VpnConnection::StateChangeReason reason) {
+                if (state == NetworkManager::VpnConnection::Activated)
+                    Q_EMIT connectionUp(uuid);
+                else if (state == NetworkManager::VpnConnection::Failed
+                         || (state == NetworkManager::VpnConnection::Disconnected
+                             && reason != NetworkManager::VpnConnection::UserDisconnectedReason))
+                    Q_EMIT connectionFailed(uuid, name);
+            });
     banner(uuid, name, vpn->banner());
 }
 

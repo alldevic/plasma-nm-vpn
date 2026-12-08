@@ -280,6 +280,13 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   directly, and your provider sees which servers you test, which is why it runs only when you press the button. While
   only an AmneziaWG connection, or another user's, routes by a mode, nothing is measured, as the probes would go past
   it. AmneziaWG servers are not measured. The result is for you to choose with: nothing switches servers by itself.
+- **The server in use and the offer** (from 0.5.0): the server whose connection is up says **In use**. When a
+  subscription's connection fails (not when you disconnect it), a notification offers the next of the servers you
+  chose, with the same mode, lists, kill switch and local-network setting, ranked by its last successful connection
+  and then its latency: press **Connect** to use it; nothing connects by itself, the offer comes once in ten minutes
+  per connection and expires with them. Under the failed connection's kill switch block the offer connects at once
+  when the server has an address, or asks to **Clear and Connect** when it has a name, as a blocked computer cannot
+  look one up; Clear also lets applications you send through the VPN go directly until the new connection is up.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 

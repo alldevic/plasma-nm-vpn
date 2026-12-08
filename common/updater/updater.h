@@ -19,6 +19,10 @@ class PnvUpdater : public QObject, protected QDBusContext
 public:
     explicit PnvUpdater(QObject *parent = nullptr);
 
+    // A connection came up or failed (the notifier, 11.16): the server's last success, the offer of the next one.
+    void connectionUp(const QString &uuid);
+    void connectionFailed(const QString &uuid, const QString &name);
+
 public Q_SLOTS:
     // The package's version: the module talks only to an updater of its own release (10.1).
     Q_SCRIPTABLE QString Version();
@@ -78,5 +82,8 @@ private:
     int m_probing = 0;
     void probeNext();
     void probeThrough(const Probe &p);
+    QHash<QString, qint64> m_offered; // uuid → when it was last offered another server
+    void offer(const QString &failed, const QString &name, const QString &candidate, const QString &remark,
+               bool clearFirst);
     void probeDone(const Probe &p, const QJsonObject &out);
 };

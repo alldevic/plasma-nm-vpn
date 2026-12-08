@@ -3,6 +3,8 @@
 
 #include <KLocalizedString>
 #include <KNotification>
+#include <NetworkManagerQt/Connection>
+#include <NetworkManagerQt/Settings>
 #include <NetworkManagerQt/ActiveConnection>
 #include <NetworkManagerQt/Ipv4Setting>
 #include <NetworkManagerQt/Manager>
@@ -10,6 +12,7 @@
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QFile>
+#include <QHostAddress>
 #include <QJsonObject>
 #include <QLocalSocket>
 #include <QProcess>
@@ -213,6 +216,13 @@ QString PnvUpdater::Servers(const QString &id)
         o.insert(QStringLiteral("chosen"), s->chosen.contains(identity));
         o.insert(QStringLiteral("new"), s->fresh.contains(identity));
         o.insert(QStringLiteral("uuid"), s->managed.value(identity).toObject().value(QStringLiteral("uuid")));
+        // The server in use (11.16): its connection is up.
+        const QString uuid = s->managed.value(identity).toObject().value(QStringLiteral("uuid")).toString();
+        for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
+            if (!uuid.isEmpty() && ac->uuid() == uuid && ac->state() == NetworkManager::ActiveConnection::Activated)
+                o.insert(QStringLiteral("inUse"), true);
+        if (s->successes.contains(identity))
+            o.insert(QStringLiteral("lastSuccess"), s->successes.value(identity));
         if (m_latency.value(id).contains(identity))
             o.insert(QStringLiteral("latency"), m_latency.value(id).value(identity));
         else if (s->measured.contains(identity))
@@ -517,4 +527,148 @@ void PnvUpdater::Detach(const QString &service, const QString &server, const QSt
     s->tombstones.append(identity);
     save();
     Q_EMIT Changed(id);
+}
+
+/* The offer (11.16, design.md, "The offer"). */
+static const qint64 OfferS = 600; // its rate limit per connection and the life of its action
+
+// The subscription and server whose connection this is.
+static bool managedBy(PnvSubscriptionStore &store, const QString &uuid, PnvSubscriptionState **sub, QString *identity)
+{
+    for (PnvSubscriptionState &s : store.all())
+        for (auto it = s.managed.constBegin(); it != s.managed.constEnd(); ++it)
+            if (it.value().toObject().value(QStringLiteral("uuid")).toString() == uuid) {
+                *sub = &s;
+                *identity = it.key();
+                return true;
+            }
+    return false;
+}
+
+void PnvUpdater::connectionUp(const QString &uuid)
+{
+    PnvSubscriptionState *s = nullptr;
+    QString identity;
+    if (!managedBy(m_store, uuid, &s, &identity))
+        return;
+    s->successes.insert(identity, QDateTime::currentSecsSinceEpoch());
+    save();
+}
+
+// Provider text in a notification: no control or bidi characters, at most 64 of them.
+static QString clean(const QString &text)
+{
+    QString out;
+    for (const QChar c : text)
+        if (c.category() != QChar::Other_Control && c.category() != QChar::Other_Format)
+            out.append(c);
+    return out.left(64);
+}
+
+// The user's own keys a candidate must share with the connection that failed (11.4).
+static const char *const OwnKeys[] = {"routing", "routing-lists", "kill-switch", "allow-lan", "ipv6", "direct-apps",
+                                      "proxied-apps"};
+
+static NMStringMap dataOf(const QString &uuid)
+{
+    const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(uuid);
+    if (!c)
+        return {};
+    const auto vpn = c->settings()->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
+    return vpn ? vpn->data() : NMStringMap{};
+}
+
+static bool active(const QString &uuid)
+{
+    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
+        if (ac->uuid() == uuid)
+            return true;
+    return false;
+}
+
+static bool blockedProfile(const QString &uuid)
+{
+    QFile status(QStringLiteral("/run/plasma-nm-vpn/guard-status"));
+    return status.open(QIODevice::ReadOnly) && status.readAll().contains(("[" + uuid + "]").toUtf8());
+}
+
+void PnvUpdater::connectionFailed(const QString &uuid, const QString &name)
+{
+    PnvSubscriptionState *s = nullptr;
+    QString identity;
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    if (!managedBy(m_store, uuid, &s, &identity) || now - m_offered.value(uuid) < OfferS)
+        return;
+    const NMStringMap failed = dataOf(uuid);
+    QString best, bestRemark, bestServer;
+    qint64 bestSuccess = -1, bestMs = 0;
+    for (const QString &other : std::as_const(s->chosen)) {
+        const QString candidate = s->managed.value(other).toObject().value(QStringLiteral("uuid")).toString();
+        if (other == identity || candidate.isEmpty() || active(candidate))
+            continue;
+        const NMStringMap data = dataOf(candidate);
+        bool same = !data.isEmpty();
+        for (const char *key : OwnKeys)
+            same = same && data.value(QLatin1String(key)) == failed.value(QLatin1String(key));
+        // Protection no weaker: a server whose certificate is not checked never stands in for one whose is.
+        same = same && !(data.value(QStringLiteral("tls-insecure")) == QLatin1String("yes")
+                         && failed.value(QStringLiteral("tls-insecure")) != QLatin1String("yes"));
+        for (const QJsonValue &n : std::as_const(s->notices))
+            same = same && n.toObject().value(QStringLiteral("uuid")).toString() != candidate;
+        if (!same)
+            continue;
+        const qint64 success = s->successes.value(other).toInteger(-1);
+        const QJsonObject m = s->measured.value(other).toObject();
+        const qint64 ms = m.contains(QStringLiteral("ms")) ? m.value(QStringLiteral("ms")).toInteger() : 1 << 30;
+        if (best.isEmpty() || success > bestSuccess || (success == bestSuccess && ms < bestMs)) {
+            best = candidate;
+            bestSuccess = success;
+            bestMs = ms;
+            bestServer = data.value(QStringLiteral("server"));
+            for (const QJsonValue &v : std::as_const(s->servers))
+                if (v.toObject().value(QStringLiteral("identity")).toString() == other)
+                    bestRemark = v.toObject().value(QStringLiteral("remark")).toString();
+        }
+    }
+    if (best.isEmpty())
+        return;
+    m_offered.insert(uuid, now);
+    // Under its kill switch's block a core still reaches its server by address; a name needs DNS, which the block
+    // stops, so the block is cleared first then (design.md, "The offer under a block").
+    offer(uuid, name, best, bestRemark, blockedProfile(uuid) && !QHostAddress(bestServer).isNull() ? false
+                                                                                                  : blockedProfile(uuid));
+}
+
+void PnvUpdater::offer(const QString &failed, const QString &name, const QString &candidate, const QString &remark,
+                       bool clearFirst)
+{
+    auto *n = new KNotification(QStringLiteral("offer"), KNotification::Persistent);
+    const qint64 made = QDateTime::currentSecsSinceEpoch();
+    n->setTitle(i18nc("@title", "Connection failed"));
+    n->setText(clearFirst ? i18nc("@info", "“%1” failed. Connect to “%2” instead? Clear also releases the applications "
+                                           "you send through the VPN: they go directly until a connection is up.",
+                                  clean(name), clean(remark))
+                          : i18nc("@info", "“%1” failed. Connect to “%2” instead?", clean(name), clean(remark)));
+    n->setIconName(QStringLiteral("network-vpn"));
+    KNotificationAction *action = n->addAction(clearFirst ? i18nc("@action:button", "Clear and Connect")
+                                                          : i18nc("@action:button", "Connect"));
+    connect(action, &KNotificationAction::activated, this, [failed, candidate, clearFirst, made] {
+        // Checked again when pressed, and only while it is fresh; it connects nothing by itself.
+        const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(candidate);
+        if (!c || active(candidate) || QDateTime::currentSecsSinceEpoch() - made > OfferS)
+            return;
+        auto connectIt = [c] { NetworkManager::activateConnection(c->path(), QString(), QString()); };
+        if (!clearFirst) {
+            connectIt();
+            return;
+        }
+        auto *guard = new QProcess;
+        QObject::connect(guard, &QProcess::finished, guard, [guard, connectIt](int code) {
+            guard->deleteLater();
+            if (code == 0)
+                connectIt();
+        });
+        guard->start(QStringLiteral("/usr/bin/plasma-nm-vpn-guard"), {QStringLiteral("--clear"), failed});
+    });
+    n->sendEvent();
 }
