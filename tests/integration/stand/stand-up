@@ -197,16 +197,23 @@ $(for a in 198.51.100.1 2001:db8:100::1; do for port in 8447 8448; do
 }
 EOF
 
-  cat > "$run/awg.conf" <<EOF
+  # One server per address family: amneziawg-go's Send reuses a pooled address whose IP an IPv4 send cut to
+  # 4 bytes, so an IPv6 reply soon after an IPv4 one goes to 2001:db8:: (wireguard-go's conn/bind_std.go).
+  cat > "$run/awg-4.conf" <<EOF
 [Interface]
 PrivateKey = $AWG_SERVER_KEY
 ListenPort = 51820
 $awg_params
 
-# One peer per address family: amneziawg-go loses its first response after a peer switches family.
 [Peer]
 PublicKey = $AWG_CLIENT4_PUB
 AllowedIPs = 100.64.0.2/32, 2001:db8:64::2/128
+EOF
+  cat > "$run/awg-6.conf" <<EOF
+[Interface]
+PrivateKey = $AWG_SERVER_KEY
+ListenPort = 51821
+$awg_params
 
 [Peer]
 PublicKey = $AWG_CLIENT6_PUB
@@ -248,7 +255,7 @@ $awg_params
 
 [Peer]
 PublicKey = $AWG_SERVER_PUB
-Endpoint = $host:51820
+Endpoint = $host:$((51820 + (v == 6)))
 AllowedIPs = 100.64.0.0/24, 203.0.113.0/24, 1.1.1.1/32
 PersistentKeepalive = 25
 EOF
@@ -463,10 +470,18 @@ servers() {
   fi
   if [[ $what == awg || $what == all ]] && [ ! -f "$run/awg.up" ]; then
     ns "$bin/amneziawg-go" awg-srv 2>"$run/awg.log"
-    ns "$bin/awg" setconf awg-srv "$run/awg.conf"
+    ns "$bin/awg" setconf awg-srv "$run/awg-4.conf"
     ns ip addr add 100.64.0.1/24 dev awg-srv
     ns ip addr add 2001:db8:64::1/64 dev awg-srv nodad
     ns ip link set awg-srv up
+    # The -6 client's server: the same tunnel addresses, with host routes to its peer.
+    ns "$bin/amneziawg-go" awg-srv6 2>"$run/awg6.log"
+    ns "$bin/awg" setconf awg-srv6 "$run/awg-6.conf"
+    ns ip addr add 100.64.0.1/32 dev awg-srv6
+    ns ip addr add 2001:db8:64::1/128 dev awg-srv6 nodad
+    ns ip link set awg-srv6 up
+    ns ip route add 100.64.0.3/32 dev awg-srv6 src 100.64.0.1
+    ns ip -6 route add 2001:db8:64::3/128 dev awg-srv6 src 2001:db8:64::1
     touch "$run/awg.up"
   fi
 }
