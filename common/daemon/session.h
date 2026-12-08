@@ -61,6 +61,12 @@ struct PnvSession {
     /* Applications (10.19): the watcher, and its degraded state for the banner, NULL: none. */
     struct PnvAppWatch *apps;
     const char *apps_banner;
+    /* Applications forced through the tunnel (11.9): wanted (proxied-apps in a split mode, allowed at Connect), and
+     * in place; the forced TUN and its /30. */
+    gboolean forced_wanted, forced;
+    char forced_tun[IFNAMSIZ];
+    guint32 forced_network;
+    char forced_cidr[24];
     guint res_records, quiet_timer;
     gint64 names_published; /* of the compiled names the resolver maps, 0: none */
     gboolean names_missing; /* the resolver runs without them: the lists are updated once the session is up */

@@ -17,6 +17,12 @@ void pnv_tun_name(const char *uuid, char name[IFNAMSIZ])
     g_snprintf(name, IFNAMSIZ, "pnv-%.8s", uuid);
 }
 
+/* The forced TUN (11.9): a pnv-* name, which the guard and the kill switch pass as the tunnel. */
+void pnv_tun_forced_name(const char *uuid, char name[IFNAMSIZ])
+{
+    g_snprintf(name, IFNAMSIZ, "pnv-%.8sf", uuid);
+}
+
 gboolean pnv_tun_exists(const char *name)
 {
     return if_nametoindex(name) != 0;

@@ -5,7 +5,9 @@
  * its cgroup's id (the directory's inode, a number: never a path) into the session's apps_<uuid> set; it leaves when
  * the directory goes. An overflow rescans. At most PNV_APPS_CAP units are followed, past which new ones follow the
  * mode and the session says so. Without the owner's app.slice (no session of theirs yet, or it ended) the watcher
- * looks again every few seconds. The marking that sends the set's sockets direct is direct.c's (10.20). */
+ * looks again every few seconds. The marking that sends the set's sockets direct is direct.c's (10.20). From 0.5.0
+ * (11.9) a second kind, the applications forced through the tunnel (proxied-apps), fills forced_<uuid> the same
+ * way; the cap counts both. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -25,19 +27,31 @@
 #define RETRY_S 5
 #define EVENTS (IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_ONLYDIR | IN_DELETE_SELF)
 
+typedef struct {
+    const char *set;   /* the set's prefix */
+    GPtrArray *escaped;
+    GHashTable *units; /* name → inode (guint64) */
+} Kind;
+
+enum { FORCED, DIRECT, KINDS };
+
 struct PnvAppWatch {
     PnvSession *session;
     uid_t uid;
-    GPtrArray *escaped;
+    Kind kinds[KINDS];
     int slice, inotify;
     guint source, retry;
-    GHashTable *units; /* name → inode (guint64) */
     gboolean capped;
 };
 
-static char *set_name(const char *uuid)
+static char *set_name(const char *prefix, const char *uuid)
 {
-    return g_strdelimit(g_strdup_printf("apps_%s", uuid), "-", '_');
+    return g_strdelimit(g_strdup_printf("%s_%s", prefix, uuid), "-", '_');
+}
+
+static guint followed(PnvAppWatch *w)
+{
+    return g_hash_table_size(w->kinds[FORCED].units) + g_hash_table_size(w->kinds[DIRECT].units);
 }
 
 static gboolean nft(PnvSession *s, const char *script)
@@ -54,18 +68,21 @@ static gboolean nft(PnvSession *s, const char *script)
     return ok;
 }
 
-static gboolean wanted(PnvAppWatch *w, const char *name)
+/* The kind a unit belongs to, forced first; KINDS: none. */
+static guint kind_of(PnvAppWatch *w, const char *name)
 {
-    for (guint i = 0; i < w->escaped->len; i++)
-        if (pnv_app_unit_matches(name, strlen(name), w->escaped->pdata[i]))
-            return TRUE;
-    return FALSE;
+    for (guint k = 0; k < KINDS; k++)
+        for (guint i = 0; i < w->kinds[k].escaped->len; i++)
+            if (pnv_app_unit_matches(name, strlen(name), w->kinds[k].escaped->pdata[i]))
+                return k;
+    return KINDS;
 }
 
 static void add(PnvAppWatch *w, const char *name)
 {
     PnvSession *s = w->session;
-    g_autofree char *set = set_name(s->uuid), *script = NULL;
+    guint k = kind_of(w, name);
+    g_autofree char *set = NULL, *script = NULL;
     guint cap = PNV_APPS_CAP;
     struct stat st;
 
@@ -74,9 +91,9 @@ static void add(PnvAppWatch *w, const char *name)
     if (pnv_test_hook(s, "apps-cap"))
         cap = 1;
 #endif
-    if (g_hash_table_contains(w->units, name) || !wanted(w, name))
+    if (k == KINDS || g_hash_table_contains(w->kinds[k].units, name))
         return;
-    if (g_hash_table_size(w->units) >= cap) {
+    if (followed(w) >= cap) {
         if (!w->capped) {
             w->capped = TRUE;
             pnv_warning(s, "applications: %u followed already, new ones follow the mode", cap);
@@ -89,21 +106,25 @@ static void add(PnvAppWatch *w, const char *name)
     /* The directory itself, never a link: a unit is a directory systemd made. */
     if (fstatat(w->slice, name, &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISDIR(st.st_mode))
         return;
+    set = set_name(w->kinds[k].set, s->uuid);
     script = g_strdup_printf("add element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, (guint64)st.st_ino);
     if (nft(s, script))
-        g_hash_table_insert(w->units, g_strdup(name), g_memdup2(&(guint64){st.st_ino}, sizeof(guint64)));
+        g_hash_table_insert(w->kinds[k].units, g_strdup(name), g_memdup2(&(guint64){st.st_ino}, sizeof(guint64)));
 }
 
 static void drop(PnvAppWatch *w, const char *name)
 {
-    g_autofree char *set = set_name(w->session->uuid), *script = NULL;
-    guint64 *inode = g_hash_table_lookup(w->units, name);
+    for (guint k = 0; k < KINDS; k++) {
+        g_autofree char *set = NULL, *script = NULL;
+        guint64 *inode = g_hash_table_lookup(w->kinds[k].units, name);
 
-    if (!inode)
-        return;
-    script = g_strdup_printf("destroy element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, *inode);
-    nft(w->session, script);
-    g_hash_table_remove(w->units, name);
+        if (!inode)
+            continue;
+        set = set_name(w->kinds[k].set, w->session->uuid);
+        script = g_strdup_printf("destroy element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, *inode);
+        nft(w->session, script);
+        g_hash_table_remove(w->kinds[k].units, name);
+    }
 }
 
 static void rescan(PnvAppWatch *w)
@@ -125,10 +146,12 @@ static void rescan(PnvAppWatch *w)
         if (e->d_type == DT_DIR && e->d_name[0] != '.')
             g_hash_table_add(present, g_strdup(e->d_name));
     closedir(dir);
-    g_hash_table_iter_init(&it, w->units);
-    while (g_hash_table_iter_next(&it, &name, NULL))
-        if (!g_hash_table_contains(present, name))
-            g_ptr_array_add(gone, g_strdup(name));
+    for (guint k = 0; k < KINDS; k++) {
+        g_hash_table_iter_init(&it, w->kinds[k].units);
+        while (g_hash_table_iter_next(&it, &name, NULL))
+            if (!g_hash_table_contains(present, name))
+                g_ptr_array_add(gone, g_strdup(name));
+    }
     for (guint i = 0; i < gone->len; i++)
         drop(w, gone->pdata[i]);
     g_hash_table_iter_init(&it, present);
@@ -165,9 +188,11 @@ static void lost(PnvAppWatch *w)
     g_autoptr(GPtrArray) all = g_ptr_array_new_with_free_func(g_free);
 
     close_slice(w);
-    g_hash_table_iter_init(&it, w->units);
-    while (g_hash_table_iter_next(&it, &name, NULL))
-        g_ptr_array_add(all, g_strdup(name));
+    for (guint k = 0; k < KINDS; k++) {
+        g_hash_table_iter_init(&it, w->kinds[k].units);
+        while (g_hash_table_iter_next(&it, &name, NULL))
+            g_ptr_array_add(all, g_strdup(name));
+    }
     for (guint i = 0; i < all->len; i++)
         drop(w, all->pdata[i]);
     if (!w->retry)
@@ -225,7 +250,8 @@ static gboolean open_slice(PnvAppWatch *w)
     }
     w->source = g_unix_fd_add(w->inotify, G_IO_IN, events, w);
     rescan(w);
-    pnv_message(w->session, "applications: following %u in the app.slice of uid %u", w->escaped->len, (guint)w->uid);
+    pnv_message(w->session, "applications: following %u in the app.slice of uid %u",
+                w->kinds[FORCED].escaped->len + w->kinds[DIRECT].escaped->len, (guint)w->uid);
     return TRUE;
 }
 
@@ -235,18 +261,25 @@ void pnv_app_watch_free(PnvAppWatch *w)
         return;
     g_clear_handle_id(&w->retry, g_source_remove);
     close_slice(w);
-    g_hash_table_unref(w->units);
-    g_ptr_array_unref(w->escaped);
+    for (guint k = 0; k < KINDS; k++) {
+        g_hash_table_unref(w->kinds[k].units);
+        g_ptr_array_unref(w->kinds[k].escaped);
+    }
     g_free(w);
+}
+
+gboolean pnv_app_watch_direct(const PnvAppWatch *w)
+{
+    return w && w->kinds[DIRECT].escaped->len > 0;
 }
 
 void pnv_apps_remove(const char *uuid)
 {
-    g_autofree char *set = set_name(uuid), *script = NULL;
+    g_autofree char *apps = set_name("apps", uuid), *forced = set_name("forced", uuid), *script = NULL;
     struct nft_ctx *ctx;
 
     g_return_if_fail(pnv_uuid_valid(uuid));
-    script = g_strdup_printf("destroy set inet plasma_nm_vpn %s\n", set);
+    script = g_strdup_printf("destroy set inet plasma_nm_vpn %s\ndestroy set inet plasma_nm_vpn %s\n", apps, forced);
     ctx = nft_ctx_new(NFT_CTX_DEFAULT);
     nft_ctx_buffer_error(ctx);
     nft_run_cmd_from_buffer(ctx, script);
@@ -260,7 +293,7 @@ static void apps_cleanup(PnvSession *s)
 }
 
 /* The one user of connection.permissions, or FALSE: no permissions (for all users) or several. */
-static gboolean owner(PnvSession *s, uid_t *uid)
+gboolean pnv_session_owner(PnvSession *s, uid_t *uid)
 {
     NMSettingConnection *c = nm_connection_get_setting_connection(s->connection);
     const char *type = NULL, *item = NULL;
@@ -277,32 +310,42 @@ static gboolean owner(PnvSession *s, uid_t *uid)
 
 void pnv_session_apps_start(PnvSession *s)
 {
-    const GPtrArray *ids = s->profile->direct_apps;
-    g_autofree char *set = set_name(s->uuid), *script = NULL;
+    const GPtrArray *lists[KINDS] = {[FORCED] = s->forced_wanted ? s->profile->proxied_apps : NULL,
+                                     [DIRECT] = s->profile->direct_apps};
+    const char *const prefixes[KINDS] = {[FORCED] = "forced", [DIRECT] = "apps"};
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
     PnvAppWatch *w;
     uid_t uid;
 
-    if (s->apps || !ids || !ids->len)
+    if (s->apps || ((!lists[FORCED] || !lists[FORCED]->len) && (!lists[DIRECT] || !lists[DIRECT]->len)))
         return;
-    if (!owner(s, &uid)) {
+    /* The forced applications' owner was checked at Connect (pnv_session_forced_check); the direct ones are only
+     * ignored on a connection for all users, as in 0.4.0. */
+    if (!pnv_session_owner(s, &uid)) {
         pnv_warning(s, "applications: ignored, the connection is not for one user alone");
         s->apps_banner = PNV_BANNER_APPS_SHARED;
         return;
     }
-    script = g_strdup_printf("add table inet plasma_nm_vpn\n"
-                             "add set inet plasma_nm_vpn %1$s { type cgroupsv2; size %2$u; }\n"
-                             "flush set inet plasma_nm_vpn %1$s\n",
-                             set, PNV_APPS_CAP);
-    if (!nft(s, script))
+    for (guint k = 0; k < KINDS; k++) {
+        g_autofree char *set = set_name(prefixes[k], s->uuid);
+        g_string_append_printf(script,
+                               "add set inet plasma_nm_vpn %1$s { type cgroupsv2; size %2$u; }\n"
+                               "flush set inet plasma_nm_vpn %1$s\n",
+                               set, PNV_APPS_CAP);
+    }
+    if (!nft(s, script->str))
         return;
     w = g_new0(PnvAppWatch, 1);
     w->session = s;
     w->uid = uid;
     w->slice = w->inotify = -1;
-    w->units = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
-    w->escaped = g_ptr_array_new_with_free_func(g_free);
-    for (guint i = 0; i < ids->len; i++)
-        g_ptr_array_add(w->escaped, pnv_app_escape(ids->pdata[i]));
+    for (guint k = 0; k < KINDS; k++) {
+        w->kinds[k].set = prefixes[k];
+        w->kinds[k].units = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        w->kinds[k].escaped = g_ptr_array_new_with_free_func(g_free);
+        for (guint i = 0; lists[k] && i < lists[k]->len; i++)
+            g_ptr_array_add(w->kinds[k].escaped, pnv_app_escape(lists[k]->pdata[i]));
+    }
     s->apps = w;
     pnv_session_add_cleanup(s, "applications", apps_cleanup);
     if (!open_slice(w)) {

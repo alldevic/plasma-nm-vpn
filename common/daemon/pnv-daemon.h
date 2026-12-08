@@ -46,6 +46,9 @@ typedef struct {
     void (*lists_changed)(PnvSession *session, const char *const *paths);
     /* The blocked list's compiled names in either mode, for AmneziaWG's session resolver (10.16). */
     gboolean names;
+    /* Applications forced through the tunnel (11.9): the proxy core takes a forced TUN; FALSE: proxied-apps
+     * refused at Connect. */
+    gboolean forced;
     /* Latency on demand (10.22): the core's config with the server, at server_ip, as its only outbound and a SOCKS
      * inbound on 127.0.0.1:port for user and password, and the core in PNV_CORE_DIR that runs it ("run -c FILE");
      * NULL: not measured (AmneziaWG). */
@@ -131,6 +134,16 @@ typedef struct PnvAppWatch PnvAppWatch;
 void pnv_session_apps_start(PnvSession *session);
 void pnv_app_watch_free(PnvAppWatch *watch);
 void pnv_apps_remove(const char *uuid);
+/* The watcher follows direct applications (it may follow only forced ones, 11.9). */
+gboolean pnv_app_watch_direct(const PnvAppWatch *watch);
+/* The one user of connection.permissions; FALSE for a connection for all users or several. */
+gboolean pnv_session_owner(PnvSession *session, uid_t *uid);
+/* Applications forced through the tunnel (11.9): proxied-apps checked at Connect, refused on a connection for all
+ * users, a never-default one or a core without the forced path, and ignored in the full tunnel; then the forced
+ * TUN, its rules and the marking (direct.c), before the core starts. */
+gboolean pnv_session_forced_check(PnvSession *session, GError **error);
+gboolean pnv_session_forced_start(PnvSession *session, GError **error);
+void pnv_tun_forced_name(const char *uuid, char name[IFNAMSIZ]);
 /* The blocked list's compiled names, verified against the manifest, and their publication; NULL while there are
  * none (routing.c). The resolver starts again when they arrive or a newer publication does. */
 char *pnv_session_names(PnvSession *session, gint64 *published);
@@ -155,6 +168,9 @@ gboolean pnv_cache_write(const char *dir, const char *uuid, const char *server, 
 gboolean pnv_cache_ipv6_read(const char *dir, const char *uuid, const char *server, gboolean *egress, gint64 *checked);
 gboolean pnv_cache_ipv6_write(const char *dir, const char *uuid, const char *server, gboolean egress, gint64 checked);
 gboolean pnv_pool_reserve(const char *uuid, const char *run_dir, guint32 *network, GError **error);
+/* The same, in the run directory's file named file ("subnet", or "subnet-forced" for the forced TUN, 11.9). */
+gboolean pnv_pool_reserve_as(const char *uuid, const char *run_dir, const char *file, guint32 *network,
+                             GError **error);
 /* The ULA /64 of a profile (8.5): from the machine's /48 (fd + the Global ID) or the [tun] pool6 override, searched
  * from a position derived from the UUID, skipping /64s that overlap an address, a non-default route or another
  * profile's reservation. Reserved in the run directory's subnet6 file, released with it. */
@@ -289,6 +305,9 @@ gboolean pnv_session_start_core(PnvSession *session, const PnvCore *core, const 
 const char *pnv_session_tun(PnvSession *session);
 const char *pnv_session_server_ip(PnvSession *session);
 const char *pnv_session_tun_cidr(PnvSession *session);
+/* The forced TUN and its address (11.9); NULL without applications forced through the tunnel. */
+const char *pnv_session_forced_tun(PnvSession *session);
+const char *pnv_session_forced_cidr(PnvSession *session);
 const char *pnv_session_tun6_cidr(PnvSession *session); /* NULL: no IPv6 in this session */
 const char *pnv_session_parent(PnvSession *session); /* the parent device's interface, NULL if none */
 guint pnv_session_mtu(PnvSession *session);

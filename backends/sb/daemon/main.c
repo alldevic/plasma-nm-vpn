@@ -34,6 +34,8 @@ static gboolean start_core(PnvSession *session, const char *template_path, Gener
         .fetch_user = PNV_FETCH_USER,
         .fetch_password = pnv_session_fetch_password(session),
         .rule_sets = pnv_session_rule_sets(session, ".srs"),
+        .forced_tun = pnv_session_forced_tun(session),
+        .forced_cidr = pnv_session_forced_cidr(session),
     };
     const PnvProfile *profile = pnv_session_profile(session);
 
@@ -124,6 +126,7 @@ static const PnvProtocol hysteria2 = {
     .connect = hysteria2_connect,
     .probe_config = hysteria2_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol tuic = {
@@ -137,6 +140,7 @@ static const PnvProtocol tuic = {
     .connect = tuic_connect,
     .probe_config = tuic_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol trojan = {
@@ -149,6 +153,7 @@ static const PnvProtocol trojan = {
     .connect = trojan_connect,
     .probe_config = trojan_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol vmess = {
@@ -161,6 +166,7 @@ static const PnvProtocol vmess = {
     .connect = vmess_connect,
     .probe_config = vmess_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol shadowsocks = {
@@ -173,6 +179,7 @@ static const PnvProtocol shadowsocks = {
     .connect = shadowsocks_connect,
     .probe_config = shadowsocks_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol anytls = {
@@ -185,6 +192,7 @@ static const PnvProtocol anytls = {
     .connect = anytls_connect,
     .probe_config = anytls_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol shadowtls = {
@@ -198,6 +206,7 @@ static const PnvProtocol shadowtls = {
     .connect = shadowtls_connect,
     .probe_config = shadowtls_probe,
     .probe_core = "sing-box",
+    .forced = TRUE,
 };
 
 static const PnvProtocol *const protocols[] = {&hysteria2, &tuic, &anytls, &shadowtls, &trojan, &shadowsocks, &vmess, NULL};

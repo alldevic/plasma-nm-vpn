@@ -116,6 +116,11 @@ static char *generate(const char *profile_path, GError **error)
                                               "/var/cache/plasma-nm-vpn/lists/blocked.2.srs", NULL};
         target.rule_sets = g_str_equal(profile->routing, "except-ru") ? ru : blocked;
         target.dns = "1.1.1.1";
+        /* Applications forced through the tunnel (11.9): the daemon's forced TUN on a second /30. */
+        if (profile->proxied_apps) {
+            target.forced_tun = "pnv-5ca1ab1ef";
+            target.forced_cidr = "198.18.0.5/30";
+        }
     }
     return protocols[protocol].generate(template, profile, &target, error);
 }
@@ -155,6 +160,7 @@ static void test_routing_invariants(void)
         JsonArray *rules, *outbounds, *servers;
         gint first_direct = -1, last_guard = -1, v6_reject = -1;
         gboolean except_ru = strstr(name, "except-ru") != NULL, ipv6 = strstr(name, "ipv6") != NULL;
+        gboolean forced = strstr(name, "forced") != NULL;
 
         if (!g_str_has_suffix(name, ".profile") || (!strstr(name, "except-ru") && !strstr(name, "blocked")))
             continue;
@@ -178,7 +184,23 @@ static void test_routing_invariants(void)
         g_assert_cmpstr(json_object_get_string_member(direct, "bind_interface"), ==, "eth0");
         route = json_object_get_object_member(root, "route");
         rules = json_object_get_array_member(route, "rules");
-        g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(rules, 0), "inbound"), ==, "fetch");
+        g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(rules, forced), "inbound"), ==,
+                        "fetch");
+        if (forced) {
+            /* The forced inbound (11.5): its own TUN on gvisor, and its one rule first, to the proxy alone. */
+            JsonArray *inbounds = json_object_get_array_member(root, "inbounds");
+            JsonObject *in = json_array_get_object_element(inbounds, json_array_get_length(inbounds) - 1);
+            g_autofree char *first = json_to_string(json_array_get_element(rules, 0), FALSE);
+
+            g_assert_cmpstr(json_object_get_string_member(in, "tag"), ==, "forced");
+            g_assert_cmpstr(json_object_get_string_member(in, "stack"), ==, "gvisor");
+            g_assert_cmpstr(json_object_get_string_member(in, "interface_name"), ==, "pnv-5ca1ab1ef");
+            g_assert_cmpstr(first, ==, "{\"inbound\":[\"forced\"],\"outbound\":\"proxy\"}");
+            for (guint i = 1; i < json_array_get_length(rules); i++) {
+                g_autofree char *text = json_to_string(json_array_get_element(rules, i), FALSE);
+                g_assert_null(strstr(text, "\"forced\""));
+            }
+        }
         for (guint i = 0; i < json_array_get_length(rules); i++) {
             JsonObject *r = json_array_get_object_element(rules, i);
             const char *out = json_object_get_string_member_with_default(r, "outbound", "");

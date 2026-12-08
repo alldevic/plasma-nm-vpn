@@ -264,6 +264,36 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
     json_object_set_string_member(route, "final", except_ru ? "proxy" : "direct");
 }
 
+/* The forced inbound (11.5): its own TUN, on the gvisor stack, whose streams never return through the kernel to
+ * another TUN; the first route rule sends it to the proxy, before the sniffer, DNS, the lists and final. */
+static void add_forced(JsonObject *config, const PnvSbTarget *target)
+{
+    JsonObject *inbound = json_object_new(), *rule = json_object_new(), *route;
+    JsonArray *address = json_array_new(), *tags = json_array_new(), *rules = json_array_new(), *old;
+
+    json_object_set_string_member(inbound, "type", "tun");
+    json_object_set_string_member(inbound, "tag", "forced");
+    json_object_set_string_member(inbound, "interface_name", target->forced_tun);
+    json_array_add_string_element(address, target->forced_cidr);
+    json_object_set_array_member(inbound, "address", address);
+    json_object_set_int_member(inbound, "mtu", target->mtu);
+    json_object_set_boolean_member(inbound, "auto_route", FALSE);
+    json_object_set_string_member(inbound, "stack", "gvisor");
+    json_array_add_object_element(json_object_get_array_member(config, "inbounds"), inbound);
+
+    json_array_add_string_element(tags, "forced");
+    json_object_set_array_member(rule, "inbound", tags);
+    json_object_set_string_member(rule, "outbound", "proxy");
+    json_array_add_object_element(rules, rule);
+    route = object(config, "route");
+    if (json_object_has_member(route, "rules")) {
+        old = json_object_get_array_member(route, "rules");
+        for (guint i = 0; i < json_array_get_length(old); i++)
+            json_array_add_element(rules, json_node_copy(json_array_get_element(old, i)));
+    }
+    json_object_set_array_member(route, "rules", rules);
+}
+
 static char *finish(JsonNode *root, JsonObject *extra_into, JsonObject *dial, const PnvProfile *profile,
                     const PnvSbTarget *target)
 {
@@ -275,6 +305,9 @@ static char *finish(JsonNode *root, JsonObject *extra_into, JsonObject *dial, co
         add_routing(json_node_get_object(root), profile, target);
     if (profile->extra)
         merge(extra_into, profile->extra);
+    /* After extra, which cannot reach the route. */
+    if (target->forced_tun)
+        add_forced(json_node_get_object(root), target);
     return json_to_string(root, TRUE);
 }
 

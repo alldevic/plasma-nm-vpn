@@ -49,6 +49,16 @@ const char *pnv_session_tun6_cidr(PnvSession *s)
     return s->has_ip6 ? s->tun6_cidr : NULL;
 }
 
+const char *pnv_session_forced_tun(PnvSession *s)
+{
+    return s->forced ? s->forced_tun : NULL;
+}
+
+const char *pnv_session_forced_cidr(PnvSession *s)
+{
+    return s->forced ? s->forced_cidr : NULL;
+}
+
 const char *pnv_session_parent(PnvSession *s)
 {
     return s->parent;
@@ -234,6 +244,14 @@ static gboolean cleanup_orphans(PnvSession *s, GError **error)
     if (pnv_tun_exists(s->tun)) {
         pnv_message(s, "deleting the leftover interface %s", s->tun);
         pnv_tun_delete(s->tun);
+    }
+    {
+        char forced[IFNAMSIZ];
+        pnv_tun_forced_name(s->uuid, forced);
+        if (pnv_tun_exists(forced)) {
+            pnv_message(s, "deleting the leftover interface %s", forced);
+            pnv_tun_delete(forced);
+        }
     }
     {
         g_autofree char *sock = pnv_uapi_socket(s->tun);
@@ -958,13 +976,15 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
         return FALSE;
     ipv6_from_cache(s);
     find_parent(s);
+    if (!pnv_session_forced_check(s, error))
+        return FALSE;
     /* Before the core: AmneziaWG's marking at connect takes the applications' set in. */
     pnv_session_apps_start(s);
     /* Removed after the TUN on disconnect, so they are registered first; installed after it, before the core. */
     pnv_session_add_cleanup(s, "kill switch", decide_kill_switch);
     pnv_session_add_cleanup(s, "DNS and IPv6 guard", remove_guard);
     pnv_session_add_cleanup(s, "TUN", delete_tun);
-    if (!pnv_tun_create(s->tun, pnv_session_mtu(s), error))
+    if (!pnv_tun_create(s->tun, pnv_session_mtu(s), error) || !pnv_session_forced_start(s, error))
         return FALSE;
     if (!pnv_session_default_route(s)) {
         pnv_message(s, "never-default: no DNS and IPv6 guard%s",

@@ -136,24 +136,36 @@ static gboolean read_reservation(const char *path, PnvCidr4 *out)
     return TRUE;
 }
 
-/* Reservations of the other profiles: their run directories' subnet files. */
-static void reserved(GArray *used, const char *uuid)
+/* The reservations in the run directories' subnet files (a session's main TUN, and its forced TUN from 0.5.0),
+ * but the file being reserved: an earlier start's reservation is taken again or replaced. */
+static void reserved(GArray *used, const char *uuid, const char *file)
 {
+    static const char *const files[] = {"subnet", "subnet-forced", NULL};
     g_autoptr(GDir) dir = g_dir_open(PNV_RUN_DIR, 0, NULL);
     const char *name;
 
     while (dir && (name = g_dir_read_name(dir))) {
-        g_autofree char *path = g_build_filename(PNV_RUN_DIR, name, "subnet", NULL);
-        PnvCidr4 c;
-        if (pnv_uuid_valid(name) && !g_str_equal(name, uuid) && read_reservation(path, &c))
-            g_array_append_val(used, c);
+        if (!pnv_uuid_valid(name))
+            continue;
+        for (const char *const *f = files; *f; f++) {
+            g_autofree char *path = g_build_filename(PNV_RUN_DIR, name, *f, NULL);
+            PnvCidr4 c;
+            if (!(g_str_equal(name, uuid) && g_str_equal(*f, file)) && read_reservation(path, &c))
+                g_array_append_val(used, c);
+        }
     }
 }
 
 gboolean pnv_pool_reserve(const char *uuid, const char *run_dir, guint32 *network, GError **error)
 {
+    return pnv_pool_reserve_as(uuid, run_dir, "subnet", network, error);
+}
+
+gboolean pnv_pool_reserve_as(const char *uuid, const char *run_dir, const char *file, guint32 *network,
+                             GError **error)
+{
     g_autofree char *lock_path = g_build_filename(PNV_RUN_DIR, "pool.lock", NULL);
-    g_autofree char *path = g_build_filename(run_dir, "subnet", NULL);
+    g_autofree char *path = g_build_filename(run_dir, file, NULL);
     g_autoptr(GArray) used = g_array_new(FALSE, FALSE, sizeof(PnvCidr4));
     PnvCidr4 p = pool();
     guint32 count = 1u << (30 - p.prefix), start = g_str_hash(uuid) % count;
@@ -169,7 +181,7 @@ gboolean pnv_pool_reserve(const char *uuid, const char *run_dir, guint32 *networ
     }
     dump(used, RTM_GETADDR, AF_INET);
     dump(used, RTM_GETROUTE, AF_INET);
-    reserved(used, uuid);
+    reserved(used, uuid, file);
     for (guint32 i = 0; i < count && !found; i++) {
         guint32 candidate = (p.address & (p.prefix ? ~0u << (32 - p.prefix) : 0)) + ((start + i) % count) * 4;
         found = TRUE;

@@ -51,6 +51,8 @@ gboolean pnv_daemon_gone(const char *uuid)
     pnv_tun_name(uuid, tun);
     pnv_tun_delete(tun);
     pnv_tun_flush_rules(tun);
+    pnv_tun_forced_name(uuid, tun);
+    pnv_tun_delete(tun);
     g_unlink(socket_path = pnv_uapi_socket(tun));
     pnv_direct_remove(uuid, run);
     pnv_resolver_remove(uuid, run);

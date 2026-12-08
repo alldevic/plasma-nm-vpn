@@ -14,6 +14,7 @@
 #include <linux/netfilter/nfnetlink_conntrack.h>
 #include <linux/netlink.h>
 #include <sys/file.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -30,6 +31,13 @@
 
 static void conntrack_flush(guint32 mark);
 #define TABLE(slot) (0x5000u + (slot))
+/* Applications forced through the tunnel (11.9): their mark, outside 0x50000000, which the guard exempts; its table
+ * leads to the forced TUN, then nowhere; its rules after the slots' direct ones. */
+#define FORCED_MARK(slot) (0x52000000u | (guint32)(slot) << 16)
+#define FORCED_TABLE(slot) (0x5200u + (slot))
+#define FORCED_PRIORITY(slot) (300u + 2u * (slot))
+/* A local network's rules share the first priority: deleted one at a time. */
+#define LOCAL_RULES_MAX 16
 #define PRIORITY(slot) (100u + 2u * (slot))
 #define CAPS PNV_SHARE_DIR "/lists.conf"
 #define CHUNK 2000
@@ -209,13 +217,27 @@ static void dns_filled(GString *script, PnvSession *s, const char *chain, guint 
                            chain, daddr, proxied, tunnel_mark, direct, mark, set);
 }
 
+/* Applications forced through the tunnel (11.9): their sockets get the forced mark first, before any return, so
+ * their DNS and local traffic take the forced path too (the local network's own rule leads it to main). */
+static void forced_marking(GString *script, PnvSession *s, const char *chain, guint slot)
+{
+    g_autofree char *forced = set_name("forced", s->uuid);
+
+    if (!s->forced)
+        return;
+    g_string_append_printf(script,
+                           "add rule inet plasma_nm_vpn %s socket cgroupv2 level 5 @%s meta mark set meta mark and "
+                           "0x0000ffff or 0x%08x return\n",
+                           chain, forced, FORCED_MARK(slot));
+}
+
 /* Applications that go directly (10.20): their sockets, in the output chain only (forwarded traffic has none). IPv6
  * only in a session that carries it: otherwise the guard rejects it, as for the lists. */
 static void apps_marking(GString *script, PnvSession *s, const char *chain, const char *set)
 {
     g_autofree char *apps = set_name("apps", s->uuid);
 
-    if (!s->apps)
+    if (!pnv_app_watch_direct(s->apps))
         return;
     g_string_append_printf(script, "add rule inet plasma_nm_vpn %s meta nfproto ipv4 socket cgroupv2 level 5 @%s %s "
                                    "return\n",
@@ -298,6 +320,66 @@ static void rules_remove(GString *batch, guint slot)
 {
     g_string_append_printf(batch, "rule del priority %u\nrule del priority %u\nroute flush table %u\n", PRIORITY(slot),
                            PRIORITY(slot) + 1, TABLE(slot));
+}
+
+static void forced_rules_remove(GString *batch, guint slot)
+{
+    for (guint i = 0; i < LOCAL_RULES_MAX; i++)
+        g_string_append_printf(batch, "rule del priority %u\n", FORCED_PRIORITY(slot));
+    g_string_append_printf(batch, "rule del priority %u\nroute flush table %u\n", FORCED_PRIORITY(slot) + 1,
+                           FORCED_TABLE(slot));
+}
+
+/* The parent's own links of the family: its connected prefixes. */
+static GPtrArray *local_prefixes(const char *family, const char *parent)
+{
+    g_autoptr(GSubprocess) ip = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                                 NULL, IP, "-j", family, "route", "show", "dev", parent, "scope",
+                                                 "link", "proto", "kernel", NULL);
+    g_autofree char *out = NULL;
+    g_autoptr(JsonParser) parser = json_parser_new();
+    GPtrArray *prefixes = g_ptr_array_new_with_free_func(g_free);
+    JsonNode *root;
+
+    if (!ip || !g_subprocess_communicate_utf8(ip, NULL, NULL, &out, NULL, NULL) || !out ||
+        !json_parser_load_from_data(parser, out, -1, NULL) || !(root = json_parser_get_root(parser)) ||
+        !JSON_NODE_HOLDS_ARRAY(root))
+        return prefixes;
+    for (guint i = 0; i < json_array_get_length(json_node_get_array(root)) && prefixes->len < LOCAL_RULES_MAX; i++) {
+        const char *dst = json_object_get_string_member_with_default(
+            json_array_get_object_element(json_node_get_array(root), i), "dst", NULL);
+        /* An address of ip's own making: a prefix, nothing for a shell or the batch to read. */
+        if (dst && strspn(dst, "0123456789abcdef.:/") == strlen(dst) && strchr(dst, '/'))
+            g_ptr_array_add(prefixes, g_strdup(dst));
+    }
+    return prefixes;
+}
+
+/* The forced mark's rules (11.9): with "Allow the local network", the parent's own links through main; the rest to
+ * the forced TUN, and when it is gone, nowhere. IPv6 of a forced application goes nowhere in either case: its
+ * own path is not built yet, and through the main TUN a split session would send it direct. */
+static gboolean forced_rules_install(PnvSession *s, guint slot, GError **error)
+{
+    for (const char *const *f = families; *f; f++) {
+        g_autoptr(GString) old = g_string_new(NULL), batch = g_string_new(NULL);
+        gboolean v4 = g_str_equal(*f, "-4");
+
+        forced_rules_remove(old, slot);
+        run_ip(*f, old->str, NULL);
+        if (v4 && s->profile->allow_lan && s->parent) {
+            g_autoptr(GPtrArray) local = local_prefixes(*f, s->parent);
+            for (guint i = 0; i < local->len; i++)
+                g_string_append_printf(batch, "rule add fwmark 0x%08x/0xffff0000 to %s lookup main priority %u\n",
+                                       FORCED_MARK(slot), (char *)local->pdata[i], FORCED_PRIORITY(slot));
+        }
+        g_string_append_printf(batch, "rule add fwmark 0x%08x/0xffff0000 lookup %u priority %u\n", FORCED_MARK(slot),
+                               FORCED_TABLE(slot), FORCED_PRIORITY(slot) + 1);
+        g_string_append_printf(batch, "route replace unreachable default metric 4294967295 table %u\n",
+                               FORCED_TABLE(slot));
+        if (!run_ip(*f, batch->str, error))
+            return FALSE;
+    }
+    return TRUE;
 }
 
 static gboolean rules_install(PnvSession *s, guint slot, GError **error)
@@ -442,16 +524,29 @@ gboolean pnv_session_direct_apps(PnvSession *s, GError **error)
 
     if (!s->apps || s->direct_lists || !pnv_session_default_route(s))
         return TRUE;
+    if (!pnv_app_watch_direct(s->apps) && !s->forced)
+        return TRUE;
     if (!s->parent) {
         g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED, "applications: no parent device for direct traffic");
         return FALSE;
     }
     if (!(slot = take_slot(s, error)))
         return FALSE;
+    /* The forced TUN is up once its core runs: the route into it, again after each start (a link going down takes
+     * its routes); until then its table leads nowhere. */
+    if (s->forced) {
+        g_autofree char *route = g_strdup_printf("route replace default dev %s table %u\n", s->forced_tun,
+                                                 FORCED_TABLE(slot));
+        if (!run_ip("-4", route, error))
+            return FALSE;
+    }
     set = g_strdup_printf("meta mark set meta mark and 0x0000ffff or 0x%08x", MARK(slot));
     g_string_append_printf(script,
                            "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
-                           "flush chain inet plasma_nm_vpn %1$s\n"
+                           "flush chain inet plasma_nm_vpn %1$s\n",
+                           rt);
+    forced_marking(script, s, rt, slot);
+    g_string_append_printf(script,
                            "add rule inet plasma_nm_vpn %1$s meta l4proto { tcp, udp } th dport { 53, 853 } return\n"
                            "add rule inet plasma_nm_vpn %1$s ip daddr { 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, "
                            "255.255.255.255 } return\n",
@@ -548,8 +643,78 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     conntrack_flush(MARK(slot));
     conntrack_flush(TUNNEL_MARK(slot));
     rules_remove(batch, slot);
+    forced_rules_remove(batch, slot);
     for (const char *const *f = families; *f; f++)
         run_ip(*f, batch->str, NULL);
+}
+
+gboolean pnv_session_forced_check(PnvSession *s, GError **error)
+{
+    const GPtrArray *apps = s->profile->proxied_apps;
+    const char *why = NULL;
+    uid_t uid;
+
+    if (!apps || !apps->len)
+        return TRUE;
+    if (!s->profile->routing) {
+        pnv_message(s, "applications through the VPN: all traffic goes through it in this mode, the list changes "
+                       "nothing");
+        return TRUE;
+    }
+    if (!s->protocol->forced)
+        why = "this core cannot send applications only through the VPN yet";
+    else if (!pnv_session_default_route(s))
+        why = "a connection that is used only for resources on it (never-default) has no mode to override";
+    else if (!pnv_session_owner(s, &uid))
+        why = "the connection is for all users, so its applications cannot be told apart";
+    if (why) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED, "applications through the VPN refused: %s", why);
+        return FALSE;
+    }
+    s->forced_wanted = TRUE;
+    return TRUE;
+}
+
+static void forced_cleanup(PnvSession *s)
+{
+    pnv_tun_delete(s->forced_tun);
+}
+
+/* Before the core: the forced TUN, its rules, and the marking, so that a forced application's first packets go
+ * nowhere rather than through the main TUN. */
+gboolean pnv_session_forced_start(PnvSession *s, GError **error)
+{
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+    g_autofree char *rt = g_strdup_printf("rt-%s", s->uuid);
+    guint32 a;
+    guint slot;
+
+    if (!s->forced_wanted || s->forced)
+        return TRUE;
+    if (!pnv_pool_reserve_as(s->uuid, s->run_dir, "subnet-forced", &s->forced_network, error))
+        return FALSE;
+    a = s->forced_network + 1;
+    g_snprintf(s->forced_cidr, sizeof s->forced_cidr, "%u.%u.%u.%u/30", a >> 24, a >> 16 & 0xff, a >> 8 & 0xff,
+               a & 0xff);
+    pnv_tun_forced_name(s->uuid, s->forced_tun);
+    if (pnv_tun_exists(s->forced_tun))
+        pnv_tun_delete(s->forced_tun);
+    pnv_session_add_cleanup(s, "forced TUN", forced_cleanup);
+    if (!pnv_tun_create(s->forced_tun, pnv_session_mtu(s), error) || !(slot = take_slot(s, error)))
+        return FALSE;
+    s->forced = TRUE;
+    if (!forced_rules_install(s, slot, error))
+        return FALSE;
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn %1$s { type route hook output priority mangle; policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn %1$s\n",
+                           rt);
+    forced_marking(script, s, rt, slot);
+    if (!pnv_nft_run(script->str, error))
+        return FALSE;
+    pnv_message(s, "applications through the VPN: %u, by %s at %s, slot %u", s->profile->proxied_apps->len,
+                s->forced_tun, s->forced_cidr, slot);
+    return TRUE;
 }
 
 /* Guard and block chains of any release that lack the shared exemption: an older daemon replaces its chains on its

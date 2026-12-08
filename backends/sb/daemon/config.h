@@ -20,6 +20,9 @@ typedef struct {
      * rule-sets (NULL-terminated); dns is the server the core's own resolver asks, through the proxy. */
     const char *const *rule_sets;
     const char *dns;
+    /* Applications forced through the tunnel (11.9): the forced TUN and its address, reached by their mark; its
+     * inbound's only route is the proxy. NULL: none. */
+    const char *forced_tun, *forced_cidr;
 } PnvSbTarget;
 
 JsonNode *pnv_sb_load_template(const char *path, GError **error);
