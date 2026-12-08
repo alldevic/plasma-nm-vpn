@@ -40,7 +40,7 @@ common/widgets/*                        marker:once test_64_routing_editors.py t
 third_party/*                           marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
 po/*                                    marker:once test_64_routing_editors.py test_68_subscriptions_kcm.py test_93_banner.py
 common/kcm/*                            test_68_subscriptions_kcm.py test_80_packages.py
-common/updater/*                        test_59_latency.py test_65_subscription_fetch.py test_66_subscription_updater.py test_67_subscription_merge.py test_68_subscriptions_kcm.py test_69_notifications.py test_80_packages.py test_99_upgrade.py
+common/updater/*                        test_59_latency.py test_65_subscription_fetch.py test_66_subscription_updater.py test_67_subscription_merge.py test_67_auto.py test_68_subscriptions_kcm.py test_69_notifications.py test_80_packages.py test_99_upgrade.py
 
 # The protocol daemons other than sing-box's (whose Hysteria2 most cases use): the cases that name the protocol.
 backends/xray/daemon/*                  grep:vless|xray|VLESS test_80_packages.py test_99_upgrade.py

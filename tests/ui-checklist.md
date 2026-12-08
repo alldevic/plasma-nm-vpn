@@ -95,6 +95,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 - [x] “VPN Subscriptions” has “Measure Latency” and its sentence (through a VPN of yours when one is up, directly otherwise, nothing switches by itself); the “Latency” column, before the state so that it shows without scrolling, shows milliseconds, “Measuring…”, “No answer” or “Not measured” for AmneziaWG, and sorts by milliseconds, the unknown last. Automated: `test_59_latency.py` (the updater's results); on the desktop: `latency` (10.24).
 
+## The offer and the automatic choice (0.5.0)
+
+- [ ] A server whose connection is up says “In use”; a subscription's connection that fails brings one “Connection failed” notification naming the next server, whose Connect connects it (Clear and Connect under a block, by a name). Automated: `test_69_notifications.py` (the notification, not the press); on the desktop: 11.21.
+- [ ] “Choose the server automatically”, off by default, makes “<subscription> (auto)”; its sentence says what it changes and that it measures only through a connection of yours; with none up it says the choice waits; turning it off asks before it removes the connection; the server held says “Automatic choice”; read by a screen reader with its sentence. Automated: `test_68_subscriptions_kcm.py`, `test_67_auto.py`; on the desktop: 11.21.
+- [ ] “(auto)” opened in its editor: the “Managed by” line names the subscription, and Detach does not detach another connection by mistake (known: matched by the server, 11.17). On the desktop: 11.21.
+
 ## The lists' export and import (0.4.0)
 
 - [x] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop: `export` (10.24).

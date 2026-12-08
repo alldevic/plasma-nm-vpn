@@ -52,6 +52,9 @@ public Q_SLOTS:
     // Latency on demand (10.22): each server of the subscription measured once, in parallel; Servers() gives the
     // results ({ms} or {error}, {measuring} meanwhile) until the next fetch, and Changed says when they are in.
     Q_SCRIPTABLE void Measure(const QString &id);
+    // The automatic choice (11.17): on makes the subscription's "(auto)" connection from its best checked server,
+    // whose server the updater then rewrites; off removes that connection (the module asks first).
+    Q_SCRIPTABLE void SetAuto(const QString &id, bool on);
 
 Q_SIGNALS:
     Q_SCRIPTABLE void Changed(const QString &id);
@@ -80,10 +83,16 @@ private:
     };
     QList<Probe> m_probes;
     int m_probing = 0;
+    void measure(const QString &id, const QStringList &only, bool through);
     void probeNext();
     void probeThrough(const Probe &p);
     QHash<QString, qint64> m_offered; // uuid → when it was last offered another server
+    // rewriteTo: the server the "(auto)" connection is rewritten to before it is activated.
     void offer(const QString &failed, const QString &name, const QString &candidate, const QString &remark,
-               bool clearFirst);
+               bool clearFirst, const QString &subscription = {}, const QString &rewriteTo = {});
+    QSet<QString> m_autoRounds; // the subscriptions whose round of probes is running
+    void autoRound(PnvSubscriptionState &s);
+    void autoChoose(const QString &id);
+    void autoFailed(PnvSubscriptionState &s, const QString &name);
     void probeDone(const Probe &p, const QJsonObject &out);
 };

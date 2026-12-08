@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QSet>
 
+#include "parse.h"
 #include "pnv-profile.h"
 #include "routinglists.h"
 #include "store.h"
@@ -14,6 +15,8 @@ static const QStringList DefaultKeys{QStringLiteral("routing"),        QStringLi
                                      QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"),
                                      QStringLiteral("kill-switch"),    QStringLiteral("allow-lan"),
                                      QStringLiteral("ipv6"),           QStringLiteral("dns")};
+// The user's own keys of the "(auto)" connection, which a rewrite keeps (11.17).
+static const QStringList OwnKeys = DefaultKeys + QStringList{QStringLiteral("direct-apps"), QStringLiteral("proxied-apps")};
 // Changed by an update only through the user: a key, a pinned certificate.
 static const QStringList HeldKeys{QStringLiteral("reality-pbk"), QStringLiteral("tls-pin-sha256")};
 
@@ -271,4 +274,52 @@ void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first)
             if (!first && !s.chosen.contains(id) && !s.tombstones.contains(id))
                 s.fresh.append(id);
         }
+}
+
+bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
+                  const QString &label)
+{
+    const QString service = server.value(QStringLiteral("service")).toString();
+    NMStringMap data = toMap(server.value(QStringLiteral("data")).toObject());
+    const NMStringMap secrets = toMap(server.value(QStringLiteral("secrets")).toObject());
+    const auto found = s.autoUuid.isEmpty() ? std::nullopt : nm.find(s.autoUuid);
+    // The user's own keys stay the connection's; the defaults give them only to a new one.
+    const NMStringMap own = found ? found->data : pnvDefaultsData(s.defaults, service);
+    QString error;
+
+    if (found && found->active)
+        return false;
+    data.remove(QStringLiteral("dns"));
+    data.remove(QStringLiteral("schema"));
+    for (const QString &k : DefaultKeys)
+        data.remove(k);
+    for (const QString &k : OwnKeys)
+        if (own.contains(k))
+            data.insert(k, own.value(k));
+    for (auto it = secrets.cbegin(); it != secrets.cend(); ++it)
+        data.insert(it.key() + QStringLiteral("-flags"), QStringLiteral("0"));
+    schema(service, data);
+    if (!pnvCheckSet(service, data, secrets, &error)) {
+        qWarning("the automatic connection's new set is refused: %s", qPrintable(error));
+        return false;
+    }
+    if (found && data == found->data && secrets == found->secrets) {
+        s.autoIdentity = identity;
+        return true;
+    }
+    if (found) {
+        if (!nm.update(s.autoUuid, found->name, data, secrets, &error)) {
+            qWarning("cannot rewrite the automatic connection: %s", qPrintable(error));
+            return false;
+        }
+    } else {
+        const QString uuid = nm.create(service, label, data, secrets, &error);
+        if (uuid.isEmpty()) {
+            qWarning("cannot create the automatic connection: %s", qPrintable(error));
+            return false;
+        }
+        s.autoUuid = uuid;
+    }
+    s.autoIdentity = identity;
+    return true;
 }

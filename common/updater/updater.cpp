@@ -29,6 +29,11 @@
 static constexpr qint64 RetryAfter = 30 * 60;
 static constexpr int FailingAfter = 3;
 static constexpr qint64 ExpiringWithin = 3 * 86400;
+// The automatic choice (11.17): a round of probes this often; a result older than FreshS is not applied; a success
+// within RecentS ranks a server first.
+static constexpr qint64 AutoEveryS = 3 * 3600;
+static constexpr qint64 FreshS = 3600;
+static constexpr qint64 RecentS = 7 * 86400;
 
 static qint64 now()
 {
@@ -86,9 +91,12 @@ QString PnvUpdater::Add(const QString &url, const QString &agent, bool hwid)
 void PnvUpdater::Remove(const QString &id, bool withConnections)
 {
     const PnvSubscriptionState *s = m_store.find(id);
-    if (s && withConnections)
+    if (s && withConnections) {
         for (auto it = s->managed.begin(); it != s->managed.end(); ++it)
             m_nm.remove(it.value().toObject().value(QStringLiteral("uuid")).toString());
+        if (!s->autoUuid.isEmpty())
+            m_nm.remove(s->autoUuid);
+    }
     if (m_store.remove(id)) {
         save();
         Q_EMIT Changed(id);
@@ -165,6 +173,16 @@ void PnvUpdater::tick()
             s.expiryNotified = true;
             changed = true;
         }
+        if (s.autoChoice && !m_nm.find(s.autoUuid)) {
+            // The user deleted the "(auto)" connection: the choice is off.
+            s.autoChoice = false;
+            s.autoUuid.clear();
+            s.autoIdentity.clear();
+            changed = true;
+            Q_EMIT Changed(s.id);
+        } else if (s.autoChoice && now() - s.autoAt >= AutoEveryS) {
+            autoRound(s);
+        }
     }
     if (changed)
         save();
@@ -173,6 +191,15 @@ void PnvUpdater::tick()
 QString PnvUpdater::Version()
 {
     return QStringLiteral(PNV_VERSION);
+}
+
+static bool ownProxySession();
+static bool anyBlock();
+
+// The choice waits for a session of the user's to probe through (design.md, "The choice paused").
+static bool autoPaused(const PnvSubscriptionState &s)
+{
+    return s.autoChoice && s.autoService != QLatin1String(PNV_SERVICE_AMNEZIAWG) && (!ownProxySession() || anyBlock());
 }
 
 QString PnvUpdater::List()
@@ -199,7 +226,12 @@ QString PnvUpdater::List()
                                 {QStringLiteral("routing-ignored"), s.routingIgnored},
                                 {QStringLiteral("defaults"), s.defaults},
                                 {QStringLiteral("servers"), s.servers.size()},
-                                {QStringLiteral("skipped"), s.skipped.size()}});
+                                {QStringLiteral("skipped"), s.skipped.size()},
+                                {QStringLiteral("auto"), QJsonObject{{QStringLiteral("on"), s.autoChoice},
+                                                                     {QStringLiteral("uuid"), s.autoUuid},
+                                                                     {QStringLiteral("identity"), s.autoIdentity},
+                                                                     {QStringLiteral("at"), s.autoAt},
+                                                                     {QStringLiteral("paused"), autoPaused(s)}}}});
     return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
 }
 
@@ -218,8 +250,10 @@ QString PnvUpdater::Servers(const QString &id)
         o.insert(QStringLiteral("uuid"), s->managed.value(identity).toObject().value(QStringLiteral("uuid")));
         // The server in use (11.16): its connection is up.
         const QString uuid = s->managed.value(identity).toObject().value(QStringLiteral("uuid")).toString();
+        const QString automatic = s->autoChoice && s->autoIdentity == identity ? s->autoUuid : QString();
         for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
-            if (!uuid.isEmpty() && ac->uuid() == uuid && ac->state() == NetworkManager::ActiveConnection::Activated)
+            if (((!uuid.isEmpty() && ac->uuid() == uuid) || (!automatic.isEmpty() && ac->uuid() == automatic))
+                && ac->state() == NetworkManager::ActiveConnection::Activated)
                 o.insert(QStringLiteral("inUse"), true);
         if (s->successes.contains(identity))
             o.insert(QStringLiteral("lastSuccess"), s->successes.value(identity));
@@ -287,12 +321,21 @@ void PnvUpdater::Measure(const QString &id)
                                  split));
         return;
     }
+    measure(id, {}, through);
+}
+
+// The subscription's servers (only these, when given) probed, in parallel.
+void PnvUpdater::measure(const QString &id, const QStringList &only, bool through)
+{
+    const PnvSubscriptionState *s = m_store.find(id);
     QHash<QString, QJsonObject> &results = m_latency[id];
     results.clear();
     for (const QJsonValue &v : s->servers) {
         const QJsonObject server = v.toObject();
         const QString identity = server.value(QStringLiteral("identity")).toString();
         const QString service = server.value(QStringLiteral("service")).toString();
+        if (!only.isEmpty() && !only.contains(identity))
+            continue;
         // AmneziaWG's core needs a TUN and the privilege to make one: not measured (10.7).
         if (service == QLatin1String(PNV_SERVICE_AMNEZIAWG)) {
             results.insert(identity, {{QStringLiteral("error"), QStringLiteral("not measured")}});
@@ -337,8 +380,11 @@ void PnvUpdater::probeDone(const Probe &p, const QJsonObject &out)
     bool done = true;
     for (const QJsonObject &r : std::as_const(m_latency[p.id]))
         done = done && !r.contains(QStringLiteral("measuring"));
-    if (done)
+    if (done) {
         Q_EMIT Changed(p.id);
+        if (m_autoRounds.remove(p.id))
+            autoChoose(p.id);
+    }
 }
 
 /* Through a session (11.15): one request on the fetch socket, whose answer is the probe's own line. */
@@ -452,7 +498,16 @@ void PnvUpdater::SetAgent(const QString &id, const QString &agent)
 
 void PnvUpdater::merge(PnvSubscriptionState &s, bool first)
 {
+    const QString held = s.managed.value(s.autoIdentity).toObject().value(QStringLiteral("uuid")).toString();
     pnvMerge(s, m_nm, first);
+    if (!s.autoChoice)
+        return;
+    // A credential rotated: the same server under its new identity, as the merge found it.
+    if (!held.isEmpty() && !s.managed.contains(s.autoIdentity))
+        for (auto it = s.managed.constBegin(); it != s.managed.constEnd(); ++it)
+            if (it.value().toObject().value(QStringLiteral("uuid")).toString() == held)
+                s.autoIdentity = it.key();
+    autoChoose(s.id);
 }
 
 void PnvUpdater::SetChosen(const QString &id, const QString &identities)
@@ -529,6 +584,179 @@ void PnvUpdater::Detach(const QString &service, const QString &server, const QSt
     Q_EMIT Changed(id);
 }
 
+/* The automatic choice (11.17, design.md, "The automatic choice"). */
+static QJsonObject serverOf(const PnvSubscriptionState &s, const QString &identity)
+{
+    for (const QJsonValue &v : s.servers)
+        if (v.toObject().value(QStringLiteral("identity")).toString() == identity)
+            return v.toObject();
+    return {};
+}
+
+static bool insecure(const QJsonObject &server)
+{
+    return server.value(QStringLiteral("data")).toObject().value(QStringLiteral("tls-insecure")).toString()
+        == QLatin1String("yes");
+}
+
+static bool anyBlock()
+{
+    QFile status(QStringLiteral("/run/plasma-nm-vpn/guard-status"));
+    return status.open(QIODevice::ReadOnly) && status.readAll().contains('[');
+}
+
+static bool blockedProfile(const QString &uuid);
+
+// The checked servers that may stand in: of the service type (any, when empty), without a held-back notice, and
+// with a certificate check unless weaker is allowed.
+static QStringList candidates(const PnvSubscriptionState &s, const QString &service, bool weaker)
+{
+    QStringList out;
+    for (const QString &identity : s.chosen) {
+        const QJsonObject server = serverOf(s, identity);
+        const QString uuid = s.managed.value(identity).toObject().value(QStringLiteral("uuid")).toString();
+        bool held = false;
+        for (const QJsonValue &n : s.notices)
+            held = held || (!uuid.isEmpty() && n.toObject().value(QStringLiteral("uuid")).toString() == uuid);
+        if (server.isEmpty() || held || (!service.isEmpty() && server.value(QStringLiteral("service")).toString() != service)
+            || (!weaker && insecure(server)))
+            continue;
+        out.append(identity);
+    }
+    return out;
+}
+
+struct Rank {
+    bool failed, recent;
+    qint64 ms; // -1: unknown
+};
+
+// By a probe through a session, fresh, and the last success.
+static Rank rank(const PnvSubscriptionState &s, const QString &identity)
+{
+    const qint64 at = now();
+    const QJsonObject m = s.measured.value(identity).toObject();
+    const bool fresh = m.value(QStringLiteral("through")).toBool() && at - m.value(QStringLiteral("at")).toInteger() <= FreshS;
+    return {fresh && m.contains(QStringLiteral("error")),
+            s.successes.contains(identity) && at - s.successes.value(identity).toInteger() <= RecentS,
+            fresh && m.contains(QStringLiteral("ms")) ? m.value(QStringLiteral("ms")).toInteger() : -1};
+}
+
+static bool ahead(const Rank &a, const Rank &b)
+{
+    if (a.failed != b.failed)
+        return b.failed;
+    if (a.recent != b.recent)
+        return a.recent;
+    return a.ms >= 0 && (b.ms < 0 || a.ms < b.ms);
+}
+
+// Ahead by enough to switch: two close servers do not alternate.
+static bool clearlyAhead(const Rank &a, const Rank &b)
+{
+    if (a.failed != b.failed || a.recent != b.recent || b.ms < 0)
+        return ahead(a, b);
+    return a.ms >= 0 && a.ms * 4 < b.ms * 3 && b.ms - a.ms >= 30;
+}
+
+static QString best(const PnvSubscriptionState &s, const QStringList &among)
+{
+    QString out;
+    for (const QString &c : among)
+        if (out.isEmpty() || ahead(rank(s, c), rank(s, out)))
+            out = c;
+    return out;
+}
+
+void PnvUpdater::SetAuto(const QString &id, bool on)
+{
+    PnvSubscriptionState *s = subscription(id);
+    if (!s || on == s->autoChoice)
+        return;
+    if (!on) {
+        if (!s->autoUuid.isEmpty())
+            m_nm.remove(s->autoUuid);
+        s->autoChoice = false;
+        s->autoUuid.clear();
+        s->autoIdentity.clear();
+        s->autoService.clear();
+        save();
+        Q_EMIT Changed(id);
+        return;
+    }
+    QStringList among = candidates(*s, {}, false);
+    if (among.isEmpty())
+        among = candidates(*s, {}, true);
+    const QString first = best(*s, among);
+    const QJsonObject server = serverOf(*s, first);
+    const QString title = s->title.isEmpty() ? QUrl(s->url).host() : s->title;
+    s->autoUuid.clear();
+    if (first.isEmpty() || !pnvAutoWrite(*s, m_nm, first, server, i18nc("@item a connection's name", "%1 (auto)", title))) {
+        if (calledFromDBus())
+            sendErrorReply(QStringLiteral("io.github.alldevic.PlasmaNmVpn.Error.Refused"),
+                           first.isEmpty() ? i18nc("@info", "Check at least one server of the subscription first.")
+                                           : i18nc("@info", "The automatic connection could not be made."));
+        return;
+    }
+    s->autoChoice = true;
+    s->autoService = server.value(QStringLiteral("service")).toString();
+    s->autoAt = 0;
+    save();
+    Q_EMIT Changed(id);
+    autoRound(*s);
+}
+
+// A round: the candidates probed through a session of the user's, never directly; AmneziaWG's ranked by their last
+// success alone. Paused while no such session is up or a block stands.
+void PnvUpdater::autoRound(PnvSubscriptionState &s)
+{
+    const bool awg = s.autoService == QLatin1String(PNV_SERVICE_AMNEZIAWG);
+    if (m_autoRounds.contains(s.id) || (!awg && (!ownProxySession() || anyBlock())))
+        return;
+    s.autoAt = now();
+    save();
+    if (awg) {
+        autoChoose(s.id);
+        return;
+    }
+    m_autoRounds.insert(s.id);
+    measure(s.id, candidates(s, s.autoService, insecure(serverOf(s, s.autoIdentity))), true);
+}
+
+// The "(auto)" connection to the best candidate, when it is clearly ahead of its server or that one is gone or
+// unchecked; else kept in step with its own server's entry.
+void PnvUpdater::autoChoose(const QString &id)
+{
+    PnvSubscriptionState *s = m_store.find(id);
+    if (!s || !s->autoChoice || blockedProfile(s->autoUuid))
+        return;
+    // Its certificate check, from its server's entry even when unchecked: never a weaker one after it.
+    const QJsonObject held = serverOf(*s, s->autoIdentity);
+    const QJsonObject current = s->chosen.contains(s->autoIdentity) ? held : QJsonObject();
+    QString next = best(*s, candidates(*s, s->autoService, insecure(held)));
+    if (!current.isEmpty() && (next.isEmpty() || !clearlyAhead(rank(*s, next), rank(*s, s->autoIdentity))))
+        next = s->autoIdentity;
+    if (next.isEmpty() || !pnvAutoWrite(*s, m_nm, next, serverOf(*s, next), {}))
+        return;
+    save();
+    Q_EMIT Changed(id);
+}
+
+// "(auto)" itself failed: the offer names the next candidate, and its action rewrites the connection to it first.
+void PnvUpdater::autoFailed(PnvSubscriptionState &s, const QString &name)
+{
+    QStringList among = candidates(s, s.autoService, insecure(serverOf(s, s.autoIdentity)));
+    among.removeAll(s.autoIdentity);
+    const QString next = best(s, among);
+    if (next.isEmpty())
+        return;
+    const QJsonObject server = serverOf(s, next);
+    m_offered.insert(s.autoUuid, now());
+    // Rewritten only once the block is gone: Clear first under one.
+    offer(s.autoUuid, name, s.autoUuid, server.value(QStringLiteral("remark")).toString(), blockedProfile(s.autoUuid),
+          s.id, next);
+}
+
 /* The offer (11.16, design.md, "The offer"). */
 static const qint64 OfferS = 600; // its rate limit per connection and the life of its action
 
@@ -549,7 +777,12 @@ void PnvUpdater::connectionUp(const QString &uuid)
 {
     PnvSubscriptionState *s = nullptr;
     QString identity;
-    if (!managedBy(m_store, uuid, &s, &identity))
+    for (PnvSubscriptionState &a : m_store.all())
+        if (a.autoChoice && a.autoUuid == uuid) {
+            s = &a;
+            identity = a.autoIdentity;
+        }
+    if (!s && !managedBy(m_store, uuid, &s, &identity))
         return;
     s->successes.insert(identity, QDateTime::currentSecsSinceEpoch());
     save();
@@ -597,7 +830,14 @@ void PnvUpdater::connectionFailed(const QString &uuid, const QString &name)
     PnvSubscriptionState *s = nullptr;
     QString identity;
     const qint64 now = QDateTime::currentSecsSinceEpoch();
-    if (!managedBy(m_store, uuid, &s, &identity) || now - m_offered.value(uuid) < OfferS)
+    if (now - m_offered.value(uuid) < OfferS)
+        return;
+    for (PnvSubscriptionState &a : m_store.all())
+        if (a.autoChoice && a.autoUuid == uuid) {
+            autoFailed(a, name);
+            return;
+        }
+    if (!managedBy(m_store, uuid, &s, &identity))
         return;
     const NMStringMap failed = dataOf(uuid);
     QString best, bestRemark, bestServer;
@@ -640,7 +880,7 @@ void PnvUpdater::connectionFailed(const QString &uuid, const QString &name)
 }
 
 void PnvUpdater::offer(const QString &failed, const QString &name, const QString &candidate, const QString &remark,
-                       bool clearFirst)
+                       bool clearFirst, const QString &subscription, const QString &rewriteTo)
 {
     auto *n = new KNotification(QStringLiteral("offer"), KNotification::Persistent);
     const qint64 made = QDateTime::currentSecsSinceEpoch();
@@ -652,12 +892,22 @@ void PnvUpdater::offer(const QString &failed, const QString &name, const QString
     n->setIconName(QStringLiteral("network-vpn"));
     KNotificationAction *action = n->addAction(clearFirst ? i18nc("@action:button", "Clear and Connect")
                                                           : i18nc("@action:button", "Connect"));
-    connect(action, &KNotificationAction::activated, this, [failed, candidate, clearFirst, made] {
+    connect(action, &KNotificationAction::activated, this, [this, failed, candidate, clearFirst, made, subscription, rewriteTo] {
         // Checked again when pressed, and only while it is fresh; it connects nothing by itself.
         const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(candidate);
         if (!c || active(candidate) || QDateTime::currentSecsSinceEpoch() - made > OfferS)
             return;
-        auto connectIt = [c] { NetworkManager::activateConnection(c->path(), QString(), QString()); };
+        auto connectIt = [this, c, subscription, rewriteTo] {
+            if (!rewriteTo.isEmpty()) {
+                PnvSubscriptionState *s = m_store.find(subscription);
+                if (!s || !s->autoChoice || s->autoUuid != c->uuid()
+                    || !pnvAutoWrite(*s, m_nm, rewriteTo, serverOf(*s, rewriteTo), {}))
+                    return;
+                save();
+                Q_EMIT Changed(subscription);
+            }
+            NetworkManager::activateConnection(c->path(), QString(), QString());
+        };
         if (!clearFirst) {
             connectIt();
             return;

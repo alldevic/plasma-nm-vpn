@@ -88,3 +88,31 @@ def test_a_failed_server_brings_the_offer(notes):
     finally:
         for uuid in (dead, good):
             sh(f"nmcli connection delete {uuid}", check=False)
+
+
+@pytest.mark.test_build
+def test_a_failed_auto_brings_the_offer(notes):
+    """11.17: "(auto)" failing brings the offer of the next candidate of its protocol, which its action rewrites it
+    to; nothing is rewritten before the press."""
+    from helpers import daemon_timers
+    from test_67_auto import automatic
+    from test_67_subscription_merge import URL, link, serve
+    state, sink, path = notes
+    serve([link(4999, "dead"), link(443, "good")])
+    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["List"]])
+    sid = r[0]["out"]
+    session(state, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1"})], ["wait", 2], ["SetAuto", sid, "true"]])
+    a = automatic()
+    assert a["data"]["ports"] == "4999", a
+
+    def up():
+        time.sleep(4)
+        subprocess.run(["nmcli", "--wait", "30", "connection", "up", a["uuid"]], capture_output=True)
+    t = threading.Thread(target=up)
+    t.start()
+    with daemon_timers(liveness_timeout=5, cycle_timeout=10):
+        session(state, [["wait", 45]], sink=sink)
+    t.join()
+    offers = [n for n in shown(path) if n["summary"] == "Connection failed"]
+    assert len(offers) == 1 and "“good”" in offers[0]["body"], shown(path)
+    assert automatic()["data"]["ports"] == "4999"

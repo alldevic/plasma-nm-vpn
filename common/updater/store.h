@@ -39,6 +39,10 @@ struct PnvSubscriptionState {
     QJsonObject measured;
     // The last successful connection per server (11.16): {identity: seconds since the epoch}.
     QJsonObject successes;
+    // The automatic choice (11.17): on, its "(auto)" connection and the server it holds, the last round.
+    bool autoChoice = false;
+    QString autoUuid, autoIdentity, autoService;
+    qint64 autoAt = 0;
 };
 
 class PnvSubscriptionStore

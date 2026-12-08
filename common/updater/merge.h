@@ -39,5 +39,10 @@ constexpr int PnvFirstPick = 10;
 
 // After a fetch that gave servers. first: the subscription's first fetch, which picks the first ones.
 void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first);
+// The automatic choice (11.17): the "(auto)" connection, made (named label, the user's keys from the defaults) or
+// rewritten (its own name and user's keys kept) for the server: the server-bound keys and secrets as one validated
+// set, never while it is activating or active. False: not written.
+bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
+                  const QString &label);
 // The subscription's defaults as vpn.data keys (the mode, the user's lists expanded, the protection keys, DNS).
 NMStringMap pnvDefaultsData(const QJsonObject &defaults, const QString &service);

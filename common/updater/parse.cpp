@@ -150,3 +150,25 @@ bool pnvApplyResponse(PnvSubscriptionState &s, const QByteArray &body, const QMa
             s.otherUrls << it.value();
     return true;
 }
+
+bool pnvCheckSet(const QString &service, const NMStringMap &data, const NMStringMap &secrets, QString *error,
+                 const QString &shareDir)
+{
+    Lists lists{shareDir, {}};
+    g_auto(PnvProblem) problem = {};
+    g_autoptr(GHashTable) d = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    g_autoptr(GHashTable) x = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    const QByteArray type = service.toUtf8();
+
+    for (auto it = data.cbegin(); it != data.cend(); ++it)
+        g_hash_table_insert(d, g_strdup(it.key().toUtf8().constData()), g_strdup(it.value().toUtf8().constData()));
+    for (auto it = secrets.cbegin(); it != secrets.cend(); ++it)
+        g_hash_table_insert(x, g_strdup(it.key().toUtf8().constData()), g_strdup(it.value().toUtf8().constData()));
+    if (pnv_profile_check(type.constData(), d, x, listsFor(type.constData(), &lists), &problem))
+        return true;
+    g_autofree char *reason = pnv_problem_describe(&problem);
+    if (error)
+        *error = QString::fromUtf8(reason);
+    return false;
+}
+

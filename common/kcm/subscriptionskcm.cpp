@@ -294,7 +294,10 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
                                           "and reaches nothing else; while only another connection routes by a mode, "
                                           "nothing is measured, as the probes would go past it; with none up it goes "
                                           "directly, and your provider sees which servers you test. Nothing switches "
-                                          "servers by itself."));
+                                          "servers by itself unless you turn on the automatic choice."));
+    m_auto = new QCheckBox(i18nc("@option:check", "Choose the server automatically"), servers);
+    m_auto->setObjectName(QStringLiteral("auto"));
+    m_autoNote = plain(QStringLiteral("autoNote"), servers);
     connect(measure, &QPushButton::clicked, this, [this] {
         QString error;
         call(QStringLiteral("Measure"), {current()}, &error);
@@ -307,6 +310,8 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     serversLayout->addWidget(apply);
     serversLayout->addWidget(measure);
     serversLayout->addWidget(m_measureNote);
+    serversLayout->addWidget(m_auto);
+    serversLayout->addWidget(m_autoNote);
     details->addWidget(servers);
     details->addStretch();
 
@@ -340,6 +345,24 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     connect(m_hwid, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_filling)
             call(QStringLiteral("SetHwid"), {current(), on});
+    });
+    connect(m_auto, &QCheckBox::toggled, this, [this](bool on) {
+        if (m_filling)
+            return;
+        const QString title = m_title->text();
+        if (!on && KMessageBox::warningContinueCancel(
+                       widget(), i18nc("@info", "Remove the connection “%1 (auto)”? The automatic choice made it.", title),
+                       i18nc("@title:window", "Automatic Choice"),
+                       KGuiItem(i18nc("@action:button", "Remove the Connection"), QStringLiteral("edit-delete")))
+                       != KMessageBox::Continue) {
+            const QSignalBlocker blocker(m_auto);
+            m_auto->setChecked(true);
+            return;
+        }
+        QString error;
+        call(QStringLiteral("SetAuto"), {current(), on}, &error);
+        m_problem->setText(error);
+        refresh();
     });
     connect(resetHwid, &QPushButton::clicked, this, [this] {
         call(QStringLiteral("ResetHwid"), {current()});
@@ -441,6 +464,16 @@ void PnvSubscriptionsKcm::showDetails()
     m_routingNote->setVisible(!m_routingNote->text().isEmpty());
     m_agent->setCurrentIndex(qMax(0, m_agent->findData(s.value(QStringLiteral("agent")).toString())));
     m_hwid->setChecked(s.value(QStringLiteral("hwid")).toBool());
+    const QJsonObject choice = s.value(QStringLiteral("auto")).toObject();
+    m_auto->setChecked(choice.value(QStringLiteral("on")).toBool());
+    m_autoNote->setText(choice.value(QStringLiteral("paused")).toBool()
+                            ? i18nc("@info", "The automatic choice waits for a connection of yours: it measures only "
+                                             "through one.")
+                            : i18nc("@info", "One connection, “%1 (auto)”, follows the best of your checked servers of "
+                                             "its protocol: every three hours they are measured through a connection of "
+                                             "yours, never directly, and its server is rewritten only while it is not "
+                                             "in use. Your other connections are never changed.",
+                                    m_title->text()));
 
     // The defaults: the state keeps them; the user's lists to choose from.
     const QJsonObject d = s.value(QStringLiteral("defaults")).toObject();
@@ -468,7 +501,10 @@ void PnvSubscriptionsKcm::showDetails()
         const QJsonObject o = v.toObject();
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
                                                   protocolName(o.value(QStringLiteral("service")).toString())});
+        const bool chosenAuto = o.value(QStringLiteral("identity")) == choice.value(QStringLiteral("identity"))
+            && choice.value(QStringLiteral("on")).toBool();
         row->setText(StateColumn, o.value(QStringLiteral("inUse")).toBool() ? i18nc("@item server state", "In use")
+                                  : chosenAuto ? i18nc("@item server state", "Automatic choice")
                                   : o.value(QStringLiteral("new")).toBool() ? i18nc("@item server state", "New")
                                   : o.value(QStringLiteral("chosen")).toBool() ? i18nc("@item server state", "Connection")
                                                                                 : QString());
@@ -594,5 +630,6 @@ QString PnvSubscriptionsKcm::state()
     }
     out.insert(QStringLiteral("servers"), rows);
     out.insert(QStringLiteral("subscriptions"), m_list->count());
+    out.insert(QStringLiteral("auto"), m_auto->isChecked());
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }

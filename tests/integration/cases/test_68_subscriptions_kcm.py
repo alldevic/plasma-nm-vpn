@@ -72,3 +72,15 @@ def test_older_updater_asks_to_log_out(kcm_env):
     and asks to log in again."""
     (shown,) = kcm(kcm_env, [["add", URL], ["wait", 2], ["state"]], env=["PNV_KCM_OLDER_UPDATER=1"])
     assert shown["subscriptions"] == 0 and "Log out and back in" in shown["problem"], shown
+
+
+def test_the_automatic_choice_in_the_module(kcm_env):
+    """11.17: turned on, the module shows the "(auto)" connection's server and, with no connection of the user's
+    up, why the choice waits."""
+    serve([link(443, "S0"), link(4999, "S1")])
+    (shown,) = kcm(kcm_env, [["add", URL], ["wait", 6], ["auto"], ["wait", 3], ["state"]])
+    note = shown.get("autoNote", "")
+    assert shown["auto"] and ("waits for a connection of yours" in note or "ждёт вашего подключения" in note), shown
+    rows = {row[0]: row for row in shown["servers"]}
+    assert rows["S0"][2].startswith(("Automatic choice", "Автоматический выбор")), rows
+    assert any(name.endswith(("(auto)", "(авто)")) for name in connections()), connections()

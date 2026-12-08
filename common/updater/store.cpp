@@ -63,6 +63,10 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
             {QStringLiteral("servers"), s.servers},
             {QStringLiteral("measured"), s.measured},
             {QStringLiteral("successes"), s.successes},
+            {QStringLiteral("auto"), QJsonObject{{QStringLiteral("on"), s.autoChoice}, {QStringLiteral("uuid"), s.autoUuid},
+                                                 {QStringLiteral("identity"), s.autoIdentity},
+                                                 {QStringLiteral("service"), s.autoService},
+                                                 {QStringLiteral("at"), s.autoAt}}},
             {QStringLiteral("skipped"), s.skipped},
             {QStringLiteral("defaults"), s.defaults},
             {QStringLiteral("managed"), s.managed},
@@ -101,6 +105,12 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     s.servers = o.value(QStringLiteral("servers")).toArray();
     s.measured = o.value(QStringLiteral("measured")).toObject();
     s.successes = o.value(QStringLiteral("successes")).toObject();
+    const QJsonObject a = o.value(QStringLiteral("auto")).toObject();
+    s.autoChoice = a.value(QStringLiteral("on")).toBool();
+    s.autoUuid = a.value(QStringLiteral("uuid")).toString();
+    s.autoIdentity = a.value(QStringLiteral("identity")).toString();
+    s.autoService = a.value(QStringLiteral("service")).toString();
+    s.autoAt = a.value(QStringLiteral("at")).toInteger();
     s.skipped = o.value(QStringLiteral("skipped")).toArray();
     s.defaults = o.value(QStringLiteral("defaults")).toObject();
     s.managed = o.value(QStringLiteral("managed")).toObject();

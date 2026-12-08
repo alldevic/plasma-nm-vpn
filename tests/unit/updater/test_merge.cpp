@@ -226,6 +226,37 @@ private Q_SLOTS:
         QCOMPARE(uuidOf(s, QStringLiteral("id0-rotated")), a);
         QCOMPARE(nm.all[a].secrets.value(QStringLiteral("password")), QStringLiteral("pw2"));
     }
+
+    void autoWrite()
+    {
+        FakeConnections nm;
+        PnvSubscriptionState s = started(nm);
+        QVERIFY(pnvAutoWrite(s, nm, QStringLiteral("id0"), s.servers[0].toObject(), QStringLiteral("Bench (auto)")));
+        const QString a = s.autoUuid;
+        QCOMPARE(nm.all[a].name, QStringLiteral("Bench (auto)"));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("kill-switch")), QStringLiteral("yes"));
+        // The user's own keys and name stay; the server-bound ones are the new server's, as one set.
+        nm.all[a].name = QStringLiteral("Mine");
+        nm.all[a].data.insert(QStringLiteral("allow-lan"), QStringLiteral("no"));
+        nm.all[a].data.insert(QStringLiteral("obfs-password"), QStringLiteral("edited"));
+        s.servers[1] = server(QStringLiteral("id1"), QStringLiteral("S1"), 8443, QStringLiteral("pw1"));
+        QVERIFY(pnvAutoWrite(s, nm, QStringLiteral("id1"), s.servers[1].toObject(), {}));
+        QCOMPARE(s.autoUuid, a);
+        QCOMPARE(s.autoIdentity, QStringLiteral("id1"));
+        QCOMPARE(nm.all[a].name, QStringLiteral("Mine"));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("allow-lan")), QStringLiteral("no"));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("ports")), QStringLiteral("8443"));
+        QVERIFY(!nm.all[a].data.contains(QStringLiteral("obfs-password")));
+        QCOMPARE(nm.all[a].secrets.value(QStringLiteral("password")), QStringLiteral("pw1"));
+        // Never while it is up; never a set the validators refuse.
+        nm.all[a].active = true;
+        QVERIFY(!pnvAutoWrite(s, nm, QStringLiteral("id0"), s.servers[0].toObject(), {}));
+        QCOMPARE(s.autoIdentity, QStringLiteral("id1"));
+        nm.all[a].active = false;
+        QVERIFY(!pnvAutoWrite(s, nm, QStringLiteral("id2"),
+                              server(QStringLiteral("id2"), QStringLiteral("S2"), 0, QStringLiteral("pw")), {}));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("ports")), QStringLiteral("8443"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestMerge)

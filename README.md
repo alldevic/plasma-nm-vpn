@@ -279,7 +279,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   it and can reach nothing else (from 0.5.0; 0.4.1 refused while a connection routed by a mode). With none up it goes
   directly, and your provider sees which servers you test, which is why it runs only when you press the button. While
   only an AmneziaWG connection, or another user's, routes by a mode, nothing is measured, as the probes would go past
-  it. AmneziaWG servers are not measured. The result is for you to choose with: nothing switches servers by itself.
+  it. AmneziaWG servers are not measured. The result is for you to choose with: nothing switches servers by itself
+  unless you turn on the automatic choice.
 - **The server in use and the offer** (from 0.5.0): the server whose connection is up says **In use**. When a
   subscription's connection fails (not when you disconnect it), a notification offers the next of the servers you
   chose, with the same mode, lists, kill switch and local-network setting, ranked by its last successful connection
@@ -287,6 +288,18 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   per connection and expires with them. Under the failed connection's kill switch block the offer connects at once
   when the server has an address, or asks to **Clear and Connect** when it has a name, as a blocked computer cannot
   look one up; Clear also lets applications you send through the VPN go directly until the new connection is up.
+- **The automatic choice** (from 0.5.0, off by default): **Choose the server automatically** makes one connection,
+  “<subscription> (auto)”, from the best of the servers you checked, and from then on the updater rewrites its server
+  to the best of those of the same protocol. Every three hours they are measured, only through a connection of yours
+  to a server other than AmneziaWG, never directly; with none up, or under a kill switch block, the choice waits and
+  the module says so. Ranked by a successful connection in the last week, then by latency; it switches only when the
+  other server is clearly better (a quarter faster and 30 ms or more), or its own server failed, left the
+  subscription or was unchecked. Its mode, lists, applications, kill switch, local-network and IPv6 settings and its
+  name stay yours; the server, its keys and credentials are the updater's, and your edits of them are overwritten.
+  It is never rewritten while it is connecting, connected or blocked, and your other connections are never changed.
+  When “(auto)” itself fails, the offer names the next server and its **Connect** rewrites it first. Turning the
+  choice off asks before it removes the connection; deleting the connection turns the choice off. AmneziaWG servers
+  are ranked by their last successful connection only.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 

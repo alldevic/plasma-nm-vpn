@@ -21,7 +21,7 @@ RULE = "/etc/polkit-1/rules.d/90-pnv-test-own.rules"
 DYN = "/run/pnv-stand/panel-dyn"
 URL = "https://panel.stand.test/sub/dyn"
 SIGNATURES = {"Add": "ssb", "Update": "s", "List": "", "Servers": "s", "SetDefaults": "ss", "SetChosen": "ss",
-              "ManagedBy": "sss", "Detach": "sss", "Remove": "sb", "Measure": "s"}
+              "ManagedBy": "sss", "Detach": "sss", "Remove": "sb", "Measure": "s", "SetAuto": "sb"}
 SESSION = r"""
 import json, os, subprocess, sys, time
 # The session's notification server first, when given (10.2).
