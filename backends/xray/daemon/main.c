@@ -30,6 +30,7 @@ static gboolean vless_connect(PnvSession *session, GError **error)
         .fetch_password = pnv_session_fetch_password(session),
         .ipv6 = pnv_session_tun6_cidr(session) != NULL,
         .lists = pnv_session_rule_sets(session, ".dat"),
+        .forced_source = pnv_session_forced_source(session),
     };
     g_autofree char *config = template ? pnv_xray_vless_config(template, pnv_session_profile(session), &target, error)
                                        : NULL;
@@ -74,6 +75,8 @@ static const PnvProtocol vless = {
     .connect = vless_connect,
     .probe_config = vless_probe,
     .probe_core = "xray",
+    .forced = TRUE,
+    .forced_source = TRUE,
 };
 
 static const PnvProtocol *const protocols[] = {&vless, NULL};

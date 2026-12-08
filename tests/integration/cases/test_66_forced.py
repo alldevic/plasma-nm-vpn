@@ -11,15 +11,23 @@ import pytest
 from conftest import sh
 from helpers import cursor, journal, lists_mirror, no_traces, ok, wait_for
 from test_32_network import hy2
+from test_50_xray import vless
 from test_60_killswitch import SERVERS, connect, daemon_of, names  # noqa: F401
-from test_61_routing import DIRECT, Uplink, routing_up
+from test_61_routing import Uplink, routing_up
 from test_66_apps import NEUTRAL, UNIT, USER, app_slice, run_in
 
 pytestmark = [pytest.mark.routing, pytest.mark.test_build]
 
 
-def forced(name, mode="blocked", owner=True, **data):
-    uuid = hy2(name, data={"schema": "5", "routing": mode, "proxied-apps": "pnv-probe", **data})
+# A site the mode sends direct that the protocol's bench server reaches: the neutral one for sing-box in "only blocked
+# sites"; a Russian one in "all except Russian sites" for xray, whose bench server reaches no neutral site.
+CORES = {"hysteria2": ("blocked", NEUTRAL), "vless": ("except-ru", "http://5.255.255.77/")}
+DIRECT_ANY = "you are 192.0.2.2"
+
+
+def forced(name, mode="blocked", owner=True, protocol="hysteria2", **data):
+    fields = {"schema": "5", "routing": mode, "proxied-apps": "pnv-probe", **data}
+    uuid = hy2(name, data=fields) if protocol == "hysteria2" else vless(name, **fields)
     if owner:
         subprocess.run(["nmcli", "connection", "modify", name, "connection.permissions", f"user:{USER}"], check=True)
     return uuid
@@ -29,26 +37,29 @@ def forced_tun(uuid):
     return f"pnv-{uuid[:8]}f"
 
 
-def test_a_forced_application_goes_through_the_proxy(names):
+@pytest.mark.parametrize("protocol", list(CORES))
+def test_a_forced_application_goes_through_the_proxy(names, protocol):
     path = app_slice()
+    mode, site = CORES[protocol]
     names.append("pnv-f-sb")
-    uuid = forced("pnv-f-sb")
+    uuid = forced("pnv-f-sb", mode=mode, protocol=protocol)
     with lists_mirror():
-        since = routing_up("pnv-f-sb", uuid, "blocked")
-    assert f"[{uuid}] applications through the VPN: 1, by {forced_tun(uuid)}" in journal(since,
-                                                                                          "GLIB_DOMAIN=plasma-nm-vpn")
-    # The neutral site is direct by the mode; the forced application reaches it from the server's side.
-    assert DIRECT in sh(f"curl -s -m 5 {NEUTRAL}", check=False)
+        since = routing_up("pnv-f-sb", uuid, mode)
+    # sing-box by a TUN of its own; xray by the main TUN with a source of its own (11.10).
+    path_ = forced_tun(uuid) if protocol == "hysteria2" else f"pnv-{uuid[:8]} at 198.1"
+    assert f"[{uuid}] applications through the VPN: 1, by {path_}" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+    # The site is direct by the mode; the forced application reaches it from the server's side.
+    assert DIRECT_ANY in sh(f"curl -s -m 5 {site}", check=False)
     cap = Uplink()
-    out = run_in(os.path.join(path, UNIT), NEUTRAL)
+    out = run_in(os.path.join(path, UNIT), site)
     far, lines = cap.stop()
-    assert "direct site" in out and DIRECT not in out, out
+    assert "direct site" in out and DIRECT_ANY not in out, out
     assert not far, lines
     # The same name outside the owner's app.slice follows the mode.
-    assert DIRECT in run_in(f"/sys/fs/cgroup/system.slice/{UNIT}", NEUTRAL)
+    assert DIRECT_ANY in run_in(f"/sys/fs/cgroup/system.slice/{UNIT}", site)
     sh("nmcli connection down pnv-f-sb")
-    assert wait_for(lambda: not ok(f"ip link show {forced_tun(uuid)}"), timeout=20)
-    assert "0x52" not in sh("ip rule; ip -6 rule")
+    assert wait_for(lambda: not ok(f"ip link show {forced_tun(uuid)}") and "0x52" not in sh("ip rule; ip -6 rule"),
+                    timeout=20)
     assert no_traces(uuid, server_ips=SERVERS) == []
 
 

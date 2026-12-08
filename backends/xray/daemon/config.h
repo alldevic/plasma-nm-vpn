@@ -14,6 +14,9 @@ typedef struct {
     const char *fetch_user, *fetch_password;
     gboolean ipv6;            /* the session carries IPv6 */
     const char *const *lists; /* the stored list's .dat files for the profile's mode (9.13); NULL: no routing */
+    /* Applications forced through the tunnel (11.10): the source address their traffic enters the TUN with, routed
+     * to the proxy before every other rule; NULL: none. */
+    const char *forced_source;
 } PnvXrayTarget;
 
 JsonNode *pnv_xray_load_template(const char *path, GError **error);

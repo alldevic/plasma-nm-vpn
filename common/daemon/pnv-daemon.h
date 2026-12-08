@@ -47,8 +47,9 @@ typedef struct {
     /* The blocked list's compiled names in either mode, for AmneziaWG's session resolver (10.16). */
     gboolean names;
     /* Applications forced through the tunnel (11.9): the proxy core takes a forced TUN; FALSE: proxied-apps
-     * refused at Connect. */
-    gboolean forced;
+     * refused at Connect. forced_source: instead, the forced traffic enters the main TUN with a source address of
+     * its own, which the core routes to the proxy first (xray, which takes one TUN descriptor, 11.10). */
+    gboolean forced, forced_source;
     /* Latency on demand (10.22): the core's config with the server, at server_ip, as its only outbound and a SOCKS
      * inbound on 127.0.0.1:port for user and password, and the core in PNV_CORE_DIR that runs it ("run -c FILE");
      * NULL: not measured (AmneziaWG). */
@@ -308,6 +309,7 @@ const char *pnv_session_tun_cidr(PnvSession *session);
 /* The forced TUN and its address (11.9); NULL without applications forced through the tunnel. */
 const char *pnv_session_forced_tun(PnvSession *session);
 const char *pnv_session_forced_cidr(PnvSession *session);
+const char *pnv_session_forced_source(PnvSession *session);
 const char *pnv_session_tun6_cidr(PnvSession *session); /* NULL: no IPv6 in this session */
 const char *pnv_session_parent(PnvSession *session); /* the parent device's interface, NULL if none */
 guint pnv_session_mtu(PnvSession *session);

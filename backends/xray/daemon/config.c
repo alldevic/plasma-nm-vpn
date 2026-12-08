@@ -137,6 +137,25 @@ static JsonArray *cidrs(const GArray *v4, const GArray *v6)
 
 static const char *const russian_suffixes[] = {"ru", "su", "xn--p1ai", NULL};
 
+/* Applications forced through the tunnel (11.10): their traffic enters the TUN with an address of its own (the
+ * daemon's SNAT), and this rule, before every other, the fetch's included, sends that source to the proxy alone. */
+static void add_forced(JsonObject *config, const PnvXrayTarget *target)
+{
+    JsonObject *rule = json_object_new();
+    JsonArray *source = json_array_new(), *rules = json_object_get_array_member(member(config, "routing"), "rules");
+    g_autoptr(GList) old = json_array_get_elements(rules);
+    JsonArray *ordered = json_array_new();
+
+    json_object_set_string_member(rule, "type", "field");
+    take(source, g_strdup_printf("%s/32", target->forced_source));
+    json_object_set_array_member(rule, "source", source);
+    json_object_set_string_member(rule, "outboundTag", "proxy");
+    json_array_add_object_element(ordered, rule);
+    for (GList *l = old; l; l = l->next)
+        json_array_add_element(ordered, json_node_copy(l->data));
+    json_object_set_array_member(member(config, "routing"), "rules", ordered);
+}
+
 /* The profile's mode (9.6, 9.13): sniffed names for routing only, nothing resolved; DNS and the DoH endpoints to
  * the proxy before anything goes direct; the user's entries before the list, proxied before direct; direct traffic
  * bound to the parent device. The fetch rule goes first afterwards (add_fetch). The list's .dat files are read from
@@ -302,6 +321,8 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
         add_routing(json_node_get_object(root), profile, target);
     if (target->fetch_port)
         add_fetch(json_node_get_object(root), target);
+    if (target->forced_source)
+        add_forced(json_node_get_object(root), target);
     if (profile->extra)
         merge(outbound, profile->extra);
     return json_to_string(root, TRUE);

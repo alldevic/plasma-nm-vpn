@@ -58,6 +58,9 @@ static char *generate(const char *path)
         static const char *const blocked[] = {"/var/cache/plasma-nm-vpn/lists/blocked-ip.dat",
                                               "/var/cache/plasma-nm-vpn/lists/blocked-site.dat", NULL};
         target.lists = g_str_equal(profile->routing, "except-ru") ? ru : blocked;
+        /* Applications forced through the tunnel (11.10): the source the daemon gives their traffic. */
+        if (profile->proxied_apps)
+            target.forced_source = "198.18.0.5";
     }
     return pnv_xray_vless_config(template, profile, &target, NULL);
 }
@@ -123,6 +126,7 @@ static void test_routing_invariants(void)
         JsonArray *rules, *outbounds;
         gint first_direct = -1, last_guard = -1, v6_block = -1;
         gboolean except_ru = strstr(name, "except-ru") != NULL, ipv6 = strstr(name, "ipv6") != NULL;
+        gboolean forced = strstr(name, "forced") != NULL;
 
         if (!g_str_has_suffix(name, ".profile") || (!except_ru && !strstr(name, "blocked")))
             continue;
@@ -152,10 +156,20 @@ static void test_routing_invariants(void)
                             "interface"),
                         ==, "eth0");
         rules = json_object_get_array_member(routing, "rules");
+        if (forced) {
+            /* The forced source (11.10): its rule first, to the proxy alone, and no other rule names it. */
+            g_autofree char *first = json_to_string(json_array_get_element(rules, 0), FALSE);
+
+            g_assert_cmpstr(first, ==, "{\"type\":\"field\",\"source\":[\"198.18.0.5/32\"],\"outboundTag\":\"proxy\"}");
+            for (guint i = 1; i < json_array_get_length(rules); i++) {
+                g_autofree char *text = json_to_string(json_array_get_element(rules, i), FALSE);
+                g_assert_null(strstr(text, "198.18.0.5"));
+            }
+        }
         g_assert_cmpstr(json_array_get_string_element(
-                            json_object_get_array_member(json_array_get_object_element(rules, 0), "inboundTag"), 0),
+                            json_object_get_array_member(json_array_get_object_element(rules, forced), "inboundTag"), 0),
                         ==, "fetch");
-        g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(rules, 0), "outboundTag"), ==,
+        g_assert_cmpstr(json_object_get_string_member(json_array_get_object_element(rules, forced), "outboundTag"), ==,
                         "proxy");
         for (guint i = 0; i < json_array_get_length(rules); i++) {
             JsonObject *r = json_array_get_object_element(rules, i);

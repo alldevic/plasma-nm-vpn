@@ -473,6 +473,12 @@ static gboolean finish(PnvSession *s, GString *script, guint slot, GError **erro
                            "add rule inet plasma_nm_vpn nat-%1$s meta mark and 0xffff0000 == 0x%2$08x oifname \"%3$s\" "
                            "masquerade\n",
                            s->uuid, MARK(slot), s->parent);
+    /* xray's forced traffic (11.10): the source its first rule sends to the proxy. */
+    if (s->forced && s->protocol->forced_source)
+        g_string_append_printf(script,
+                               "add rule inet plasma_nm_vpn nat-%s meta mark and 0xffff0000 == 0x%08x oifname \"%s\" "
+                               "snat ip to %s\n",
+                               s->uuid, FORCED_MARK(slot), s->tun, s->forced_source);
     return rules_install(s, slot, error) && pnv_nft_run(script->str, error) && pnv_nft_exempt_direct(error);
 }
 
@@ -532,11 +538,20 @@ gboolean pnv_session_direct_apps(PnvSession *s, GError **error)
     }
     if (!(slot = take_slot(s, error)))
         return FALSE;
-    /* The forced TUN is up once its core runs: the route into it, again after each start (a link going down takes
-     * its routes); until then its table leads nowhere. */
+    /* The forced TUN is attached once its core runs: its address and the route into it, again after each start (a
+     * link going down takes its routes); until then its table leads nowhere. No core but sing-box sets its address,
+     * and NM knows nothing of it. */
     if (s->forced) {
-        g_autofree char *route = g_strdup_printf("route replace default dev %s table %u\n", s->forced_tun,
-                                                 FORCED_TABLE(slot));
+        /* xray (forced_source): the main TUN, which its address of the forced /30 reaches back through; NM brings it
+         * up only after the Config, so up here first. */
+        g_autofree char *route =
+            s->protocol->forced_source
+                ? g_strdup_printf("address replace %1$s/32 dev %2$s scope host\nlink set %2$s up\n"
+                                  "route replace default dev %2$s table %3$u\n",
+                                  s->forced_source, s->tun, FORCED_TABLE(slot))
+                : g_strdup_printf("address replace %1$s dev %2$s\nlink set %2$s up\n"
+                                  "route replace default dev %2$s table %3$u\n",
+                                  s->forced_cidr, s->forced_tun, FORCED_TABLE(slot));
         if (!run_ip("-4", route, error))
             return FALSE;
     }
@@ -696,11 +711,17 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
     a = s->forced_network + 1;
     g_snprintf(s->forced_cidr, sizeof s->forced_cidr, "%u.%u.%u.%u/30", a >> 24, a >> 16 & 0xff, a >> 8 & 0xff,
                a & 0xff);
-    pnv_tun_forced_name(s->uuid, s->forced_tun);
-    if (pnv_tun_exists(s->forced_tun))
-        pnv_tun_delete(s->forced_tun);
-    pnv_session_add_cleanup(s, "forced TUN", forced_cleanup);
-    if (!pnv_tun_create(s->forced_tun, pnv_session_mtu(s), error) || !(slot = take_slot(s, error)))
+    g_snprintf(s->forced_source, sizeof s->forced_source, "%u.%u.%u.%u", a >> 24, a >> 16 & 0xff, a >> 8 & 0xff,
+               a & 0xff);
+    if (!s->protocol->forced_source) {
+        pnv_tun_forced_name(s->uuid, s->forced_tun);
+        if (pnv_tun_exists(s->forced_tun))
+            pnv_tun_delete(s->forced_tun);
+        pnv_session_add_cleanup(s, "forced TUN", forced_cleanup);
+        if (!pnv_tun_create(s->forced_tun, pnv_session_mtu(s), error))
+            return FALSE;
+    }
+    if (!(slot = take_slot(s, error)))
         return FALSE;
     s->forced = TRUE;
     if (!forced_rules_install(s, slot, error))
@@ -713,7 +734,8 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
     if (!pnv_nft_run(script->str, error))
         return FALSE;
     pnv_message(s, "applications through the VPN: %u, by %s at %s, slot %u", s->profile->proxied_apps->len,
-                s->forced_tun, s->forced_cidr, slot);
+                s->protocol->forced_source ? s->tun : s->forced_tun,
+                s->protocol->forced_source ? s->forced_source : s->forced_cidr, slot);
     return TRUE;
 }
 

@@ -51,7 +51,12 @@ const char *pnv_session_tun6_cidr(PnvSession *s)
 
 const char *pnv_session_forced_tun(PnvSession *s)
 {
-    return s->forced ? s->forced_tun : NULL;
+    return s->forced && !s->protocol->forced_source ? s->forced_tun : NULL;
+}
+
+const char *pnv_session_forced_source(PnvSession *s)
+{
+    return s->forced && s->protocol->forced_source ? s->forced_source : NULL;
 }
 
 const char *pnv_session_forced_cidr(PnvSession *s)
