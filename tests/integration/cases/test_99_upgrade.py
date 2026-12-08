@@ -429,8 +429,10 @@ def test_downgrade_to_the_published_release(names):
     if not version_of_old().startswith("0.4."):
         pytest.skip("downgrades are checked to 0.4.x")
     install(NEW_DEBS)
-    names.append("pnv-u-down")
+    names += ["pnv-u-down", "pnv-u-down-forced"]
     uuid = make("hysteria2", "pnv-u-down")
+    # The downgrade table's rows (design.md): applications forced through the VPN (11.9), schema 5.
+    make("hysteria2", "pnv-u-down-forced", schema="5", routing="blocked", proxied_apps="org.kde.dolphin")
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     sh("nmcli connection down pnv-u-down")
@@ -441,3 +443,6 @@ def test_downgrade_to_the_published_release(names):
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     assert f"{version()} on " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn") and working()
     sh("nmcli connection down pnv-u-down")
+    since = cursor()
+    assert connect("pnv-u-down-forced").returncode != 0
+    assert "profile rejected (schema-too-new)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
