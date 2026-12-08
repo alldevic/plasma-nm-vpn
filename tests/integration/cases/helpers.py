@@ -122,8 +122,9 @@ def gone(uuid):
     return not units(uuid) and not tun_exists(uuid) and not run_dir_exists(uuid)
 
 
-# The newest schema each published release reads (8.5): its daemon refuses a newer one. A new release goes here.
-RELEASE_SCHEMA = {"0.1.0": 1, "0.2.0": 2, "0.3.0": 3}
+# The newest schema each published release reads (8.5): its daemon refuses a newer one. A release adds itself here
+# in its release commit.
+RELEASE_SCHEMA = {"0.1.0": 1, "0.2.0": 2, "0.3.0": 3, "0.4.0": 4}
 
 
 # Service types added in schema 2: their profiles never have less (8.13).
