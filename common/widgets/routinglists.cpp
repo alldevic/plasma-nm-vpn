@@ -2,6 +2,7 @@
 #include "routinglists.h"
 
 #include <KLocalizedString>
+#include <algorithm>
 #include <NetworkManagerQt/Connection>
 #include <NetworkManagerQt/ConnectionSettings>
 #include <NetworkManagerQt/Settings>
@@ -49,11 +50,12 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
         return lists;
     }
     const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    // Version 2 holds applications (10.21): 0.3.0 refuses it rather than drop them on a save.
+    // Version 2 holds applications (10.21), version 3 forced ones (11.14): an older release refuses the file rather
+    // than drop them on a save.
     const int version = doc.isObject() ? doc.object().value(QStringLiteral("version")).toInt() : 0;
     if (version < 1 || version > PNV_USER_LISTS_VERSION) {
         if (error)
-            *error = QStringLiteral("%1 is not a list file of version 1 or 2").arg(path());
+            *error = QStringLiteral("%1 is not a list file of version 1 to %2").arg(path()).arg(PNV_USER_LISTS_VERSION);
         return lists;
     }
     for (const QJsonValue &v : doc.object().value(QStringLiteral("lists")).toArray()) {
@@ -63,8 +65,7 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
         list.direct = o.value(QStringLiteral("purpose")).toString() != QLatin1String("proxied");
         list.domains = strings(o.value(QStringLiteral("domains")));
         list.subnets = strings(o.value(QStringLiteral("subnets")));
-        if (list.direct)
-            list.apps = strings(o.value(QStringLiteral("apps")));
+        list.apps = strings(o.value(QStringLiteral("apps")));
         if (!list.name.isEmpty())
             lists.append(list);
     }
@@ -74,20 +75,20 @@ QList<PnvRoutingList> PnvRoutingLists::load(QString *error)
 QByteArray PnvRoutingLists::toJson(const QList<PnvRoutingList> &lists)
 {
     QJsonArray array;
-    bool apps = false;
+    int version = 1;
     for (const PnvRoutingList &list : lists) {
         QJsonObject o{{QStringLiteral("name"), list.name},
                       {QStringLiteral("purpose"), list.direct ? QStringLiteral("direct") : QStringLiteral("proxied")},
                       {QStringLiteral("domains"), QJsonArray::fromStringList(list.domains)},
                       {QStringLiteral("subnets"), QJsonArray::fromStringList(list.subnets)}};
-        if (list.direct && !list.apps.isEmpty()) {
+        if (!list.apps.isEmpty()) {
             o.insert(QStringLiteral("apps"), QJsonArray::fromStringList(list.apps));
-            apps = true;
+            version = std::max(version, list.direct ? 2 : 3);
         }
         array.append(o);
     }
-    // Version 1 while no list holds applications, so that 0.3.0 still reads the file.
-    return QJsonDocument(QJsonObject{{QStringLiteral("version"), apps ? 2 : 1}, {QStringLiteral("lists"), array}}).toJson();
+    // The lowest version that holds the lists, so that an older release still reads what it can honor.
+    return QJsonDocument(QJsonObject{{QStringLiteral("version"), version}, {QStringLiteral("lists"), array}}).toJson();
 }
 
 static QStringList strv(const char *const *items)
@@ -126,6 +127,9 @@ bool PnvRoutingLists::parse(const QByteArray &text, QList<PnvRoutingList> *lists
             break;
         case PNV_USER_LISTS_SAME_NAME:
             *error = i18nc("@info", "In the file, %1 has the name of an earlier list.", which);
+            break;
+        case PNV_USER_LISTS_APP_BOTH:
+            *error = i18nc("@info", "In the file, %1 has an application that another list sends the other way.", which);
             break;
         default:
             *error = pnvProblemMessage(verdict.problem,
@@ -203,7 +207,8 @@ bool PnvRoutingLists::save(const QList<PnvRoutingList> &lists, QString *error)
 
 QStringList PnvRoutingLists::entryKeys(bool domains)
 {
-    QStringList keys{QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"), QStringLiteral("direct-apps")};
+    QStringList keys{QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"), QStringLiteral("direct-apps"),
+                     QStringLiteral("proxied-apps")};
     if (domains)
         keys << QStringLiteral("direct-domains") << QStringLiteral("proxied-domains");
     return keys;
@@ -235,9 +240,9 @@ NMStringMap PnvRoutingLists::expand(const QList<PnvRoutingList> &lists, const QS
         for (const QString &s : list.subnets)
             if (!subnets.contains(s))
                 subnets.append(s);
-        QStringList &apps = entries[QStringLiteral("direct-apps")];
+        QStringList &apps = entries[side + QStringLiteral("-apps")];
         for (const QString &a : list.apps)
-            if (list.direct && !apps.contains(a))
+            if (!apps.contains(a))
                 apps.append(a);
         if (!domains)
             continue;

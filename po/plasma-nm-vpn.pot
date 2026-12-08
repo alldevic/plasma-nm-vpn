@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 19:28+0000\n"
+"POT-Creation-Date: 2026-12-08 19:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -674,7 +674,7 @@ msgctxt "@title:group"
 msgid "Import"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:140 common/widgets/routinglistsdialog.cpp:128
+#: common/editor/pnv-editor.cpp:140 common/widgets/routinglistsdialog.cpp:133
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
@@ -1469,7 +1469,7 @@ msgctxt "@info accessible name"
 msgid "Link or configuration to import"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:34 common/widgets/routinglistsdialog.cpp:358
+#: common/widgets/importwidget.cpp:34 common/widgets/routinglistsdialog.cpp:373
 #, kde-format
 msgctxt "@action:button"
 msgid "Import"
@@ -2136,12 +2136,13 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid ""
-"Applications in your lists go directly only on a connection for you alone: "
-"on the General tab, uncheck “All users may connect”. They go directly before "
-"any list or mode; their DNS queries still go through the VPN."
+"Applications in your lists work only on a connection for you alone: on the "
+"General tab, uncheck “All users may connect”. A connection for all users "
+"ignores the direct ones and refuses those that go through the VPN, as does "
+"one used only for resources on it."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:80
+#: common/widgets/routingblock.cpp:81
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2149,7 +2150,7 @@ msgid ""
 "only for resources on this connection” on the IPv4 tab it is ignored."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:83
+#: common/widgets/routingblock.cpp:84
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2157,7 +2158,7 @@ msgid ""
 "your lists it holds."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:106
+#: common/widgets/routingblock.cpp:110
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2165,13 +2166,13 @@ msgid ""
 "the VPN server. Your lists are not used in this mode."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:119
+#: common/widgets/routingblock.cpp:123
 #, kde-format
 msgctxt "@info source and license of a list"
 msgid "Source: %1, license %2."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:122
+#: common/widgets/routingblock.cpp:126
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2179,7 +2180,7 @@ msgid ""
 "the VPN, downloads it through the tunnel and then applies it."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:129
+#: common/widgets/routingblock.cpp:133
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2187,7 +2188,7 @@ msgid ""
 "VPN until a newer one is downloaded."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:134
+#: common/widgets/routingblock.cpp:138
 #, kde-format
 msgctxt "@info list size"
 msgid "%1 domain"
@@ -2195,7 +2196,7 @@ msgid_plural "%1 domains"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routingblock.cpp:135 common/widgets/routingblock.cpp:136
+#: common/widgets/routingblock.cpp:139 common/widgets/routingblock.cpp:140
 #, kde-format
 msgctxt "@info list size"
 msgid "%1 address range"
@@ -2203,13 +2204,13 @@ msgid_plural "%1 address ranges"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routingblock.cpp:137
+#: common/widgets/routingblock.cpp:141
 #, kde-format
 msgctxt "@info list date and size"
 msgid "List of %1: %2."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:144
+#: common/widgets/routingblock.cpp:158
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2217,7 +2218,7 @@ msgid ""
 "VPN. Your provider sees which Russian sites you open."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:147
+#: common/widgets/routingblock.cpp:161
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2226,31 +2227,39 @@ msgid ""
 "ones."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:162
+#: common/widgets/routingblock.cpp:165
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Everything goes through the VPN in this mode anyway: applications in lists "
+"through the VPN change nothing."
+msgstr ""
+
+#: common/widgets/routingblock.cpp:178
 #, kde-format
 msgctxt "@item list name and purpose"
 msgid "%1 (directly)"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:163
+#: common/widgets/routingblock.cpp:179
 #, kde-format
 msgctxt "@item list name and purpose"
 msgid "%1 (through the VPN)"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:171
+#: common/widgets/routingblock.cpp:187
 #, kde-format
 msgctxt "@item list name"
 msgid "%1 (not in your lists)"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:177
+#: common/widgets/routingblock.cpp:193
 #, kde-format
 msgctxt "@item"
 msgid "No lists yet: add them with Edit Lists…"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:223
+#: common/widgets/routingblock.cpp:239
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2262,79 +2271,85 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routingblock.cpp:254
+#: common/widgets/routingblock.cpp:270
 #, kde-format
 msgctxt "@label routing field"
 msgid "Mode"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:255
+#: common/widgets/routingblock.cpp:271
 #, kde-format
 msgctxt "@label routing field"
 msgid "Direct subnets of your lists"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:256
+#: common/widgets/routingblock.cpp:272
 #, kde-format
 msgctxt "@label routing field"
 msgid "VPN subnets of your lists"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:257
+#: common/widgets/routingblock.cpp:273
 #, kde-format
 msgctxt "@label routing field"
 msgid "Your lists"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:258
+#: common/widgets/routingblock.cpp:274
 #, kde-format
 msgctxt "@label routing field"
 msgid "Direct domains of your lists"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:259
+#: common/widgets/routingblock.cpp:275
 #, kde-format
 msgctxt "@label routing field"
 msgid "VPN domains of your lists"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:260
+#: common/widgets/routingblock.cpp:276
 #, kde-format
 msgctxt "@label routing field"
 msgid "Direct applications of your lists"
 msgstr ""
 
-#: common/widgets/routinglists.cpp:107
+#: common/widgets/routingblock.cpp:277
+#, kde-format
+msgctxt "@label routing field"
+msgid "VPN applications of your lists"
+msgstr ""
+
+#: common/widgets/routinglists.cpp:108
 #, kde-format
 msgctxt "@info the position of a list in a file"
 msgid "list %1"
 msgstr ""
 
-#: common/widgets/routinglists.cpp:110
+#: common/widgets/routinglists.cpp:111
 #, kde-format
 msgctxt "@info"
 msgid "The file is larger than %1 MiB."
 msgstr ""
 
-#: common/widgets/routinglists.cpp:115
+#: common/widgets/routinglists.cpp:116
 #, kde-format
 msgctxt "@info"
 msgid "The file is not an export of routing lists, or it was altered."
 msgstr ""
 
-#: common/widgets/routinglists.cpp:118
+#: common/widgets/routinglists.cpp:119
 #, kde-format
 msgctxt "@info"
 msgid "The file was exported by a newer version of plasma-nm-vpn."
 msgstr ""
 
-#: common/widgets/routinglists.cpp:121
+#: common/widgets/routinglists.cpp:122
 #, kde-format
 msgctxt "@info"
 msgid "The file has more than %1 lists."
 msgstr ""
 
-#: common/widgets/routinglists.cpp:124
+#: common/widgets/routinglists.cpp:125
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2342,25 +2357,32 @@ msgid ""
 "a comma."
 msgstr ""
 
-#: common/widgets/routinglists.cpp:128
+#: common/widgets/routinglists.cpp:129
 #, kde-format
 msgctxt "@info"
 msgid "In the file, %1 has the name of an earlier list."
 msgstr ""
 
-#: common/widgets/routinglists.cpp:133
+#: common/widgets/routinglists.cpp:132
+#, kde-format
+msgctxt "@info"
+msgid ""
+"In the file, %1 has an application that another list sends the other way."
+msgstr ""
+
+#: common/widgets/routinglists.cpp:137
 #, kde-format
 msgctxt "@label"
 msgid "In the file, %1, domains"
 msgstr ""
 
-#: common/widgets/routinglists.cpp:135
+#: common/widgets/routinglists.cpp:139
 #, kde-format
 msgctxt "@label"
 msgid "In the file, %1, applications"
 msgstr ""
 
-#: common/widgets/routinglists.cpp:136
+#: common/widgets/routinglists.cpp:140
 #, kde-format
 msgctxt "@label"
 msgid "In the file, %1, addresses and subnets"
@@ -2417,7 +2439,7 @@ msgstr ""
 #: common/widgets/routinglistsdialog.cpp:70
 #, kde-format
 msgctxt "@info accessible name"
-msgid "Applications that go directly"
+msgid "Applications of the list"
 msgstr ""
 
 #: common/widgets/routinglistsdialog.cpp:79
@@ -2460,12 +2482,17 @@ msgstr ""
 #, kde-format
 msgctxt "@info"
 msgid ""
-"Applications go only in a direct list, and directly only on a connection for "
-"you alone. An application goes directly before any list or mode; its DNS "
-"queries still go through the VPN."
+"Only on a connection for you alone, and only for applications Plasma "
+"started. In a list that goes directly, an application goes past the VPN "
+"before any list or mode, its DNS queries still through it. In a list that "
+"goes through the VPN, an application goes only through it while the "
+"connection routes by a mode, and nowhere else while it connects or after it "
+"fails with the kill switch; your own disconnect, or a failure without the "
+"kill switch, lets it go directly. Flatpak applications cannot be sent "
+"through the VPN."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:112
+#: common/widgets/routinglistsdialog.cpp:117
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2473,51 +2500,51 @@ msgid ""
 "system's DNS."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:127
+#: common/widgets/routinglistsdialog.cpp:132
 #, kde-format
 msgctxt "@action:button"
 msgid "Import…"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:132
-#: common/widgets/routinglistsdialog.cpp:348
+#: common/widgets/routinglistsdialog.cpp:137
+#: common/widgets/routinglistsdialog.cpp:363
 #, kde-format
 msgctxt "@title:window"
 msgid "Import Routing Lists"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:133
-#: common/widgets/routinglistsdialog.cpp:141
+#: common/widgets/routinglistsdialog.cpp:138
+#: common/widgets/routinglistsdialog.cpp:146
 #, kde-format
 msgctxt "@item:inlistbox file type"
 msgid "Routing lists (*.json)"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:139
+#: common/widgets/routinglistsdialog.cpp:144
 #, kde-format
 msgctxt "@title:window"
 msgid "Export Routing Lists"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:151
+#: common/widgets/routinglistsdialog.cpp:156
 #, kde-format
 msgctxt "@item default name of a new list"
 msgid "New list"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:156
+#: common/widgets/routinglistsdialog.cpp:161
 #, kde-format
 msgctxt "@item default name of a new list"
 msgid "New list %1"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:200
+#: common/widgets/routinglistsdialog.cpp:205
 #, kde-format
 msgctxt "@info"
 msgid "Your lists file cannot be read (%1); nothing is saved."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:232
+#: common/widgets/routinglistsdialog.cpp:237
 #, kde-format
 msgctxt "@info"
 msgid "%1 domain"
@@ -2525,7 +2552,7 @@ msgid_plural "%1 domains"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:233
+#: common/widgets/routinglistsdialog.cpp:238
 #, kde-format
 msgctxt "@info"
 msgid "%1 address or subnet"
@@ -2533,80 +2560,93 @@ msgid_plural "%1 addresses and subnets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:231
+#: common/widgets/routinglistsdialog.cpp:236
 #, kde-format
 msgctxt "@info a list's entries: '3 domains and 1 address or subnet'"
 msgid "%1 and %2"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:268
+#: common/widgets/routinglistsdialog.cpp:273
 #, kde-format
 msgctxt "@info"
 msgid "The file's %1 goes the other way than yours, so it is added as %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:272
+#: common/widgets/routinglistsdialog.cpp:277
 #, kde-format
 msgctxt "@info"
 msgid "%1 is new and goes directly: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:274
+#: common/widgets/routinglistsdialog.cpp:279
 #, kde-format
 msgctxt "@info"
 msgid "%1 is new and goes through the VPN: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:277
-#: common/widgets/routinglistsdialog.cpp:298
+#: common/widgets/routinglistsdialog.cpp:282
+#: common/widgets/routinglistsdialog.cpp:308
 #, kde-format
 msgctxt "@info"
 msgid "%1: these applications go directly now: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:282
+#: common/widgets/routinglistsdialog.cpp:284
+#: common/widgets/routinglistsdialog.cpp:310
 #, kde-format
 msgctxt "@info"
-msgid "%1 now goes directly; it went through the VPN."
-msgstr ""
-
-#: common/widgets/routinglistsdialog.cpp:283
-#, kde-format
-msgctxt "@info"
-msgid "%1 now goes through the VPN; it went directly."
-msgstr ""
-
-#: common/widgets/routinglistsdialog.cpp:286
-#, kde-format
-msgctxt "@info"
-msgid "%1: %2 added."
+msgid "%1: these applications go only through the VPN now: %2."
 msgstr ""
 
 #: common/widgets/routinglistsdialog.cpp:289
 #, kde-format
 msgctxt "@info"
+msgid "%1 now goes directly; it went through the VPN."
+msgstr ""
+
+#: common/widgets/routinglistsdialog.cpp:290
+#, kde-format
+msgctxt "@info"
+msgid "%1 now goes through the VPN; it went directly."
+msgstr ""
+
+#: common/widgets/routinglistsdialog.cpp:293
+#, kde-format
+msgctxt "@info"
+msgid "%1: %2 added."
+msgstr ""
+
+#: common/widgets/routinglistsdialog.cpp:296
+#, kde-format
+msgctxt "@info"
 msgid "%1: %2 removed."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:300
+#: common/widgets/routinglistsdialog.cpp:313
 #, kde-format
 msgctxt "@info"
 msgid "%1: these applications no longer go directly: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:305
+#: common/widgets/routinglistsdialog.cpp:315
+#, kde-format
+msgctxt "@info"
+msgid "%1: these applications no longer go only through the VPN: %2."
+msgstr ""
+
+#: common/widgets/routinglistsdialog.cpp:320
 #, kde-format
 msgctxt "@info"
 msgid "%1 is removed."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:307
+#: common/widgets/routinglistsdialog.cpp:322
 #, kde-format
 msgctxt "@info"
 msgid "Your lists already hold everything in the file."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:322
+#: common/widgets/routinglistsdialog.cpp:337
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2614,7 +2654,7 @@ msgid ""
 "space; the downloaded Russian list may send %3 %."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:325
+#: common/widgets/routinglistsdialog.cpp:340
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2622,33 +2662,33 @@ msgid ""
 "space."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:328
+#: common/widgets/routinglistsdialog.cpp:343
 #, kde-format
 msgctxt "@info"
 msgid ""
 "The broadest direct IPv4 prefix is /%1; the Russian list's is /%2 at most."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:330
+#: common/widgets/routinglistsdialog.cpp:345
 #, kde-format
 msgctxt "@info"
 msgid "The broadest direct IPv4 prefix is /%1."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:333
+#: common/widgets/routinglistsdialog.cpp:348
 #, kde-format
 msgctxt "@info"
 msgid ""
 "The broadest direct IPv6 prefix is /%1; the Russian list's is /%2 at most."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:335
+#: common/widgets/routinglistsdialog.cpp:350
 #, kde-format
 msgctxt "@info"
 msgid "The broadest direct IPv6 prefix is /%1."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:340
+#: common/widgets/routinglistsdialog.cpp:355
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2657,91 +2697,93 @@ msgid ""
 "of the tunnel."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:353
+#: common/widgets/routinglistsdialog.cpp:368
 #, kde-format
 msgctxt "@option:check"
 msgid "Replace your lists with the file's; yours that it lacks are removed"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:356
+#: common/widgets/routinglistsdialog.cpp:371
 #, kde-format
 msgctxt "@option:check"
 msgid "Send these addresses past the VPN"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:395
+#: common/widgets/routinglistsdialog.cpp:410
 #, kde-format
 msgctxt "@info"
 msgid "%1 cannot be read: %2"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:399
+#: common/widgets/routinglistsdialog.cpp:414
 #, kde-format
 msgctxt "@info"
 msgid "%1 is not imported. %2"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:426
+#: common/widgets/routinglistsdialog.cpp:441
 #, kde-format
 msgctxt "@info"
 msgid "Your lists could not be exported: %1"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:457
+#: common/widgets/routinglistsdialog.cpp:472
 #, kde-format
 msgctxt "@item an application in a list"
 msgid "%1 (not installed)"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:514
+#: common/widgets/routinglistsdialog.cpp:529
 #, kde-format
 msgctxt "@info a list without a name"
 msgid "A list"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:517
+#: common/widgets/routinglistsdialog.cpp:532
 #, kde-format
 msgctxt "@info"
 msgid "A list needs a name."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:519
+#: common/widgets/routinglistsdialog.cpp:534
 #, kde-format
 msgctxt "@info"
 msgid "%1: a name has at most 64 characters and no commas."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:521
+#: common/widgets/routinglistsdialog.cpp:536
 #, kde-format
 msgctxt "@info"
 msgid "%1: two lists have this name."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:527
+#: common/widgets/routinglistsdialog.cpp:542
 #, kde-format
 msgctxt "@label"
 msgid "%1, domains"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:528
+#: common/widgets/routinglistsdialog.cpp:543
 #, kde-format
 msgctxt "@label"
 msgid "%1, addresses and subnets"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:529
+#: common/widgets/routinglistsdialog.cpp:544
 #, kde-format
 msgctxt "@label"
 msgid "%1, applications"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:533
+#: common/widgets/routinglistsdialog.cpp:550
 #, kde-format
 msgctxt "@info"
-msgid "%1: applications go only in a list that goes directly."
+msgid ""
+"%1: %2 cannot go both directly and through the VPN; %3 sends it the other "
+"way."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:554
+#: common/widgets/routinglistsdialog.cpp:574
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2753,20 +2795,20 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:578
+#: common/widgets/routinglistsdialog.cpp:598
 #, kde-format
 msgctxt "@info"
 msgid "Your lists could not be saved: %1"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:590
-#: common/widgets/routinglistsdialog.cpp:599
+#: common/widgets/routinglistsdialog.cpp:610
+#: common/widgets/routinglistsdialog.cpp:619
 #, kde-format
 msgctxt "@title:window"
 msgid "Update Connections"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:591
+#: common/widgets/routinglistsdialog.cpp:611
 #, kde-format
 msgctxt "@info"
 msgid "The connection %2 uses a list you changed. Update it now?"
@@ -2774,7 +2816,7 @@ msgid_plural "%1 connections use lists you changed: %2. Update them now?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:600
+#: common/widgets/routinglistsdialog.cpp:620
 #, kde-format
 msgctxt "@info"
 msgid ""

@@ -32,6 +32,7 @@ private:
     void editLists();
     void fillLists(const QStringList &checked);
     QStringList checkedNames() const;
+    bool forcedChecked() const;
     void updateMode();
 
     bool m_awg;

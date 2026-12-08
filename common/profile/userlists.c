@@ -113,7 +113,7 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
     g_autoptr(GPtrArray) lists = g_ptr_array_new_with_free_func(user_list_free);
     JsonObject *root;
     JsonNode *version, *array;
-    gboolean applications;
+    gboolean applications, forced;
 
     memset(verdict, 0, sizeof *verdict);
     if (length > PNV_USER_LISTS_MAX_SIZE)
@@ -132,6 +132,7 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
     if (json_node_get_int(version) > PNV_USER_LISTS_VERSION)
         return refuse(verdict, PNV_USER_LISTS_NEWER, 0);
     applications = json_node_get_int(version) >= 2;
+    forced = json_node_get_int(version) >= 3;
     array = json_object_get_member(root, "lists");
     if (!only_members(root, root_keys) || !array || !JSON_NODE_HOLDS_ARRAY(array))
         return refuse(verdict, PNV_USER_LISTS_NOT_LISTS, 0);
@@ -159,14 +160,22 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
         list->domains = entries(json_object_get_member(o, "domains"));
         list->subnets = entries(json_object_get_member(o, "subnets"));
         list->apps = entries(json_object_get_member(o, "apps"));
-        /* Applications only from version 2, and only in a direct list (10.21). */
+        /* Applications from version 2 in a direct list (10.21), from version 3 in a proxied one too (11.14). */
         if (!list->domains || !list->subnets || !list->apps ||
-            (list->apps[0] && (!applications || !list->direct)))
+            (list->apps[0] && (!applications || (!list->direct && !forced))))
             return refuse(verdict, PNV_USER_LISTS_NOT_LISTS, i);
         if (!valid_entries("direct-domains", list->domains, &verdict->problem) ||
             !valid_entries("direct-subnets", list->subnets, &verdict->problem) ||
             !valid_entries("direct-apps", list->apps, &verdict->problem))
             return refuse(verdict, PNV_USER_LISTS_BAD_ENTRY, i);
+        /* One application goes one way. */
+        for (guint k = 0; k < lists->len - 1; k++) {
+            const PnvUserList *other = lists->pdata[k];
+            if (other->direct != list->direct)
+                for (char **a = list->apps; *a; a++)
+                    if (g_strv_contains((const char *const *)other->apps, *a))
+                        return refuse(verdict, PNV_USER_LISTS_APP_BOTH, i);
+        }
     }
     return g_steal_pointer(&lists);
 }

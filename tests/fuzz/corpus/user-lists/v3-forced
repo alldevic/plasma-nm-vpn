@@ -1,0 +1,1 @@
+{"version": 3, "lists": [{"name": "messengers", "purpose": "proxied", "domains": [], "subnets": [], "apps": ["org.telegram.desktop", "chromium"]}, {"name": "banks", "purpose": "direct", "domains": ["bank.example"], "subnets": [], "apps": ["org.kde.dolphin"]}]}

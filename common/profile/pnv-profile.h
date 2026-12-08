@@ -513,7 +513,7 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(PnvSubscription, pnv_subscription_free)
  * PNV_USER_LISTS_MAX_SIZE bytes, nested at most 4 deep before it is parsed at all, no other keys, names as the dialog
  * takes them, each once, and the entries of every list checked as direct-domains and direct-subnets are, so a public
  * suffix is never a name. A later version is refused as newer. */
-#define PNV_USER_LISTS_VERSION 2
+#define PNV_USER_LISTS_VERSION 3
 #define PNV_USER_LISTS_MAX_SIZE (4u << 20)
 #define PNV_USER_LISTS_MAX 256
 
@@ -528,6 +528,7 @@ typedef enum {
     PNV_USER_LISTS_BAD_NAME,  /* empty, over 64 characters or with a comma */
     PNV_USER_LISTS_SAME_NAME,
     PNV_USER_LISTS_BAD_ENTRY, /* the validators' problem says which */
+    PNV_USER_LISTS_APP_BOTH,  /* an application in a direct and a proxied list (11.14) */
 } PnvUserListsError;
 
 typedef struct {

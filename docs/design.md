@@ -181,6 +181,7 @@ From 0.2.0, the daemon loads every data file it needs at Connect and does not re
 |---|---|---|---|
 | A profile that uses nothing new | Connects as before | Unchanged | test_99 `test_downgrade_to_the_published_release` |
 | `proxied-apps` (11.9), any protocol | Refused: the profile is schema 5 (`schema-too-new`) | The editor does not know the key and drops it: the applications follow the mode, which may send them direct; the README asks not to edit connections after a downgrade | test_99's downgrade case |
+| The lists file at version 3, applications in a list through the VPN (11.14) | 0.4.x's dialog and module refuse the file as newer and save nothing over it | — | `pnv_user_lists_parse` unit tests |
 
 A core update is an ordinary new project version (for example `0.1.1` with sing-box 1.14.5, so the package becomes `0.1.1+sb1.14.5`): every package gets the new version, the release name says that something changed, and the release notes list the core versions. Releases are tagged `v<version>` on `master`, or on a release branch `release/<x.y>` for a fix to an older version; `scripts/check-tag` checks the tag against `debian/changelog` and the branch. (1.3 first rehearsed core-only releases that kept the project version; dropped, since such a release could not be told from the previous one by its name.)
 

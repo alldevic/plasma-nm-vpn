@@ -210,6 +210,22 @@ application that is not installed any more stays in the list, marked so, until y
 not a security boundary: any program of yours can name its unit as a listed application's, so it sends only your
 own traffic past the VPN, never another user's.
 
+**Applications through the VPN** (from 0.5.0): in a list that goes **Through the VPN**, the applications you check go
+only through the VPN while the connection routes by “All except Russian sites” or “Only blocked sites”, to every site,
+a Russian or a direct one included, and their own DNS queries too; with “All traffic through the VPN” they change
+nothing. Order: an application through the VPN wins over everything, then a direct application, then your lists'
+entries, then the downloaded lists and the mode. One application cannot be in a direct and a through-the-VPN list. They
+need a connection for you alone that carries all traffic: a connection for all users, or one with “Use only for
+resources on this connection”, refuses to connect while it holds them, rather than let them go direct. While it
+connects, after a failure with the kill switch on, and whenever the connection cannot tell your applications apart
+(its details say so), your programs go through the VPN or nowhere; **your own Disconnect, or a failure without the
+kill switch, lets them go directly**. Only applications Plasma started count, as above: a program from a terminal, a
+D-Bus service and a Flatpak (which cannot be chosen) follow the mode, and with such a list any other program of yours
+that Plasma did not start in an application's own unit (a login over ssh, for example) goes through the VPN too.
+Chromium moves its window into a unit of its own name, which the list follows; other browsers built on Chromium may
+not be followed yet, so check them as described below. Nothing is forced before the first Connect after you log in.
+Some Russian banks and services refuse foreign addresses: keep them out of such a list.
+
 To move your lists to another machine, use **Export…** and **Import…** in the same window. Import adds the file's
 lists to yours: a list of the same name gets the file's entries, and one that goes the other way is added under a new
 name, so no list changes its direction unnoticed; check **Replace your lists** to take the file's lists instead. Before
@@ -274,6 +290,25 @@ connect** (a subscription's connections are yours already). In **Routing**, pres
 **Directly** (or pick one), find the application under **Applications** and check it with Space, then **Save** and let
 the editor update the connections that use the list. Check the list under **Your lists** if it is new, save, and
 reconnect. Start the application from Plasma's menu, after quitting it if it was running.
+
+**A messenger through the VPN in “Only blocked sites”.** As for one application around the VPN, but in a list that
+goes **Through the VPN**: check the messenger there, save, let the editor update the connections, check the list under
+**Your lists**, save and reconnect, then start the messenger from Plasma's menu. Every connection it makes then goes
+through the VPN, even where “Only blocked sites” would send it directly. To check: in a browser in the same list, a
+Russian IP-echo site shows the VPN server's address.
+
+**My messenger has no internet.** Applications through the VPN go nowhere while the connection is not up: connect it.
+After a failure with the kill switch on they stay blocked until you connect again or press **Clear** in the
+connection's form. If the connection refuses to connect, its journal says why (Diagnostics): it is for all users or
+used only for resources on it.
+
+**An application that does not go through the VPN.** As for one that does not follow its setting (below): started
+by Plasma, from its menu entry, after quitting it. A browser built on Chromium other than Chromium itself may move its
+window into a unit of another name: `cat /proc/<pid>/cgroup` for its window's process shows it; tell us the name.
+
+**A separate Firefox for the VPN.** Firefox's profiles let one copy go through the VPN while your usual one follows
+the mode: create a menu entry (System Settings → Menu Editor, or a `.desktop` file in `~/.local/share/applications`)
+named, for example, `firefox-vpn`, running `firefox -P vpn --no-remote`, and put that entry in a list through the VPN.
 
 **No internet with AmneziaWG.** A connection with a routing mode, or with domains in your lists, answers the system's
 DNS itself and asks the profile's **DNS servers** through the VPN. They must answer from the VPN server's side: a DNS
@@ -384,8 +419,6 @@ Deferred to later versions (the [plan](docs/plan.md)'s stage 11), and why:
   edit such connections.
 - **An automatic choice of server** for a subscription: switching servers by itself is easy to get wrong in a way that
   leaks; latency is measured on demand, and you choose.
-- **Applications forced through the VPN** in a mode that sends the rest directly: it needs a second path per
-  connection that fails closed.
 - **Encrypted (age) subscriptions**: Debian has no C library for age yet, and no provider is known to serve them.
 - **The AmneziaWG kernel module**: its known bugs are still open upstream, it measured no faster than amneziawg-go,
   and once installed any user can load it (docs/design.md).

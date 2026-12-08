@@ -885,7 +885,15 @@ static void test_user_lists(void)
     g_assert_cmpint(user_lists_error("{\"version\": \"1\", \"lists\": []}", NULL), ==, PNV_USER_LISTS_NOT_LISTS);
     g_assert_cmpint(user_lists_error("{\"version\": 1, \"lists\": [], \"more\": 1}", NULL), ==,
                     PNV_USER_LISTS_NOT_LISTS);
-    g_assert_cmpint(user_lists_error("{\"version\": 3, \"lists\": []}", NULL), ==, PNV_USER_LISTS_NEWER);
+    g_assert_cmpint(user_lists_error("{\"version\": 4, \"lists\": []}", NULL), ==, PNV_USER_LISTS_NEWER);
+    /* Version 3 (11.14): applications in a proxied list too, never one that another list sends the other way. */
+    g_assert_cmpint(user_lists_error("{\"version\": 3, \"lists\": [{\"name\": \"a\", \"purpose\": \"proxied\", "
+                                     "\"apps\": [\"org.telegram.desktop\"]}]}", NULL),
+                    ==, PNV_USER_LISTS_OK);
+    g_assert_cmpint(user_lists_error("{\"version\": 3, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "
+                                     "\"apps\": [\"org.telegram.desktop\"]}, {\"name\": \"b\", \"purpose\": "
+                                     "\"proxied\", \"apps\": [\"org.telegram.desktop\"]}]}", NULL),
+                    ==, PNV_USER_LISTS_APP_BOTH);
     /* Applications (10.21): from version 2, in a direct list, desktop ids. */
     g_assert_cmpint(user_lists_error("{\"version\": 2, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "
                                      "\"apps\": [\"org.kde.dolphin\", \"firefox-esr\"]}]}", NULL),

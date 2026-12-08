@@ -195,7 +195,7 @@ private Q_SLOTS:
         QTest::newRow("deep") << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct","domains":[[[]]]}]})")
                               << QStringLiteral("not an export");
         QTest::newRow("not-json") << QByteArray("{\"version\":1,") << QStringLiteral("not an export");
-        QTest::newRow("newer") << QByteArray(R"({"version":3,"lists":[]})") << QStringLiteral("newer version");
+        QTest::newRow("newer") << QByteArray(R"({"version":4,"lists":[]})") << QStringLiteral("newer version");
         QTest::newRow("large") << QByteArray(R"({"version":1,"lists":[]})") + QByteArray(PNV_USER_LISTS_MAX_SIZE, ' ')
                                << QStringLiteral("larger than 4 MiB");
         QTest::newRow("suffix") << QByteArray(R"({"version":1,"lists":[{"name":"a","purpose":"direct","domains":["co.uk"]}]})")
@@ -252,9 +252,12 @@ private Q_SLOTS:
     {
         QList<PnvRoutingList> withApps = lists;
         withApps[0].apps = {QStringLiteral("org.kde.dolphin"), QStringLiteral("firefox-esr")};
-        withApps[1].apps = {QStringLiteral("ignored.in.proxied")};
+        withApps[1].apps = {QStringLiteral("org.telegram.desktop")};
         const NMStringMap data = PnvRoutingLists::expand(withApps, {QStringLiteral("Банки"), QStringLiteral("work")}, true);
         QCOMPARE(data.value(QStringLiteral("direct-apps")), QStringLiteral("org.kde.dolphin, firefox-esr"));
+        // A list through the VPN forces its applications (11.14); the file is version 3 then.
+        QCOMPARE(data.value(QStringLiteral("proxied-apps")), QStringLiteral("org.telegram.desktop"));
+        QVERIFY(PnvRoutingLists::toJson(withApps).contains("\"version\": 3"));
         // The file is version 2 once it holds applications, so that 0.3.0 refuses it rather than drop them.
         withApps[1].apps.clear();
         QVERIFY(PnvRoutingLists::toJson(withApps).contains("\"version\": 2"));
@@ -268,10 +271,12 @@ private Q_SLOTS:
         bool past = false;
         QVERIFY(PnvRoutingListsDialog::changes(lists, merged, {}, QString(), &past)
                     .contains(QStringLiteral("Банки: these applications go directly now: org.kde.dolphin, firefox-esr.")));
-        // A list that goes through the VPN takes none.
+        // A list that goes through the VPN takes them too, but never one another list sends directly.
         PnvRoutingList proxied = withApps[0];
         proxied.direct = false;
-        QCOMPARE(PnvRoutingListsDialog::problems(proxied, {proxied}).size(), 1);
+        proxied.name = QStringLiteral("через VPN");
+        QVERIFY(PnvRoutingListsDialog::problems(proxied, {proxied}).isEmpty());
+        QCOMPARE(PnvRoutingListsDialog::problems(proxied, {withApps[0], proxied}).size(), 2);
         withApps[0].apps << QStringLiteral("-bad");
         QCOMPARE(PnvRoutingListsDialog::problems(withApps[0], withApps).size(), 1);
     }

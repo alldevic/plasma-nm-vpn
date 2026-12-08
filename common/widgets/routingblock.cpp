@@ -72,9 +72,10 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     form->addRow(m_own);
     // The plugin cannot see the General tab, so the hint is permanent (10.21).
     form->addRow(hint(this, QStringLiteral("routingAppsOwner"),
-                      i18nc("@info", "Applications in your lists go directly only on a connection for you alone: on "
-                                     "the General tab, uncheck “All users may connect”. They go directly before any "
-                                     "list or mode; their DNS queries still go through the VPN.")));
+                      i18nc("@info", "Applications in your lists work only on a connection for you alone: on the "
+                                     "General tab, uncheck “All users may connect”. A connection for all users "
+                                     "ignores the direct ones and refuses those that go through the VPN, as does one "
+                                     "used only for resources on it.")));
     // The plugin sees only the vpn setting: never-default and who may use the profile are on other tabs.
     form->addRow(hint(this, QStringLiteral("routingNeverDefault"),
                       i18nc("@info", "The mode applies only while this connection carries all traffic: with “Use "
@@ -90,7 +91,10 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
         updateMode();
         fieldChanged();
     });
-    connect(m_lists, &QListWidget::itemChanged, this, &PnvRoutingBlock::fieldChanged);
+    connect(m_lists, &QListWidget::itemChanged, this, [this] {
+        updateMode();
+        fieldChanged();
+    });
     connect(m_edit, &QPushButton::clicked, this, &PnvRoutingBlock::editLists);
     m_user = PnvRoutingLists::load();
     fillLists({});
@@ -137,6 +141,16 @@ QString PnvRoutingBlock::listState(const QString &mode, const QString &manifest,
     return i18nc("@info list date and size", "List of %1: %2.", date, size) + QLatin1Char(' ') + origin;
 }
 
+// A checked list sends applications through the VPN.
+bool PnvRoutingBlock::forcedChecked() const
+{
+    const QStringList checked = checkedNames();
+    for (const PnvRoutingList &l : std::as_const(m_user))
+        if (!l.direct && !l.apps.isEmpty() && checked.contains(l.name))
+            return true;
+    return false;
+}
+
 void PnvRoutingBlock::updateMode()
 {
     const QString mode = m_mode->currentData().toString();
@@ -148,8 +162,10 @@ void PnvRoutingBlock::updateMode()
                                            "else directly. Your provider sees the sites you open, except the blocked "
                                            "ones."));
     else
-        m_modeHint->setText(QString());
-    m_modeHint->setVisible(!mode.isEmpty());
+        m_modeHint->setText(forcedChecked() ? i18nc("@info", "Everything goes through the VPN in this mode anyway: "
+                                                             "applications in lists through the VPN change nothing.")
+                                            : QString());
+    m_modeHint->setVisible(!m_modeHint->text().isEmpty());
     m_listState->setText(listState(mode, QLatin1String(Manifest), QStringLiteral(PNV_SHARE_DIR "/lists.conf"),
                                    QDateTime::currentSecsSinceEpoch()));
 }
@@ -257,7 +273,8 @@ QList<PnvBlock::Field> PnvRoutingBlock::fields() const
                         {Lists, i18nc("@label routing field", "Your lists")}};
     fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
            << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")}
-           << Field{QStringLiteral("direct-apps"), i18nc("@label routing field", "Direct applications of your lists")};
+           << Field{QStringLiteral("direct-apps"), i18nc("@label routing field", "Direct applications of your lists")}
+           << Field{QStringLiteral("proxied-apps"), i18nc("@label routing field", "VPN applications of your lists")};
     return fields;
 }
 

@@ -67,7 +67,7 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     m_appSearch->setClearButtonEnabled(true);
     m_appSearch->setAccessibleName(i18nc("@info accessible name", "Search the applications"));
     m_apps->setObjectName(QStringLiteral("listApps"));
-    m_apps->setAccessibleName(i18nc("@info accessible name", "Applications that go directly"));
+    m_apps->setAccessibleName(i18nc("@info accessible name", "Applications of the list"));
     m_appWarning->setObjectName(QStringLiteral("appWarning"));
     m_appWarning->setWordWrap(true);
     m_appWarning->setTextFormat(Qt::PlainText);
@@ -102,9 +102,14 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     auto *appsLabel = new QLabel(i18nc("@label:listbox", "Applications:"));
     appsLabel->setBuddy(m_apps);
     form->addRow(appsLabel, apps);
-    auto *appsNote = new QLabel(i18nc("@info", "Applications go only in a direct list, and directly only on a connection "
-                                               "for you alone. An application goes directly before any list or mode; "
-                                               "its DNS queries still go through the VPN."),
+    auto *appsNote = new QLabel(i18nc("@info", "Only on a connection for you alone, and only for applications Plasma "
+                                               "started. In a list that goes directly, an application goes past the "
+                                               "VPN before any list or mode, its DNS queries still through it. In a "
+                                               "list that goes through the VPN, an application goes only through it "
+                                               "while the connection routes by a mode, and nowhere else while it "
+                                               "connects or after it fails with the kill switch; your own disconnect, "
+                                               "or a failure without the kill switch, lets it go directly. Flatpak "
+                                               "applications cannot be sent through the VPN."),
                                 this);
     appsNote->setWordWrap(true);
     form->addRow(appsNote);
@@ -274,8 +279,10 @@ QStringList PnvRoutingListsDialog::changes(const QList<PnvRoutingList> &before, 
                              : i18nc("@info", "%1 is new and goes through the VPN: %2.", l.name,
                                      entries(l.domains.size(), l.subnets.size())));
             if (!l.apps.isEmpty())
-                out << i18nc("@info", "%1: these applications go directly now: %2.", l.name,
-                             l.apps.join(QStringLiteral(", ")));
+                out << (l.direct ? i18nc("@info", "%1: these applications go directly now: %2.", l.name,
+                                         l.apps.join(QStringLiteral(", ")))
+                                 : i18nc("@info", "%1: these applications go only through the VPN now: %2.", l.name,
+                                         l.apps.join(QStringLiteral(", "))));
             continue;
         }
         if (old->direct != l.direct)
@@ -294,11 +301,19 @@ QStringList PnvRoutingListsDialog::changes(const QList<PnvRoutingList> &before, 
         for (const QString &a : old->apps)
             if (!l.apps.contains(a))
                 appsOut << a;
+        // A list whose direction flips takes its applications with it (11.14).
+        if (old->direct != l.direct)
+            appsIn = l.apps;
         if (!appsIn.isEmpty())
-            out << i18nc("@info", "%1: these applications go directly now: %2.", l.name, appsIn.join(QStringLiteral(", ")));
+            out << (l.direct ? i18nc("@info", "%1: these applications go directly now: %2.", l.name,
+                                     appsIn.join(QStringLiteral(", ")))
+                             : i18nc("@info", "%1: these applications go only through the VPN now: %2.", l.name,
+                                     appsIn.join(QStringLiteral(", "))));
         if (!appsOut.isEmpty())
-            out << i18nc("@info", "%1: these applications no longer go directly: %2.", l.name,
-                         appsOut.join(QStringLiteral(", ")));
+            out << (l.direct ? i18nc("@info", "%1: these applications no longer go directly: %2.", l.name,
+                                     appsOut.join(QStringLiteral(", ")))
+                             : i18nc("@info", "%1: these applications no longer go only through the VPN: %2.", l.name,
+                                     appsOut.join(QStringLiteral(", "))));
     }
     for (const PnvRoutingList &b : before)
         if (std::none_of(after.cbegin(), after.cend(), [&](const PnvRoutingList &l) { return l.name == b.name; }))
@@ -528,9 +543,14 @@ QStringList PnvRoutingListsDialog::problems(const PnvRoutingList &list, const QL
         {"direct-subnets", list.subnets, i18nc("@label", "%1, addresses and subnets", title)},
         {"direct-apps", list.apps, i18nc("@label", "%1, applications", title)},
     };
-    // A purpose never changes silently: the applications stay until the user unchecks them.
-    if (!list.direct && !list.apps.isEmpty())
-        out << i18nc("@info", "%1: applications go only in a list that goes directly.", title);
+    // One application goes one way (11.14).
+    for (const QString &a : list.apps)
+        for (const PnvRoutingList &other : all)
+            if (other.direct != list.direct && other.apps.contains(a)) {
+                out << i18nc("@info", "%1: %2 cannot go both directly and through the VPN; %3 sends it the other way.",
+                             title, a, other.name);
+                break;
+            }
     for (const auto &c : checks) {
         g_auto(PnvProblem) problem = {};
         const QByteArray value = c.entries.join(QStringLiteral(", ")).toUtf8();
