@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 17:53+0000\n"
+"POT-Creation-Date: 2026-12-08 19:28+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1344,6 +1344,14 @@ msgid "Too many applications to follow: new ones follow the routing mode."
 msgstr ""
 
 #: common/updater/explain.cpp:71
+#, kde-format
+msgctxt "@info"
+msgid ""
+"For now it is not possible to tell applications apart: every application you "
+"started goes through the VPN, even to sites that normally go directly."
+msgstr ""
+
+#: common/updater/explain.cpp:74
 #, kde-format
 msgctxt "@info"
 msgid ""

@@ -56,6 +56,20 @@ static char *set_name(const char *prefix, const char *uuid)
     return g_strdelimit(g_strdup_printf("%s_%s", prefix, uuid), "-", '_');
 }
 
+/* With forced applications, a unit the watcher cannot classify (past the cap, no slice yet, the watcher stopped) is
+ * forced, and the banner says so (11.13). */
+static void unsure(PnvAppWatch *w, gboolean on)
+{
+    PnvSession *s = w->session;
+    const char *banner = on ? PNV_BANNER_FORCED_UNSURE : NULL;
+
+    if (!w->forced || s->apps_banner == banner)
+        return;
+    s->apps_banner = banner;
+    if (s->config_sent)
+        pnv_session_send_config(s);
+}
+
 static guint followed(PnvAppWatch *w)
 {
     return g_hash_table_size(w->kinds[FORCED].units) + g_hash_table_size(w->kinds[DIRECT].units);
@@ -118,10 +132,15 @@ static void add(PnvAppWatch *w, const char *name)
     if (followed(w) >= cap) {
         if (!w->capped) {
             w->capped = TRUE;
-            pnv_warning(s, "applications: %u followed already, new ones follow the mode", cap);
-            s->apps_banner = PNV_BANNER_APPS_CAP;
-            if (s->config_sent)
-                pnv_session_send_config(s);
+            pnv_warning(s, "applications: %u followed already, new ones %s", cap,
+                        w->forced ? "go through the VPN" : "follow the mode");
+            if (w->forced) {
+                unsure(w, TRUE);
+            } else {
+                s->apps_banner = PNV_BANNER_APPS_CAP;
+                if (s->config_sent)
+                    pnv_session_send_config(s);
+            }
         }
         return;
     }
@@ -213,6 +232,8 @@ static gboolean retry(gpointer data)
     if (!open_slice(w))
         return G_SOURCE_CONTINUE;
     w->retry = 0;
+    if (!w->capped && w->slice >= 0)
+        unsure(w, FALSE);
     return G_SOURCE_REMOVE;
 }
 
@@ -236,6 +257,7 @@ static void lost(PnvAppWatch *w)
         drop(w, all->pdata[i]);
     if (!w->retry)
         w->retry = g_timeout_add_seconds(RETRY_S, retry, w);
+    unsure(w, TRUE);
 }
 
 static gboolean events(int fd, GIOCondition condition G_GNUC_UNUSED, gpointer data)
@@ -313,6 +335,7 @@ static gboolean open_slice(PnvAppWatch *w)
     if (pnv_test_hook(w->session, "apps-error")) {
         pnv_message(w->session, "test hook: the watcher stops");
         close_slice(w);
+        unsure(w, TRUE);
         return TRUE;
     }
 #endif
@@ -436,10 +459,12 @@ void pnv_session_apps_start(PnvSession *s)
     if (pnv_test_hook(s, "apps-delay")) {
         pnv_message(s, "test hook: the watcher's first scan waits %u s", RETRY_S);
         w->retry = g_timeout_add_seconds(RETRY_S, retry, w);
+        unsure(w, TRUE);
         return;
     }
 #endif
     if (!open_slice(w)) {
+        unsure(w, TRUE);
         pnv_message(s, "applications: uid %u has no app.slice yet, looking again every %u s", (guint)uid, RETRY_S);
         w->retry = g_timeout_add_seconds(RETRY_S, retry, w);
     }

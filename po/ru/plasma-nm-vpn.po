@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 17:53+0000\n"
+"POT-Creation-Date: 2026-12-08 19:28+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1405,6 +1405,16 @@ msgstr ""
 "маршрутизации."
 
 #: common/updater/explain.cpp:71
+#, kde-format
+msgctxt "@info"
+msgid ""
+"For now it is not possible to tell applications apart: every application you "
+"started goes through the VPN, even to sites that normally go directly."
+msgstr ""
+"Сейчас приложения не различить: все запущенные вами приложения идут через "
+"VPN, даже к сайтам, которые обычно идут напрямую."
+
+#: common/updater/explain.cpp:74
 #, kde-format
 msgctxt "@info"
 msgid ""

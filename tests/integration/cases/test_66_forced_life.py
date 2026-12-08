@@ -10,7 +10,7 @@ import pytest
 from conftest import sh
 from helpers import core_pid, cursor, daemon_timers, lists_mirror, ok, units, wait_for
 from test_60_killswitch import connect, daemon_of, kill_switch, names, succeeded  # noqa: F401
-from test_61_routing import Uplink, routing_up
+from test_61_routing import Uplink, banner, routing_up
 from test_66_apps import NEUTRAL, UNIT, app_slice
 from test_66_forced import DIRECT_ANY, forced, run_in
 from test_70_blocks import N, dead_server, gave_up  # noqa: F401
@@ -18,6 +18,7 @@ from test_70_blocks import N, dead_server, gave_up  # noqa: F401
 pytestmark = [pytest.mark.routing, pytest.mark.test_build]
 
 OTHER = "app-org.kde.konsole-4713.scope"
+UNSURE = "For now it is not possible to tell applications apart"
 
 
 def blocked(uuid):
@@ -122,6 +123,11 @@ def test_an_unclassified_unit_is_forced(names, hook):
         routing_up("pnv-fl-wh", uuid, "blocked")
     out = run_in(os.path.join(path, OTHER), NEUTRAL)
     assert "direct site" in out and DIRECT_ANY not in out, out
+    # The banner says so (11.13) while the watcher cannot classify; after the delayed first scan it goes.
+    if hook == "apps-error":
+        assert UNSURE in banner("pnv-fl-wh")
+    else:
+        assert wait_for(lambda: UNSURE not in banner("pnv-fl-wh"), timeout=15)
 
 
 def test_a_reconnect_keeps_the_forced_path(names):

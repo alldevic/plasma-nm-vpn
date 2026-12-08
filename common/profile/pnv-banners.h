@@ -14,6 +14,10 @@
 /* Applications that go directly (10.19). */
 #define PNV_BANNER_APPS_SHARED "Applications in your lists are ignored: this connection is for all users."
 #define PNV_BANNER_APPS_CAP "Too many applications to follow: new ones follow the routing mode."
+/* 11.13: with applications forced through the VPN, a unit the watcher cannot classify is forced. */
+#define PNV_BANNER_FORCED_UNSURE                                                                                      \
+    "For now it is not possible to tell applications apart: every application you started goes through the VPN, even " \
+    "to sites that normally go directly."
 #define PNV_BANNER_SET_FULL "Too many addresses for the domain rules: all traffic goes through the VPN until you reconnect."
 
 #endif

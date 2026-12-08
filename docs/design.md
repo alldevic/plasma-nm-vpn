@@ -928,7 +928,7 @@ Decided for 0.5.0 (stage 11 of plan.md, laid out 2026-12-07 and revised after th
 
   | State | Where | English | Russian |
   |---|---|---|---|
-  | Uncertainty | Banner, notification | Applications through the VPN cannot be told apart for now: all your applications go through the VPN. | Приложения, идущие через VPN, сейчас не различить: все ваши приложения идут через VPN. |
+  | Uncertainty | Banner, notification | For now it is not possible to tell applications apart: every application you started goes through the VPN, even to sites that normally go directly. | Сейчас приложения не различить: все запущенные вами приложения идут через VPN, даже к сайтам, которые обычно идут напрямую. |
   | A forced application blocked after a give-up | Banner (the kill switch's), notification | Applications you send through the VPN stay blocked until you connect again or press Clear. | Приложения, которые вы отправляете через VPN, заблокированы, пока вы снова не подключитесь или не нажмёте «Снять». |
   | The listing under “All traffic through the VPN” | The form's hint | Everything goes through the VPN in this mode: the list changes nothing. | В этом режиме весь трафик идёт через VPN: список ничего не меняет. |
   | The choice paused | The module only | The automatic choice waits for a connection of yours: it measures only through one. | Автоматический выбор ждёт вашего подключения: он измеряет только через него. |
