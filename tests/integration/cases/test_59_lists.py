@@ -7,7 +7,7 @@ import re
 import pytest
 
 from conftest import sh
-from helpers import cursor, journal, lists_mirror, serve_lists
+from helpers import cursor, journal, lists_mirror, serve_lists, wait_for
 from test_40_awg import awg
 from test_50_xray import connect, vless
 from test_60_killswitch import names, succeeded  # noqa: F401
@@ -37,6 +37,8 @@ def manifest():
 
 
 def test_no_tunnel_no_fetch(names):
+    # A previous case's session leaves its run directory a moment after its teardown.
+    assert wait_for(lambda: not sh("ls /run/plasma-nm-vpn/*/state 2>/dev/null || true").strip())
     out = update("ru")
     assert "no tunnel of ours is up" in out
     assert sh(f"ls {STORE} 2>/dev/null || true").strip() == ""
