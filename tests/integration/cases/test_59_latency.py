@@ -1,15 +1,17 @@
 # Latency on demand (10.22): a server measured by its protocol's daemon in --probe mode, as the user, through a
 # short-lived core with the server as its only outbound. The time follows the bench's delay; an unreachable server and
 # one at a private address give an error; with no VPN up the probe reaches nothing but the server (10.7's capture).
-# Through the updater, Measure fills each server's latency for the module.
+# Through the updater, Measure fills each server's latency for the module, and refuses while a connection of ours routes
+# by a mode, whose session would send the probes past the tunnel (0.4.1).
 import json
 import subprocess
 
 import pytest
 
 from conftest import sh
-from test_32_network import BASE, bench_secrets
-from test_61_routing import Uplink
+from test_32_network import BASE, bench_secrets, hy2 as hy2_profile
+from test_60_killswitch import names  # noqa: F401
+from test_61_routing import Uplink, routed, up
 from test_67_subscription_merge import URL, link, merge_env, serve, session  # noqa: F401
 
 pytestmark = pytest.mark.routing
@@ -74,3 +76,20 @@ def test_measured_through_the_updater(merge_env):
                             ["Servers", "@0"]])
     servers = {s["remark"]: s.get("latency", {}) for s in json.loads(r[2]["out"])["servers"]}
     assert "ms" in servers["good"] and "error" in servers["dead"], servers
+
+
+@pytest.mark.parametrize("mode", ["blocked", None])
+def test_refused_while_a_split_session_is_up(merge_env, names, mode):
+    names.append("pnv-l-split")
+    uuid = routed("pnv-l-split", mode) if mode else hy2_profile("pnv-l-split")
+    up("pnv-l-split", uuid)
+    serve([link(443, "good")])
+    r = session(merge_env, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
+                            ["Servers", "@0"]])
+    latency = json.loads(r[2]["out"])["servers"][0].get("latency", {})
+    if mode:
+        assert "pnv-l-split" in r[1]["err"] and "past the VPN" in r[1]["err"], r[1]
+        assert not latency, latency
+    else:
+        assert not r[1]["err"] and "ms" in latency, (r[1], latency)
+

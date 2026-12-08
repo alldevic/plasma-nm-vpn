@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-07 06:55+0000\n"
+"POT-Creation-Date: 2026-12-08 04:48+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1007,52 +1007,54 @@ msgstr "Измерить задержку"
 msgctxt "@info"
 msgid ""
 "Each server is measured with a short query through it. While a VPN "
-"connection of yours is up the measurement goes through it; with none up it "
-"goes directly, and your provider sees which servers you test. Nothing "
-"switches servers by itself."
+"connection of yours carries all traffic the measurement goes through it; "
+"while one routes by a mode nothing is measured, as the probes would go past "
+"it; with none up it goes directly, and your provider sees which servers you "
+"test. Nothing switches servers by itself."
 msgstr ""
 "Каждый сервер измеряется коротким запросом через него. Пока ваше VPN-"
-"подключение поднято, измерение идёт через него; если ни одного нет, "
-"напрямую, и провайдер видит, какие серверы вы проверяете. Сервер сам по себе "
-"не переключается."
+"подключение пропускает весь трафик, измерение идёт через него; пока оно "
+"маршрутизирует по режиму, замер не выполняется, ведь пробы ушли бы мимо него; "
+"если ни одного нет, напрямую, и провайдер видит, какие серверы вы проверяете. "
+"Сервер сам по себе не переключается."
 
-#: common/kcm/subscriptionskcm.cpp:303
+#: common/kcm/subscriptionskcm.cpp:308
 #, kde-format
 msgctxt "@info"
 msgid "Remove the subscription “%1”?"
 msgstr "Удалить подписку «%1»?"
 
-#: common/kcm/subscriptionskcm.cpp:304
+#: common/kcm/subscriptionskcm.cpp:309
 #, kde-format
 msgctxt "@title:window"
 msgid "Remove Subscription"
 msgstr "Удаление подписки"
 
-#: common/kcm/subscriptionskcm.cpp:305
+#: common/kcm/subscriptionskcm.cpp:310
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove With Its Connections"
 msgstr "Удалить вместе с подключениями"
 
-#: common/kcm/subscriptionskcm.cpp:306
+#: common/kcm/subscriptionskcm.cpp:311
 #, kde-format
 msgctxt "@action:button"
 msgid "Keep the Connections"
 msgstr "Оставить подключения"
 
-#: common/kcm/subscriptionskcm.cpp:315
+#: common/kcm/subscriptionskcm.cpp:320
 #, kde-format
 msgctxt "@title:window"
 msgid "Saved Response"
 msgstr "Сохранённый ответ"
 
-#: common/kcm/subscriptionskcm.cpp:316
+#: common/kcm/subscriptionskcm.cpp:321
 #, kde-format
 msgctxt "@label"
 msgid "The subscription's response as you saved it:"
 msgstr "Ответ подписки, как вы его сохранили:"
 
-#: common/kcm/subscriptionskcm.cpp:358
+#: common/kcm/subscriptionskcm.cpp:363
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1062,61 +1064,61 @@ msgstr ""
 "plasma-nm-vpn обновлён. Выйдите из сеанса и войдите снова, прежде чем менять "
 "подписки."
 
-#: common/kcm/subscriptionskcm.cpp:376
+#: common/kcm/subscriptionskcm.cpp:381
 #, kde-format
 msgctxt "@info"
 msgid "The subscription service does not answer: %1"
 msgstr "Служба подписок не отвечает: %1"
 
-#: common/kcm/subscriptionskcm.cpp:394
+#: common/kcm/subscriptionskcm.cpp:399
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used of %2, %3 left"
 msgstr "Использовано %1 из %2, осталось %3"
 
-#: common/kcm/subscriptionskcm.cpp:395
+#: common/kcm/subscriptionskcm.cpp:400
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used, no limit given"
 msgstr "Использовано %1, лимит не указан"
 
-#: common/kcm/subscriptionskcm.cpp:396
+#: common/kcm/subscriptionskcm.cpp:401
 #, kde-format
 msgctxt "@info traffic"
 msgid "Not given"
 msgstr "Не указан"
 
-#: common/kcm/subscriptionskcm.cpp:399
+#: common/kcm/subscriptionskcm.cpp:404
 #, kde-format
 msgctxt "@info expiry"
 msgid "Not given"
 msgstr "Не указан"
 
-#: common/kcm/subscriptionskcm.cpp:402
+#: common/kcm/subscriptionskcm.cpp:407
 #, kde-format
 msgctxt "@info"
 msgid "Not yet"
 msgstr "Ещё не было"
 
-#: common/kcm/subscriptionskcm.cpp:404
+#: common/kcm/subscriptionskcm.cpp:409
 #, kde-format
 msgctxt "@info"
 msgid "Updated."
 msgstr "Обновлено."
 
-#: common/kcm/subscriptionskcm.cpp:408
+#: common/kcm/subscriptionskcm.cpp:413
 #, kde-format
 msgctxt "@info"
 msgid "Support"
 msgstr "Поддержка"
 
-#: common/kcm/subscriptionskcm.cpp:409
+#: common/kcm/subscriptionskcm.cpp:414
 #, kde-format
 msgctxt "@info"
 msgid "Web page"
 msgstr "Сайт"
 
-#: common/kcm/subscriptionskcm.cpp:418
+#: common/kcm/subscriptionskcm.cpp:423
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1126,7 +1128,7 @@ msgstr ""
 "Провайдер указывает другой адрес этой подписки, по нему загрузки нет: %1. "
 "Добавьте его сами, если доверяете."
 
-#: common/kcm/subscriptionskcm.cpp:423
+#: common/kcm/subscriptionskcm.cpp:428
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1136,19 +1138,19 @@ msgstr ""
 "Правила маршрутизации провайдера не используются: выберите режим в группе "
 "«Новые подключения»."
 
-#: common/kcm/subscriptionskcm.cpp:455
+#: common/kcm/subscriptionskcm.cpp:460
 #, kde-format
 msgctxt "@item server state"
 msgid "New"
 msgstr "Новый"
 
-#: common/kcm/subscriptionskcm.cpp:456
+#: common/kcm/subscriptionskcm.cpp:461
 #, kde-format
 msgctxt "@item server state"
 msgid "Connection"
 msgstr "Подключение"
 
-#: common/kcm/subscriptionskcm.cpp:463
+#: common/kcm/subscriptionskcm.cpp:468
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1158,67 +1160,67 @@ msgstr ""
 "Сертификат сервера не проверяется, так задал провайдер: любой на пути может "
 "выдать себя за сервер."
 
-#: common/kcm/subscriptionskcm.cpp:468
+#: common/kcm/subscriptionskcm.cpp:473
 #, kde-format
 msgctxt "@item server state"
 msgid "Certificate not checked"
 msgstr "Сертификат не проверяется"
 
-#: common/kcm/subscriptionskcm.cpp:469
+#: common/kcm/subscriptionskcm.cpp:474
 #, kde-format
 msgctxt "@item server state, then a warning"
 msgid "%1, certificate not checked"
 msgstr "%1, сертификат не проверяется"
 
-#: common/kcm/subscriptionskcm.cpp:475
+#: common/kcm/subscriptionskcm.cpp:480
 #, kde-format
 msgctxt "@item skipped server"
 msgid "protocol not supported"
 msgstr "протокол не поддерживается"
 
-#: common/kcm/subscriptionskcm.cpp:476
+#: common/kcm/subscriptionskcm.cpp:481
 #, kde-format
 msgctxt "@item skipped server"
 msgid "not supported"
 msgstr "не поддерживается"
 
-#: common/kcm/subscriptionskcm.cpp:477
+#: common/kcm/subscriptionskcm.cpp:482
 #, kde-format
 msgctxt "@item skipped server"
 msgid "its package is not installed"
 msgstr "его пакет не установлен"
 
-#: common/kcm/subscriptionskcm.cpp:478
+#: common/kcm/subscriptionskcm.cpp:483
 #, kde-format
 msgctxt "@item skipped server"
 msgid "carries only some subnets"
 msgstr "ведёт только в некоторые подсети"
 
-#: common/kcm/subscriptionskcm.cpp:479
+#: common/kcm/subscriptionskcm.cpp:484
 #, kde-format
 msgctxt "@item skipped server"
 msgid "Happ's own encrypted link"
 msgstr "зашифрованная ссылка Happ"
 
-#: common/kcm/subscriptionskcm.cpp:480
+#: common/kcm/subscriptionskcm.cpp:485
 #, kde-format
 msgctxt "@item skipped server"
 msgid "over the limit of 500 servers"
 msgstr "сверх предела в 500 серверов"
 
-#: common/kcm/subscriptionskcm.cpp:485
+#: common/kcm/subscriptionskcm.cpp:490
 #, kde-format
 msgctxt "@item skipped server and why"
 msgid "Skipped: %1"
 msgstr "Пропущен: %1"
 
-#: common/kcm/subscriptionskcm.cpp:489
+#: common/kcm/subscriptionskcm.cpp:494
 #, kde-format
 msgctxt "@info"
 msgid "%1 of %2 servers usable"
 msgstr "Пригодно серверов: %1 из %2"
 
-#: common/kcm/subscriptionskcm.cpp:492
+#: common/kcm/subscriptionskcm.cpp:497
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1400,35 +1402,46 @@ msgstr ""
 "Слишком много адресов для правил по доменам: весь трафик идёт через VPN до "
 "переподключения."
 
-#: common/updater/updater.cpp:125
+#: common/updater/updater.cpp:129
 #, kde-format
 msgctxt "@info"
 msgid "The panel's answer is not a subscription: %1"
 msgstr "Ответ панели — не подписка: %1"
 
-#: common/updater/updater.cpp:135
+#: common/updater/updater.cpp:139
 #, kde-format
 msgctxt "@title"
 msgid "Subscription not updated"
 msgstr "Подписка не обновлена"
 
-#: common/updater/updater.cpp:136
+#: common/updater/updater.cpp:140
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2"
 msgstr "%1: %2"
 
-#: common/updater/updater.cpp:151
+#: common/updater/updater.cpp:155
 #, kde-format
 msgctxt "@title"
 msgid "Subscription expiring"
 msgstr "Подписка заканчивается"
 
-#: common/updater/updater.cpp:152
+#: common/updater/updater.cpp:156
 #, kde-format
 msgctxt "@info"
 msgid "%1 expires on %2."
 msgstr "%1 заканчивается %2."
+
+#: common/updater/updater.cpp:251
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Not measured while “%1” routes by a mode: the probes would go past the VPN. "
+"Choose “All traffic through the VPN” for it, or disconnect it, to measure."
+msgstr ""
+"Замер не выполняется, пока «%1» маршрутизирует по режиму: пробы ушли бы мимо "
+"VPN. Чтобы измерить, выберите для него «Весь трафик через VPN» или отключите "
+"его."
 
 #: common/widgets/authblock.cpp:20
 #, kde-format

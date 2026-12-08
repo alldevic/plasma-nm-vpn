@@ -280,10 +280,15 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     measure->setObjectName(QStringLiteral("measure"));
     m_measureNote = plain(QStringLiteral("measureNote"), servers);
     m_measureNote->setText(i18nc("@info", "Each server is measured with a short query through it. While a VPN connection "
-                                          "of yours is up the measurement goes through it; with none up it goes directly, "
-                                          "and your provider sees which servers you test. Nothing switches servers by "
-                                          "itself."));
-    connect(measure, &QPushButton::clicked, this, [this] { call(QStringLiteral("Measure"), {current()}); });
+                                          "of yours carries all traffic the measurement goes through it; while one routes "
+                                          "by a mode nothing is measured, as the probes would go past it; with none up it "
+                                          "goes directly, and your provider sees which servers you test. Nothing switches "
+                                          "servers by itself."));
+    connect(measure, &QPushButton::clicked, this, [this] {
+        QString error;
+        call(QStringLiteral("Measure"), {current()}, &error);
+        m_problem->setText(error);
+    });
     serversLayout->addWidget(m_filter);
     serversLayout->addWidget(m_servers);
     serversLayout->addWidget(m_usable);

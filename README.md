@@ -259,9 +259,11 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   would let the provider decide what bypasses the VPN. Choose the mode under **New connections** instead.
 - **Latency**: **Measure Latency** times a short query through each server (a core started for it alone, with
   credentials of that query only), shown in the **Latency** column, which sorts by it. While a VPN connection of yours
-  is up the measurement goes through it, as the rest of your traffic does; with none up it goes directly, and your
-  provider sees which servers you test, which is why it runs only when you press the button. AmneziaWG servers are
-  not measured. The result is for you to choose with: nothing switches servers by itself.
+  carries all traffic the measurement goes through it; with none up it goes directly, and your provider sees which
+  servers you test, which is why it runs only when you press the button. While a connection of yours routes by a mode
+  (Russian or only blocked sites), nothing is measured, as the probes would go past it: choose “All traffic through
+  the VPN” for it, or disconnect it, to measure (0.4.0 measured anyway, and those probes went directly). AmneziaWG
+  servers are not measured. The result is for you to choose with: nothing switches servers by itself.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 
@@ -355,7 +357,8 @@ Every request the packages make, and its path:
 - AmneziaWG with a routing mode or domains in your lists: the system's DNS queries, answered by the connection's own
   resolver, which asks the profile's DNS servers through the tunnel. It asks nothing by itself.
 - **Measure Latency** in VPN Subscriptions, only when you press it: a connection to each server and a DNS query
-  through it, through a VPN connection that is up, directly when none is.
+  through it, through a VPN connection that carries all traffic, directly when none is up; refused while a connection
+  routes by a mode.
 - Subscriptions: the provider's address, through a VPN connection whenever one is up, directly only when none is;
   with the User-Agent you chose and, if you turned it on, the device ID. A redirect to another site gets neither.
 
@@ -397,7 +400,7 @@ The packages ship these cores unchanged:
 
 | Core | License | Sources |
 |------|---------|---------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.7 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` (with the Go dependencies) in each release's assets |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.8 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` (with the Go dependencies) in each release's assets |
 | [Xray](https://github.com/XTLS/Xray-core) 26.11.9 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.11.9) |
 | [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261116 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg from [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` in each release's assets |

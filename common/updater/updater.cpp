@@ -3,6 +3,10 @@
 
 #include <KLocalizedString>
 #include <KNotification>
+#include <NetworkManagerQt/ActiveConnection>
+#include <NetworkManagerQt/Ipv4Setting>
+#include <NetworkManagerQt/Manager>
+#include <NetworkManagerQt/VpnSetting>
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QFile>
@@ -219,11 +223,36 @@ QString PnvUpdater::Servers(const QString &id)
 #define PROBES 8
 #define PROBE_MS 15000
 
+/* A connection of ours that routes by a mode while it carries the default route: a probe follows the routing table,
+ * and such a session sends a server's address directly (0.4.1). Its name, or nothing. */
+static QString splitSession()
+{
+    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections()) {
+        if (!ac->vpn() || !ac->connection())
+            continue;
+        const auto settings = ac->connection()->settings();
+        const auto vpn = settings->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
+        const auto ip4 = settings->setting(NetworkManager::Setting::Ipv4).staticCast<NetworkManager::Ipv4Setting>();
+        if (vpn && vpn->serviceType().startsWith(QLatin1String("org.freedesktop.NetworkManager.pnv."))
+            && !vpn->data().value(QStringLiteral("routing")).isEmpty() && !(ip4 && ip4->neverDefault()))
+            return settings->id();
+    }
+    return {};
+}
+
 void PnvUpdater::Measure(const QString &id)
 {
     const PnvSubscriptionState *s = subscription(id);
     if (!s)
         return;
+    if (const QString split = splitSession(); !split.isEmpty()) {
+        if (calledFromDBus())
+            sendErrorReply(QStringLiteral("io.github.alldevic.PlasmaNmVpn.Error.Refused"),
+                           i18nc("@info", "Not measured while “%1” routes by a mode: the probes would go past the VPN. "
+                                          "Choose “All traffic through the VPN” for it, or disconnect it, to measure.",
+                                 split));
+        return;
+    }
     QHash<QString, QJsonObject> &results = m_latency[id];
     results.clear();
     for (const QJsonValue &v : s->servers) {
