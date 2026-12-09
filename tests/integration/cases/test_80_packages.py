@@ -69,12 +69,14 @@ def test_purge_amneziawg_with_its_resolver_up(reinstall):
     assert not ok("test -e /run/plasma-nm-vpn-resolver")
 
 
-COMMON_UNITS = ["plasma-nm-vpn-lists.timer", "plasma-nm-vpn-fetch.socket"]
+COMMON_UNITS = ["plasma-nm-vpn-lists.timer", "plasma-nm-vpn-fetch.socket",
+                # Each proxy core's probe socket (11.18), from its package.
+                "plasma-nm-vpn-probe-sb.socket", "plasma-nm-vpn-probe-xray.socket"]
 STORE = "/var/cache/plasma-nm-vpn"
 
 
 def test_purge_common(reinstall):
-    """The timer and the socket run from installation; purge stops the updater of another user's session and leaves
+    """The timer and the sockets run from installation; purge stops the updater of another user's session and leaves
     no unit and no rule lists."""
     for unit in COMMON_UNITS:
         assert sh(f"systemctl is-enabled {unit}").strip() == "enabled", unit
@@ -92,7 +94,8 @@ def test_purge_common(reinstall):
         assert sh("systemctl list-unit-files 'plasma-nm-vpn*' --no-legend || true").strip() == ""
         assert sh("systemctl list-units 'plasma-nm-vpn*' --all --no-legend || true").strip() == ""
         assert sh(f"ls -d {STORE} /var/lib/private/plasma-nm-vpn-lists /var/lib/plasma-nm-vpn-lists "
-                  "/run/plasma-nm-vpn-fetch.sock /usr/share/dbus-1/services/io.github.alldevic.PlasmaNmVpn.service "
+                  "/run/plasma-nm-vpn-fetch.sock /run/plasma-nm-vpn-probe-sb.sock /run/plasma-nm-vpn-probe-xray.sock "
+                  "/usr/share/dbus-1/services/io.github.alldevic.PlasmaNmVpn.service "
                   "2>/dev/null || true").strip() == ""
     finally:
         if updater.poll() is None:

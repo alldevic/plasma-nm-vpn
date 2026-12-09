@@ -1,5 +1,6 @@
 # One subscription fetch (9.18). Root only to read the sessions' run directories (0700), where the fetch inbounds'
-# credentials are; no capability, and the rest of the system read-only.
+# credentials are; no capability, the rest of the system read-only, and no way to systemd or the system bus, which
+# would start units as root (11.18): a probe goes to the core's probe socket, which systemd starts in its sandbox.
 [Unit]
 Description=plasma-nm-vpn subscription fetch
 CollectMode=inactive-or-failed
@@ -25,5 +26,6 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
+InaccessiblePaths=/run/systemd /run/dbus
 MemoryMax=128M
 RuntimeMaxSec=120

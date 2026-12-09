@@ -1,0 +1,14 @@
+# Latency probes through a session (11.15, 11.18): the fetch service hands each request to sing-box's daemon in --probe
+# mode, which systemd starts per connection in a sandbox of its own. Root's socket alone.
+[Unit]
+Description=plasma-nm-vpn latency probes (sing-box)
+
+[Socket]
+ListenStream=/run/plasma-nm-vpn-probe-sb.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=16
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

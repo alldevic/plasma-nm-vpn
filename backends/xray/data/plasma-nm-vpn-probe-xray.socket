@@ -1,0 +1,14 @@
+# Latency probes through a session (11.15, 11.18): the fetch service hands each request to xray's daemon in --probe
+# mode, which systemd starts per connection in a sandbox of its own. Root's socket alone.
+[Unit]
+Description=plasma-nm-vpn latency probes (xray)
+
+[Socket]
+ListenStream=/run/plasma-nm-vpn-probe-xray.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=16
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

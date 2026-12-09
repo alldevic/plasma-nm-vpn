@@ -192,9 +192,9 @@ def no_traces(uuid, server_ips=("198.51.100.1", "2001:db8:100::1"), timeout=20):
             problems.append("chains")
         if uuid.replace("-", "_") in table:
             problems.append("the core's own set")
-        # The lists' units (9.11) and the fetch service (9.18) belong to no session.
+        # The lists' units (9.11), the fetch service (9.18) and the probes (11.18) belong to no session.
         if [u for u in sh("systemctl list-units --all --no-legend --plain 'plasma-nm-vpn-*' || true").splitlines()
-                if u.strip() and not u.startswith(("plasma-nm-vpn-lists", "plasma-nm-vpn-fetch"))]:
+                if u.strip() and not u.startswith(("plasma-nm-vpn-lists", "plasma-nm-vpn-fetch", "plasma-nm-vpn-probe"))]:
             problems.append("units")
         if core_processes():
             problems.append("core processes")

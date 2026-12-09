@@ -16,6 +16,7 @@
 #include <json-glib/json-glib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #include "pnv-fetch.h"
@@ -105,27 +106,51 @@ static gboolean own_session(uid_t uid, gboolean udp, guint *port, char **passwor
     return FALSE;
 }
 
+/* The request to the core's probe socket, the answer back until it closes (11.18): systemd starts the probe there,
+ * in its sandbox; this service has no way to start one itself. NULL with the reason. */
+static char *probe_run(const char *path, const char *text, const char **why)
+{
+    struct sockaddr_un a = {.sun_family = AF_UNIX};
+    struct timeval tv = {35, 0};
+    GString *out = g_string_new(NULL);
+    gsize done = 0, length = strlen(text);
+    char buf[4096];
+    ssize_t n;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+
+    g_strlcpy(a.sun_path, path, sizeof a.sun_path);
+    if (fd < 0 || connect(fd, (struct sockaddr *)&a, sizeof a) != 0) {
+        *why = "the core's probe service is not there";
+        goto fail;
+    }
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    while (done < length && (n = write(fd, text + done, length - done)) > 0)
+        done += (gsize)n;
+    if (done < length || shutdown(fd, SHUT_WR) != 0) {
+        *why = "the probe took no request";
+        goto fail;
+    }
+    while (out->len <= PROBE_MAX && (n = read(fd, buf, sizeof buf)) > 0)
+        g_string_append_len(out, buf, n);
+    close(fd);
+    return g_string_free(out, FALSE);
+fail:
+    if (fd >= 0)
+        close(fd);
+    g_string_free(out, TRUE);
+    return NULL;
+}
+
 static int probe(uid_t uid, JsonObject *request)
 {
-    static const char *const unit_args[] = {
-        "systemd-run", "--wait", "--pipe", "--quiet", "--collect", "-p", "DynamicUser=yes", "-p", "IPAddressDeny=any",
-        "-p", "IPAddressAllow=127.0.0.1", "-p", "RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK", "-p",
-        "Environment=HOME=/tmp GSETTINGS_BACKEND=memory", "-p", "NoNewPrivileges=yes",
-        "-p", "PrivateTmp=yes", "-p", "ProtectHome=yes", "-p", "ProtectSystem=strict", "-p", "RuntimeMaxSec=30",
-        "-p", "CapabilityBoundingSet=", "-p", "PrivateDevices=yes", "-p", "ProtectKernelTunables=yes",
-        "-p", "ProtectKernelModules=yes", "-p", "ProtectKernelLogs=yes", "-p", "ProtectControlGroups=yes",
-        "-p", "ProtectProc=invisible", "-p", "RestrictNamespaces=yes", "-p", "LockPersonality=yes",
-        "-p", "SystemCallArchitectures=native", "-p", "SystemCallFilter=@system-service", "-p", "MemoryMax=256M",
-        "-p", "TasksMax=64", "-p", "CPUQuota=50%", NULL};
-    g_autoptr(GPtrArray) argv = g_ptr_array_new();
     g_autoptr(JsonGenerator) gen = json_generator_new();
     g_autoptr(JsonNode) input = NULL;
-    g_autoptr(GSubprocess) unit = NULL;
-    g_autoptr(GError) error = NULL;
     g_autofree char *password = NULL, *text = NULL, *out = NULL;
     const char *service = json_object_get_string_member_with_default(request, "service", "");
     const gboolean quic = g_str_equal(service, "org.freedesktop.NetworkManager.pnv.hysteria2") ||
                           g_str_equal(service, "org.freedesktop.NetworkManager.pnv.tuic");
+    const char *why = NULL;
     JsonObject *via = json_object_new();
     guint port = 0;
 
@@ -144,24 +169,14 @@ static int probe(uid_t uid, JsonObject *request)
     input = json_node_init_object(json_node_alloc(), request);
     json_generator_set_root(gen, input);
     text = json_generator_to_data(gen, NULL);
-    for (const char *const *a = unit_args; *a; a++)
-        g_ptr_array_add(argv, (gpointer)*a);
-    g_ptr_array_add(argv, g_str_equal(service, "org.freedesktop.NetworkManager.pnv.vless")
-                              ? "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray"
-                              : "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-sb");
-    g_ptr_array_add(argv, "--probe");
-    g_ptr_array_add(argv, NULL);
-    unit = g_subprocess_newv((const char *const *)argv->pdata,
-                             G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE |
-                                 G_SUBPROCESS_FLAGS_STDERR_SILENCE,
-                             &error);
-    if (!unit || !g_subprocess_communicate_utf8(unit, text, NULL, &out, NULL, &error)) {
-        explicit_bzero(text, strlen(text));
-        return refuse("internal", error->message);
-    }
+    out = probe_run(g_str_equal(service, "org.freedesktop.NetworkManager.pnv.vless") ? "/run/plasma-nm-vpn-probe-xray.sock"
+                                                                                    : "/run/plasma-nm-vpn-probe-sb.sock",
+                    text, &why);
     explicit_bzero(text, strlen(text));
+    if (!out)
+        return refuse("internal", why);
     g_message("uid %u: measured through its session", uid);
-    if (!out || !*out || strlen(out) > PROBE_MAX)
+    if (!*out || strlen(out) > PROBE_MAX)
         return refuse("internal", "the probe gave no answer");
     g_strchomp(out);
     if (write(STDOUT_FILENO, out, strlen(out)) < 0 || write(STDOUT_FILENO, "\n", 1) < 0)

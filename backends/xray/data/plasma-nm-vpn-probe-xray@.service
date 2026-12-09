@@ -1,0 +1,35 @@
+# One latency probe (11.15, 11.18): the request on the socket, the answer back on it. It reaches nothing but
+# localhost, where the session's fetch inbound is; a user of its own, nothing writable but its private /tmp.
+[Unit]
+Description=plasma-nm-vpn latency probe (xray)
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray --probe
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+DynamicUser=yes
+Environment=HOME=/tmp GSETTINGS_BACKEND=memory
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=256M
+TasksMax=64
+CPUQuota=50%
+RuntimeMaxSec=30

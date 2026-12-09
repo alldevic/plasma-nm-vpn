@@ -23,3 +23,6 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hysteria2.json ${CMAKE_CURRENT
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/shadowtls-ss-method.list
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/vmess.json ${CMAKE_CURRENT_SOURCE_DIR}/../data/vmess-extra.list
         DESTINATION ${PNV_SHARE}/sb)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-probe-sb.socket
+              ${CMAKE_CURRENT_SOURCE_DIR}/../data/plasma-nm-vpn-probe-sb@.service
+        DESTINATION lib/systemd/system)

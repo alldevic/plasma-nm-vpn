@@ -15,3 +15,5 @@ usr/lib/NetworkManager/VPN/plasma-nm-vpn-vmess.name
 usr/lib/NetworkManager/VPN/plasma-nm-vpn-shadowtls.name
 usr/share/dbus-1/system.d/plasma-nm-vpn-sb.conf
 usr/share/plasma-nm-vpn/0.*/sb/
+usr/lib/systemd/system/plasma-nm-vpn-probe-sb.socket
+usr/lib/systemd/system/plasma-nm-vpn-probe-sb@.service
