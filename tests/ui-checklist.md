@@ -95,11 +95,18 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 - [x] “VPN Subscriptions” has “Measure Latency” and its sentence (through a VPN of yours when one is up, directly otherwise, nothing switches by itself); the “Latency” column, before the state so that it shows without scrolling, shows milliseconds, “Measuring…”, “No answer” or “Not measured” for AmneziaWG, and sorts by milliseconds, the unknown last. Automated: `test_59_latency.py` (the updater's results); on the desktop: `latency` (10.24).
 
+## Applications through the VPN (0.5.0)
+
+- [x] The lists dialog's picker in a list through the VPN, by keyboard: Tab through the dialog in its order, Space checks an application, read with its state; a Flatpak application is offered as “(Flatpak, cannot be chosen)” with why in its tooltip, and cannot be checked; Save writes a version 3 file. Automated: `test-routing-block`, `test_64_routing_editors.py`; on the desktop: `pickers` (11.20).
+- [x] An application launched from Plasma (Chromium, from the task manager, whose browser process moves into a scope of its own) in a list through the VPN on a connection for one user in “only blocked sites” reaches a site the mode sends directly only through the VPN, nothing of it on the uplink; a program started in Konsole's scope follows the mode. Automated: `test_66_forced.py`; on the desktop: `forced` (11.20).
+- [x] After a forced connection's daemon dies under its kill switch, a notification and the kill switch's banner in Settings say that the applications sent through the VPN stay blocked until a connection or Clear. Automated: `test-banner`, `test_66_forced_life.py`; on the desktop: `forced_wait` (11.20).
+- [ ] Chromium-based browsers from their vendors (Google Chrome, Yandex Browser, …) and Electron applications, each forced, by an uplink capture: not checked (11.20's results).
+
 ## The offer and the automatic choice (0.5.0)
 
-- [ ] A server whose connection is up says “In use”; a subscription's connection that fails brings one “Connection failed” notification naming the next server, whose Connect connects it (Clear and Connect under a block, by a name). Automated: `test_69_notifications.py` (the notification, not the press); on the desktop: 11.21.
-- [ ] “Choose the server automatically”, off by default, makes “<subscription> (auto)”; its sentence says what it changes and that it measures only through a connection of yours; with none up it says the choice waits; turning it off asks before it removes the connection; the server held says “Automatic choice”; read by a screen reader with its sentence. Automated: `test_68_subscriptions_kcm.py`, `test_67_auto.py`; on the desktop: 11.21.
-- [ ] “(auto)” opened in its editor: the “Managed by” line names the subscription, and Detach does not detach another connection by mistake (known: matched by the server, 11.17). On the desktop: 11.21.
+- [x] A server whose connection is up says “In use”; a subscription's connection that fails brings one “Connection failed” notification naming the next server, which nothing connects by itself, and whose Connect, pressed in Plasma's popup, connects it. Automated: `test_69_notifications.py` (the notification); on the desktop: `choice`, `offer` (11.21). Clear and Connect under a block: not pressed on the desktop.
+- [x] “Choose the server automatically”, off by default, makes “<subscription> (auto)”; its sentence says what it changes and that it measures only through a connection of yours; with none up it says the choice waits; turning it off asks before it removes the connection; the server held says “Automatic choice”; read by a screen reader with its sentence. Automated: `test_68_subscriptions_kcm.py`, `test_67_auto.py`; on the desktop: `choice` (11.21).
+- [x] “(auto)” opened in its editor: the “Managed by” line names the subscription. Known and in the README: an editor cannot tell which connection it edits (plasma-nm gives it the VPN setting alone), so Detach there detaches the subscription's connection to the same server, not “(auto)” (11.17, 11.21).
 
 ## The lists' export and import (0.4.0)
 

@@ -106,6 +106,7 @@ void pnv_killswitch_remove(const char *uuid);
  * switch's block stands after a session that forced them. */
 gboolean pnv_forced_block_install(const char *uuid, guint uid, gboolean allow_lan, GError **error);
 void pnv_forced_block_remove(const char *uuid);
+gboolean pnv_forced_block_present(const char *uuid);
 gboolean pnv_killswitch_present(const char *uuid);
 gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
 void pnv_temp_block_remove(const char *uuid);

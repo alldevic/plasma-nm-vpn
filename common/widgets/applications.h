@@ -15,6 +15,7 @@ struct PNV_WIDGETS_EXPORT PnvApplication {
     QString name; // in the user's language where the file has it
     QString icon;
     bool browser = false; // Categories has WebBrowser
+    bool flatpak = false; // X-Flatpak: it runs in a unit no list can match (11.20)
 };
 
 namespace PnvApplications

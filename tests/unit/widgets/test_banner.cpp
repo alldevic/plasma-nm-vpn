@@ -158,6 +158,13 @@ private Q_SLOTS:
         writeFile(status, group(One));
         b->reload();
         QCOMPARE(actionNames(b), QStringList{QStringLiteral("clear-") + QLatin1String(One)});
+        QVERIFY(!b->text().contains(QLatin1String("Applications you send through the VPN")));
+        // The forced applications held with it (11.20).
+        writeFile(status, group(One) + "forced=true\n");
+        b->reload();
+        QVERIFY(pnvReadGuardStatus(status).value(0).forced);
+        QVERIFY(b->text().contains(QLatin1String("Applications you send through the VPN stay blocked until you connect "
+                                                 "again or press Clear.")));
     }
 
     void clearOne()

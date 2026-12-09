@@ -85,12 +85,17 @@ QString PnvKillSwitchBanner::describe(const PnvGuardEntry &entry) const
     }
     switch (m_states(entry.uuid)) {
     case State::Connecting:
-        return i18nc("@info a block", "%1 (connecting)", text);
+        text = i18nc("@info a block", "%1 (connecting)", text);
+        break;
     case State::Connected:
-        return i18nc("@info a block", "%1 (connected)", text);
+        text = i18nc("@info a block", "%1 (connected)", text);
+        break;
     case State::Down:
         break;
     }
+    if (entry.forced)
+        text += QStringLiteral("<br>")
+            + i18nc("@info", "Applications you send through the VPN stay blocked until you connect again or press Clear.");
     return text;
 }
 

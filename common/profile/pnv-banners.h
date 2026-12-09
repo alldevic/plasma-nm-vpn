@@ -18,6 +18,10 @@
 #define PNV_BANNER_FORCED_UNSURE                                                                                      \
     "For now it is not possible to tell applications apart: every application you started goes through the VPN, even " \
     "to sites that normally go directly."
+/* 11.20: a give-up or the daemon's death under the kill switch keeps the forced applications blocked; the kill
+ * switch's banner and a notification say so (no session is left to carry a banner). */
+#define PNV_BANNER_FORCED_BLOCKED                                                                                     \
+    "Applications you send through the VPN stay blocked until you connect again or press Clear."
 #define PNV_BANNER_SET_FULL "Too many addresses for the domain rules: all traffic goes through the VPN until you reconnect."
 
 #endif

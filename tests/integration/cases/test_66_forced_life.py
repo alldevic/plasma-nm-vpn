@@ -25,6 +25,13 @@ def blocked(uuid):
     return ok(f"nft list chain inet plasma_nm_vpn fbd-{uuid}")
 
 
+def forced_listed(uuid):
+    import configparser
+    status = configparser.ConfigParser()
+    status.read("/run/plasma-nm-vpn/guard-status")
+    return status.has_section(uuid) and status[uuid].get("forced") == "true"
+
+
 def up_forced(name, **data):
     uuid = forced(name, **data)
     with lists_mirror():
@@ -53,6 +60,8 @@ def test_a_give_up(names, dead_server, ks):
     assert wait_for(lambda: not units(uuid), timeout=30)
     if ks == "yes":
         assert kill_switch(uuid) and blocked(uuid) and held(path)
+        # The kill switch's banner says the applications stay blocked too (11.20).
+        assert forced_listed(uuid)
         sh(f"plasma-nm-vpn-guard --clear {uuid}")
         assert not kill_switch(uuid) and not blocked(uuid)
     else:
@@ -70,7 +79,7 @@ def test_the_daemon_gone_with_the_kill_switch(names, how):
     else:
         sh("systemctl restart NetworkManager")
     assert wait_for(lambda: not units(uuid), timeout=40)
-    assert kill_switch(uuid) and blocked(uuid) and held(path)
+    assert kill_switch(uuid) and blocked(uuid) and held(path) and forced_listed(uuid)
     sh(f"plasma-nm-vpn-guard --clear {uuid}")
     assert not blocked(uuid)
 

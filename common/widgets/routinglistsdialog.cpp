@@ -464,6 +464,14 @@ void PnvRoutingListsDialog::fillApps(const PnvRoutingList &list)
         item->setToolTip(a.id);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         item->setCheckState(list.apps.contains(a.id) ? Qt::Checked : Qt::Unchecked);
+        // Flatpak starts its applications in units of its own, which no list matches: offered, never checked (11.20).
+        if (a.flatpak) {
+            item->setText(i18nc("@item an application in a list", "%1 (Flatpak, cannot be chosen)", a.name));
+            item->setToolTip(i18nc("@info:tooltip", "Flatpak runs this application in a sandbox of its own, which "
+                                                    "plasma-nm-vpn cannot tell apart: it follows the mode."));
+            if (!list.apps.contains(a.id))
+                item->setFlags(item->flags() & ~(Qt::ItemIsUserCheckable | Qt::ItemIsEnabled));
+        }
         shown << a.id;
     }
     for (const QString &id : list.apps) {

@@ -310,7 +310,9 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   It is never rewritten while it is connecting, connected or blocked, and your other connections are never changed.
   When “(auto)” itself fails, the offer names the next server and its **Connect** rewrites it first. Turning the
   choice off asks before it removes the connection; deleting the connection turns the choice off. AmneziaWG servers
-  are ranked by their last successful connection only.
+  are ranked by their last successful connection only. An editor cannot tell which connection it edits, so “(auto)”'s
+  says it is managed by the subscription, as the connection made from the same server; its Detach detaches that one,
+  not “(auto)”: turn the choice off instead.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 

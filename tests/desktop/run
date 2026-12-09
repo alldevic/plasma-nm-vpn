@@ -3,8 +3,8 @@
 # the bench up, the build under test installed). AT-SPI reads and fills the session's widgets; QEMU presses the
 # keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
 # Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
-# banner, browser, forms04, apps, export, latency, apps_browser, notifications; each says what it checks above its
-# function. The bench needs stand-up's ECH record (9.22).
+# banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, forced_wait, choice,
+# offer; each says what it checks above its function. The bench needs stand-up's ECH record (9.22).
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 vm=$here/../../proto/vm/ssh
@@ -307,9 +307,10 @@ text:Filter the servers [Servers] (Filter by name or protocol)
 tree:Servers of the subscription [Servers]
 button:Use the Checked Servers [Servers]
 button:Measure Latency [Servers]
+check box:Choose the server automatically [Servers]
 button:Close (Close the current window or document)
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 21)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 22)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }
@@ -416,7 +417,7 @@ check_forms04() {
     case $p in
       vmess) want=("Cipher:" "Transport:" "UUID:" "Routing") ;;
       vless) want=("Security:" "Transport:" "Certificate SHA-256:" "ALPN:") ;;
-      *) want=("AmneziaWG learns which addresses a domain has" "Applications in your lists go directly only") ;;
+      *) want=("AmneziaWG learns which addresses a domain has" "Applications in your lists work only on a connection for you alone") ;;
     esac
     n=""
     for w in "${want[@]}"; do grep -qF "$w" <<<"$dump" || n="$n “$w”"; done
@@ -454,7 +455,7 @@ combo box:Directly [Goes:]
 text:Domains: [Domains:]
 text:Addresses and subnets: [Addresses and subnets:]
 text:Search the applications (Type to search the applications)
-list:Applications that go directly [Applications:]
+list:Applications of the list [Applications:]
 button:Import…
 button:Export…
 button:Save
@@ -594,6 +595,144 @@ check_notifications() {
   echo "the notifications: $shot"
 }
 
+# Applications through the VPN (11.20): Chromium launched from Plasma's task manager, in a list through the VPN on a
+# connection for pnv alone in "only blocked sites", reaches the neutral site (direct by the mode) only by the forced
+# TUN, nothing of it on the uplink; its browser process moves into the alias's scope on the way. A program started in
+# Konsole's scope follows the mode.
+check_forced() {
+  local j
+  $vm "pkill -u pnv -x chromium" >/dev/null 2>&1
+  $vm "$G forced pnv-d-forced chromium" >/dev/null 2>&1 || { result "forced: Chromium from Plasma" "no session"; return; }
+  point 246 768; button left; sleep 8
+  virsh send-key "$domain" KEY_LEFTCTRL KEY_L >/dev/null
+  type_keys "198.51.100.77"
+  virsh send-key "$domain" KEY_ENTER >/dev/null; sleep 5
+  j=$($vm "$G forced-check pnv-d-forced" 2>/dev/null | tail -1)
+  jq -e '.uplink == 0 and .tunnel > 0' >/dev/null <<<"$j" 2>&1 \
+    && result "forced: Chromium from Plasma only through the VPN" ok || result "forced: Chromium from Plasma only through the VPN" "${j:-no result}"
+  jq -e '."terminal direct"' >/dev/null <<<"$j" 2>&1 \
+    && result "forced: a terminal's program follows the mode" ok || result "forced: a terminal's program follows the mode" "${j:-no result}"
+}
+
+# The lists dialog's picker in a list through the VPN (11.14, 11.20): Tab goes through it as in a direct list; Space
+# checks Dolphin, read with its state; a Flatpak application is offered by name with why it cannot be chosen, and
+# Space leaves it; Save writes a version 3 file.
+check_pickers() {
+  local L="Your Routing Lists" s
+  $vm "mkdir -p ~/.local/share/applications && printf '[Desktop Entry]\nType=Application\nName=Telegram\nExec=true\nX-Flatpak=org.telegram.desktop\n' > ~/.local/share/applications/org.telegram.desktop.desktop" >/dev/null 2>&1
+  lists_dialog '{"version": 3, "lists": [{"name": "Через VPN", "purpose": "proxied", "domains": [], "subnets": [], "apps": []}]}' \
+    || { result "pickers: the dialog" "not shown"; return; }
+  compare "pickers: Tab through a list through the VPN" "list:Your lists
+button:Add
+button:Remove
+text:Name: [Name:]
+combo box:Through the VPN [Goes:]
+text:Domains: [Domains:]
+text:Addresses and subnets: [Addresses and subnets:]
+text:Search the applications (Type to search the applications)
+list:Applications of the list [Applications:]
+button:Import…
+button:Export…
+button:Save
+button:Cancel
+list:Your lists" "$(tab_walk kcmshell6 "$L" "Через VPN" 13 "list item")"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Dolphin'" >/dev/null 2>&1
+  pick kcmshell6 "$L" "Dolphin" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
+  s=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 state.py kcmshell6 Dolphin" 2>/dev/null)
+  [ "$s" = checked ] && result "pickers: Space checks, read with its state" ok || result "pickers: Space checks, read with its state" "${s:-no item}"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Telegram'" >/dev/null 2>&1
+  s=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -m1 "Telegram (Flatpak, cannot be chosen)")
+  [ -n "$s" ] && result "pickers: Flatpak offered with why it cannot be chosen" ok || result "pickers: Flatpak offered with why it cannot be chosen" "not shown"
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Save wait:1" >/dev/null 2>&1
+  s=$($vm "cat ~/.config/plasma-nm-vpn/routing-lists.json" 2>/dev/null)
+  if grep -q '"version": 3' <<<"$s" && grep -q 'org.kde.dolphin' <<<"$s" && ! grep -q 'org.telegram.desktop' <<<"$s"; then
+    result "pickers: saved" ok
+  else
+    result "pickers: saved" "$s"
+  fi
+  $vm "pkill -x kcmshell6; rm -f ~/.local/share/applications/org.telegram.desktop.desktop" >/dev/null 2>&1
+}
+
+# What a user sees while the forced applications wait (11.20): after the daemon of a forced connection with the kill
+# switch dies, a notification says they stay blocked, and Settings' kill switch banner says it under the profile.
+check_forced_wait() {
+  local name=pnv-d-held m=/tmp/pnv-notes uuid text i
+  $vm "$E rm -f $m; (setsid timeout 120 dbus-monitor --session \"type='method_call',interface='org.freedesktop.Notifications',member='Notify'\" > $m 2>&1 &)" >/dev/null 2>&1
+  sleep 1
+  uuid=$($vm "$G forced-block $name" 2>/dev/null | tail -1)
+  if [[ ! $uuid =~ ^[0-9a-f-]{36}$ ]]; then result "forced: blocked, what is seen" "no block: $uuid"; $vm "$G unblock $name" >/dev/null 2>&1; return; fi
+  for i in $(seq 20); do $vm "grep -q 'Applications you send through the VPN stay blocked' $m" 2>/dev/null && break; sleep 1; done
+  $vm "grep -q 'Applications you send through the VPN stay blocked' $m" 2>/dev/null \
+    && result "forced: the notification when they stay blocked" ok || result "forced: the notification when they stay blocked" "not sent"
+  connections_module || { result "forced: the banner" "no Connections module"; $vm "$G unblock $name" >/dev/null 2>&1; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item"
+  sleep 1.5
+  text=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' wait:1 && python3 ui.py kcmshell6 dump" 2>/dev/null | grep -m1 "Kill switch block active")
+  [[ $text == *"$name"* && $text == *"Applications you send through the VPN stay blocked"* ]] \
+    && result "forced: the banner says they stay blocked" ok || result "forced: the banner says they stay blocked" "${text:-no banner}"
+  $vm "pkill -x kcmshell6; $G unblock $name" >/dev/null 2>&1
+}
+
+# The module and the automatic choice (11.16, 11.17, 11.21): with a connection of the subscription up, its server reads
+# "In use"; "Choose the server automatically" makes "(auto)" and says what it does, and not that it waits, a connection
+# of pnv's being up; turned off, it asks, and "(auto)" goes.
+check_choice() {
+  local W="VPN Subscriptions" d n
+  no_subscriptions
+  $vm "$G panel 2; pkill -x kcmshell6; sleep 1; $E $K
+    (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
+    for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Address of a subscription' && exit 0; sleep 0.25; done
+    exit 1" >/dev/null 2>&1 || { result "choice" "no module"; return; }
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'text:Address of a subscription to add=https://panel.stand.test/sub/dyn' click:Add wait:4" >/dev/null 2>&1
+  $vm "sudo nmcli -w 40 connection up 'Стенд – S0'" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'check:Choose the server automatically=yes' wait:3" >/dev/null 2>&1
+  d=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null)
+  grep -q "'In use[,']" <<<"$d" && result "choice: the server in use" ok || result "choice: the server in use" "not shown"
+  n=$($vm "nmcli -g NAME,TYPE connection show | grep -c '^Стенд (auto):vpn\$'" 2>/dev/null)
+  if [ "$n" = 1 ] && grep -q "follows the best of your checked servers" <<<"$d" && ! grep -q "waits for a connection of yours" <<<"$d"; then
+    result "choice: turned on, with its sentence" ok
+  else
+    result "choice: turned on, with its sentence" "$n made"
+  fi
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'check:Choose the server automatically=no'" >/dev/null 2>&1
+  sleep 1
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Remove the Connection'" >/dev/null 2>&1
+  sleep 2
+  n=$($vm "nmcli -g NAME,TYPE connection show | grep -c '^Стенд (auto):vpn\$'" 2>/dev/null)
+  [ "$n" = 0 ] && result "choice: turned off, asked, removed" ok || result "choice: turned off, asked, removed" "$n left"
+  $vm "sudo nmcli -w 10 connection down 'Стенд – S0'; pkill -x kcmshell6" >/dev/null 2>&1
+  no_subscriptions
+}
+
+# The offer (11.16, 11.21): a subscription's server that answers nothing fails after it connected; one notification
+# offers the working server by its name, and its Connect, pressed in Plasma's popup, connects that one.
+check_offer() {
+  local m=/tmp/pnv-notes i
+  no_subscriptions
+  $vm "$G offer-panel" >/dev/null 2>&1
+  $vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add ssb https://panel.stand.test/sub/dyn plasma-nm-vpn false" >/dev/null 2>&1
+  sleep 5
+  $vm "$E rm -f $m; (setsid timeout 400 dbus-monitor --session \"type='method_call',interface='org.freedesktop.Notifications',member='Notify'\" > $m 2>&1 &)" >/dev/null 2>&1
+  sleep 1
+  $vm "sudo nmcli -w 60 connection up 'Стенд – dead'" >/dev/null 2>&1
+  for i in $(seq 120); do $vm "grep -q 'Connection failed' $m" 2>/dev/null && break; sleep 3; done
+  if $vm "grep -A3 'Connection failed' $m | grep -q 'Connect to “good” instead'" 2>/dev/null; then
+    result "offer: the notification names the next server" ok
+  else
+    result "offer: the notification names the next server" "not sent"; no_subscriptions; return
+  fi
+  [ "$($vm "nmcli -g GENERAL.STATE connection show 'Стенд – good'" 2>/dev/null)" = "" ] \
+    && result "offer: nothing connects by itself" ok || result "offer: nothing connects by itself" "connected"
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py plasmashell 'click:Connect'" >/dev/null 2>&1
+  for i in $(seq 40); do [ "$($vm "nmcli -g GENERAL.STATE connection show 'Стенд – good'" 2>/dev/null)" = activated ] && break; sleep 1; done
+  [ "$($vm "nmcli -g GENERAL.STATE connection show 'Стенд – good'" 2>/dev/null)" = activated ] \
+    && result "offer: Connect, pressed, connects it" ok || result "offer: Connect, pressed, connects it" "not connected"
+  $vm "sudo nmcli -w 10 connection down 'Стенд – good'" >/dev/null 2>&1
+  no_subscriptions
+}
+
 # No subscription and none of their connections: each check that adds one starts clean.
 no_subscriptions() {
   $vm "$E for id in \$(busctl --user --json=short call io.github.alldevic.PlasmaNmVpn /Subscriptions \
@@ -671,7 +810,7 @@ check_browser() {
 
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
-[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers forced_wait choice offer
 for check in "$@"; do
   "check_$check"
 done

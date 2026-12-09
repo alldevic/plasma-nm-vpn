@@ -6,6 +6,7 @@
   lists on|off           the bench's mirror as the rule lists' source (as the routing cases have it), or not
   routed NAME MODE       wait for the session to route by MODE's list, then ask the bench's oracle; prints "ok"
   panel N                the bench panel's /sub/dyn with N Hysteria2 servers (S0...; the port-hopping range)
+  offer-panel            the bench panel's /sub/dyn with a server that answers nothing ("dead") and one that works
   internet NAME          prints "ok" once NAME is activated and the bench internet answers through it
   browser MODE           Chromium against the bench through a Hysteria2 session in MODE with the user's list
                          through the VPN holding ya.ru; prints where its flows went, as JSON
@@ -20,6 +21,13 @@
                          them, and where a shell's request (no application) goes, as JSON; then the session and
                          Chromium go
   degraded NAME          a session routing by a list that is not there: it runs as the full tunnel and says so
+  forced NAME APP        a Hysteria2 session for pnv alone in "only blocked sites" sending APP (desktop id) through the
+                         VPN; captures of the neutral site's flows on the uplink and on the forced TUN start; prints its
+                         UUID
+  forced-check NAME      where those flows went, and where a terminal's program (a scope of Konsole's) goes, as JSON;
+                         then the session and Chromium go
+  forced-block NAME      the same session with the kill switch, its daemon killed after success: the applications stay
+                         blocked with it; prints its UUID
 Run as root from tests/integration/cases (PYTHONPATH=.:..)."""
 import base64
 import configparser
@@ -129,6 +137,55 @@ def apps_check(name):
         sh(f"nmcli connection delete {name}", check=False)
 
 
+def forced(name, app):
+    from helpers import lists_mirror
+    from test_61_routing import routing_up
+    from test_66_forced import forced as forced_profile, forced_tun
+    uuid = forced_profile(name, proxied_apps=app)
+    with lists_mirror():
+        routing_up(name, uuid, "blocked")
+    for where, interface in (("uplink", "stand-cli"), ("tunnel", forced_tun(uuid))):
+        with open(CAPTURES[where], "w") as out:
+            subprocess.Popen(["timeout", "180", "tcpdump", "-n", "-l", "-q", "-i", interface, f"host {NEUTRAL}"],
+                             stdout=out, stderr=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(1)
+    print(uuid)
+
+
+def forced_check(name):
+    from test_61_routing import DIRECT
+    try:
+        sh(f"pkill -f 'tcpdump -n -l -q -i .* host {NEUTRAL}'", check=False)
+        time.sleep(0.5)
+        flows = {where: sum(f"{NEUTRAL}.80" in line or f"{NEUTRAL}.443" in line for line in open(path))
+                 for where, path in CAPTURES.items()}
+        # A program started in Konsole runs in Konsole's scope, which no list holds: once the watcher has seen it,
+        # it follows the mode.
+        terminal = subprocess.run(["sudo", "-u", "pnv", "env", "XDG_RUNTIME_DIR=/run/user/1000",
+                                   "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus", "systemd-run", "--user",
+                                   "--scope", "--quiet", f"--unit=app-org.kde.konsole-{os.getpid()}.scope", "sh", "-c",
+                                   f"sleep 2; curl -s -m 5 http://{NEUTRAL}/"],
+                                  capture_output=True, text=True, timeout=30).stdout
+        print(json.dumps({**flows, "terminal direct": DIRECT in terminal}))
+    finally:
+        sh("pkill -u pnv -x chromium", check=False)
+        sh(f"nmcli -w 10 connection down {name}", check=False)
+        sh(f"nmcli connection delete {name}", check=False)
+
+
+def forced_block(name):
+    from helpers import lists_mirror, units
+    from test_60_killswitch import daemon_of
+    from test_61_routing import routing_up
+    from test_66_forced import forced as forced_profile
+    uuid = forced_profile(name, proxied_apps="chromium", **{"kill-switch": "yes", "allow-lan": "yes"})
+    with lists_mirror():
+        routing_up(name, uuid, "blocked")
+    sh(f"kill -9 {daemon_of(uuid)}")
+    wait_for(lambda: not units(uuid), 30)
+    print(uuid)
+
+
 def degraded(name):
     from test_61_routing import STORE, routed
     sh(f"rm -rf {STORE}")
@@ -220,6 +277,9 @@ elif sys.argv[1] == "routed":
 elif sys.argv[1] == "panel":
     from test_67_subscription_merge import link, serve
     serve([link(20000 + i, f"S{i}") for i in range(int(sys.argv[2]))])
+elif sys.argv[1] == "offer-panel":
+    from test_67_subscription_merge import link, serve
+    serve([link(4999, "dead"), link(443, "good")])
 elif sys.argv[1] == "internet":
     up = wait_for(lambda: sh(f"nmcli -g GENERAL.STATE connection show '{sys.argv[2]}'").strip() == "activated", 40)
     print("ok" if up and "pnv stand: internet" in fetch("http://stand.test/", timeout=5) else "no internet")
@@ -242,6 +302,12 @@ elif sys.argv[1] == "apps":
     apps(sys.argv[2])
 elif sys.argv[1] == "apps-check":
     apps_check(sys.argv[2])
+elif sys.argv[1] == "forced":
+    forced(sys.argv[2], sys.argv[3])
+elif sys.argv[1] == "forced-check":
+    forced_check(sys.argv[2])
+elif sys.argv[1] == "forced-block":
+    forced_block(sys.argv[2])
 elif sys.argv[1] == "degraded":
     degraded(sys.argv[2])
 elif sys.argv[1] == "delete":

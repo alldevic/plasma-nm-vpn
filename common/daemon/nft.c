@@ -220,6 +220,15 @@ gboolean pnv_forced_block_install(const char *uuid, guint uid, gboolean allow_la
     return pnv_nft_run(script->str, error);
 }
 
+gboolean pnv_forced_block_present(const char *uuid)
+{
+    g_autofree char *chain = g_strdup_printf("fbd-%s", uuid);
+    g_autoptr(GSubprocess) nft = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                                  NULL, NFT, "list", "chain", "inet", "plasma_nm_vpn", chain, NULL);
+
+    return nft && g_subprocess_wait(nft, NULL, NULL) && g_subprocess_get_successful(nft);
+}
+
 void pnv_forced_block_remove(const char *uuid)
 {
     g_autofree char *script = NULL;

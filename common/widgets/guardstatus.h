@@ -11,6 +11,7 @@ struct PnvGuardEntry {
     QString uuid;
     QString reason; // gave-up, daemon-gone, inherited, or what a newer daemon writes
     qint64 since = 0;
+    bool forced = false; // the applications sent through the VPN are blocked with it (11.20)
 };
 
 // The blocks in the file, in file order. A missing file means none. Lines that are not a group, a key=value or a

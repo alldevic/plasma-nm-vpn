@@ -70,6 +70,9 @@ QString pnvBannerText(const QString &line)
     if (line == QLatin1String(PNV_BANNER_FORCED_UNSURE))
         return i18nc("@info", "For now it is not possible to tell applications apart: every application you started "
                               "goes through the VPN, even to sites that normally go directly.");
+    if (line == QLatin1String(PNV_BANNER_FORCED_BLOCKED))
+        return i18nc("@info", "Applications you send through the VPN stay blocked until you connect again or press "
+                              "Clear.");
     if (line == QLatin1String(PNV_BANNER_SET_FULL))
         return i18nc("@info", "Too many addresses for the domain rules: all traffic goes through the VPN until you "
                               "reconnect.");

@@ -6,8 +6,11 @@
 #include <NetworkManagerQt/Manager>
 #include <NetworkManagerQt/VpnConnection>
 #include <NetworkManagerQt/VpnSetting>
+#include <QTimer>
 
 #include "explain.h"
+#include "guardstatus.h"
+#include "pnv-banners.h"
 
 static const char ServicePrefix[] = "org.freedesktop.NetworkManager.pnv.";
 
@@ -39,8 +42,17 @@ void PnvNotifier::watch(const NetworkManager::ActiveConnection::Ptr &ac)
                     Q_EMIT connectionUp(uuid);
                 else if (state == NetworkManager::VpnConnection::Failed
                          || (state == NetworkManager::VpnConnection::Disconnected
-                             && reason != NetworkManager::VpnConnection::UserDisconnectedReason))
+                             && reason != NetworkManager::VpnConnection::UserDisconnectedReason)) {
                     Q_EMIT connectionFailed(uuid, name);
+                    // The forced applications held with the kill switch's block (11.20): once the daemon has listed it.
+                    QTimer::singleShot(3000, this, [uuid, name] {
+                        for (const PnvGuardEntry &e : pnvReadGuardStatus(QStringLiteral("/run/plasma-nm-vpn/guard-status")))
+                            if (e.uuid == uuid && e.forced)
+                                KNotification::event(QStringLiteral("degraded"), name,
+                                                     pnvBannerText(QStringLiteral(PNV_BANNER_FORCED_BLOCKED)),
+                                                     QStringLiteral("network-vpn"));
+                    });
+                }
             });
     banner(uuid, name, vpn->banner());
 }

@@ -43,6 +43,7 @@ bool PnvApplications::parse(const QByteArray &text, const QString &id, PnvApplic
         }
     app->icon = entry.value(QStringLiteral("Icon"));
     app->browser = entry.value(QStringLiteral("Categories")).split(QLatin1Char(';')).contains(QLatin1String("WebBrowser"));
+    app->flatpak = entry.contains(QStringLiteral("X-Flatpak"));
     return true;
 }
 

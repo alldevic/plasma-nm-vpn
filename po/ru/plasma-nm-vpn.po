@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-08 22:16+0000\n"
+"POT-Creation-Date: 2026-12-09 09:09+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -1487,7 +1487,17 @@ msgstr ""
 "Сейчас приложения не различить: все запущенные вами приложения идут через "
 "VPN, даже к сайтам, которые обычно идут напрямую."
 
-#: common/updater/explain.cpp:74
+#: common/updater/explain.cpp:74 common/widgets/killswitchbanner.cpp:98
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Applications you send through the VPN stay blocked until you connect again "
+"or press Clear."
+msgstr ""
+"Приложения, которые вы отправляете через VPN, заблокированы, пока вы снова "
+"не подключитесь или не нажмёте «Снять»."
+
+#: common/updater/explain.cpp:77
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1527,7 +1537,7 @@ msgctxt "@info"
 msgid "%1 expires on %2."
 msgstr "%1 заканчивается %2."
 
-#: common/updater/updater.cpp:319
+#: common/updater/updater.cpp:324
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1538,31 +1548,31 @@ msgstr ""
 "VPN. Чтобы измерить, выберите для него «Весь трафик через VPN» или отключите "
 "его."
 
-#: common/updater/updater.cpp:694
+#: common/updater/updater.cpp:700
 #, kde-format
 msgctxt "@item a connection's name"
 msgid "%1 (auto)"
 msgstr "%1 (авто)"
 
-#: common/updater/updater.cpp:697
+#: common/updater/updater.cpp:703
 #, kde-format
 msgctxt "@info"
 msgid "Check at least one server of the subscription first."
 msgstr "Сначала отметьте хотя бы один сервер подписки."
 
-#: common/updater/updater.cpp:698
+#: common/updater/updater.cpp:704
 #, kde-format
 msgctxt "@info"
 msgid "The automatic connection could not be made."
 msgstr "Не удалось создать автоматическое подключение."
 
-#: common/updater/updater.cpp:887
+#: common/updater/updater.cpp:907
 #, kde-format
 msgctxt "@title"
 msgid "Connection failed"
 msgstr "Подключение не удалось"
 
-#: common/updater/updater.cpp:888
+#: common/updater/updater.cpp:908
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1572,19 +1582,19 @@ msgstr ""
 "«%1» не подключается. Подключиться к «%2»? «Снять» освобождает и приложения, "
 "которые идут через VPN: до подключения они пойдут напрямую."
 
-#: common/updater/updater.cpp:891
+#: common/updater/updater.cpp:911
 #, kde-format
 msgctxt "@info"
 msgid "“%1” failed. Connect to “%2” instead?"
 msgstr "«%1» не подключается. Подключиться к «%2»?"
 
-#: common/updater/updater.cpp:893
+#: common/updater/updater.cpp:913
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear and Connect"
 msgstr "Снять и подключиться"
 
-#: common/updater/updater.cpp:894
+#: common/updater/updater.cpp:914
 #, kde-format
 msgctxt "@action:button"
 msgid "Connect"
@@ -1771,49 +1781,49 @@ msgctxt "@info a block"
 msgid "%1 (connecting)"
 msgstr "%1 (подключается)"
 
-#: common/widgets/killswitchbanner.cpp:90
+#: common/widgets/killswitchbanner.cpp:91
 #, kde-format
 msgctxt "@info a block"
 msgid "%1 (connected)"
 msgstr "%1 (подключено)"
 
-#: common/widgets/killswitchbanner.cpp:105
+#: common/widgets/killswitchbanner.cpp:110
 #, kde-format
 msgctxt "@title"
 msgid "Kill switch block active"
 msgstr "Действует блокировка kill switch"
 
-#: common/widgets/killswitchbanner.cpp:106
+#: common/widgets/killswitchbanner.cpp:111
 #, kde-format
 msgctxt "@info"
 msgid "Traffic outside the VPN is blocked for:"
 msgstr "Трафик в обход VPN заблокирован для:"
 
-#: common/widgets/killswitchbanner.cpp:114
+#: common/widgets/killswitchbanner.cpp:119
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear “%1”"
 msgstr "Снять «%1»"
 
-#: common/widgets/killswitchbanner.cpp:123
+#: common/widgets/killswitchbanner.cpp:128
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear All"
 msgstr "Снять все"
 
-#: common/widgets/killswitchbanner.cpp:125
+#: common/widgets/killswitchbanner.cpp:130
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Connections that are connected or connecting keep their block"
 msgstr "Подключённые и подключающиеся соединения сохраняют свою блокировку"
 
-#: common/widgets/killswitchbanner.cpp:148
+#: common/widgets/killswitchbanner.cpp:153
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: authentication was refused or failed."
 msgstr "Блокировка не снята: аутентификация отклонена или не удалась."
 
-#: common/widgets/killswitchbanner.cpp:157
+#: common/widgets/killswitchbanner.cpp:162
 #, kde-format
 msgctxt "@info"
 msgid "The block was not cleared: %1 could not be started."
@@ -3011,55 +3021,71 @@ msgctxt "@info"
 msgid "Your lists could not be exported: %1"
 msgstr "Не удалось экспортировать ваши списки: %1"
 
-#: common/widgets/routinglistsdialog.cpp:472
+#: common/widgets/routinglistsdialog.cpp:469
+#, kde-format
+msgctxt "@item an application in a list"
+msgid "%1 (Flatpak, cannot be chosen)"
+msgstr "%1 (Flatpak, выбрать нельзя)"
+
+#: common/widgets/routinglistsdialog.cpp:470
+#, kde-format
+msgctxt "@info:tooltip"
+msgid ""
+"Flatpak runs this application in a sandbox of its own, which plasma-nm-vpn "
+"cannot tell apart: it follows the mode."
+msgstr ""
+"Flatpak запускает это приложение в собственной песочнице, которую plasma-nm-"
+"vpn не может отличить: оно идёт по режиму."
+
+#: common/widgets/routinglistsdialog.cpp:480
 #, kde-format
 msgctxt "@item an application in a list"
 msgid "%1 (not installed)"
 msgstr "%1 (не установлено)"
 
-#: common/widgets/routinglistsdialog.cpp:529
+#: common/widgets/routinglistsdialog.cpp:537
 #, kde-format
 msgctxt "@info a list without a name"
 msgid "A list"
 msgstr "Список"
 
-#: common/widgets/routinglistsdialog.cpp:532
+#: common/widgets/routinglistsdialog.cpp:540
 #, kde-format
 msgctxt "@info"
 msgid "A list needs a name."
 msgstr "У списка должно быть имя."
 
-#: common/widgets/routinglistsdialog.cpp:534
+#: common/widgets/routinglistsdialog.cpp:542
 #, kde-format
 msgctxt "@info"
 msgid "%1: a name has at most 64 characters and no commas."
 msgstr "%1: имя — не длиннее 64 символов и без запятых."
 
-#: common/widgets/routinglistsdialog.cpp:536
+#: common/widgets/routinglistsdialog.cpp:544
 #, kde-format
 msgctxt "@info"
 msgid "%1: two lists have this name."
 msgstr "%1: это имя у двух списков."
 
-#: common/widgets/routinglistsdialog.cpp:542
+#: common/widgets/routinglistsdialog.cpp:550
 #, kde-format
 msgctxt "@label"
 msgid "%1, domains"
 msgstr "%1, домены"
 
-#: common/widgets/routinglistsdialog.cpp:543
+#: common/widgets/routinglistsdialog.cpp:551
 #, kde-format
 msgctxt "@label"
 msgid "%1, addresses and subnets"
 msgstr "%1, адреса и подсети"
 
-#: common/widgets/routinglistsdialog.cpp:544
+#: common/widgets/routinglistsdialog.cpp:552
 #, kde-format
 msgctxt "@label"
 msgid "%1, applications"
 msgstr "%1, приложения"
 
-#: common/widgets/routinglistsdialog.cpp:550
+#: common/widgets/routinglistsdialog.cpp:565
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -3069,7 +3095,7 @@ msgstr ""
 "%1: %2 не может идти и напрямую, и через VPN; %3 отправляет его в другую "
 "сторону."
 
-#: common/widgets/routinglistsdialog.cpp:574
+#: common/widgets/routinglistsdialog.cpp:589
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -3088,20 +3114,20 @@ msgstr[2] ""
 "%2 — браузеры: все сайты, которые они открывают, идут мимо VPN, даже в "
 "режиме «Весь трафик через VPN»."
 
-#: common/widgets/routinglistsdialog.cpp:598
+#: common/widgets/routinglistsdialog.cpp:613
 #, kde-format
 msgctxt "@info"
 msgid "Your lists could not be saved: %1"
 msgstr "Ваши списки не сохранились: %1"
 
-#: common/widgets/routinglistsdialog.cpp:610
-#: common/widgets/routinglistsdialog.cpp:619
+#: common/widgets/routinglistsdialog.cpp:625
+#: common/widgets/routinglistsdialog.cpp:634
 #, kde-format
 msgctxt "@title:window"
 msgid "Update Connections"
 msgstr "Обновить подключения"
 
-#: common/widgets/routinglistsdialog.cpp:611
+#: common/widgets/routinglistsdialog.cpp:626
 #, kde-format
 msgctxt "@info"
 msgid "The connection %2 uses a list you changed. Update it now?"
@@ -3113,7 +3139,7 @@ msgstr[1] ""
 msgstr[2] ""
 "%1 подключений используют изменённые списки: %2. Обновить их сейчас?"
 
-#: common/widgets/routinglistsdialog.cpp:620
+#: common/widgets/routinglistsdialog.cpp:635
 #, kde-format
 msgctxt "@info"
 msgid ""

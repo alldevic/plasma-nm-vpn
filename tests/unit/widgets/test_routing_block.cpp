@@ -289,6 +289,9 @@ private Q_SLOTS:
                                        QStringLiteral("firefox-esr"), &app));
         QCOMPARE(app.icon, QStringLiteral("firefox-esr"));
         QVERIFY(app.browser);
+        QVERIFY(PnvApplications::parse("[Desktop Entry]\nType=Application\nName=Telegram\nX-Flatpak=org.telegram.desktop\n",
+                                       QStringLiteral("org.telegram.desktop"), &app));
+        QVERIFY(app.flatpak);
         QVERIFY(!PnvApplications::parse("[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n", QStringLiteral("x"),
                                         &app));
         QVERIFY(!PnvApplications::parse("[Desktop Entry]\nType=Link\nName=X\n", QStringLiteral("x"), &app));

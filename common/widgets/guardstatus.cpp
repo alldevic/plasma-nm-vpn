@@ -42,7 +42,8 @@ QList<PnvGuardEntry> pnvReadGuardStatus(const QString &path)
             continue;
         if (keys.value(QStringLiteral("state")) != QLatin1String("blocked"))
             continue;
-        entries.append({uuid, keys.value(QStringLiteral("reason")), keys.value(QStringLiteral("since")).toLongLong()});
+        entries.append({uuid, keys.value(QStringLiteral("reason")), keys.value(QStringLiteral("since")).toLongLong(),
+                        keys.value(QStringLiteral("forced")) == QLatin1String("true")});
     }
     return entries;
 }
