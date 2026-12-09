@@ -26,6 +26,10 @@
                          UUID
   forced-check NAME      where those flows went, and where a terminal's program (a scope of Konsole's) goes, as JSON;
                          then the session and Chromium go
+  forced-probe           a program of a listed application's unit (Chromium's) asks the neutral site, as pnv, with a
+                         capture of the uplink: prints {direct, uplink}
+  relogin                every session of pnv's ends and sddm, restarted, logs it in again, so that its user manager and
+                         app.slice are new (run detached: ssh goes with them); waits for Plasma
   forced-block NAME      the same session with the kill switch, its daemon killed after success: the applications stay
                          blocked with it; prints its UUID
 Run as root from tests/integration/cases (PYTHONPATH=.:..)."""
@@ -173,6 +177,29 @@ def forced_check(name):
         sh(f"nmcli connection delete {name}", check=False)
 
 
+def forced_probe():
+    from test_61_routing import DIRECT
+    cap = captured("stand-cli", f"host {NEUTRAL}", 15)
+    time.sleep(1)
+    out = subprocess.run(["sudo", "-u", "pnv", "env", "XDG_RUNTIME_DIR=/run/user/1000",
+                          "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus", "systemd-run", "--user", "--scope",
+                          "--quiet", f"--unit=app-chromium-{os.getpid()}.scope", "curl", "-s", "-m", "5",
+                          f"http://{NEUTRAL}/"], capture_output=True, text=True, timeout=30).stdout
+    cap.terminate()
+    lines = cap.communicate()[0].splitlines()
+    print(json.dumps({"direct": DIRECT in out, "answered": "direct site" in out,
+                      "uplink": sum(f"{NEUTRAL}.80" in line for line in lines)}))
+
+
+def relogin():
+    sh("loginctl terminate-user pnv", check=False)
+    wait_for(lambda: not os.path.exists("/run/user/1000/bus"), 60)
+    # sddm logs pnv in again only when it starts.
+    sh("systemctl restart sddm")
+    wait_for(lambda: sh("pgrep -u pnv -x plasmashell", check=False).strip() != "", 120)
+    time.sleep(10)
+
+
 def forced_block(name):
     from helpers import lists_mirror, units
     from test_60_killswitch import daemon_of
@@ -306,6 +333,10 @@ elif sys.argv[1] == "forced":
     forced(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "forced-check":
     forced_check(sys.argv[2])
+elif sys.argv[1] == "forced-probe":
+    forced_probe()
+elif sys.argv[1] == "relogin":
+    relogin()
 elif sys.argv[1] == "forced-block":
     forced_block(sys.argv[2])
 elif sys.argv[1] == "degraded":

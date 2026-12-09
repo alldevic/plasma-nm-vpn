@@ -109,7 +109,8 @@ jobs:
     if: needs.changes.outputs.matrix != '{"include":[]}'
     name: integration (${{ matrix.dns-mode }}, ${{ matrix.suite }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The budget is 30 minutes start to end ("Testing"); a job close to it is split, and one far past it is stopped.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       # Up to three jobs in parallel, each within 30 minutes (9.4): the main suite in both DNS modes, and routing,
@@ -160,3 +161,16 @@ jobs:
         with:
           name: integration-${{ matrix.dns-mode }}-${{ matrix.suite }}
           path: integration-out/
+
+  # One result for the run (11.8): a failed or cancelled build or job fails it; jobs that the change selected none of
+  # pass as skipped.
+  result:
+    needs: [changes, build, integration]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for r in "${{ needs.changes.result }}" "${{ needs.build.result }}" "${{ needs.integration.result }}"; do
+            case $r in success|skipped) ;; *) echo "a job ended: $r"; exit 1 ;; esac
+          done

@@ -4,7 +4,7 @@
 # keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
 # Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
 # banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, forced_wait, choice,
-# offer; each says what it checks above its function. The bench needs stand-up's ECH record (9.22).
+# offer, forced_relogin (last: it leaves the wallet locked); each says what it checks above its function. The bench needs stand-up's ECH record (9.22).
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 vm=$here/../../proto/vm/ssh
@@ -733,6 +733,32 @@ check_offer() {
   no_subscriptions
 }
 
+# Logout and login with a forced connection up (11.12's row, 11.20): before, a program in a listed application's unit
+# reaches the neutral site only through the VPN; every session of pnv's then ends and sddm logs it in again, so that its
+# user manager and app.slice are new, and the same program in the new slice still goes only through the VPN. Last:
+# the wallet stays locked after it.
+check_forced_relogin() {
+  local j i
+  # The bench in a system unit of its own: one started from pnv's ssh session ends with that session.
+  $vm "cd ~/plasma-nm-vpn/tests/integration/stand && sudo ./stand-down >/dev/null 2>&1; sudo systemctl stop pnv-stand 2>/dev/null;
+    sudo systemctl reset-failed pnv-stand 2>/dev/null; sudo systemd-run --quiet --unit=pnv-stand -p Type=oneshot     -p RemainAfterExit=yes --working-directory=\$PWD \$PWD/stand-up" >/dev/null 2>&1
+  $vm "$G forced pnv-d-relog chromium" >/dev/null 2>&1 || { result "forced: logout and login" "no session"; return; }
+  j=$($vm "$G forced-probe" 2>/dev/null | tail -1)
+  jq -e '.answered and (.direct | not) and .uplink == 0' >/dev/null <<<"$j" 2>&1 \
+    && result "forced: before logout" ok || result "forced: before logout" "${j:-no result}"
+  $vm "cd ~/plasma-nm-vpn/tests/integration/cases && sudo systemd-run --quiet --unit=pnv-relogin --working-directory=\$PWD \
+    env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py relogin" >/dev/null 2>&1
+  sleep 15
+  for i in $(seq 40); do
+    $vm "! systemctl is-active -q pnv-relogin && pgrep -u pnv -x plasmashell >/dev/null" 2>/dev/null && break
+    sleep 5
+  done
+  j=$($vm "$G forced-probe" 2>/dev/null | tail -1)
+  jq -e '.answered and (.direct | not) and .uplink == 0' >/dev/null <<<"$j" 2>&1 \
+    && result "forced: after logout and login, in the new slice" ok || result "forced: after logout and login, in the new slice" "${j:-no result}"
+  $vm "sudo pkill -f 'tcpdump -n -l -q -i .* host 198.51.100.77'; sudo nmcli -w 10 connection down pnv-d-relog; sudo nmcli connection delete pnv-d-relog" >/dev/null 2>&1
+}
+
 # No subscription and none of their connections: each check that adds one starts clean.
 no_subscriptions() {
   $vm "$E for id in \$(busctl --user --json=short call io.github.alldevic.PlasmaNmVpn /Subscriptions \
@@ -810,7 +836,7 @@ check_browser() {
 
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
-[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers forced_wait choice offer
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers forced_wait choice offer forced_relogin
 for check in "$@"; do
   "check_$check"
 done
