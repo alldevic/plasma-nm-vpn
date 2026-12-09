@@ -11,4 +11,31 @@ if [ "$1" = remove ]; then
     pkill -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-updater' 2>/dev/null || true
 fi
 
+# A downgrade to a release without the forced path (0.4.x, 11.19). prerm cannot refuse it: dpkg would then run the
+# older release's prerm, which lets it through. So the connections that send applications through the VPN are
+# disconnected as their user would, and what of the forced path is left goes, which the older release could neither
+# use nor remove; the kill switch's blocks stay.
+if [ "$1" = upgrade ] && dpkg --compare-versions "$2" lt 0.5~; then
+    for state in /run/plasma-nm-vpn/*/state; do
+        [ -f "$state" ] && grep -q '^forced-uid=' "$state" || continue
+        uuid=$(basename "$(dirname "$state")")
+        echo "plasma-nm-vpn: $2 cannot send applications through the VPN; disconnecting $uuid" >&2
+        nmcli connection down uuid "$uuid" >/dev/null 2>&1 || true
+        i=0
+        while [ -e "$state" ] && [ $i -lt 20 ]; do
+            sleep 0.5
+            i=$((i + 1))
+        done
+    done
+    if command -v nft >/dev/null 2>&1; then
+        for chain in $(nft list chains inet plasma_nm_vpn 2>/dev/null |
+                       sed -n 's/^[[:space:]]*chain \(f[bx][dst]\?-[0-9a-f-]\{36\}\) .*/\1/p'); do
+            nft delete chain inet plasma_nm_vpn "$chain" 2>/dev/null || true
+        done
+        # Shared; still in use while a session of this release routes by a mode, where it does nothing.
+        nft delete chain inet plasma_nm_vpn fx-all 2>/dev/null || true
+        nft delete set inet plasma_nm_vpn forced_ifs 2>/dev/null || true
+    fi
+fi
+
 #DEBHELPER#

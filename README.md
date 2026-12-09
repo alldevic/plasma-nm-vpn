@@ -80,6 +80,16 @@ holds applications, too. The rest connects as before; AmneziaWG routes by addres
 connections in 0.3.0's editors**: they drop the settings of 0.4.0 they do not know, and a name or an application you
 sent one way would then follow the mode.
 
+**To 0.5.0** from 0.4.x, likewise log out and back in before you edit a profile, your lists or a subscription.
+**From 0.3.0 or older**, disconnect every plasma-nm-vpn connection first: while one is up, the upgrade stops with
+“Disconnect it, then upgrade again”. Profiles of 0.4.x work unchanged.
+
+Going back to 0.4.x refuses, with the same message, every profile that sends applications through the VPN; your lists
+file, once a list through the VPN holds applications, too. **Disconnect such connections before you go back**: the
+downgrade disconnects them itself if you do not, and their applications then follow the mode. A block left for those
+applications goes with them; the kill switch's block stays, and Clear removes it as before. The automatic server
+choice stops: “(auto)” stays a plain connection to its last server. Do not edit connections in 0.4.x's editors.
+
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,

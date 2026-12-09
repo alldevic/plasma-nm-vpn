@@ -446,3 +446,28 @@ def test_downgrade_to_the_published_release(names):
     since = cursor()
     assert connect("pnv-u-down-forced").returncode != 0
     assert "profile rejected (schema-too-new)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+
+
+def test_downgrade_takes_the_forced_path_down(names):
+    """11.19: 0.4.x has no forced path and could not remove one. A downgrade disconnects a connection that sends
+    applications through the VPN, as its user would, and takes away the forced block a dead daemon left; that
+    session's kill switch block stays."""
+    if not version_of_old().startswith("0.4."):
+        pytest.skip("downgrades are checked to 0.4.x")
+    from test_66_forced_life import blocked, up_forced
+    install(NEW_DEBS)
+    names += ["pnv-u-forced", "pnv-u-left"]
+    up = up_forced("pnv-u-forced")
+    left = up_forced("pnv-u-left", **{"kill-switch": "yes"})
+    sh(f"kill -9 {daemon_of(left)}")
+    assert wait_for(lambda: blocked(left), timeout=40)
+    r = dpkg_install(OLD_DEBS)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert f"disconnecting {up}" in r.stderr, r.stderr
+    assert sh("nmcli -g GENERAL.STATE connection show pnv-u-forced", check=False).strip() == ""
+    chains = sh("nft list chains inet plasma_nm_vpn")
+    assert not [c for c in ("fx-all", f"fx-{up}", f"fxd-{up}", f"fbt-{left}", f"fbd-{left}") if f"chain {c} " in chains]
+    assert "forced_ifs" not in sh("nft list sets inet plasma_nm_vpn")
+    assert not ok(f"ip link show pnv-{up[:8]}f") and "0x52" not in sh("ip rule; ip -6 rule")
+    assert f"chain ks-out-{left} " in chains
+    sh(f"plasma-nm-vpn-guard --clear {left}")
