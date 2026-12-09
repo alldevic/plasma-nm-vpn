@@ -173,8 +173,9 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
             const PnvUserList *other = lists->pdata[k];
             if (other->direct != list->direct)
                 for (char **a = list->apps; *a; a++)
-                    if (g_strv_contains((const char *const *)other->apps, *a))
-                        return refuse(verdict, PNV_USER_LISTS_APP_BOTH, i);
+                    for (char **b = other->apps; *b; b++)
+                        if (pnv_app_same(*a, *b))
+                            return refuse(verdict, PNV_USER_LISTS_APP_BOTH, i);
         }
     }
     return g_steal_pointer(&lists);

@@ -107,13 +107,18 @@ def test_measured_through_a_session_of_the_user_s(merge_env, names, core):
     subprocess.run(["nmcli", "connection", "modify", "pnv-l-via", "connection.permissions", "user:pnv"], check=True)
     with lists_mirror():
         routing_up("pnv-l-via", uuid, "blocked")
-    serve([link(443, "second").replace("198.51.100.1", "198.51.100.2")])
+    # A candidate of the session's own core; through xray's inbound, which takes no UDP (11.18), a QUIC one is refused.
+    from test_97_import import vless_link
+    same = link(443, "second") if core == "hysteria2" else vless_link().replace("#bench", "#second")
+    serve([same.replace("198.51.100.1", "198.51.100.2")] + ([] if core == "hysteria2" else [link(443, "quic")]))
     since = cursor()
     cap = Uplink()
     r = session(merge_env, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
                             ["Servers", "@0"]])
     far, lines = cap.stop()
-    latency = json.loads(r[2]["out"])["servers"][0].get("latency", {})
-    assert not r[1]["err"] and "ms" in latency, (r[1], latency)
+    latency = {o["remark"]: o.get("latency", {}) for o in json.loads(r[2]["out"])["servers"]}
+    assert not r[1]["err"] and "ms" in latency["second"], (r[1], latency)
+    if core == "vless":
+        assert "QUIC" in latency["quic"].get("error", ""), latency
     assert "198.51.100.2" not in far, lines
     assert "measured through its session" in journal(since, "-u 'plasma-nm-vpn-fetch@*'")

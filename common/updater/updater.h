@@ -93,6 +93,7 @@ private:
     QSet<QString> m_autoRounds; // the subscriptions whose round of probes is running
     void autoRound(PnvSubscriptionState &s);
     void autoChoose(const QString &id);
+    bool autoWeaker(const PnvSubscriptionState &s);
     void autoFailed(PnvSubscriptionState &s, const QString &name);
     void probeDone(const Probe &p, const QJsonObject &out);
 };

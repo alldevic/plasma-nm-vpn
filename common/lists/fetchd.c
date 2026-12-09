@@ -76,8 +76,9 @@ static gboolean blocked(void)
 
 #define PROBE_MAX (64 * 1024)
 
-/* The fetch inbound of a succeeded session the uid owns, and its password; FALSE: none. */
-static gboolean own_session(uid_t uid, guint *port, char **password)
+/* The fetch inbound of a succeeded session the uid owns, and its password; FALSE: none. udp: only an inbound that
+ * relays UDP per association (sing-box's; 11.18). */
+static gboolean own_session(uid_t uid, gboolean udp, guint *port, char **password)
 {
     g_autoptr(GDir) dir = g_dir_open("/run/plasma-nm-vpn", 0, NULL);
     const char *name;
@@ -88,7 +89,8 @@ static gboolean own_session(uid_t uid, guint *port, char **password)
         g_autofree char *owner = NULL, *p = NULL, *secret = NULL;
 
         if (strlen(name) != 36 || !g_key_file_load_from_file(state, path, G_KEY_FILE_NONE, NULL) ||
-            !g_key_file_get_boolean(state, "session", "succeeded", NULL))
+            !g_key_file_get_boolean(state, "session", "succeeded", NULL) ||
+            (udp && !g_key_file_get_boolean(state, "session", "fetch-udp", NULL)))
             continue;
         owner = g_key_file_get_string(state, "session", "owner-uid", NULL);
         p = g_key_file_get_string(state, "session", "fetch-port", NULL);
@@ -109,7 +111,12 @@ static int probe(uid_t uid, JsonObject *request)
         "systemd-run", "--wait", "--pipe", "--quiet", "--collect", "-p", "DynamicUser=yes", "-p", "IPAddressDeny=any",
         "-p", "IPAddressAllow=127.0.0.1", "-p", "RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK", "-p",
         "Environment=HOME=/tmp GSETTINGS_BACKEND=memory", "-p", "NoNewPrivileges=yes",
-        "-p", "PrivateTmp=yes", "-p", "ProtectHome=yes", "-p", "ProtectSystem=strict", "-p", "RuntimeMaxSec=30", NULL};
+        "-p", "PrivateTmp=yes", "-p", "ProtectHome=yes", "-p", "ProtectSystem=strict", "-p", "RuntimeMaxSec=30",
+        "-p", "CapabilityBoundingSet=", "-p", "PrivateDevices=yes", "-p", "ProtectKernelTunables=yes",
+        "-p", "ProtectKernelModules=yes", "-p", "ProtectKernelLogs=yes", "-p", "ProtectControlGroups=yes",
+        "-p", "ProtectProc=invisible", "-p", "RestrictNamespaces=yes", "-p", "LockPersonality=yes",
+        "-p", "SystemCallArchitectures=native", "-p", "SystemCallFilter=@system-service", "-p", "MemoryMax=256M",
+        "-p", "TasksMax=64", "-p", "CPUQuota=50%", NULL};
     g_autoptr(GPtrArray) argv = g_ptr_array_new();
     g_autoptr(JsonGenerator) gen = json_generator_new();
     g_autoptr(JsonNode) input = NULL;
@@ -117,13 +124,16 @@ static int probe(uid_t uid, JsonObject *request)
     g_autoptr(GError) error = NULL;
     g_autofree char *password = NULL, *text = NULL, *out = NULL;
     const char *service = json_object_get_string_member_with_default(request, "service", "");
+    const gboolean quic = g_str_equal(service, "org.freedesktop.NetworkManager.pnv.hysteria2") ||
+                          g_str_equal(service, "org.freedesktop.NetworkManager.pnv.tuic");
     JsonObject *via = json_object_new();
     guint port = 0;
 
     if (blocked())
         return refuse("blocked", "a kill switch block is in place");
-    if (!own_session(uid, &port, &password))
-        return refuse("no-session", "no VPN connection of yours with a fetch inbound is up");
+    if (!own_session(uid, quic, &port, &password))
+        return refuse("no-session", quic ? "a QUIC server is measured only through a sing-box connection of yours"
+                                         : "no VPN connection of yours with a fetch inbound is up");
     if (!g_str_has_prefix(service, "org.freedesktop.NetworkManager.pnv.") ||
         g_str_equal(service, "org.freedesktop.NetworkManager.pnv.amneziawg"))
         return refuse("request", "not measured for this service");
@@ -187,7 +197,8 @@ int main(void)
     GHashTableIter it;
     gpointer name, value;
 
-    getsockopt(STDIN_FILENO, SOL_SOCKET, SO_PEERCRED, &peer, &peer_len);
+    if (getsockopt(STDIN_FILENO, SOL_SOCKET, SO_PEERCRED, &peer, &peer_len) != 0 || peer_len != sizeof peer)
+        return refuse("internal", "no peer credentials");
     if (!dir)
         return refuse("internal", "no temporary directory");
     if (!json_parser_load_from_data(parser, request, -1, NULL) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))

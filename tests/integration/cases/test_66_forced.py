@@ -224,3 +224,23 @@ def test_another_session_s_direct_marking_never_takes_it(names):
     far, lines = cap.stop()
     assert "direct site" in out and DIRECT_ANY not in out and "100.64.0.2" not in out, out
     assert "5.255.255.77" not in far, lines
+
+
+def test_awg_keeps_its_forced_path_through_the_first_list(names):
+    """11.18: AmneziaWG connected with no list yet takes its lists' marking off when it connects, and again when the
+    list comes and it reconnects; its forced path stays through both: the application still reaches a site the mode
+    sends direct only through the tunnel."""
+    from test_61_routing import STORE
+    path = app_slice()
+    names.append("pnv-f-first")
+    sh(f"rm -rf {STORE}")
+    uuid = forced("pnv-f-first", mode="except-ru", protocol="amneziawg")
+    with lists_mirror():
+        routing_up("pnv-f-first", uuid, "except-ru")
+    assert f"fx-{uuid}" in sh("nft list chains inet plasma_nm_vpn")
+    assert DIRECT_ANY in sh(f"curl -s -m 5 {RU}", check=False)
+    cap = Uplink()
+    out = run_in(os.path.join(path, UNIT), RU)
+    far, lines = cap.stop()
+    assert "direct site" in out and DIRECT_ANY not in out, out
+    assert not far, lines

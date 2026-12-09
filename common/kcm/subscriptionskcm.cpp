@@ -321,7 +321,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         if (current().isEmpty())
             return;
         const auto answer = KMessageBox::questionTwoActionsCancel(
-            widget(), i18nc("@info", "Remove the subscription “%1”?", m_selected.value(QStringLiteral("title")).toString()),
+            widget(), i18nc("@info", "Remove the subscription “%1”?", m_selected.value(QStringLiteral("title")).toString().toHtmlEscaped()),
             i18nc("@title:window", "Remove Subscription"),
             KGuiItem(i18nc("@action:button", "Remove With Its Connections"), QStringLiteral("edit-delete")),
             KGuiItem(i18nc("@action:button", "Keep the Connections"), QStringLiteral("list-remove")));
@@ -351,7 +351,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
             return;
         const QString title = m_title->text();
         if (!on && KMessageBox::warningContinueCancel(
-                       widget(), i18nc("@info", "Remove the connection “%1 (auto)”? The automatic choice made it.", title),
+                       widget(), i18nc("@info", "Remove the connection “%1 (auto)”? The automatic choice made it.", title.toHtmlEscaped()),
                        i18nc("@title:window", "Automatic Choice"),
                        KGuiItem(i18nc("@action:button", "Remove the Connection"), QStringLiteral("edit-delete")))
                        != KMessageBox::Continue) {

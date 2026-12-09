@@ -54,6 +54,14 @@ gboolean pnv_daemon_gone(const char *uuid)
     pnv_tun_forced_name(uuid, forced);
     pnv_tun_delete(forced);
     g_unlink(socket_path = pnv_uapi_socket(tun));
+    /* A session that forced applications (11.12): the owner's whole traffic stays off the tunnel with the kill
+     * switch's block, from before its forced chains go (11.18). */
+    if ((pnv_state_get(run, "succeeded") || pnv_state_get(run, "inherited")) && pnv_killswitch_present(uuid)) {
+        g_autofree char *uid = pnv_state_get_string(run, "forced-uid");
+        if (uid)
+            pnv_forced_block_install(uuid, (guint)g_ascii_strtoull(uid, NULL, 10), pnv_state_get(run, "forced-allow-lan"),
+                                     NULL);
+    }
     pnv_direct_remove(uuid, run);
     pnv_resolver_remove(uuid, run);
     pnv_apps_remove(uuid);
@@ -64,12 +72,6 @@ gboolean pnv_daemon_gone(const char *uuid)
     if (!pnv_state_get(run, "succeeded") && !pnv_state_get(run, "inherited")) {
         pnv_killswitch_remove(uuid);
     } else {
-        /* A session that forced applications (11.12): the owner's whole traffic stays off the tunnel with the
-         * kill switch's block. */
-        g_autofree char *uid = pnv_state_get_string(run, "forced-uid");
-        if (uid && pnv_killswitch_present(uuid))
-            pnv_forced_block_install(uuid, (guint)g_ascii_strtoull(uid, NULL, 10),
-                                     pnv_state_get(run, "forced-allow-lan"), NULL);
         pnv_status_block(uuid, "daemon-gone");
     }
 #ifdef PNV_TEST_HOOKS

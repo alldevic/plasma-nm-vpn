@@ -14,4 +14,6 @@ public:
     bool update(const QString &uuid, const QString &name, const NMStringMap &data, const NMStringMap &secrets,
                 QString *error) override;
     void remove(const QString &uuid) override;
+    // NM has no such connection: false; it could not be asked: nothing.
+    std::optional<bool> exists(const QString &uuid);
 };

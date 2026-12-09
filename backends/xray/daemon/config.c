@@ -49,8 +49,7 @@ static void add_fetch(JsonObject *config, const PnvXrayTarget *target)
     json_object_set_int_member(inbound, "port", target->fetch_port);
     json_object_set_string_member(inbound, "protocol", "socks");
     json_object_set_string_member(settings, "auth", "password");
-    /* UDP too, for a probe of a QUIC server through the session (11.15); the inbound goes only to the proxy. */
-    json_object_set_boolean_member(settings, "udp", TRUE);
+    /* No UDP: xray then relays datagrams from any local address an associate came from, unauthenticated (11.18). */
     json_object_set_string_member(account, "user", target->fetch_user);
     json_object_set_string_member(account, "pass", target->fetch_password);
     json_array_add_object_element(accounts, account);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "merge.h"
 
+#include <QFile>
 #include <QJsonArray>
 #include <QSet>
 
@@ -15,6 +16,12 @@ static const QStringList DefaultKeys{QStringLiteral("routing"),        QStringLi
                                      QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"),
                                      QStringLiteral("kill-switch"),    QStringLiteral("allow-lan"),
                                      QStringLiteral("ipv6"),           QStringLiteral("dns")};
+bool pnvBlocked(const QString &uuid, const QString &status)
+{
+    QFile f(status);
+    return f.open(QIODevice::ReadOnly) && f.readAll().contains(("[" + uuid + "]").toUtf8());
+}
+
 // The user's own keys of the "(auto)" connection, which a rewrite keeps (11.17).
 static const QStringList OwnKeys = DefaultKeys + QStringList{QStringLiteral("direct-apps"), QStringLiteral("proxied-apps")};
 // Changed by an update only through the user: a key, a pinned certificate.
@@ -285,9 +292,10 @@ bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &id
     const auto found = s.autoUuid.isEmpty() ? std::nullopt : nm.find(s.autoUuid);
     // The user's own keys stay the connection's; the defaults give them only to a new one.
     const NMStringMap own = found ? found->data : pnvDefaultsData(s.defaults, service);
+    NMStringMap stored;
     QString error;
 
-    if (found && found->active)
+    if (found ? found->active || pnvBlocked(s.autoUuid) : label.isEmpty())
         return false;
     data.remove(QStringLiteral("dns"));
     data.remove(QStringLiteral("schema"));
@@ -296,24 +304,46 @@ bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &id
     for (const QString &k : OwnKeys)
         if (own.contains(k))
             data.insert(k, own.value(k));
-    for (auto it = secrets.cbegin(); it != secrets.cend(); ++it)
-        data.insert(it.key() + QStringLiteral("-flags"), QStringLiteral("0"));
+    // The user's choice of where each secret is kept stays; only those kept with the profile are written.
+    for (auto it = secrets.cbegin(); it != secrets.cend(); ++it) {
+        const QString flags = own.value(it.key() + QStringLiteral("-flags"), QStringLiteral("0"));
+        data.insert(it.key() + QStringLiteral("-flags"), flags);
+        if (flags == QLatin1String("0"))
+            stored.insert(it.key(), it.value());
+    }
+    // Never weaker than what it has: a relaxed certificate check, or a changed key of the same server, waits for the
+    // user, as the merge holds them back.
+    if (found) {
+        bool held = false;
+        if (data.value(QStringLiteral("tls-insecure")) == QLatin1String("yes")
+            && found->data.value(QStringLiteral("tls-insecure")) != QLatin1String("yes")) {
+            notice(s, s.autoUuid, QStringLiteral("tls-insecure"));
+            held = true;
+        }
+        for (const QString &k : HeldKeys)
+            if (identity == s.autoIdentity && !found->data.value(k).isEmpty() && data.value(k) != found->data.value(k)) {
+                notice(s, s.autoUuid, k);
+                held = true;
+            }
+        if (held)
+            return false;
+    }
     schema(service, data);
     if (!pnvCheckSet(service, data, secrets, &error)) {
         qWarning("the automatic connection's new set is refused: %s", qPrintable(error));
         return false;
     }
-    if (found && data == found->data && secrets == found->secrets) {
+    if (found && data == found->data && stored == found->secrets) {
         s.autoIdentity = identity;
         return true;
     }
     if (found) {
-        if (!nm.update(s.autoUuid, found->name, data, secrets, &error)) {
+        if (!nm.update(s.autoUuid, found->name, data, stored, &error)) {
             qWarning("cannot rewrite the automatic connection: %s", qPrintable(error));
             return false;
         }
     } else {
-        const QString uuid = nm.create(service, label, data, secrets, &error);
+        const QString uuid = nm.create(service, label, data, stored, &error);
         if (uuid.isEmpty()) {
             qWarning("cannot create the automatic connection: %s", qPrintable(error));
             return false;

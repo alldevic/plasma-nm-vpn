@@ -107,13 +107,31 @@ static void remove_guard(PnvSession *s)
     pnv_guard_remove(s->uuid);
 }
 
+static gboolean explicit_end(PnvSession *s)
+{
+    return !s->give_up && (s->deactivation_reason == NM_ACTIVE_CONNECTION_STATE_REASON_USER_DISCONNECTED ||
+                           s->deactivation_reason == NM_ACTIVE_CONNECTION_STATE_REASON_CONNECTION_REMOVED);
+}
+
+/* The forced applications blocked with the kill switch's block that stays: before the session's forced chains go
+ * (direct.c), so that no moment passes without either (11.18), and again by decide_kill_switch. */
+void pnv_session_forced_block_keep(PnvSession *s)
+{
+    g_autoptr(GError) error = NULL;
+    uid_t uid;
+
+    if (!s->forced || s->inherited || !s->kill_switch || !pnv_state_get(s->run_dir, "succeeded") || explicit_end(s))
+        return;
+    if (!pnv_session_owner(s, &uid) || !pnv_forced_block_install(s->uuid, (guint)uid, s->profile->allow_lan, &error))
+        pnv_warning(s, "cannot keep the forced applications blocked: %s", error ? error->message : "no owner");
+}
+
 /* After success only an explicit disconnect removes the kill switch; a give-up, NM going away or an unknown
  * reason leaves it (fail closed). A session that never succeeded never leaves it behind. */
 static void decide_kill_switch(PnvSession *s)
 {
     gboolean succeeded = pnv_state_get(s->run_dir, "succeeded");
-    gboolean explicit = !s->give_up && (s->deactivation_reason == NM_ACTIVE_CONNECTION_STATE_REASON_USER_DISCONNECTED ||
-                                        s->deactivation_reason == NM_ACTIVE_CONNECTION_STATE_REASON_CONNECTION_REMOVED);
+    gboolean explicit = explicit_end(s);
 
     if (s->inherited) {
         pnv_message(s, "the inherited block stays (the session did not succeed)");
@@ -122,16 +140,11 @@ static void decide_kill_switch(PnvSession *s)
     if (!s->kill_switch)
         return;
     if (succeeded && !explicit) {
-        g_autoptr(GError) error = NULL;
-        uid_t uid;
-
         pnv_warning(s, "the kill switch stays in place (fail closed): the session ended without an explicit "
                        "disconnect (reason %u%s)",
                     s->deactivation_reason, s->give_up ? ", gave up" : "");
         /* The session's forced chains went with it (direct.c): the owner's whole traffic stays off the tunnel. */
-        if (s->forced && pnv_session_owner(s, &uid) &&
-            !pnv_forced_block_install(s->uuid, (guint)uid, s->profile->allow_lan, &error))
-            pnv_warning(s, "cannot keep the forced applications blocked: %s", error->message);
+        pnv_session_forced_block_keep(s);
         pnv_status_block(s->uuid, "gave-up");
         return;
     }
@@ -635,6 +648,10 @@ static void cycle_step2(PnvSession *s)
     s->parent = g_steal_pointer(&parent);
     pnv_message(s, "reconnect step 2: recreating %s on %s (trigger: %s, attempt %u)", s->core, s->parent,
                 s->cycle_trigger, s->cycle_attempt);
+    if (!pnv_session_forced_refresh(s, &error)) {
+        cycle_failed(s, error->message);
+        return;
+    }
     s->core_ready = FALSE;
     pnv_session_stop_core(s);
     if (!s->protocol->connect(s, &error)) {
@@ -940,7 +957,8 @@ static gboolean reserve_fetch(PnvSession *s, GError **error)
     explicit_bzero(random, sizeof random);
     g_snprintf(port, sizeof port, "%u", s->fetch_port);
     return pnv_state_set_string(s->run_dir, "fetch-port", port) &&
-           pnv_state_set_string(s->run_dir, "fetch-password", s->fetch_password);
+           pnv_state_set_string(s->run_dir, "fetch-password", s->fetch_password) &&
+           pnv_state_set(s->run_dir, "fetch-udp", s->protocol->fetch_udp);
 }
 
 /* IPv6 the profile asks for, from a proxy core (AmneziaWG's comes from its own fields): a fresh negative result

@@ -257,6 +257,36 @@ private Q_SLOTS:
                               server(QStringLiteral("id2"), QStringLiteral("S2"), 0, QStringLiteral("pw")), {}));
         QCOMPARE(nm.all[a].data.value(QStringLiteral("ports")), QStringLiteral("8443"));
     }
+
+    void autoNeverWeaker()
+    {
+        FakeConnections nm;
+        PnvSubscriptionState s = started(nm);
+        QVERIFY(pnvAutoWrite(s, nm, QStringLiteral("id0"), s.servers[0].toObject(), QStringLiteral("Bench (auto)")));
+        const QString a = s.autoUuid;
+        // A relaxed certificate check, from any server, and a changed pin of its own: held back with a notice.
+        QVERIFY(!pnvAutoWrite(s, nm, QStringLiteral("id1"),
+                              server(QStringLiteral("id1"), QStringLiteral("S1"), 443, QStringLiteral("pw"),
+                                     {{QStringLiteral("tls-insecure"), QStringLiteral("yes")}}), {}));
+        QVERIFY(s.notices.contains(QJsonObject{{QStringLiteral("uuid"), a}, {QStringLiteral("key"), QStringLiteral("tls-insecure")}}));
+        nm.all[a].data.insert(QStringLiteral("tls-pin-sha256"), QString(64, QLatin1Char('a')));
+        QVERIFY(!pnvAutoWrite(s, nm, QStringLiteral("id0"),
+                              server(QStringLiteral("id0"), QStringLiteral("S0"), 443, QStringLiteral("pw"),
+                                     {{QStringLiteral("tls-pin-sha256"), QString(64, QLatin1Char('b'))}}), {}));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("tls-pin-sha256")), QString(64, QLatin1Char('a')));
+        // Where the user keeps a secret stays: one not kept with the profile is not written.
+        nm.all[a].data.remove(QStringLiteral("tls-pin-sha256"));
+        nm.all[a].data.insert(QStringLiteral("password-flags"), QStringLiteral("1"));
+        nm.all[a].secrets.clear();
+        QVERIFY(pnvAutoWrite(s, nm, QStringLiteral("id1"), server(QStringLiteral("id1"), QStringLiteral("S1"), 8443, QStringLiteral("pw1")), {}));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("password-flags")), QStringLiteral("1"));
+        QVERIFY(!nm.all[a].secrets.contains(QStringLiteral("password")));
+        // Gone from NM: never made again without a name.
+        nm.all.remove(a);
+        const int made = nm.next;
+        QVERIFY(!pnvAutoWrite(s, nm, QStringLiteral("id1"), s.servers[1].toObject(), {}));
+        QCOMPARE(nm.next, made);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestMerge)

@@ -41,8 +41,12 @@ constexpr int PnvFirstPick = 10;
 void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first);
 // The automatic choice (11.17): the "(auto)" connection, made (named label, the user's keys from the defaults) or
 // rewritten (its own name and user's keys kept) for the server: the server-bound keys and secrets as one validated
-// set, never while it is activating or active. False: not written.
+// set, never while it is activating, active or blocked, never weaker than it is (a relaxed certificate check, a
+// changed key of its server: a notice instead), with the user's choice of where secrets are kept; a new one only
+// with a label. False: not written.
 bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
                   const QString &label);
+// A kill switch block stands for the profile (guard-status names it).
+bool pnvBlocked(const QString &uuid, const QString &status = QStringLiteral("/run/plasma-nm-vpn/guard-status"));
 // The subscription's defaults as vpn.data keys (the mode, the user's lists expanded, the protection keys, DNS).
 NMStringMap pnvDefaultsData(const QJsonObject &defaults, const QString &service);

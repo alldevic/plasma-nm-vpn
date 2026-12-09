@@ -994,13 +994,36 @@ static gboolean check_dns(const Protocol *protocol, const PnvProfile *profile, P
 }
 
 /* An application goes one way (11.9): one in both lists is refused, not resolved by precedence. */
+/* Checked in the VM: KIO starts the application, and its browser process moves itself into the alias's scope. */
+static const struct {
+    const char *id;
+    const char *const aliases[2];
+} aliases[] = {
+    {"chromium", {"org.chromium.Chromium", NULL}},
+};
+
+const char *const *pnv_app_aliases(const char *desktop_id)
+{
+    static const char *const none[] = {NULL};
+
+    for (gsize i = 0; i < G_N_ELEMENTS(aliases); i++)
+        if (g_str_equal(aliases[i].id, desktop_id))
+            return aliases[i].aliases;
+    return none;
+}
+
+gboolean pnv_app_same(const char *a, const char *b)
+{
+    return g_str_equal(a, b) || g_strv_contains(pnv_app_aliases(a), b) || g_strv_contains(pnv_app_aliases(b), a);
+}
+
 static gboolean check_apps(const PnvProfile *profile, PnvProblem *p)
 {
     if (!profile->direct_apps || !profile->proxied_apps)
         return TRUE;
     for (guint i = 0; i < profile->proxied_apps->len; i++)
         for (guint j = 0; j < profile->direct_apps->len; j++)
-            if (g_str_equal(profile->proxied_apps->pdata[i], profile->direct_apps->pdata[j]))
+            if (pnv_app_same(profile->proxied_apps->pdata[i], profile->direct_apps->pdata[j]))
                 return fail(p, PNV_E_APP_BOTH, "proxied-apps", profile->proxied_apps->pdata[i], 0, 0);
     return TRUE;
 }

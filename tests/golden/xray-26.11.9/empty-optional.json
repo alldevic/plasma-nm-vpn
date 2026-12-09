@@ -19,7 +19,6 @@
       "protocol" : "socks",
       "settings" : {
         "auth" : "password",
-        "udp" : true,
         "accounts" : [
           {
             "user" : "pnv",

@@ -52,6 +52,8 @@ typedef struct {
     gboolean forced, forced_source;
     /* AmneziaWG (11.11): the tunnel is the forced path; the forced traffic is only left unmarked. */
     gboolean forced_unmarked;
+    /* The fetch inbound relays UDP per association, so a QUIC probe may go through it (11.18). */
+    gboolean fetch_udp;
     /* Latency on demand (10.22): the core's config with the server, at server_ip, as its only outbound and a SOCKS
      * inbound on 127.0.0.1:port for user and password, and the core in PNV_CORE_DIR that runs it ("run -c FILE");
      * NULL: not measured (AmneziaWG). */
@@ -145,10 +147,12 @@ void pnv_apps_remove(const char *uuid);
 gboolean pnv_app_watch_direct(const PnvAppWatch *watch);
 /* The one user of connection.permissions; FALSE for a connection for all users or several. */
 gboolean pnv_session_owner(PnvSession *session, uid_t *uid);
+void pnv_session_forced_block_keep(PnvSession *session);
 /* Applications forced through the tunnel (11.9): proxied-apps checked at Connect, refused on a connection for all
  * users, a never-default one or a core without the forced path, and ignored in the full tunnel; then the forced
  * TUN, its rules and the marking (direct.c), before the core starts. */
 gboolean pnv_session_forced_check(PnvSession *session, GError **error);
+gboolean pnv_session_forced_refresh(PnvSession *session, GError **error);
 gboolean pnv_session_forced_start(PnvSession *session, GError **error);
 void pnv_tun_forced_name(const char *uuid, char name[IFNAMSIZ]);
 /* The blocked list's compiled names, verified against the manifest, and their publication; NULL while there are

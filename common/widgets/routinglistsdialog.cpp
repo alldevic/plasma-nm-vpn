@@ -543,10 +543,17 @@ QStringList PnvRoutingListsDialog::problems(const PnvRoutingList &list, const QL
         {"direct-subnets", list.subnets, i18nc("@label", "%1, addresses and subnets", title)},
         {"direct-apps", list.apps, i18nc("@label", "%1, applications", title)},
     };
-    // One application goes one way (11.14).
+    // One application goes one way (11.14), an alias included (11.18).
+    const auto among = [](const QStringList &apps, const QString &a) {
+        const QByteArray id = a.toUtf8();
+        for (const QString &b : apps)
+            if (pnv_app_same(id.constData(), b.toUtf8().constData()))
+                return true;
+        return false;
+    };
     for (const QString &a : list.apps)
         for (const PnvRoutingList &other : all)
-            if (other.direct != list.direct && other.apps.contains(a)) {
+            if (other.direct != list.direct && among(other.apps, a)) {
                 out << i18nc("@info", "%1: %2 cannot go both directly and through the VPN; %3 sends it the other way.",
                              title, a, other.name);
                 break;

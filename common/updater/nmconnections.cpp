@@ -114,3 +114,19 @@ void PnvNmConnections::remove(const QString &uuid)
     if (const NetworkManager::Connection::Ptr c = connection(uuid))
         c->remove().waitForFinished();
 }
+
+std::optional<bool> PnvNmConnections::exists(const QString &uuid)
+{
+    QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.NetworkManager"),
+                                                    QStringLiteral("/org/freedesktop/NetworkManager/Settings"),
+                                                    QStringLiteral("org.freedesktop.NetworkManager.Settings"),
+                                                    QStringLiteral("GetConnectionByUuid"));
+    m.setArguments({uuid});
+    const QDBusMessage reply = QDBusConnection::systemBus().call(m, QDBus::Block, 10000);
+    if (reply.type() != QDBusMessage::ErrorMessage)
+        return true;
+    if (reply.errorName() == QLatin1String("org.freedesktop.NetworkManager.Settings.InvalidConnection"))
+        return false;
+    return std::nullopt;
+}
+

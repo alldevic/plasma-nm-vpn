@@ -774,6 +774,16 @@ static void test_routing(void)
         g_assert_null(both);
         g_assert_cmpint(q2.code, ==, PNV_E_APP_BOTH);
         g_assert_cmpstr(q2.detail, ==, "org.mozilla.firefox");
+        /* After the aliases (11.18): Chromium's own scope id is Chromium. */
+        {
+            g_auto(PnvProblem) q4 = {0};
+            data[3] = "direct-apps=org.chromium.Chromium";
+            data[4] = "proxied-apps=chromium";
+            g_autoptr(PnvProfile) alias = parse(data, secrets, &q4);
+            g_assert_null(alias);
+            g_assert_cmpint(q4.code, ==, PNV_E_APP_BOTH);
+            data[4] = "proxied-apps=org.mozilla.firefox";
+        }
         data[2] = "schema=4";
         data[3] = "direct-apps=org.kde.dolphin";
         g_autoptr(PnvProfile) old = parse(data, secrets, &q3);
@@ -893,6 +903,10 @@ static void test_user_lists(void)
     g_assert_cmpint(user_lists_error("{\"version\": 3, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "
                                      "\"apps\": [\"org.telegram.desktop\"]}, {\"name\": \"b\", \"purpose\": "
                                      "\"proxied\", \"apps\": [\"org.telegram.desktop\"]}]}", NULL),
+                    ==, PNV_USER_LISTS_APP_BOTH);
+    g_assert_cmpint(user_lists_error("{\"version\": 3, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "
+                                     "\"apps\": [\"org.chromium.Chromium\"]}, {\"name\": \"b\", \"purpose\": "
+                                     "\"proxied\", \"apps\": [\"chromium\"]}]}", NULL),
                     ==, PNV_USER_LISTS_APP_BOTH);
     /* Applications (10.21): from version 2, in a direct list, desktop ids. */
     g_assert_cmpint(user_lists_error("{\"version\": 2, \"lists\": [{\"name\": \"a\", \"purpose\": \"direct\", "

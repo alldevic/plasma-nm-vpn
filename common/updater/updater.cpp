@@ -173,7 +173,7 @@ void PnvUpdater::tick()
             s.expiryNotified = true;
             changed = true;
         }
-        if (s.autoChoice && !m_nm.find(s.autoUuid)) {
+        if (s.autoChoice && m_nm.exists(s.autoUuid) == false) {
             // The user deleted the "(auto)" connection: the choice is off.
             s.autoChoice = false;
             s.autoUuid.clear();
@@ -193,13 +193,13 @@ QString PnvUpdater::Version()
     return QStringLiteral(PNV_VERSION);
 }
 
-static bool ownProxySession();
+static bool ownProxySession(const QString &probed = {});
 static bool anyBlock();
 
 // The choice waits for a session of the user's to probe through (design.md, "The choice paused").
 static bool autoPaused(const PnvSubscriptionState &s)
 {
-    return s.autoChoice && s.autoService != QLatin1String(PNV_SERVICE_AMNEZIAWG) && (!ownProxySession() || anyBlock());
+    return s.autoChoice && s.autoService != QLatin1String(PNV_SERVICE_AMNEZIAWG) && (!ownProxySession(s.autoService) || anyBlock());
 }
 
 QString PnvUpdater::List()
@@ -270,6 +270,8 @@ QString PnvUpdater::Servers(const QString &id)
 }
 
 #define PROBES 8
+// Through a session: the fetch socket takes four connections per user (MaxConnectionsPerSource), one left for a fetch.
+#define PROBES_THROUGH 3
 #define PROBE_MS 15000
 
 /* A connection of ours that routes by a mode while it carries the default route: a probe follows the routing table,
@@ -290,9 +292,11 @@ static QString splitSession()
 }
 
 /* A proxy core's session of this user's, up: its fetch inbound carries the probes, by the fetch service, which runs
- * them where they reach nothing else (11.15). */
-static bool ownProxySession()
+ * them where they reach nothing else (11.15). For a QUIC server's probes, sing-box's only: xray's inbound takes no
+ * UDP (11.18). */
+static bool ownProxySession(const QString &probed)
 {
+    const bool quic = probed == QLatin1String(PNV_SERVICE_HYSTERIA2) || probed == QLatin1String(PNV_SERVICE_TUIC);
     const QString me = qEnvironmentVariable("USER");
     for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections()) {
         if (!ac->vpn() || !ac->connection() || ac->state() != NetworkManager::ActiveConnection::Activated)
@@ -301,7 +305,8 @@ static bool ownProxySession()
         const auto vpn = settings->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
         const QStringList owners = settings->permissions().keys();
         if (vpn && vpn->serviceType().startsWith(QLatin1String("org.freedesktop.NetworkManager.pnv."))
-            && vpn->serviceType() != QLatin1String(PNV_SERVICE_AMNEZIAWG) && owners == QStringList{me})
+            && vpn->serviceType() != QLatin1String(PNV_SERVICE_AMNEZIAWG)
+            && !(quic && vpn->serviceType() == QLatin1String(PNV_SERVICE_VLESS)) && owners == QStringList{me})
             return true;
     }
     return false;
@@ -354,7 +359,7 @@ void PnvUpdater::measure(const QString &id, const QStringList &only, bool throug
         m_probes.append({id, identity, program, QJsonDocument(input).toJson(QJsonDocument::Compact), through});
     }
     Q_EMIT Changed(id);
-    while (m_probing < PROBES && !m_probes.isEmpty())
+    while (m_probing < (through ? PROBES_THROUGH : PROBES) && !m_probes.isEmpty())
         probeNext();
 }
 
@@ -404,9 +409,10 @@ void PnvUpdater::probeThrough(const Probe &p)
         const QJsonObject out = QJsonDocument::fromJson(answer->split('\n').value(0)).object();
         delete answer;
         socket->deleteLater();
-        // The fetch service's refusal carries its reason.
+        // The fetch service's refusal: its sentence, else its reason.
         probeDone(p, out.contains(QStringLiteral("reason"))
-                         ? QJsonObject{{QStringLiteral("error"), out.value(QStringLiteral("reason"))}}
+                         ? QJsonObject{{QStringLiteral("error"),
+                                        out.value(QStringLiteral("error")).toString(out.value(QStringLiteral("reason")).toString())}}
                          : out);
     });
     connect(socket, &QLocalSocket::errorOccurred, socket, [socket](QLocalSocket::LocalSocketError e) {
@@ -711,7 +717,7 @@ void PnvUpdater::SetAuto(const QString &id, bool on)
 void PnvUpdater::autoRound(PnvSubscriptionState &s)
 {
     const bool awg = s.autoService == QLatin1String(PNV_SERVICE_AMNEZIAWG);
-    if (m_autoRounds.contains(s.id) || (!awg && (!ownProxySession() || anyBlock())))
+    if (m_autoRounds.contains(s.id) || (!awg && (!ownProxySession(s.autoService) || anyBlock())))
         return;
     s.autoAt = now();
     save();
@@ -719,8 +725,20 @@ void PnvUpdater::autoRound(PnvSubscriptionState &s)
         autoChoose(s.id);
         return;
     }
+    const QStringList among = candidates(s, s.autoService, autoWeaker(s));
+    if (among.isEmpty()) {
+        autoChoose(s.id);
+        return;
+    }
     m_autoRounds.insert(s.id);
-    measure(s.id, candidates(s, s.autoService, insecure(serverOf(s, s.autoIdentity))), true);
+    measure(s.id, among, true);
+}
+
+// The "(auto)" connection's own certificate check is relaxed: only then may a candidate's be.
+bool PnvUpdater::autoWeaker(const PnvSubscriptionState &s)
+{
+    const auto c = m_nm.find(s.autoUuid);
+    return c && c->data.value(QStringLiteral("tls-insecure")) == QLatin1String("yes");
 }
 
 // The "(auto)" connection to the best candidate, when it is clearly ahead of its server or that one is gone or
@@ -730,11 +748,11 @@ void PnvUpdater::autoChoose(const QString &id)
     PnvSubscriptionState *s = m_store.find(id);
     if (!s || !s->autoChoice || blockedProfile(s->autoUuid))
         return;
-    // Its certificate check, from its server's entry even when unchecked: never a weaker one after it.
-    const QJsonObject held = serverOf(*s, s->autoIdentity);
-    const QJsonObject current = s->chosen.contains(s->autoIdentity) ? held : QJsonObject();
-    QString next = best(*s, candidates(*s, s->autoService, insecure(held)));
-    if (!current.isEmpty() && (next.isEmpty() || !clearlyAhead(rank(*s, next), rank(*s, s->autoIdentity))))
+    // Its own server stays while it is still a candidate (checked, no held-back notice, no weaker) and no other is
+    // clearly ahead.
+    const QStringList among = candidates(*s, s->autoService, autoWeaker(*s));
+    QString next = best(*s, among);
+    if (among.contains(s->autoIdentity) && !clearlyAhead(rank(*s, next), rank(*s, s->autoIdentity)))
         next = s->autoIdentity;
     if (next.isEmpty() || !pnvAutoWrite(*s, m_nm, next, serverOf(*s, next), {}))
         return;
@@ -745,7 +763,7 @@ void PnvUpdater::autoChoose(const QString &id)
 // "(auto)" itself failed: the offer names the next candidate, and its action rewrites the connection to it first.
 void PnvUpdater::autoFailed(PnvSubscriptionState &s, const QString &name)
 {
-    QStringList among = candidates(s, s.autoService, insecure(serverOf(s, s.autoIdentity)));
+    QStringList among = candidates(s, s.autoService, autoWeaker(s));
     among.removeAll(s.autoIdentity);
     const QString next = best(s, among);
     if (next.isEmpty())
@@ -788,14 +806,14 @@ void PnvUpdater::connectionUp(const QString &uuid)
     save();
 }
 
-// Provider text in a notification: no control or bidi characters, at most 64 of them.
+// Provider text in a notification, which shows markup: no control or format characters, at most 64, escaped.
 static QString clean(const QString &text)
 {
-    QString out;
-    for (const QChar c : text)
-        if (c.category() != QChar::Other_Control && c.category() != QChar::Other_Format)
-            out.append(c);
-    return out.left(64);
+    QList<char32_t> kept;
+    for (const char32_t c : text.toUcs4())
+        if (QChar::category(c) != QChar::Other_Control && QChar::category(c) != QChar::Other_Format)
+            kept.append(c);
+    return QString::fromUcs4(kept.constData(), qMin<qsizetype>(kept.size(), 64)).toHtmlEscaped();
 }
 
 // The user's own keys a candidate must share with the connection that failed (11.4).
@@ -821,8 +839,7 @@ static bool active(const QString &uuid)
 
 static bool blockedProfile(const QString &uuid)
 {
-    QFile status(QStringLiteral("/run/plasma-nm-vpn/guard-status"));
-    return status.open(QIODevice::ReadOnly) && status.readAll().contains(("[" + uuid + "]").toUtf8());
+    return pnvBlocked(uuid);
 }
 
 void PnvUpdater::connectionFailed(const QString &uuid, const QString &name)
@@ -844,7 +861,10 @@ void PnvUpdater::connectionFailed(const QString &uuid, const QString &name)
     qint64 bestSuccess = -1, bestMs = 0;
     for (const QString &other : std::as_const(s->chosen)) {
         const QString candidate = s->managed.value(other).toObject().value(QStringLiteral("uuid")).toString();
-        if (other == identity || candidate.isEmpty() || active(candidate))
+        // The same protocol: the text names the server only.
+        if (other == identity || candidate.isEmpty() || active(candidate)
+            || s->managed.value(other).toObject().value(QStringLiteral("service"))
+                   != s->managed.value(identity).toObject().value(QStringLiteral("service")))
             continue;
         const NMStringMap data = dataOf(candidate);
         bool same = !data.isEmpty();
@@ -897,10 +917,14 @@ void PnvUpdater::offer(const QString &failed, const QString &name, const QString
         const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(candidate);
         if (!c || active(candidate) || QDateTime::currentSecsSinceEpoch() - made > OfferS)
             return;
-        auto connectIt = [this, c, subscription, rewriteTo] {
+        // Checked again after Clear too, which may have waited for the password; "(auto)"'s server again by the rules.
+        auto connectIt = [this, c, candidate, made, subscription, rewriteTo] {
+            if (active(candidate) || QDateTime::currentSecsSinceEpoch() - made > OfferS)
+                return;
             if (!rewriteTo.isEmpty()) {
                 PnvSubscriptionState *s = m_store.find(subscription);
                 if (!s || !s->autoChoice || s->autoUuid != c->uuid()
+                    || !candidates(*s, s->autoService, autoWeaker(*s)).contains(rewriteTo)
                     || !pnvAutoWrite(*s, m_nm, rewriteTo, serverOf(*s, rewriteTo), {}))
                     return;
                 save();

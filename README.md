@@ -276,7 +276,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 - **Latency**: **Measure Latency** times a short query through each server (a core started for it alone, with
   credentials of that query only), shown in the **Latency** column, which sorts by it; its tooltip says when and which
   way. While a connection of yours to a server other than AmneziaWG is up, in any mode, the measurement goes through
-  it and can reach nothing else (from 0.5.0; 0.4.1 refused while a connection routed by a mode). With none up it goes
+  it and can reach nothing else (from 0.5.0; 0.4.1 refused while a connection routed by a mode); Hysteria2 and TUIC
+  servers only through a connection other than VLESS, as Xray carries no UDP for it. With none up it goes
   directly, and your provider sees which servers you test, which is why it runs only when you press the button. While
   only an AmneziaWG connection, or another user's, routes by a mode, nothing is measured, as the probes would go past
   it. AmneziaWG servers are not measured. The result is for you to choose with: nothing switches servers by itself
