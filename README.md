@@ -427,6 +427,9 @@ Every request the packages make, and its path:
 - **Measure Latency** in VPN Subscriptions, only when you press it: a connection to each server and a DNS query
   through it, through a VPN connection of yours when one is up, directly when none is; refused while only a connection
   you cannot measure through routes by a mode.
+- **The automatic server choice** in VPN Subscriptions, only when you turn it on: every three hours the same
+  measurement of the servers of its protocol, only through a VPN connection of yours, never directly; it waits while
+  none is up.
 - Subscriptions: the provider's address, through a VPN connection whenever one is up, directly only when none is;
   with the User-Agent you chose and, if you turned it on, the device ID. A redirect to another site gets neither.
 
@@ -445,17 +448,19 @@ addresses). The connections a subscription made are ordinary profiles of that us
 
 ## Not yet
 
-Deferred to later versions (the [plan](docs/plan.md)'s stage 11), and why:
+Deferred to later versions (the [plan](docs/plan.md)'s stage 12), and why:
 
 - **System-wide subscriptions**, for connections of all users: they need an updater running as root on untrusted
   provider data, a larger attack surface than a user's own, and on Debian members of `netdev` and `sudo` may read and
   edit such connections.
-- **An automatic choice of server** for a subscription: switching servers by itself is easy to get wrong in a way that
-  leaks; latency is measured on demand, and you choose.
 - **Encrypted (age) subscriptions**: Debian has no C library for age yet, and no provider is known to serve them.
 - **The AmneziaWG kernel module**: its known bugs are still open upstream, it measured no faster than amneziawg-go,
   and once installed any user can load it (docs/design.md).
 - **VLESS over TCP with TLS** (without Reality): no panel we tested offers it.
+- **Flatpak applications in your lists**: Flatpak starts them in units of its own, which cannot be told apart
+  reliably; the lists dialog shows them as not available.
+- **Applications through the VPN on a connection for all users**: it would decide for every user's programs; such a
+  connection refuses the list.
 
 ## Licenses
 

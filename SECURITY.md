@@ -36,7 +36,18 @@ So we treat these as vulnerabilities:
   following anything outside its owner's own units (one user's programs naming their units as a listed application's
   is expected: see README);
 - a latency probe reaching anything but the server measured and its DNS query, an address in a private range, or
-  leaving the server's credentials in files other users can read;
+  leaving the server's credentials in files other users can read; from 0.5.0, a probe through a session reaching
+  anything but that session's fetch inbound, its unit's sandbox starting anything else, the session's fetch
+  credentials reaching a user, or the fetch service (`plasma-nm-vpn-fetch`) starting a unit or reaching systemd or the
+  system bus;
+- an application you send through the VPN (from 0.5.0) reaching anything past the tunnel but the local network you
+  allowed, while the connection is up, while it reconnects, or under its kill switch's block after a give-up or the
+  daemon's death; one user's list, or a connection's, changing where another user's programs go;
+- the automatic server choice or the offer (from 0.5.0) probing a server directly, rewriting a connection other than
+  its “(auto)” connection, changing that connection's mode, lists, kill switch, local-network or IPv6 setting,
+  relaxing its certificate check or key without it being shown, rewriting it while it is connecting, connected or
+  blocked, or connecting anything without your press; a provider's text in a notification doing more than showing
+  as text;
 - the lists' import (your lists from a file) changing anything before you press Save, or sending more past the VPN
   than its preview showed.
 
