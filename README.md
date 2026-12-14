@@ -341,7 +341,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 connect** (a subscription's connections are yours already). In **Routing**, press **Edit Lists…**, add a list that goes
 **Directly** (or pick one), find the application under **Applications** and check it with Space, then **Save** and let
 the editor update the connections that use the list. Check the list under **Your lists** if it is new, save, and
-reconnect. Start the application from Plasma's menu, after quitting it if it was running.
+reconnect. Start the application from Plasma's menu; one already started from the menu is taken over when you
+connect (from 0.6.0), one started otherwise (from a terminal) is not: quit it and start it from the menu.
 
 **A messenger through the VPN in “Only blocked sites”.** As for one application around the VPN, but in a list that
 goes **Through the VPN**: check the messenger there, save, let the editor update the connections, check the list under
@@ -361,8 +362,10 @@ connection's form. If the connection refuses to connect, its journal says why (D
 used only for resources on it.
 
 **An application that does not go through the VPN.** As for one that does not follow its setting (below): started
-by Plasma, from its menu entry, after quitting it. A browser built on Chromium other than Chromium itself may move its
-window into a unit of another name: `cat /proc/<pid>/cgroup` for its window's process shows it; tell us the name.
+by Plasma, from its menu entry. From 0.6.0 the list follows an application that moves into a unit of another name;
+the connection's details give each listed application's status (“followed”, “not running”, “cannot be followed”).
+If one shows “not running” while it runs, `cat /proc/<pid>/cgroup` for its window's process shows its unit: tell us
+the name.
 
 **A separate Firefox for the VPN.** Firefox's profiles let one copy go through the VPN while your usual one follows
 the mode: create a menu entry (System Settings → Menu Editor, or a `.desktop` file in `~/.local/share/applications`)

@@ -50,6 +50,14 @@ So we treat these as vulnerabilities:
   as text;
 - the lists' import (your lists from a file) changing anything before you press Save, or sending more past the VPN
   than its preview showed.
+- following an application into a unit of another name (from 0.6.0): a unit that came from one through the VPN going
+  past it, “directly” passed to anything but the process the session manager started for a listed unit, or a
+  Flatpak entry matching another application's sandbox;
+- Telegram's networks (from 0.6.0) getting past their bounds into your list, or their update writing outside the
+  lists' store; the fetch service reaching anything under `/run` but the sessions' state, the probe sockets and the
+  system's resolver, or signalling another process;
+- a provider's text in the editors, the lists dialog or VPN Subscriptions (their help buttons included) doing more than
+  showing as text.
 
 Bugs in the cores themselves (sing-box, Xray, amneziawg-go, awg) belong to their projects; tell us too if our
 packages ship an affected version. The rule lists' content (which sites are listed) belongs to runetfreedom and its
