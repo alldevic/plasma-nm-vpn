@@ -37,6 +37,23 @@
                          a session for pnv alone listing the browser DESKTOP (its desktop id) through the VPN in “only
                          blocked sites”, or directly in the full tunnel; the browser opens the neutral site as from a
                          link (xdg-open); prints where its flows went (uplink, tunnel) and its processes' units, as JSON
+  kinds NAME             a Hysteria2 session for pnv alone in "only blocked sites" sending one application of each
+                         kind through the VPN (12.20): Google Chrome, Signal (Electron), Chromium from Flathub,
+                         Telegram from Debian; prints its UUID
+  directs NAME APPS      a Hysteria2 session for pnv alone in the full tunnel with APPS (desktop ids, comma-separated)
+                         going directly; prints its UUID
+  kind NAME DESKTOP EXE [URL]
+                         DESKTOP (its desktop id) started as Plasma starts it (KIO, kstart), with URL if given; where
+                         the neutral site's flows went (uplink, the forced TUN or else the session's), and, for each unit of its processes
+                         (their executable under EXE, or unit:NAME for units named so), where a request of pnv's from
+                         that unit goes; as JSON
+  adopt NAME DESKTOP EXE DESKTOP (its desktop id) started as Plasma starts it before NAME (as kinds) connects; then, for
+                         each unit of its processes, where a request of pnv's from it goes, and the banner; as JSON
+  flatpak-dns NAME       a name looked up inside Chromium's Flatpak sandbox (flatpak run, as pnv) on NAME (as kinds):
+                         how many of its queries the uplink and the forced TUN carried, as JSON
+  probe EXE              for each unit of pnv's processes under EXE (or unit:NAME), where a request of pnv's from it
+                         goes, as JSON
+  banner NAME            the connection's banner as NetworkManager has it
   forced-block NAME      the same session with the kill switch, its daemon killed after success: the applications stay
                          blocked with it; prints its UUID
 Run as root from tests/integration/cases (PYTHONPATH=.:..)."""
@@ -123,7 +140,7 @@ def apps_check(name):
     from test_61_routing import DIRECT
     uuid = sh(f"nmcli -g connection.uuid connection show {name}").strip()
     try:
-        sh(f"pkill -f 'tcpdump -n -l -q -i .* host {NEUTRAL}'", check=False)
+        sh("pkill -x tcpdump", check=False)  # -f would match this shell's own command line
         time.sleep(0.5)
         flows = {where: sum(f"{NEUTRAL}.80" in line or f"{NEUTRAL}.443" in line for line in open(path))
                  for where, path in CAPTURES.items()}
@@ -166,7 +183,7 @@ def forced(name, app):
 def forced_check(name):
     from test_61_routing import DIRECT
     try:
-        sh(f"pkill -f 'tcpdump -n -l -q -i .* host {NEUTRAL}'", check=False)
+        sh("pkill -x tcpdump", check=False)  # -f would match this shell's own command line
         time.sleep(0.5)
         flows = {where: sum(f"{NEUTRAL}.80" in line or f"{NEUTRAL}.443" in line for line in open(path))
                  for where, path in CAPTURES.items()}
@@ -255,6 +272,105 @@ def browser_oracle(desktop, kind):
         sh(f"nmcli -w 10 connection down {name}", check=False)
         sh(f"nmcli connection delete {name}", check=False)
     print(json.dumps({"app": app, "kind": kind, **flows, "units": units, "sockets to the site": sockets}))
+
+
+KINDS = "google-chrome,signal-desktop,flatpak:org.chromium.Chromium,org.telegram.desktop"
+APPS = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice"
+SESSION = ["env", "XDG_RUNTIME_DIR=/run/user/1000", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+           "WAYLAND_DISPLAY=wayland-0", "QT_QPA_PLATFORM=wayland", "XDG_CURRENT_DESKTOP=KDE",
+           # As the Plasma session has it, with Flatpak's exports, where KIO finds a Flatpak's desktop file.
+           "XDG_DATA_DIRS=/home/pnv/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:"
+           "/usr/share"]
+
+
+def kinds(name):
+    from helpers import lists_mirror
+    from test_61_routing import routing_up
+    from test_66_forced import forced as forced_profile
+    uuid = forced_profile(name, proxied_apps=KINDS, schema="6")
+    with lists_mirror():
+        routing_up(name, uuid, "blocked")
+    print(uuid)
+
+
+def directs(name, apps):
+    from test_32_network import hy2
+    from test_61_routing import up
+    uuid = hy2(name, data={"schema": "6", "direct-apps": apps})
+    sh(f"nmcli connection modify {name} connection.permissions user:pnv")
+    up(name, uuid)
+    print(uuid)
+
+
+def unit_probe(unit):
+    """A request of pnv's from inside the unit: root moves the shell there, then drops to pnv for curl."""
+    from test_61_routing import DIRECT
+    out = subprocess.run(["sh", "-c", f'echo $$ > "{APPS}/{unit}/cgroup.procs" && exec setpriv --reuid=1000 '
+                          f'--regid=1000 --init-groups curl -s -m 5 http://{NEUTRAL}/'],
+                         capture_output=True, text=True, timeout=20).stdout
+    return "direct" if DIRECT in out else "through" if "direct site" in out else "no answer"
+
+
+def units_of(exe):
+    """The units of pnv's processes whose executable is under exe, or, as "unit:NAME", whose unit's name holds NAME (a
+    Flatpak's, whose executables are the sandbox's)."""
+    units = set()
+    for pid in sh("pgrep -u pnv", check=False).split():
+        try:
+            unit = open(f"/proc/{pid}/cgroup").read().strip().rsplit("/", 1)[1]
+            if exe.startswith("unit:") and exe[5:] in unit or os.readlink(f"/proc/{pid}/exe").startswith(exe):
+                units.add(unit)
+        except OSError:
+            continue
+    return sorted(units)
+
+
+def kind(name, desktop, exe, url=None):
+    from test_66_forced import forced_tun
+    uuid = sh(f"nmcli -g connection.uuid connection show {name}").strip()
+    tunnel = forced_tun(uuid)
+    if subprocess.run(["ip", "link", "show", tunnel], capture_output=True).returncode != 0:
+        tunnel = "pnv-" + uuid[:8]
+    caps = {where: captured(iface, f"host {NEUTRAL}", 30) for where, iface in (("uplink", "stand-cli"), ("tunnel", tunnel))}
+    time.sleep(1)
+    # kstart may wait for the application (a Flatpak's sandbox): not waited for.
+    subprocess.Popen(["sudo", "-u", "pnv", *SESSION, "timeout", "60", "kstart", "--application", desktop,
+                      *(["--url", url] if url else [])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    time.sleep(20)
+    units = {u: unit_probe(u) for u in units_of(exe) if u.endswith((".service", ".scope"))}
+    for c in caps.values():
+        c.terminate()
+    flows = {where: sum(f"{NEUTRAL}.80" in line for line in c.communicate()[0].splitlines()) for where, c in caps.items()}
+    print(json.dumps({"app": desktop, **flows, "units": units}))
+
+
+def adopt(name, desktop, exe):
+    from test_61_routing import banner
+    subprocess.Popen(["sudo", "-u", "pnv", *SESSION, "timeout", "60", "kstart", "--application", desktop],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(20)
+    before = {u: unit_probe(u) for u in units_of(exe) if u.endswith((".service", ".scope"))}
+    kinds(name)
+    time.sleep(3)
+    after = {u: unit_probe(u) for u in units_of(exe) if u.endswith((".service", ".scope"))}
+    print(json.dumps({"app": desktop, "before": before, "after": after, "banner": banner(name)}))
+
+
+def flatpak_dns(name):
+    from test_66_forced import forced_tun
+    uuid = sh(f"nmcli -g connection.uuid connection show {name}").strip()
+    host = f"pnv-sandbox-{os.getpid()}.stand.test"
+    caps = {where: captured(iface, "port 53", 20, payload=True) for where, iface in (("uplink", "stand-cli"),
+                                                                                    ("tunnel", forced_tun(uuid)))}
+    time.sleep(1)
+    subprocess.run(["sudo", "-u", "pnv", *SESSION, "timeout", "15", "flatpak", "run", "--command=getent",
+                    "org.chromium.Chromium", "hosts", host], capture_output=True)
+    time.sleep(1)
+    for c in caps.values():
+        c.terminate()
+    label = host.split(".")[0]
+    print(json.dumps({where: c.communicate()[0].count(label) for where, c in caps.items()}))
 
 
 def forced_block(name):
@@ -406,6 +522,21 @@ elif sys.argv[1] == "relogin":
     relogin()
 elif sys.argv[1] == "browser-oracle":
     browser_oracle(sys.argv[2], sys.argv[3])
+elif sys.argv[1] == "kinds":
+    kinds(sys.argv[2])
+elif sys.argv[1] == "directs":
+    directs(sys.argv[2], sys.argv[3])
+elif sys.argv[1] == "kind":
+    kind(*sys.argv[2:])
+elif sys.argv[1] == "adopt":
+    adopt(*sys.argv[2:])
+elif sys.argv[1] == "flatpak-dns":
+    flatpak_dns(sys.argv[2])
+elif sys.argv[1] == "probe":
+    print(json.dumps({u: unit_probe(u) for u in units_of(sys.argv[2]) if u.endswith((".service", ".scope"))}))
+elif sys.argv[1] == "banner":
+    from test_61_routing import banner
+    print(banner(sys.argv[2]))
 elif sys.argv[1] == "forced-block":
     forced_block(sys.argv[2])
 elif sys.argv[1] == "degraded":

@@ -3,8 +3,8 @@
 # the bench up, the build under test installed). AT-SPI reads and fills the session's widgets; QEMU presses the
 # keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
 # Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
-# banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, forced_wait, choice,
-# offer, offer_clear, forced_relogin (last: it leaves the wallet locked); each says what it checks above its
+# banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, kinds, directs, readme,
+# forced_wait, choice, offer, offer_clear, forced_relogin (last: it leaves the wallet locked); each says what it checks above its
 # function. The bench needs stand-up's ECH record (9.22).
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
@@ -439,7 +439,8 @@ lists_dialog() {
   $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "dialog 'Your Routing Lists'"
 }
 
-# The picker (10.21): Tab goes through the dialog in its order, past the multi-line fields; in a direct list, the
+# The picker (10.21; 0.6.0: a help button after the domains and the search, 12.16): Tab goes through the dialog in its
+# order, past the multi-line fields; in a direct list, the
 # search finds Dolphin, Space checks it as AT-SPI reads it back, Chromium brings the browser warning, and Save writes
 # them as a version 2 file.
 check_apps() {
@@ -452,14 +453,17 @@ button:Remove
 text:Name: [Name:]
 combo box:Directly [Goes:]
 text:Domains: [Domains:]
+button:More about this (AmneziaWG connections match a list's domains in what applications ask the system's DNS.)
 text:Addresses and subnets: [Addresses and subnets:]
 text:Search the applications (Type to search the applications)
+button:More about this (Only on a connection for you alone, and only for applications Plasma started. In a list that goes directly, an application goes past the VPN before any list or mode, its DNS queries still through it. In a list that goes through the VPN, an application goes only through it while the connection routes by a mode, and nowhere else while it connects or after it fails with the kill switch; your own disconnect, or a failure without the kill switch, lets it go directly. A Flatpak application is followed by its sandbox, which it can leave if it may start programs outside it.)
 list:Applications of the list [Applications:]
+button:Add Telegram's Networks to This List
 button:Import…
 button:Export…
 button:Save
 button:Cancel
-list:Your lists" "$(tab_walk kcmshell6 "$L" "Мои" 13 "list item")"
+list:Your lists" "$(tab_walk kcmshell6 "$L" "Мои" 16 "list item")"
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Dolphin'" >/dev/null 2>&1
   pick kcmshell6 "$L" "Dolphin" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
   s=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 state.py kcmshell6 Dolphin" 2>/dev/null)
@@ -547,10 +551,9 @@ check_apps_browser() {
   local j
   $vm "pkill -u pnv -x chromium" >/dev/null 2>&1
   $vm "$G apps pnv-d-apps" >/dev/null 2>&1 || { result "apps: Chromium from Plasma" "no session"; return; }
-  point 246 768; button left; sleep 8
-  virsh send-key "$domain" KEY_LEFTCTRL KEY_L >/dev/null
-  type_keys "198.51.100.77"
-  virsh send-key "$domain" KEY_ENTER >/dev/null; sleep 5
+  # Started as the task manager starts it (KIO): the panel's launchers moved with 12.5's applications. A new query
+  # each time, or Chromium shows the page from its cache.
+  $vm "$E $K; (setsid kstart --application chromium --url http://198.51.100.77/?\$RANDOM >/dev/null 2>&1 &)" >/dev/null 2>&1; sleep 13
   j=$($vm "$G apps-check pnv-d-apps" 2>/dev/null | tail -1)
   jq -e '(."network service" | length) == 1 and (."network service"[0] | startswith("app-chromium@"))
     and (."in the set" | index($n)) and .uplink > 0 and .tunnel == 0 and (."shell direct" | not)' \
@@ -602,10 +605,9 @@ check_forced() {
   local j
   $vm "pkill -u pnv -x chromium" >/dev/null 2>&1
   $vm "$G forced pnv-d-forced chromium" >/dev/null 2>&1 || { result "forced: Chromium from Plasma" "no session"; return; }
-  point 246 768; button left; sleep 8
-  virsh send-key "$domain" KEY_LEFTCTRL KEY_L >/dev/null
-  type_keys "198.51.100.77"
-  virsh send-key "$domain" KEY_ENTER >/dev/null; sleep 5
+  # Started as the task manager starts it (KIO): the panel's launchers moved with 12.5's applications. A new query
+  # each time, or Chromium shows the page from its cache.
+  $vm "$E $K; (setsid kstart --application chromium --url http://198.51.100.77/?\$RANDOM >/dev/null 2>&1 &)" >/dev/null 2>&1; sleep 13
   j=$($vm "$G forced-check pnv-d-forced" 2>/dev/null | tail -1)
   jq -e '.uplink == 0 and .tunnel > 0' >/dev/null <<<"$j" 2>&1 \
     && result "forced: Chromium from Plasma only through the VPN" ok || result "forced: Chromium from Plasma only through the VPN" "${j:-no result}"
@@ -613,12 +615,12 @@ check_forced() {
     && result "forced: a terminal's program follows the mode" ok || result "forced: a terminal's program follows the mode" "${j:-no result}"
 }
 
-# The lists dialog's picker in a list through the VPN (11.14, 11.20): Tab goes through it as in a direct list; Space
-# checks Dolphin, read with its state; a Flatpak application is offered by name with why it cannot be chosen, and
-# Space leaves it; Save writes a version 3 file.
+# The lists dialog's picker in a list through the VPN (11.14, 11.20; 0.6.0: 12.12, 12.13b, 12.16): Tab goes through it,
+# a help button right after the domains and the search; a vendor's browser and a Flatpak application (one entry,
+# "(Flatpak)") are checked with Space and read so; Telegram is offered as one that cannot be followed, and Space leaves
+# it; Save writes a version 4 file with the Flatpak entry.
 check_pickers() {
-  local L="Your Routing Lists" s
-  $vm "mkdir -p ~/.local/share/applications && printf '[Desktop Entry]\nType=Application\nName=Telegram\nExec=true\nX-Flatpak=org.telegram.desktop\n' > ~/.local/share/applications/org.telegram.desktop.desktop" >/dev/null 2>&1
+  local L="Your Routing Lists" s item
   lists_dialog '{"version": 3, "lists": [{"name": "Через VPN", "purpose": "proxied", "domains": [], "subnets": [], "apps": []}]}' \
     || { result "pickers: the dialog" "not shown"; return; }
   compare "pickers: Tab through a list through the VPN" "list:Your lists
@@ -627,29 +629,146 @@ button:Remove
 text:Name: [Name:]
 combo box:Through the VPN [Goes:]
 text:Domains: [Domains:]
+button:More about this (AmneziaWG connections match a list's domains in what applications ask the system's DNS.)
 text:Addresses and subnets: [Addresses and subnets:]
 text:Search the applications (Type to search the applications)
+button:More about this (Only on a connection for you alone, and only for applications Plasma started. In a list that goes directly, an application goes past the VPN before any list or mode, its DNS queries still through it. In a list that goes through the VPN, an application goes only through it while the connection routes by a mode, and nowhere else while it connects or after it fails with the kill switch; your own disconnect, or a failure without the kill switch, lets it go directly. A Flatpak application is followed by its sandbox, which it can leave if it may start programs outside it.)
 list:Applications of the list [Applications:]
+button:Add Telegram's Networks to This List
 button:Import…
 button:Export…
 button:Save
 button:Cancel
-list:Your lists" "$(tab_walk kcmshell6 "$L" "Через VPN" 13 "list item")"
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Dolphin'" >/dev/null 2>&1
-  pick kcmshell6 "$L" "Dolphin" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
-  s=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 state.py kcmshell6 Dolphin" 2>/dev/null)
-  [ "$s" = checked ] && result "pickers: Space checks, read with its state" ok || result "pickers: Space checks, read with its state" "${s:-no item}"
+list:Your lists" "$(tab_walk kcmshell6 "$L" "Через VPN" 16 "list item")"
+  for item in "Google Chrome" "Chromium (Flatpak)"; do
+    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=${item%% (*}'" >/dev/null 2>&1
+    pick kcmshell6 "$L" "$item" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
+    s=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 state.py kcmshell6 '$item'" 2>/dev/null)
+    [ "$s" = checked ] && result "pickers: $item checked with Space" ok || result "pickers: $item checked with Space" "${s:-no item}"
+  done
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Telegram'" >/dev/null 2>&1
-  s=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -m1 "Telegram (Flatpak, cannot be chosen)")
-  [ -n "$s" ] && result "pickers: Flatpak offered with why it cannot be chosen" ok || result "pickers: Flatpak offered with why it cannot be chosen" "not shown"
+  item=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -m1 -o "Telegram[^']* (cannot be followed)")
+  if [ -n "$item" ]; then
+    pick kcmshell6 "$L" "$item" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
+    s=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 state.py kcmshell6 '$item'" 2>/dev/null)
+    [ "$s" = unchecked ] && result "pickers: Telegram offered as not followed, Space leaves it" ok \
+      || result "pickers: Telegram offered as not followed, Space leaves it" "$item: $s"
+  else
+    result "pickers: Telegram offered as not followed, Space leaves it" "not shown"
+  fi
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Save wait:1" >/dev/null 2>&1
   s=$($vm "cat ~/.config/plasma-nm-vpn/routing-lists.json" 2>/dev/null)
-  if grep -q '"version": 3' <<<"$s" && grep -q 'org.kde.dolphin' <<<"$s" && ! grep -q 'org.telegram.desktop' <<<"$s"; then
+  if grep -q '"version": 4' <<<"$s" && grep -q '"google-chrome"' <<<"$s" && grep -q '"flatpak:org.chromium.Chromium"' <<<"$s" \
+    && ! grep -q 'org.telegram.desktop' <<<"$s"; then
     result "pickers: saved" ok
   else
     result "pickers: saved" "$s"
   fi
-  $vm "pkill -x kcmshell6; rm -f ~/.local/share/applications/org.telegram.desktop.desktop" >/dev/null 2>&1
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+}
+
+# One application of each kind through the VPN (12.20), started as Plasma starts it (KIO, kstart) on a connection for
+# pnv alone in "only blocked sites" listing them: Google Chrome and Chromium from Flathub open the neutral site, which
+# the mode sends directly, only through the forced TUN; Signal (Electron), which opens no site, is probed from each of
+# its units; the banner names Telegram, which cannot be followed; Signal started before Connect is taken over; a name
+# looked up inside the Flatpak's sandbox goes through the VPN.
+check_kinds() {
+  local name=pnv-d-kinds j k
+  $vm "pkill -u pnv -x chrome; pkill -u pnv -x signal-desktop; pkill -u pnv -x chromium; $G delete $name" >/dev/null 2>&1
+  j=$($vm "$G adopt $name signal-desktop /opt/Signal" 2>/dev/null | tail -1)
+  jq -e '(.after | length) > 0 and ([.after[]] | all(. == "through"))' >/dev/null <<<"$j" 2>&1 \
+    && result "kinds: Signal started before Connect, taken over" ok || result "kinds: Signal started before Connect, taken over" "${j:-no result}"
+  jq -e '.banner | test("Not followed, so they follow the routing mode: org.telegram.desktop") and test("org.telegram.desktop: cannot be followed")' \
+    >/dev/null <<<"$j" 2>&1 && result "kinds: the banner names Telegram" ok || result "kinds: the banner names Telegram" "${j:-no result}"
+  j=$($vm "$G probe /opt/Signal" 2>/dev/null | tail -1)
+  jq -e 'length > 0 and ([.[]] | all(. == "through"))' >/dev/null <<<"$j" 2>&1 \
+    && result "kinds: Signal (Electron) from Plasma, every unit through the VPN" ok \
+    || result "kinds: Signal (Electron) from Plasma, every unit through the VPN" "${j:-no result}"
+  $vm "pkill -u pnv -x signal-desktop" >/dev/null 2>&1
+  for k in "google-chrome /opt/google/chrome Google Chrome" "org.chromium.Chromium unit:flatpak-org.chromium.Chromium Chromium from Flathub"; do
+    set -- $k
+    j=$($vm "$G kind $name $1 $2 http://198.51.100.77/" 2>/dev/null | tail -1)
+    jq -e '.uplink == 0 and .tunnel > 0 and (.units | length) > 0 and ([.units[]] | all(. == "through"))' >/dev/null <<<"$j" 2>&1 \
+      && result "kinds: ${*:3} from Plasma only through the VPN" ok || result "kinds: ${*:3} from Plasma only through the VPN" "${j:-no result}"
+    $vm "pkill -u pnv -x chrome; pkill -u pnv -x chromium" >/dev/null 2>&1
+  done
+  # A name looked up inside the Flatpak's sandbox: its query goes through the VPN too (12.12's gap).
+  j=$($vm "$G flatpak-dns $name" 2>/dev/null | tail -1)
+  jq -e '.uplink == 0 and .tunnel > 0' >/dev/null <<<"$j" 2>&1 \
+    && result "kinds: DNS inside the Flatpak's sandbox through the VPN" ok || result "kinds: DNS inside the Flatpak's sandbox through the VPN" "${j:-no result}"
+  $vm "sudo nmcli -w 10 connection down $name >/dev/null 2>&1; $G delete $name" >/dev/null 2>&1
+}
+
+# Directly, as Plasma starts them (12.20, after 12.18's session-leader rule): on a connection for pnv alone in the full
+# tunnel with Google Chrome and Signal going directly, Chrome opens the neutral site only on the uplink, and every
+# unit of each, its moved process's scope included, goes directly.
+check_directs() {
+  local name=pnv-d-directs j k
+  $vm "pkill -u pnv -x chrome; pkill -u pnv -x signal-desktop; $G delete $name; $G directs $name google-chrome,signal-desktop" >/dev/null 2>&1
+  # Signal from the menu, without a link: given one, its process launches another, which moves, and which then follows
+  # the mode by the owner's rule (seen in 12.20).
+  for k in "google-chrome /opt/google/chrome Google Chrome" "signal-desktop /opt/Signal Signal"; do
+    set -- $k
+    j=$($vm "$G kind $name $1 $2 $([ "$1" = google-chrome ] && echo http://198.51.100.77/)" 2>/dev/null | tail -1)
+    if [ "$1" = google-chrome ]; then
+      jq -e '.tunnel == 0 and .uplink > 0 and (.units | length) > 1 and ([.units[]] | all(. == "direct"))' >/dev/null <<<"$j" 2>&1
+    else
+      jq -e '(.units | length) > 1 and ([.units[]] | all(. == "direct"))' >/dev/null <<<"$j" 2>&1
+    fi && result "directs: ${*:3} from Plasma directly, its moved scope too" ok || result "directs: ${*:3} from Plasma directly, its moved scope too" "${j:-no result}"
+    $vm "pkill -u pnv -x chrome; pkill -u pnv -x signal-desktop" >/dev/null 2>&1
+  done
+  $vm "sudo nmcli -w 10 connection down $name >/dev/null 2>&1; $G delete $name" >/dev/null 2>&1
+}
+
+# README's "A messenger through the VPN in “Only blocked sites”" (12.20), as a new user: no lists, a Trojan profile made
+# from a link as "Adding a profile" says; then the how-to's steps, each a user's action, counted: the connection opened,
+# "All users may connect" unchecked, the mode, Edit Lists…, Add, "Through the VPN", the search, Signal checked, Save,
+# the new list checked, Apply, Connect in the applet, Signal started from the menu. The oracle: Signal's units through
+# the VPN, its status "followed".
+check_readme() {
+  local W="Wi-Fi & Networking" L="Your Routing Lists" name=pnv-readme n=0 uuid j
+  $vm "pkill -u pnv -x signal-desktop; rm -f ~/.config/plasma-nm-vpn/routing-lists.json; $G lists on; $G delete $name" >/dev/null 2>&1
+  connections_module || { result "readme" "no Connections module"; return; }
+  $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
+  sleep 1; point 640 400
+  pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "readme" "no Trojan in the chooser"; return; }
+  sleep 1.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' \
+    \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link trojan)\" \
+    click:Import 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name'" >/dev/null 2>&1
+  choose kcmshell6 'New Connection (vpn)' 'Ask for this password every time' 'Store password for all users (not encrypted)'
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' click:Save wait:2" >/dev/null 2>&1
+  uuid=$($vm "nmcli -g connection.uuid connection show $name" 2>/dev/null)
+  [ -n "$uuid" ] || { result "readme" "the profile was not made"; return; }
+  # The how-to.
+  connections_module || { result "readme" "no Connections module"; return; }
+  $vm "$E ~/plasma-nm-vpn/tests/desktop/maximize.sh '$W'" >/dev/null 2>&1
+  pick kcmshell6 "$W" "<html>$name</html>" "list item" && n=$((n + 1)); sleep 1.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' click:General" >/dev/null 2>&1 && n=$((n + 1))
+  pick kcmshell6 "$W" "All users may connect to this network" "check box" && n=$((n + 1)); sleep 0.5
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)'" >/dev/null 2>&1 && n=$((n + 1))
+  choose kcmshell6 "$W" 'All traffic through the VPN' 'Only blocked sites' && n=$((n + 1))
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:Edit Lists…' wait:1" >/dev/null 2>&1 && n=$((n + 1))
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Add" >/dev/null 2>&1 && n=$((n + 1))
+  choose kcmshell6 "$L" Directly 'Through the VPN' && n=$((n + 1))
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' 'text:Search the applications=Signal'" >/dev/null 2>&1 && n=$((n + 1))
+  pick kcmshell6 "$L" Signal "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null && n=$((n + 1))
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Save wait:1" >/dev/null 2>&1 && n=$((n + 1))
+  pick kcmshell6 "$W" "New list (through the VPN)" "list item" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null && n=$((n + 1))
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' click:Apply wait:2" >/dev/null 2>&1 && n=$((n + 1))
+  $vm "pkill -x kcmshell6" >/dev/null 2>&1
+  applet_connect "$name" && n=$((n + 1))
+  [ "$(activated "$uuid")" = yes ] || { result "readme" "not connected after $n steps: $($vm "nmcli -g vpn.data connection show $name" 2>/dev/null)"; return; }
+  $vm "$E $K; (setsid kstart --application signal-desktop >/dev/null 2>&1 &)" >/dev/null 2>&1 && n=$((n + 1))
+  sleep 20
+  j=$($vm "$G probe /opt/Signal" 2>/dev/null | tail -1)
+  if jq -e 'length > 0 and ([.[]] | all(. == "through"))' >/dev/null <<<"$j" 2>&1 \
+    && $vm "$G banner $name" 2>/dev/null | grep -q "signal-desktop: followed"; then
+    result "readme: a messenger through the VPN, $n steps" ok
+  else
+    result "readme: a messenger through the VPN, $n steps" "${j:-no result}; $($vm "$G banner $name" 2>/dev/null)"
+  fi
+  $vm "pkill -u pnv -x signal-desktop; sudo nmcli -w 10 connection down $name >/dev/null 2>&1; $G delete $name; $G lists off; rm -f ~/.config/plasma-nm-vpn/routing-lists.json" >/dev/null 2>&1
 }
 
 # What a user sees while the forced applications wait (11.20): after the daemon of a forced connection with the kill
@@ -677,6 +796,23 @@ check_forced_wait() {
 # The module and the automatic choice (11.16, 11.17, 11.21): with a connection of the subscription up, its server reads
 # "In use"; "Choose the server automatically" makes "(auto)" and says what it does, and not that it waits, a connection
 # of pnv's being up; turned off, it asks, and "(auto)" goes.
+check_auto_editor() {
+  local C="Wi-Fi & Networking" d c
+  connections_module || { result "choice: \"(auto)\" in its editor" "no Connections module"; return; }
+  $vm "$E ~/plasma-nm-vpn/tests/desktop/maximize.sh '$C'" >/dev/null 2>&1
+  for c in "Стенд (auto)" "Стенд – S0"; do
+    pick kcmshell6 "$C" "<html>$c</html>" "list item"; sleep 1.5
+    d=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$C' 'click:VPN (hysteria2)' wait:2 && python3 ui.py kcmshell6 dump" 2>/dev/null)
+    if [ "$c" = "Стенд (auto)" ]; then
+      grep -q "The automatic choice of the subscription “Стенд”" <<<"$d" && ! grep -q "button 'Detach'" <<<"$d" \
+        && result "choice: \"(auto)\" in its editor, no Detach" ok || result "choice: \"(auto)\" in its editor, no Detach" "$(grep -m1 -E "automatic choice|Managed by|Detach" <<<"$d")"
+    else
+      grep -q "Managed by the subscription “Стенд”" <<<"$d" && grep -q "button 'Detach'" <<<"$d" \
+        && result "choice: the same server's connection keeps Detach" ok || result "choice: the same server's connection keeps Detach" "$(grep -m1 -E "automatic choice|Managed by|Detach" <<<"$d")"
+    fi
+  done
+}
+
 check_choice() {
   local W="VPN Subscriptions" d n
   no_subscriptions
@@ -695,6 +831,12 @@ check_choice() {
   else
     result "choice: turned on, with its sentence" "$n made"
   fi
+  # "(auto)"'s editor (12.14): says what it is and offers no Detach; the subscription's connection to the same server
+  # keeps its own banner and Detach.
+  check_auto_editor
+  $vm "pkill -x kcmshell6; sleep 1; $E $K
+    (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
+    for _ in \$(seq 40); do python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump 2>/dev/null | grep -q 'Address of a subscription' && exit 0; sleep 0.25; done" >/dev/null 2>&1
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'check:Choose the server automatically=no'" >/dev/null 2>&1
   sleep 1
   $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Remove the Connection'" >/dev/null 2>&1
@@ -756,7 +898,7 @@ check_forced_relogin() {
   j=$($vm "$G forced-probe" 2>/dev/null | tail -1)
   jq -e '.answered and (.direct | not) and .uplink == 0' >/dev/null <<<"$j" 2>&1 \
     && result "forced: after logout and login, in the new slice" ok || result "forced: after logout and login, in the new slice" "${j:-no result}"
-  $vm "sudo pkill -f 'tcpdump -n -l -q -i .* host 198.51.100.77'; sudo nmcli -w 10 connection down pnv-d-relog; sudo nmcli connection delete pnv-d-relog" >/dev/null 2>&1
+  $vm "sudo pkill -x tcpdump; sudo nmcli -w 10 connection down pnv-d-relog; sudo nmcli connection delete pnv-d-relog" >/dev/null 2>&1
 }
 
 # The offer under a block (11.16, 12.3): the servers named, the kill switch on; the first one connects, then its port
@@ -878,7 +1020,7 @@ check_browser() {
 
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
-[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers forced_wait choice offer offer_clear forced_relogin
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers kinds directs readme forced_wait choice offer offer_clear forced_relogin
 for check in "$@"; do
   "check_$check"
 done

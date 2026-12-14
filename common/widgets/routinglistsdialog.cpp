@@ -101,13 +101,13 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     row(i18nc("@label:listbox", "Goes:"), m_purpose);
     auto *domainsLabel = new QLabel(i18nc("@label:textbox", "Domains:"));
     domainsLabel->setBuddy(m_domains);
+    auto *domainsHelp = pnvHelpButton(QStringLiteral("domainsHelp"),
+                                      i18nc("@info", "AmneziaWG connections match a list's domains in what applications ask the "
+                                                     "system's DNS."),
+                                      this);
     auto *domains = new QHBoxLayout;
     domains->addWidget(m_domains);
-    domains->addWidget(pnvHelpButton(QStringLiteral("domainsHelp"),
-                                     i18nc("@info", "AmneziaWG connections match a list's domains in what applications ask the "
-                                                    "system's DNS."),
-                                     this),
-                       0, Qt::AlignTop);
+    domains->addWidget(domainsHelp, 0, Qt::AlignTop);
     form->addRow(domainsLabel, domains);
     row(i18nc("@label:textbox", "Addresses and subnets:"), m_subnets);
     auto *appsHelp = pnvHelpButton(QStringLiteral("appsHelp"), i18nc("@info", "Only on a connection for you alone, and only for applications Plasma "
@@ -163,6 +163,8 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     layout->addLayout(columns);
     layout->addWidget(m_buttons);
     QWidget::setTabOrder({m_names, add, remove, m_name});
+    QWidget::setTabOrder(m_domains, domainsHelp);
+    QWidget::setTabOrder(m_appSearch, appsHelp);
 
     auto *importButton = m_buttons->addButton(i18nc("@action:button", "Import…"), QDialogButtonBox::ActionRole);
     auto *exportButton = m_buttons->addButton(i18nc("@action:button", "Export…"), QDialogButtonBox::ActionRole);
@@ -229,6 +231,9 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
             item->setHidden(!item->text().contains(text, Qt::CaseInsensitive)
                             && !item->data(Qt::UserRole).toString().contains(text, Qt::CaseInsensitive));
         }
+        // Space acts on the current item: never one the search hides (12.20).
+        if (m_apps->currentItem() && m_apps->currentItem()->isHidden())
+            m_apps->setCurrentItem(nullptr);
     });
 
     QString error;

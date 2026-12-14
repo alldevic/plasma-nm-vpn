@@ -165,6 +165,16 @@ The owner's remarks of 12.16 (design.md, “The forms' layout”); seen in the V
 - [x] The lists dialog: the list of lists narrow, Add and Remove at their own width; the form in a centered column with right-aligned labels; the applications' and AmneziaWG's explanations behind **?**; the Telegram button at its own width.
 - [x] The subscriptions module: the list on the left; the title, traffic, expiry and last update in a form, the provider's texts and Update Now and the saved response under the values; then the **Servers**, **New connections** and **Fetching** tabs, each a centered form; nothing scrolls with the window maximized. Automated in part: `test_68_subscriptions_kcm.py` (the module's state, the help texts included), `tests/desktop/run a11y`, `latency`.
 
+## Desktop checks (0.6.0)
+
+Scripted in the VM's Plasma session by `tests/desktop/run` (12.20), with 0.6.0~dev and plasma-nm 6.7.4, on 2026-12-14: 94 items, #6 known as before (the results of 12.20).
+
+- [x] The picker of a list through the VPN: Tab with the help buttons in place, a vendor's browser and a Flatpak checked with Space, Telegram offered as not followed and left by Space, a version 4 file. `pickers`.
+- [x] One application of each kind started by KIO through the VPN (Google Chrome, Signal, Chromium from Flathub, its sandbox's DNS too), the banner naming Telegram, Signal taken over at Connect. `kinds`.
+- [x] Google Chrome and Signal directly, their moved scopes too. `directs`.
+- [x] README's “A messenger through the VPN” by a new user, 15 steps. `readme`.
+- [x] “(auto)”'s editor without Detach, the same server's connection with it. `choice`.
+
 ## Desktop checks (0.3.0)
 
 Scripted in the VM's Plasma session by `tests/desktop/run` (9.22; design.md, “Testing”), with the build of 0.3.0 and plasma-nm 6.7.4, on 2026-12-03. These close the 0.2.0 acceptance's “Not checked” items.

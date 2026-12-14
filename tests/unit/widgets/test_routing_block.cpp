@@ -356,8 +356,11 @@ private Q_SLOTS:
         QVERIFY(!telegram->isEnabled());
         QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("appWarning"))->text().contains(QLatin1String("Firefox ESR")));
         apps->item(1)->setCheckState(Qt::Checked);
+        // The search hides the current item: Space, which acts on it, then acts on nothing (12.20).
+        apps->setCurrentItem(apps->item(0));
         dialog.findChild<QLineEdit *>(QStringLiteral("listAppSearch"))->setText(QStringLiteral("dolph"));
         QVERIFY(apps->item(0)->isHidden() && !apps->item(1)->isHidden());
+        QVERIFY(!apps->currentItem());
         dialog.setUpdateConfirmation([](const QStringList &) { return false; });
         dialog.accept();
         QCOMPARE(PnvRoutingLists::load()[0].apps,
