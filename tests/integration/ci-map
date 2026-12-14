@@ -61,7 +61,7 @@ common/daemon/pnv-resrules.h            test_65_resolver.py test_63_routing_awg.
 common/daemon/pnv-reslink.h             test_65_resolver.py test_63_routing_awg.py
 
 # The rule lists: the routing cases.
-common/lists/*                          marker:routing test_69_adopt.py test_80_packages.py test_99_upgrade.py
+common/lists/*                          marker:routing test_65_fetch_dns.py test_65_subscription_fetch.py test_69_adopt.py test_80_packages.py test_99_upgrade.py
 compat/*                                test_12_compat.py
 data/keyring/*                          test_80_packages.py
 

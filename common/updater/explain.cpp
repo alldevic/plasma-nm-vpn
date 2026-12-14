@@ -36,8 +36,8 @@ QString pnvExplainFetch(const PnvFetchAnswer &a, const PnvSubscriptionState &s, 
     if (a.reason == QLatin1String("socket"))
         return i18nc("@info", "The fetch service did not answer (plasma-nm-vpn-fetch).");
     if (a.reason == QLatin1String("transport") && a.path != QLatin1String("tunnel") && first)
-        return i18nc("@info", "The panel cannot be reached directly, which happens when it is blocked. Connect a VPN, "
-                              "then update; or paste a response you saved.");
+        return i18nc("@info %1 is libcurl's error", "The panel cannot be reached directly, which happens when it is "
+                     "blocked. Connect a VPN, then update; or paste a response you saved. The error: %1", a.error);
     if (!a.reason.isEmpty())
         return i18nc("@info", "The panel could not be reached: %1", a.error);
     if (a.status == 404 && !s.hwid && (a.headers.contains(QStringLiteral("x-hwid-active"))
