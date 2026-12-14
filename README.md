@@ -241,6 +241,19 @@ sandbox (`flatpak-spawn --host`; Flathub shows the permission as “talk to org.
 such an application through the VPN, those programs go through the VPN too; in a direct list they follow the mode.
 Sending a Flatpak through the VPN does not contain it.
 
+**Checked applications** (0.6.0), each started from Plasma's menu or by a link, on the test bench:
+
+| Application | Through the VPN | Directly | How it was checked |
+|---|---|---|---|
+| Google Chrome | yes | yes | the site's flows and each unit's traffic, on the desktop |
+| Signal (Electron) | yes | from the menu; opened by a link, it follows the mode | each unit's traffic, on the desktop |
+| Chromium from Flathub | yes, its sandbox's DNS too | not checked | the site's flows and each unit's traffic, on the desktop |
+| Yandex Browser, Brave, Vivaldi, Microsoft Edge, Opera | yes | yes, but for Brave's browser process (its sockets stay in its own unit) | where each process and socket goes, at launch |
+| Discord, Element, VS Code | yes | yes | where each process and socket goes, at launch |
+| Telegram (every build) | no: use its networks | no | it runs in the session bus's unit |
+
+Check yours as the how-to below says: a listed browser shows the VPN server's address.
+
 To move your lists to another machine, use **Export…** and **Import…** in the same window. Import adds the file's
 lists to yours: a list of the same name gets the file's entries, and one that goes the other way is added under a new
 name, so no list changes its direction unnoticed; check **Replace your lists** to take the file's lists instead. Before
@@ -460,7 +473,7 @@ addresses). The connections a subscription made are ordinary profiles of that us
 
 ## Not yet
 
-Deferred to later versions (the [plan](docs/plan.md)'s stage 12), and why:
+Deferred to later versions (the [plan](docs/plan.md)'s stage 13), and why:
 
 - **System-wide subscriptions**, for connections of all users: they need an updater running as root on untrusted
   provider data, a larger attack surface than a user's own, and on Debian members of `netdev` and `sudo` may read and
@@ -471,6 +484,10 @@ Deferred to later versions (the [plan](docs/plan.md)'s stage 12), and why:
 - **VLESS over TCP with TLS** (without Reality): no panel we tested offers it.
 - **Applications through the VPN on a connection for all users**: it would decide for every user's programs; such a
   connection refuses the list.
+- **Telegram followed by its process**: Plasma starts it through D-Bus, where it cannot be told apart; its networks in
+  a list send it that list's way instead.
+- **A Flatpak application updated while it runs** is not checked yet: the running instance keeps its sandbox and its
+  unit, so it should stay followed until it restarts.
 
 ## Licenses
 
