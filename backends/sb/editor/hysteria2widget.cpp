@@ -124,10 +124,10 @@ Hysteria2Widget::Hysteria2Widget(const NetworkManager::VpnSetting::Ptr &setting,
     addGroup(i18nc("@title:group", "Authentication"), {authBlock(i18nc("@label:textbox", "Password:"), Password, password)});
     // No fingerprint over QUIC, no pin field (design.md, "Profile data schema").
     addGroup(i18nc("@title:group", "TLS"), {new PnvTlsBlock(Service)});
-    addGroup(i18nc("@title:group", "Obfuscation, port hopping"), {m_obfs});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, extraAllowlist)});
+    addAdvanced({}, {new PnvAdvancedBlock(Service, extraAllowlist)});
+    addAdvanced(i18nc("@title:group", "Obfuscation, port hopping"), {m_obfs});
     addImport({{"extra/", extraAllowlist}});
     finish(setting);
 }

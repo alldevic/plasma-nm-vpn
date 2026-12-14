@@ -5,7 +5,6 @@
 #include <KMessageWidget>
 #include <QComboBox>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -14,6 +13,7 @@
 #include <QVBoxLayout>
 
 #include "exportdialog.h"
+#include "formstyle.h"
 #include "killswitchbanner.h"
 #include "managedbanner.h"
 #include "pnv-profile.h"
@@ -63,7 +63,7 @@ PnvEditorWidget::PnvEditorWidget(const QString &service, const NetworkManager::V
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->addWidget(m_scroll);
-    m_content = new QVBoxLayout(content);
+    m_content = pnvColumn(content);
     m_content->addWidget(new PnvKillSwitchBanner(content));
     m_content->addWidget(m_managed = new PnvManagedBanner(content));
     m_tooNew = new KMessageWidget(content);
@@ -84,17 +84,49 @@ QSize PnvEditorWidget::sizeHint() const
 
 void PnvEditorWidget::addGroup(const QString &title, const QList<PnvBlock *> &blocks)
 {
-    auto *box = new QGroupBox(title);
-    auto *layout = new QVBoxLayout(box);
-    layout->setContentsMargins(0, 0, 0, 0);
+    m_content->addWidget(pnvHeading(title));
     for (PnvBlock *block : blocks) {
-        layout->addWidget(block);
+        m_content->addWidget(block);
         m_blocks.append(block);
         connect(block, &PnvBlock::changed, this, [this] {
             Q_EMIT validChanged(isValid());
         });
     }
-    m_content->addWidget(box);
+}
+
+void PnvEditorWidget::addAdvanced(const QString &title, const QList<PnvBlock *> &blocks)
+{
+    if (!m_advanced) {
+        m_advanced = new PnvSection(i18nc("@title:group", "Advanced"));
+        m_advanced->setObjectName(QStringLiteral("advanced"));
+        auto *layout = new QVBoxLayout(m_advanced->body());
+        layout->setContentsMargins(0, 0, 0, 0);
+    }
+    if (!title.isEmpty())
+        m_advanced->body()->layout()->addWidget(pnvHeading(title));
+    for (PnvBlock *block : blocks) {
+        m_advanced->body()->layout()->addWidget(block);
+        m_blocks.append(block);
+        m_advancedBlocks.append(block);
+        connect(block, &PnvBlock::changed, this, [this, block] {
+            if (!block->isValid())
+                m_advanced->setExpanded(true);
+            Q_EMIT validChanged(isValid());
+        });
+    }
+}
+
+// The "Advanced" section opens when one of its settings is set or invalid.
+void PnvEditorWidget::openAdvanced()
+{
+    NMStringMap data;
+    bool invalid = false;
+    for (PnvBlock *block : std::as_const(m_advancedBlocks)) {
+        block->write(data);
+        invalid = invalid || !block->isValid();
+    }
+    if (m_advanced && (invalid || !data.isEmpty()))
+        m_advanced->setExpanded(true);
 }
 
 PasswordField *PnvEditorWidget::secretField(const QString &key, bool optional)
@@ -127,19 +159,18 @@ PasswordField::PasswordOption PnvEditorWidget::secretOption(const QString &, con
 void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists, bool withExport)
 {
     m_lists = lists;
-    auto *box = new QGroupBox(withExport ? i18nc("@title:group", "Import and Export") : i18nc("@title:group", "Import"));
-    auto *layout = new QVBoxLayout(box);
-    layout->addWidget(new PnvImportWidget(m_service, lists, [this](const NMStringMap &data, const NMStringMap &secrets) {
+    auto *import = new PnvImportWidget(m_service, lists, [this](const NMStringMap &data, const NMStringMap &secrets) {
         return applyImport(data, secrets);
-    }));
-    // Under the kill switch and subscription banners, above the groups.
-    m_content->insertWidget(2, box);
+    });
+    // Under the kill switch and subscription banners, above the sections.
+    m_content->insertWidget(2, pnvHeading(withExport ? i18nc("@title:group", "Import and Export") : i18nc("@title:group", "Import")));
+    m_content->insertWidget(3, import);
     if (!withExport)
         return;
     auto *exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")),
-                                         i18nc("@action:button", "Export…"), box);
+                                         i18nc("@action:button", "Export…"));
     exportButton->setObjectName(QStringLiteral("exportButton"));
-    layout->addWidget(exportButton, 0, Qt::AlignLeft);
+    m_content->insertWidget(4, exportButton, 0, Qt::AlignLeft);
     connect(exportButton, &QPushButton::clicked, this, [this] {
         NetworkManager::VpnSetting vpn;
         vpn.fromMap(setting());
@@ -197,6 +228,7 @@ bool PnvEditorWidget::applyImport(const NMStringMap &data, const NMStringMap &se
         if (secrets.value(key).isEmpty() && m_optional.contains(key))
             field->setPasswordOption(PasswordField::NotRequired);
     }
+    openAdvanced();
     Q_EMIT validChanged(isValid());
     slotWidgetChanged();
     return true;
@@ -204,7 +236,10 @@ bool PnvEditorWidget::applyImport(const NMStringMap &data, const NMStringMap &se
 
 void PnvEditorWidget::finish(const NetworkManager::VpnSetting::Ptr &setting)
 {
+    if (m_advanced)
+        m_content->addWidget(m_advanced);
     m_content->addStretch();
+    pnvAlignForms(m_scroll->widget());
     if (setting)
         loadConfig(setting);
     watchChangedSetting();
@@ -220,6 +255,7 @@ void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
     loadSecrets(setting);
     m_userName = setting.staticCast<NetworkManager::VpnSetting>()->username();
     m_managed->check(m_service, data, m_userName);
+    openAdvanced();
     // The form writes only the keys it knows: saving a newer release's profile would drop the rest silently (11.1).
     const uint schema = data.value(QStringLiteral("schema"), QStringLiteral("1")).toUInt();
     if (schema > PNV_SCHEMA_VERSION) {

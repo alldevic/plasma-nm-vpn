@@ -4,6 +4,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QLabel>
+#include <QToolButton>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QTemporaryDir>
@@ -168,10 +169,10 @@ private Q_SLOTS:
     {
         const NMStringMap data = map({{"kill-switch", "yes"}, {"allow-lan", "yes"}});
         PnvProtectionBlock block(Hy2);
-        auto *hint = block.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
+        auto *hint = block.findChild<QToolButton *>(QStringLiteral("killSwitchHint"));
         auto *reason = block.findChild<QLabel *>(QStringLiteral("killSwitchReason"));
         auto *box = block.findChild<QCheckBox *>(QStringLiteral("killSwitch"));
-        QVERIFY(hint->isVisibleTo(&block) && !hint->text().isEmpty());
+        QVERIFY(hint->isVisibleTo(&block) && !hint->toolTip().isEmpty());
         QVERIFY(!reason->isVisibleTo(&block));
         block.load(data);
         block.setKillSwitchDisabled(QStringLiteral("Allowed IPs do not include 0.0.0.0/0"));

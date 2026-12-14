@@ -142,7 +142,7 @@ ShadowtlsWidget::ShadowtlsWidget(const NetworkManager::VpnSetting::Ptr &setting,
              {new ShadowsocksBlock(dataDir + QStringLiteral("/shadowtls-ss-method.list"), ssPassword)});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addGroup(i18nc("@title:group", "Advanced"),
+    addAdvanced({},
              {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowtls-extra.list"))});
     // No link format: sing-box client JSON only (8.20).
     addImport({{"extra/", dataDir + QStringLiteral("/shadowtls-extra.list")},

@@ -171,7 +171,7 @@ TrojanWidget::TrojanWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidg
                                             new TrojanRealityBlock});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/trojan-extra.list"))});
+    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/trojan-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/trojan-extra.list")},
                {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")}});
     finish(setting);

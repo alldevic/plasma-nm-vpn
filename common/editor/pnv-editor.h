@@ -17,7 +17,8 @@ class PnvManagedBanner;
 class QComboBox;
 class QLabel;
 class QScrollArea;
-class QVBoxLayout;
+class QBoxLayout;
+class PnvSection;
 
 QLabel *pnvBuddyLabel(const QString &text, QWidget *buddy);
 
@@ -43,8 +44,11 @@ public:
     QSize sizeHint() const override;
 
 protected:
-    // A titled group of blocks, in the order of the calls.
+    // Blocks under a section's heading, in the order of the calls.
     void addGroup(const QString &title, const QList<PnvBlock *> &blocks);
+    // Blocks in the collapsed "Advanced" section after the others, under title if one is given; the section opens when
+    // one of them is set or invalid (12.16).
+    void addAdvanced(const QString &title, const QList<PnvBlock *> &blocks);
     // A masked secret field with the storage choices; optional ones also offer "not required".
     PasswordField *secretField(const QString &key, bool optional);
     // The "Authentication" block for a secret field, checking its value.
@@ -56,6 +60,9 @@ protected:
     void addImport(const QList<PnvImportWidget::ListFile> &lists, bool withExport = true);
     // Called at the end of the subclass constructor, once the fields exist.
     void finish(const NetworkManager::VpnSetting::Ptr &setting);
+
+private:
+    void openAdvanced();
 
 public:
     // The form in the format import reads (6.8); also what the test driver calls, by name.
@@ -77,7 +84,9 @@ private:
     PnvManagedBanner *m_managed;
     QString m_userName; // kept on save: "(auto)"'s marker (12.14)
     KMessageWidget *m_tooNew;
-    QVBoxLayout *m_content;
+    QBoxLayout *m_content;
+    PnvSection *m_advanced = nullptr;
+    QList<PnvBlock *> m_advancedBlocks;
     QList<PnvBlock *> m_blocks;
     QList<QPair<QString, PasswordField *>> m_secrets;
     QStringList m_optional;

@@ -105,7 +105,7 @@ ShadowsocksWidget::ShadowsocksWidget(const NetworkManager::VpnSetting::Ptr &sett
     addGroup(QStringLiteral("Shadowsocks"), {new SsMethodBlock(dataDir + QStringLiteral("/shadowtls-ss-method.list"), password)});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowsocks-extra.list"))});
+    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowsocks-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/shadowsocks-extra.list")},
                {"ss-method/", dataDir + QStringLiteral("/shadowtls-ss-method.list")}});
     finish(setting);

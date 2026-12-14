@@ -5,7 +5,7 @@ open:BUTTON:ITEM      press BUTTON unless ITEM shows, then wait for ITEM
 text:N:VALUE          set the N-th showing editable text or password field
 search:VALUE          set the showing editable text named "Search" (the applet's filter: its list creates rows
                       only near the view)
-dump                  print the showing accessibles that have a name
+dump                  print the showing accessibles that have a name, with a description where they have one
 wait:SECONDS
 Run in the session: XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus."""
 import sys, time, pyatspi
@@ -75,6 +75,6 @@ for step in sys.argv[2:]:
         time.sleep(0.5)
     elif kind == "dump":
         for a in all_(root, lambda a: showing(a) and a.name, []):
-            print(a.getRoleName(), repr(a.name))
+            print(a.getRoleName(), repr(a.name), *([repr(a.description)] if a.description else []))
     elif kind == "wait":
         time.sleep(float(arg))

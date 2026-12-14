@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-10 14:32+0000\n"
+"POT-Creation-Date: 2026-12-14 05:54+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,7 +124,7 @@ msgid "Header protection key:"
 msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:375 backends/sb/editor/anytlswidget.cpp:27
-#: backends/sb/editor/hysteria2widget.cpp:128
+#: backends/sb/editor/hysteria2widget.cpp:127
 #: backends/sb/editor/shadowsockswidget.cpp:106
 #: backends/sb/editor/shadowtlswidget.cpp:143
 #: backends/sb/editor/trojanwidget.cpp:172
@@ -136,7 +136,7 @@ msgid "Protection"
 msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:376 backends/sb/editor/anytlswidget.cpp:28
-#: backends/sb/editor/hysteria2widget.cpp:129
+#: backends/sb/editor/hysteria2widget.cpp:128
 #: backends/sb/editor/shadowsockswidget.cpp:107
 #: backends/sb/editor/shadowtlswidget.cpp:144
 #: backends/sb/editor/trojanwidget.cpp:173
@@ -145,18 +145,6 @@ msgstr ""
 #, kde-format
 msgctxt "@title:group"
 msgid "Routing"
-msgstr ""
-
-#: backends/awg/editor/awgwidget.cpp:377 backends/sb/editor/anytlswidget.cpp:29
-#: backends/sb/editor/hysteria2widget.cpp:130
-#: backends/sb/editor/shadowsockswidget.cpp:108
-#: backends/sb/editor/shadowtlswidget.cpp:145
-#: backends/sb/editor/trojanwidget.cpp:174
-#: backends/sb/editor/tuicwidget.cpp:120 backends/sb/editor/vmesswidget.cpp:224
-#: backends/xray/editor/vlesswidget.cpp:391
-#, kde-format
-msgctxt "@title:group"
-msgid "Advanced"
 msgstr ""
 
 #: backends/awg/editor/awgwidget.cpp:391
@@ -278,7 +266,7 @@ msgctxt "@label"
 msgid "Obfuscation"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:127
+#: backends/sb/editor/hysteria2widget.cpp:130
 #, kde-format
 msgctxt "@title:group"
 msgid "Obfuscation, port hopping"
@@ -643,8 +631,8 @@ msgctxt "@info:placeholder"
 msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:325 common/kcm/subscriptionskcm.cpp:256
-#: common/widgets/routingblock.cpp:62
+#: backends/xray/editor/vlesswidget.cpp:325 common/kcm/subscriptionskcm.cpp:277
+#: common/widgets/routingblock.cpp:79
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Mode:"
@@ -662,37 +650,43 @@ msgctxt "@title:group"
 msgid "Security"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:130
+#: common/editor/pnv-editor.cpp:100
+#, kde-format
+msgctxt "@title:group"
+msgid "Advanced"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:166
 #, kde-format
 msgctxt "@title:group"
 msgid "Import and Export"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:130
+#: common/editor/pnv-editor.cpp:166
 #, kde-format
 msgctxt "@title:group"
 msgid "Import"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:140 common/widgets/routinglistsdialog.cpp:160
+#: common/editor/pnv-editor.cpp:171 common/widgets/routinglistsdialog.cpp:168
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:186
+#: common/editor/pnv-editor.cpp:217
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:187
+#: common/editor/pnv-editor.cpp:218
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:226
+#: common/editor/pnv-editor.cpp:262
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -701,315 +695,175 @@ msgid ""
 "not know, so it cannot be saved here."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:92
+#: common/kcm/subscriptionskcm.cpp:93
 #, kde-format
 msgctxt "@item latency"
 msgid "%1 ms"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:98
+#: common/kcm/subscriptionskcm.cpp:99
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Measured at %1 through your VPN connection."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:101
+#: common/kcm/subscriptionskcm.cpp:102
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Measured at %1 directly."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:105
+#: common/kcm/subscriptionskcm.cpp:106
 #, kde-format
 msgctxt "@item latency"
 msgid "Measuring…"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:107
+#: common/kcm/subscriptionskcm.cpp:108
 #, kde-format
 msgctxt "@item latency"
 msgid "Not measured"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:108
+#: common/kcm/subscriptionskcm.cpp:109
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "AmneziaWG servers are not measured."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:110
+#: common/kcm/subscriptionskcm.cpp:111
 #, kde-format
 msgctxt "@item latency"
 msgid "No answer"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:137
+#: common/kcm/subscriptionskcm.cpp:138
 #, kde-format
 msgctxt "@info a provider's link: what, its domain, the address"
 msgid "%1: %2 (%3)"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:151
+#: common/kcm/subscriptionskcm.cpp:152
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Subscriptions"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:154
+#: common/kcm/subscriptionskcm.cpp:155
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "https:// address of a subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:155
+#: common/kcm/subscriptionskcm.cpp:156
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Address of a subscription to add"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:158 common/widgets/routinglistsdialog.cpp:81
+#: common/kcm/subscriptionskcm.cpp:159 common/widgets/routinglistsdialog.cpp:83
 #, kde-format
 msgctxt "@action:button"
 msgid "Add"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:160
+#: common/kcm/subscriptionskcm.cpp:161
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove…"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:183
-#, kde-format
-msgctxt "@title:group"
-msgid "State"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:194
+#: common/kcm/subscriptionskcm.cpp:189
 #, kde-format
 msgctxt "@label"
 msgid "Title:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:195
+#: common/kcm/subscriptionskcm.cpp:190
 #, kde-format
 msgctxt "@label"
 msgid "Traffic:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:196
+#: common/kcm/subscriptionskcm.cpp:191
 #, kde-format
 msgctxt "@label"
 msgid "Expires:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:197
+#: common/kcm/subscriptionskcm.cpp:192
 #, kde-format
 msgctxt "@label"
 msgid "Last update:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:203
+#: common/kcm/subscriptionskcm.cpp:196
 #, kde-format
 msgctxt "@action:button"
 msgid "Update Now"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:205
+#: common/kcm/subscriptionskcm.cpp:198
 #, kde-format
 msgctxt "@action:button"
 msgid "Paste a Saved Response…"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:213
-#, kde-format
-msgctxt "@title:group"
-msgid "Fetching"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:217
-#, kde-format
-msgctxt "@item:inlistbox subscription format"
-msgid "Share links"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:218
-#, kde-format
-msgctxt "@item:inlistbox subscription format"
-msgid "sing-box configuration"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:219
-#, kde-format
-msgctxt "@item:inlistbox subscription format"
-msgid "Mihomo (Clash) configuration"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:220
-#, kde-format
-msgctxt "@option:check"
-msgid "Send a device ID (HWID)"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:222
-#, kde-format
-msgctxt "@action:button"
-msgid "Reset Device ID"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:224
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Ask for:"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:227
-#, kde-format
-msgctxt "@info"
-msgid ""
-"Subscriptions are fetched through a VPN of this computer whenever one is up, "
-"directly only when none is."
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:234
-#, kde-format
-msgctxt "@title:group"
-msgid "New connections"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:238 common/widgets/routingblock.cpp:53
-#, kde-format
-msgctxt "@item:inlistbox routing mode"
-msgid "All traffic through the VPN"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:239 common/widgets/routingblock.cpp:54
-#, kde-format
-msgctxt "@item:inlistbox routing mode"
-msgid "All except Russian sites"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:240 common/widgets/routingblock.cpp:55
-#, kde-format
-msgctxt "@item:inlistbox routing mode"
-msgid "Only blocked sites"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:243
-#, kde-format
-msgctxt "@info accessible name"
-msgid "Your lists for new connections"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:245 common/widgets/*.ui:10
-#, kde-format
-msgctxt "@option:check"
-msgid "Block traffic outside the VPN (kill switch)"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:247 common/widgets/*.ui:14
-#, kde-format
-msgctxt "@option:check"
-msgid "Allow the local network while blocked"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:249 common/widgets/*.ui:16
-#, kde-format
-msgctxt "@option:check"
-msgid "Send IPv6 through the VPN"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:253
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "1.1.1.1 and 9.9.9.9 when empty"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:254
-#, kde-format
-msgctxt "@action:button"
-msgid "Apply to the Connections"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:257 common/widgets/routingblock.cpp:70
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Your lists:"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:261 common/widgets/*.ui:20
-#, kde-format
-msgctxt "@label:textbox"
-msgid "DNS servers:"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:262
-#, kde-format
-msgctxt "@info"
-msgid "Applied to new connections and to those you have not changed."
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:268
-#, kde-format
-msgctxt "@title:group"
-msgid "Servers"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:272
+#: common/kcm/subscriptionskcm.cpp:209
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Filter by name or protocol"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:274
+#: common/kcm/subscriptionskcm.cpp:211
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Filter the servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:277
+#: common/kcm/subscriptionskcm.cpp:214
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Servers of the subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:278
+#: common/kcm/subscriptionskcm.cpp:215
 #, kde-format
 msgctxt "@title:column"
 msgid "Server"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:278
+#: common/kcm/subscriptionskcm.cpp:215
 #, kde-format
 msgctxt "@title:column"
 msgid "Protocol"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:279
+#: common/kcm/subscriptionskcm.cpp:216
 #, kde-format
 msgctxt "@title:column"
 msgid "Latency"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:279
+#: common/kcm/subscriptionskcm.cpp:216
 #, kde-format
 msgctxt "@title:column"
 msgid "State"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:287
+#: common/kcm/subscriptionskcm.cpp:224
 #, kde-format
 msgctxt "@action:button"
 msgid "Use the Checked Servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:289
+#: common/kcm/subscriptionskcm.cpp:226
 #, kde-format
 msgctxt "@action:button"
 msgid "Measure Latency"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:292
+#: common/kcm/subscriptionskcm.cpp:229
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1021,67 +875,201 @@ msgid ""
 "servers by itself unless you turn on the automatic choice."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:298
+#: common/kcm/subscriptionskcm.cpp:236
 #, kde-format
 msgctxt "@option:check"
 msgid "Choose the server automatically"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:324
+#: common/kcm/subscriptionskcm.cpp:252
+#, kde-format
+msgctxt "@title:group"
+msgid "Servers"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:259 common/widgets/routingblock.cpp:55
+#, kde-format
+msgctxt "@item:inlistbox routing mode"
+msgid "All traffic through the VPN"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:260 common/widgets/routingblock.cpp:56
+#, kde-format
+msgctxt "@item:inlistbox routing mode"
+msgid "All except Russian sites"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:261 common/widgets/routingblock.cpp:57
+#, kde-format
+msgctxt "@item:inlistbox routing mode"
+msgid "Only blocked sites"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:264
+#, kde-format
+msgctxt "@info accessible name"
+msgid "Your lists for new connections"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:266 common/widgets/*.ui:10
+#, kde-format
+msgctxt "@option:check"
+msgid "Block traffic outside the VPN (kill switch)"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:268 common/widgets/*.ui:14
+#, kde-format
+msgctxt "@option:check"
+msgid "Allow the local network while blocked"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:270 common/widgets/*.ui:16
+#, kde-format
+msgctxt "@option:check"
+msgid "Send IPv6 through the VPN"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:274
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "1.1.1.1 and 9.9.9.9 when empty"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:275
+#, kde-format
+msgctxt "@action:button"
+msgid "Apply to the Connections"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:278 common/widgets/routingblock.cpp:83
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Your lists:"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:282 common/widgets/*.ui:20
+#, kde-format
+msgctxt "@label:textbox"
+msgid "DNS servers:"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:284
+#, kde-format
+msgctxt "@info"
+msgid "Applied to new connections and to those you have not changed."
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:289
+#, kde-format
+msgctxt "@title:group"
+msgid "New connections"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:296
+#, kde-format
+msgctxt "@item:inlistbox subscription format"
+msgid "Share links"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:297
+#, kde-format
+msgctxt "@item:inlistbox subscription format"
+msgid "sing-box configuration"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:298
+#, kde-format
+msgctxt "@item:inlistbox subscription format"
+msgid "Mihomo (Clash) configuration"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:299
+#, kde-format
+msgctxt "@option:check"
+msgid "Send a device ID (HWID)"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:301
+#, kde-format
+msgctxt "@action:button"
+msgid "Reset Device ID"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:303
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Ask for:"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:305
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Subscriptions are fetched through a VPN of this computer whenever one is up, "
+"directly only when none is."
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:313
+#, kde-format
+msgctxt "@title:group"
+msgid "Fetching"
+msgstr ""
+
+#: common/kcm/subscriptionskcm.cpp:322
 #, kde-format
 msgctxt "@info"
 msgid "Remove the subscription “%1”?"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:325
+#: common/kcm/subscriptionskcm.cpp:323
 #, kde-format
 msgctxt "@title:window"
 msgid "Remove Subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:326
+#: common/kcm/subscriptionskcm.cpp:324
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove With Its Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:327
+#: common/kcm/subscriptionskcm.cpp:325
 #, kde-format
 msgctxt "@action:button"
 msgid "Keep the Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:336
+#: common/kcm/subscriptionskcm.cpp:334
 #, kde-format
 msgctxt "@title:window"
 msgid "Saved Response"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:337
+#: common/kcm/subscriptionskcm.cpp:335
 #, kde-format
 msgctxt "@label"
 msgid "The subscription's response as you saved it:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:354
+#: common/kcm/subscriptionskcm.cpp:352
 #, kde-format
 msgctxt "@info"
 msgid "Remove the connection “%1 (auto)”? The automatic choice made it."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:355
+#: common/kcm/subscriptionskcm.cpp:353
 #, kde-format
 msgctxt "@title:window"
 msgid "Automatic Choice"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:356
+#: common/kcm/subscriptionskcm.cpp:354
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove the Connection"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:397
+#: common/kcm/subscriptionskcm.cpp:395
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1089,61 +1077,61 @@ msgid ""
 "subscriptions."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:415
+#: common/kcm/subscriptionskcm.cpp:413
 #, kde-format
 msgctxt "@info"
 msgid "The subscription service does not answer: %1"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:433
+#: common/kcm/subscriptionskcm.cpp:431
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used of %2, %3 left"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:434
+#: common/kcm/subscriptionskcm.cpp:432
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used, no limit given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:435
+#: common/kcm/subscriptionskcm.cpp:433
 #, kde-format
 msgctxt "@info traffic"
 msgid "Not given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:438
+#: common/kcm/subscriptionskcm.cpp:436
 #, kde-format
 msgctxt "@info expiry"
 msgid "Not given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:441
+#: common/kcm/subscriptionskcm.cpp:439
 #, kde-format
 msgctxt "@info"
 msgid "Not yet"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:443
+#: common/kcm/subscriptionskcm.cpp:441
 #, kde-format
 msgctxt "@info"
 msgid "Updated."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:447
+#: common/kcm/subscriptionskcm.cpp:445
 #, kde-format
 msgctxt "@info"
 msgid "Support"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:448
+#: common/kcm/subscriptionskcm.cpp:446
 #, kde-format
 msgctxt "@info"
 msgid "Web page"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:457
+#: common/kcm/subscriptionskcm.cpp:455
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1151,7 +1139,7 @@ msgid ""
 "followed: %1. Add it yourself if you trust it."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:462
+#: common/kcm/subscriptionskcm.cpp:460
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1159,7 +1147,7 @@ msgid ""
 "connections”."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:470
+#: common/kcm/subscriptionskcm.cpp:468
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1177,31 +1165,31 @@ msgid ""
 "Your other connections are never changed."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:506
+#: common/kcm/subscriptionskcm.cpp:507
 #, kde-format
 msgctxt "@item server state"
 msgid "In use"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:507
+#: common/kcm/subscriptionskcm.cpp:508
 #, kde-format
 msgctxt "@item server state"
 msgid "Automatic choice"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:508
+#: common/kcm/subscriptionskcm.cpp:509
 #, kde-format
 msgctxt "@item server state"
 msgid "New"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:509
+#: common/kcm/subscriptionskcm.cpp:510
 #, kde-format
 msgctxt "@item server state"
 msgid "Connection"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:516
+#: common/kcm/subscriptionskcm.cpp:517
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1209,67 +1197,67 @@ msgid ""
 "the path can pose as the server."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:521
+#: common/kcm/subscriptionskcm.cpp:522
 #, kde-format
 msgctxt "@item server state"
 msgid "Certificate not checked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:522
+#: common/kcm/subscriptionskcm.cpp:523
 #, kde-format
 msgctxt "@item server state, then a warning"
 msgid "%1, certificate not checked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:528
+#: common/kcm/subscriptionskcm.cpp:529
 #, kde-format
 msgctxt "@item skipped server"
 msgid "protocol not supported"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:529
+#: common/kcm/subscriptionskcm.cpp:530
 #, kde-format
 msgctxt "@item skipped server"
 msgid "not supported"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:530
+#: common/kcm/subscriptionskcm.cpp:531
 #, kde-format
 msgctxt "@item skipped server"
 msgid "its package is not installed"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:531
+#: common/kcm/subscriptionskcm.cpp:532
 #, kde-format
 msgctxt "@item skipped server"
 msgid "carries only some subnets"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:532
+#: common/kcm/subscriptionskcm.cpp:533
 #, kde-format
 msgctxt "@item skipped server"
 msgid "Happ's own encrypted link"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:533
+#: common/kcm/subscriptionskcm.cpp:534
 #, kde-format
 msgctxt "@item skipped server"
 msgid "over the limit of 500 servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:538
+#: common/kcm/subscriptionskcm.cpp:539
 #, kde-format
 msgctxt "@item skipped server and why"
 msgid "Skipped: %1"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:542
+#: common/kcm/subscriptionskcm.cpp:543
 #, kde-format
 msgctxt "@info"
 msgid "%1 of %2 servers usable"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:545
+#: common/kcm/subscriptionskcm.cpp:546
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1333,10 +1321,10 @@ msgstr ""
 
 #: common/updater/explain.cpp:39
 #, kde-format
-msgctxt "@info"
+msgctxt "@info %1 is libcurl's error"
 msgid ""
 "The panel cannot be reached directly, which happens when it is blocked. "
-"Connect a VPN, then update; or paste a response you saved."
+"Connect a VPN, then update; or paste a response you saved. The error: %1"
 msgstr ""
 
 #: common/updater/explain.cpp:42
@@ -1622,6 +1610,12 @@ msgctxt "@info"
 msgid "Cannot write %1: %2"
 msgstr ""
 
+#: common/widgets/formstyle.cpp:71
+#, kde-format
+msgctxt "@info accessible name of a help button"
+msgid "More about this"
+msgstr ""
+
 #: common/widgets/importwidget.cpp:30
 #, kde-format
 msgctxt "@info:placeholder"
@@ -1634,7 +1628,7 @@ msgctxt "@info accessible name"
 msgid "Link or configuration to import"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:34 common/widgets/routinglistsdialog.cpp:400
+#: common/widgets/importwidget.cpp:34 common/widgets/routinglistsdialog.cpp:408
 #, kde-format
 msgctxt "@action:button"
 msgid "Import"
@@ -2287,19 +2281,27 @@ msgid ""
 "lists under Routing"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:50
+#: common/widgets/routingblock.cpp:52
 #, kde-format
 msgctxt "@action:button"
 msgid "Edit Lists…"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:58
+#: common/widgets/routingblock.cpp:60
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Your lists used by this connection"
 msgstr ""
 
-#: common/widgets/routingblock.cpp:67
+#: common/widgets/routingblock.cpp:64
+#, kde-format
+msgctxt "@info"
+msgid ""
+"The mode applies only while this connection carries all traffic: with “Use "
+"only for resources on this connection” on the IPv4 tab it is ignored."
+msgstr ""
+
+#: common/widgets/routingblock.cpp:69
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2307,7 +2309,7 @@ msgid ""
 "browser with its own DNS over HTTPS reaches sites by their addresses only."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:75
+#: common/widgets/routingblock.cpp:71
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2317,15 +2319,7 @@ msgid ""
 "one used only for resources on it."
 msgstr ""
 
-#: common/widgets/routingblock.cpp:81
-#, kde-format
-msgctxt "@info"
-msgid ""
-"The mode applies only while this connection carries all traffic: with “Use "
-"only for resources on this connection” on the IPv4 tab it is ignored."
-msgstr ""
-
-#: common/widgets/routingblock.cpp:84
+#: common/widgets/routingblock.cpp:76
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2563,97 +2557,99 @@ msgctxt "@label"
 msgid "In the file, %1, addresses and subnets"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:54
+#: common/widgets/routinglistsdialog.cpp:56
 #, kde-format
 msgctxt "@title:window"
 msgid "Your Routing Lists"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:56
+#: common/widgets/routinglistsdialog.cpp:58
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Your lists"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:59
+#: common/widgets/routinglistsdialog.cpp:61
 #, kde-format
 msgctxt "@item:inlistbox list purpose"
 msgid "Directly"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:60
+#: common/widgets/routinglistsdialog.cpp:62
 #, kde-format
 msgctxt "@item:inlistbox list purpose"
 msgid "Through the VPN"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:62
+#: common/widgets/routinglistsdialog.cpp:64
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "One domain a line, e.g. bank.example; its subdomains are included"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:67
+#: common/widgets/routinglistsdialog.cpp:69
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "One address or subnet a line, e.g. 192.0.2.0/24"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:69
+#: common/widgets/routinglistsdialog.cpp:71
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Type to search the applications"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:71
+#: common/widgets/routinglistsdialog.cpp:73
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Search the applications"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:73
+#: common/widgets/routinglistsdialog.cpp:75
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Applications of the list"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:82
+#: common/widgets/routinglistsdialog.cpp:84
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:98
+#: common/widgets/routinglistsdialog.cpp:100
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Name:"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:99
+#: common/widgets/routinglistsdialog.cpp:101
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Goes:"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:100
+#: common/widgets/routinglistsdialog.cpp:102
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Domains:"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:101
+#: common/widgets/routinglistsdialog.cpp:107
+#, kde-format
+msgctxt "@info"
+msgid ""
+"AmneziaWG connections match a list's domains in what applications ask the "
+"system's DNS."
+msgstr ""
+
+#: common/widgets/routinglistsdialog.cpp:112
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Addresses and subnets:"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:105
-#, kde-format
-msgctxt "@label:listbox"
-msgid "Applications:"
-msgstr ""
-
-#: common/widgets/routinglistsdialog.cpp:108
+#: common/widgets/routinglistsdialog.cpp:113
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2667,59 +2663,57 @@ msgid ""
 "sandbox, which it can leave if it may start programs outside it."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:144
+#: common/widgets/routinglistsdialog.cpp:129
 #, kde-format
-msgctxt "@info"
-msgid ""
-"AmneziaWG connections match a list's domains in what applications ask the "
-"system's DNS."
+msgctxt "@label:listbox"
+msgid "Applications:"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:159
+#: common/widgets/routinglistsdialog.cpp:167
 #, kde-format
 msgctxt "@action:button"
 msgid "Import…"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:164
-#: common/widgets/routinglistsdialog.cpp:390
+#: common/widgets/routinglistsdialog.cpp:172
+#: common/widgets/routinglistsdialog.cpp:398
 #, kde-format
 msgctxt "@title:window"
 msgid "Import Routing Lists"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:165
 #: common/widgets/routinglistsdialog.cpp:173
+#: common/widgets/routinglistsdialog.cpp:181
 #, kde-format
 msgctxt "@item:inlistbox file type"
 msgid "Routing lists (*.json)"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:171
+#: common/widgets/routinglistsdialog.cpp:179
 #, kde-format
 msgctxt "@title:window"
 msgid "Export Routing Lists"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:183
+#: common/widgets/routinglistsdialog.cpp:191
 #, kde-format
 msgctxt "@item default name of a new list"
 msgid "New list"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:188
+#: common/widgets/routinglistsdialog.cpp:196
 #, kde-format
 msgctxt "@item default name of a new list"
 msgid "New list %1"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:232
+#: common/widgets/routinglistsdialog.cpp:240
 #, kde-format
 msgctxt "@info"
 msgid "Your lists file cannot be read (%1); nothing is saved."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:264
+#: common/widgets/routinglistsdialog.cpp:272
 #, kde-format
 msgctxt "@info"
 msgid "%1 domain"
@@ -2727,7 +2721,7 @@ msgid_plural "%1 domains"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:265
+#: common/widgets/routinglistsdialog.cpp:273
 #, kde-format
 msgctxt "@info"
 msgid "%1 address or subnet"
@@ -2735,93 +2729,93 @@ msgid_plural "%1 addresses and subnets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:263
+#: common/widgets/routinglistsdialog.cpp:271
 #, kde-format
 msgctxt "@info a list's entries: '3 domains and 1 address or subnet'"
 msgid "%1 and %2"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:300
+#: common/widgets/routinglistsdialog.cpp:308
 #, kde-format
 msgctxt "@info"
 msgid "The file's %1 goes the other way than yours, so it is added as %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:304
+#: common/widgets/routinglistsdialog.cpp:312
 #, kde-format
 msgctxt "@info"
 msgid "%1 is new and goes directly: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:306
+#: common/widgets/routinglistsdialog.cpp:314
 #, kde-format
 msgctxt "@info"
 msgid "%1 is new and goes through the VPN: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:309
-#: common/widgets/routinglistsdialog.cpp:335
+#: common/widgets/routinglistsdialog.cpp:317
+#: common/widgets/routinglistsdialog.cpp:343
 #, kde-format
 msgctxt "@info"
 msgid "%1: these applications go directly now: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:311
-#: common/widgets/routinglistsdialog.cpp:337
+#: common/widgets/routinglistsdialog.cpp:319
+#: common/widgets/routinglistsdialog.cpp:345
 #, kde-format
 msgctxt "@info"
 msgid "%1: these applications go only through the VPN now: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:316
+#: common/widgets/routinglistsdialog.cpp:324
 #, kde-format
 msgctxt "@info"
 msgid "%1 now goes directly; it went through the VPN."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:317
+#: common/widgets/routinglistsdialog.cpp:325
 #, kde-format
 msgctxt "@info"
 msgid "%1 now goes through the VPN; it went directly."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:320
+#: common/widgets/routinglistsdialog.cpp:328
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2 added."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:323
+#: common/widgets/routinglistsdialog.cpp:331
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2 removed."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:340
+#: common/widgets/routinglistsdialog.cpp:348
 #, kde-format
 msgctxt "@info"
 msgid "%1: these applications no longer go directly: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:342
+#: common/widgets/routinglistsdialog.cpp:350
 #, kde-format
 msgctxt "@info"
 msgid "%1: these applications no longer go only through the VPN: %2."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:347
+#: common/widgets/routinglistsdialog.cpp:355
 #, kde-format
 msgctxt "@info"
 msgid "%1 is removed."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:349
+#: common/widgets/routinglistsdialog.cpp:357
 #, kde-format
 msgctxt "@info"
 msgid "Your lists already hold everything in the file."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:364
+#: common/widgets/routinglistsdialog.cpp:372
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2829,7 +2823,7 @@ msgid ""
 "space; the downloaded Russian list may send %3 %."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:367
+#: common/widgets/routinglistsdialog.cpp:375
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2837,33 +2831,33 @@ msgid ""
 "space."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:370
+#: common/widgets/routinglistsdialog.cpp:378
 #, kde-format
 msgctxt "@info"
 msgid ""
 "The broadest direct IPv4 prefix is /%1; the Russian list's is /%2 at most."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:372
+#: common/widgets/routinglistsdialog.cpp:380
 #, kde-format
 msgctxt "@info"
 msgid "The broadest direct IPv4 prefix is /%1."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:375
+#: common/widgets/routinglistsdialog.cpp:383
 #, kde-format
 msgctxt "@info"
 msgid ""
 "The broadest direct IPv6 prefix is /%1; the Russian list's is /%2 at most."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:377
+#: common/widgets/routinglistsdialog.cpp:385
 #, kde-format
 msgctxt "@info"
 msgid "The broadest direct IPv6 prefix is /%1."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:382
+#: common/widgets/routinglistsdialog.cpp:390
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2872,43 +2866,43 @@ msgid ""
 "of the tunnel."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:395
+#: common/widgets/routinglistsdialog.cpp:403
 #, kde-format
 msgctxt "@option:check"
 msgid "Replace your lists with the file's; yours that it lacks are removed"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:398
+#: common/widgets/routinglistsdialog.cpp:406
 #, kde-format
 msgctxt "@option:check"
 msgid "Send these addresses past the VPN"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:437
+#: common/widgets/routinglistsdialog.cpp:445
 #, kde-format
 msgctxt "@info"
 msgid "%1 cannot be read: %2"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:441
+#: common/widgets/routinglistsdialog.cpp:449
 #, kde-format
 msgctxt "@info"
 msgid "%1 is not imported. %2"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:468
+#: common/widgets/routinglistsdialog.cpp:476
 #, kde-format
 msgctxt "@info"
 msgid "Your lists could not be exported: %1"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:496
+#: common/widgets/routinglistsdialog.cpp:504
 #, kde-format
 msgctxt "@item an application in a list"
 msgid "%1 (cannot be followed)"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:497
+#: common/widgets/routinglistsdialog.cpp:505
 #, kde-format
 msgctxt "@info:tooltip"
 msgid ""
@@ -2916,61 +2910,61 @@ msgid ""
 "cannot tell it apart: it follows the mode."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:502
+#: common/widgets/routinglistsdialog.cpp:510
 #, kde-format
 msgctxt "@item an application in a list"
 msgid "%1 (Flatpak)"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:509
+#: common/widgets/routinglistsdialog.cpp:517
 #, kde-format
 msgctxt "@item an application in a list"
 msgid "%1 (not installed)"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:566
+#: common/widgets/routinglistsdialog.cpp:574
 #, kde-format
 msgctxt "@info a list without a name"
 msgid "A list"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:569
+#: common/widgets/routinglistsdialog.cpp:577
 #, kde-format
 msgctxt "@info"
 msgid "A list needs a name."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:571
+#: common/widgets/routinglistsdialog.cpp:579
 #, kde-format
 msgctxt "@info"
 msgid "%1: a name has at most 64 characters and no commas."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:573
+#: common/widgets/routinglistsdialog.cpp:581
 #, kde-format
 msgctxt "@info"
 msgid "%1: two lists have this name."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:579
+#: common/widgets/routinglistsdialog.cpp:587
 #, kde-format
 msgctxt "@label"
 msgid "%1, domains"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:580
+#: common/widgets/routinglistsdialog.cpp:588
 #, kde-format
 msgctxt "@label"
 msgid "%1, addresses and subnets"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:581
+#: common/widgets/routinglistsdialog.cpp:589
 #, kde-format
 msgctxt "@label"
 msgid "%1, applications"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:597
+#: common/widgets/routinglistsdialog.cpp:605
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2978,19 +2972,19 @@ msgid ""
 "way."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:628
+#: common/widgets/routinglistsdialog.cpp:636
 #, kde-format
 msgctxt "@action:button"
 msgid "Update Telegram's Networks in This List"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:629
+#: common/widgets/routinglistsdialog.cpp:637
 #, kde-format
 msgctxt "@action:button"
 msgid "Add Telegram's Networks to This List"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:633
+#: common/widgets/routinglistsdialog.cpp:641
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2999,7 +2993,7 @@ msgid ""
 "be added here."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:635
+#: common/widgets/routinglistsdialog.cpp:643
 #, kde-format
 msgctxt "@info %1 date"
 msgid ""
@@ -3007,7 +3001,7 @@ msgid ""
 "it this list's way instead. From core.telegram.org, fetched %1."
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:648
+#: common/widgets/routinglistsdialog.cpp:656
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -3019,20 +3013,20 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:672
+#: common/widgets/routinglistsdialog.cpp:680
 #, kde-format
 msgctxt "@info"
 msgid "Your lists could not be saved: %1"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:684
-#: common/widgets/routinglistsdialog.cpp:693
+#: common/widgets/routinglistsdialog.cpp:692
+#: common/widgets/routinglistsdialog.cpp:701
 #, kde-format
 msgctxt "@title:window"
 msgid "Update Connections"
 msgstr ""
 
-#: common/widgets/routinglistsdialog.cpp:685
+#: common/widgets/routinglistsdialog.cpp:693
 #, kde-format
 msgctxt "@info"
 msgid "The connection %2 uses a list you changed. Update it now?"
@@ -3040,7 +3034,7 @@ msgid_plural "%1 connections use lists you changed: %2. Update them now?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: common/widgets/routinglistsdialog.cpp:694
+#: common/widgets/routinglistsdialog.cpp:702
 #, kde-format
 msgctxt "@info"
 msgid ""

@@ -117,7 +117,7 @@ TuicWidget::TuicWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *
                                                     dataDir + QStringLiteral("/tuic-udp-relay-mode.list"))});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/tuic-extra.list"))});
+    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/tuic-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/tuic-extra.list")},
                {"congestion-control/", dataDir + QStringLiteral("/tuic-congestion-control.list")},
                {"udp-relay-mode/", dataDir + QStringLiteral("/tuic-udp-relay-mode.list")}});

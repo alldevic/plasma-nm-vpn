@@ -151,7 +151,7 @@ Every editor has an **Import and Export** group at the top (ShadowTLS: **Import*
     format.
 
   The form is filled in. Anything the form has no field for is listed: dropped, or carried into **Additional
-  parameters** where the core supports it. Check the fields, set the DNS if you want, and save. A link or
+  parameters** (under **Advanced**, which then opens) where the core supports it. Check the fields, set the DNS if you want, and save. A link or
   configuration for another protocol tells you which VPN type to add instead. From a configuration with several
   servers, the one it uses by default is imported and the others are listed.
 - **Export…** gives the profile back as a link or a `.conf`, to copy or to save to a file. Secrets are left out unless
@@ -270,8 +270,9 @@ connections of its servers, for you alone: the first ten at the first add, then 
 subscription again as the provider asks (daily without that), through a VPN of this computer whenever one is up,
 directly only when none is. The provider's changes reach the connections; yours (name, DNS, mode, kill switch and the
 rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows the
-traffic left, the expiry, each skipped server with the reason, and **New connections**, the settings the connections
-get. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
+traffic left and the expiry above three tabs: **Servers**, with each skipped server and the reason; **New
+connections**, the settings the connections get; **Fetching**, what to ask the provider for. The **?** buttons explain
+what is not obvious. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
 subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
 
 - **Choosing servers**: check the servers you want and press **Use the Checked Servers**; the filter finds them by name
@@ -285,9 +286,9 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   ID made for that subscription (never one derived from this computer); it is off by default.
 - **Never taken from a subscription**: DNS servers, the kill switch and the local-network setting, IPv6, routes and
   routing rules, scripts and file paths. A weaker TLS check (`insecure`), a changed Reality key or pinned certificate
-  and fewer routes are held back and shown under **Servers** until you check them with the provider.
+  and fewer routes are held back and shown on the **Servers** tab until you check them with the provider.
 - **Why the provider's routing is not used**: it comes in each client's own format, often for other countries, and
-  would let the provider decide what bypasses the VPN. Choose the mode under **New connections** instead.
+  would let the provider decide what bypasses the VPN. Choose the mode on the **New connections** tab instead.
 - **Latency**: **Measure Latency** times a short query through each server (a core started for it alone, with
   credentials of that query only), shown in the **Latency** column, which sorts by it; its tooltip says when and which
   way. While a connection of yours to a server other than AmneziaWG is up, in any mode, the measurement goes through

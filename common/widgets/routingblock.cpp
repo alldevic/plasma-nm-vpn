@@ -14,7 +14,9 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QSettings>
+#include <QToolButton>
 
+#include "formstyle.h"
 #include "pnv-profile.h"
 #include "routinglistsdialog.h"
 #include "util.h"
@@ -58,31 +60,29 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     m_lists->setAccessibleName(i18nc("@info accessible name", "Your lists used by this connection"));
     m_edit->setObjectName(QStringLiteral("editLists"));
 
-    auto *form = new QFormLayout(this);
-    form->addRow(buddy(i18nc("@label:listbox", "Mode:"), m_mode), m_mode);
-    form->addRow(m_modeHint);
+    // The permanent explanations behind help buttons (12.16): the plugin cannot see the General and IPv4 tabs.
+    QString modeHelp = i18nc("@info", "The mode applies only while this connection carries all traffic: with “Use "
+                                      "only for resources on this connection” on the IPv4 tab it is ignored.");
     // AmneziaWG's domain rules (10.18): its session resolver sees only what applications ask the system's DNS.
     if (m_awg)
-        form->addRow(hint(this, QStringLiteral("routingByResolver"),
-                          i18nc("@info", "AmneziaWG learns which addresses a domain has from the system's DNS: a "
-                                         "browser with its own DNS over HTTPS reaches sites by their addresses only.")));
+        modeHelp += QStringLiteral("\n\n")
+            + i18nc("@info", "AmneziaWG learns which addresses a domain has from the system's DNS: a "
+                             "browser with its own DNS over HTTPS reaches sites by their addresses only.");
+    const QString listsHelp = i18nc("@info", "Applications in your lists work only on a connection for you alone: on the "
+                                             "General tab, uncheck “All users may connect”. A connection for all users "
+                                             "ignores the direct ones and refuses those that go through the VPN, as does one "
+                                             "used only for resources on it.")
+        + QStringLiteral("\n\n")
+        + i18nc("@info", "If this connection is available to all users, they can read the entries of "
+                         "your lists it holds.");
+    auto *form = new QFormLayout(this);
+    form->addRow(buddy(i18nc("@label:listbox", "Mode:"), m_mode),
+                 pnvRow({m_mode, pnvHelpButton(QStringLiteral("routingModeHelp"), modeHelp, this)}, this));
+    form->addRow(m_modeHint);
     form->addRow(m_listState);
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
-    form->addRow(QString(), m_edit);
+    form->addRow(QString(), pnvRow({m_edit, pnvHelpButton(QStringLiteral("routingListsHelp"), listsHelp, this)}, this));
     form->addRow(m_own);
-    // The plugin cannot see the General tab, so the hint is permanent (10.21).
-    form->addRow(hint(this, QStringLiteral("routingAppsOwner"),
-                      i18nc("@info", "Applications in your lists work only on a connection for you alone: on the "
-                                     "General tab, uncheck “All users may connect”. A connection for all users "
-                                     "ignores the direct ones and refuses those that go through the VPN, as does one "
-                                     "used only for resources on it.")));
-    // The plugin sees only the vpn setting: never-default and who may use the profile are on other tabs.
-    form->addRow(hint(this, QStringLiteral("routingNeverDefault"),
-                      i18nc("@info", "The mode applies only while this connection carries all traffic: with “Use "
-                                     "only for resources on this connection” on the IPv4 tab it is ignored.")));
-    form->addRow(hint(this, QStringLiteral("routingShared"),
-                      i18nc("@info", "If this connection is available to all users, they can read the entries of "
-                                     "your lists it holds.")));
     auto *problems = new QLabel(this);
     problems->setObjectName(QStringLiteral("problems"));
     form->addRow(problems);

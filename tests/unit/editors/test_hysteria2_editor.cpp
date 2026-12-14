@@ -3,6 +3,7 @@
 // flags, persistent and schema; the prompt widget.
 #include <QCheckBox>
 #include <QLabel>
+#include <QToolButton>
 #include <QLineEdit>
 #include <QFile>
 #include <QPlainTextEdit>
@@ -141,9 +142,9 @@ private Q_SLOTS:
     void hintIsShown()
     {
         Hysteria2Widget widget(profile(full), nullptr, extraList);
-        auto *hint = widget.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
+        auto *hint = widget.findChild<QToolButton *>(QStringLiteral("killSwitchHint"));
         QVERIFY(hint && hint->isVisibleTo(&widget));
-        QCOMPARE(hint->text(),
+        QCOMPARE(hint->toolTip(),
                  QStringLiteral("The kill switch applies only when all traffic goes through the VPN. It blocks IPv4 and "
                                 "IPv6 alike."));
     }
@@ -154,7 +155,7 @@ private Q_SLOTS:
     {
         Hysteria2Widget widget(profile(full), nullptr, extraList);
         auto *box = widget.findChild<QCheckBox *>(QStringLiteral("ipv6"));
-        auto *hint = widget.findChild<QLabel *>(QStringLiteral("ipv6Hint"));
+        auto *hint = widget.findChild<QToolButton *>(QStringLiteral("ipv6Hint"));
         auto *dns = widget.findChild<QLineEdit *>(QStringLiteral("dns"));
         QVERIFY(box && box->isVisibleTo(&widget) && !box->isChecked() && hint->isVisibleTo(&widget));
         QVERIFY(!saved(widget).data().contains(QStringLiteral("ipv6")));

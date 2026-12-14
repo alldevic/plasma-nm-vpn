@@ -221,7 +221,7 @@ VmessWidget::VmessWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget
     addGroup(i18nc("@title:group", "TLS"), {security, tls});
     addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
     addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addGroup(i18nc("@title:group", "Advanced"), {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vmess-extra.list"))});
+    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vmess-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/vmess-extra.list")},
                {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")}});
     finish(setting);

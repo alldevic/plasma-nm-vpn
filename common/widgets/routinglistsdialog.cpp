@@ -21,8 +21,10 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QSignalBlocker>
+#include <QToolButton>
 #include <QVBoxLayout>
 
+#include "formstyle.h"
 #include "messages.h"
 #include "pnv-profile.h"
 
@@ -84,12 +86,12 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     remove->setObjectName(QStringLiteral("removeList"));
     auto *left = new QVBoxLayout;
     left->addWidget(m_names);
-    auto *buttons = new QHBoxLayout;
-    buttons->addWidget(add);
-    buttons->addWidget(remove);
-    left->addLayout(buttons);
+    left->addWidget(pnvRow({add, remove}, this));
+    m_names->setMaximumWidth(m_names->fontMetrics().averageCharWidth() * 40);
 
+    auto *right = new QWidget(this);
     auto *form = new QFormLayout;
+    pnvColumn(right)->addLayout(form);
     auto row = [form](const QString &text, QWidget *field) {
         auto *label = new QLabel(text);
         label->setBuddy(field);
@@ -97,15 +99,18 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
     };
     row(i18nc("@label:textbox", "Name:"), m_name);
     row(i18nc("@label:listbox", "Goes:"), m_purpose);
-    row(i18nc("@label:textbox", "Domains:"), m_domains);
+    auto *domainsLabel = new QLabel(i18nc("@label:textbox", "Domains:"));
+    domainsLabel->setBuddy(m_domains);
+    auto *domains = new QHBoxLayout;
+    domains->addWidget(m_domains);
+    domains->addWidget(pnvHelpButton(QStringLiteral("domainsHelp"),
+                                     i18nc("@info", "AmneziaWG connections match a list's domains in what applications ask the "
+                                                    "system's DNS."),
+                                     this),
+                       0, Qt::AlignTop);
+    form->addRow(domainsLabel, domains);
     row(i18nc("@label:textbox", "Addresses and subnets:"), m_subnets);
-    auto *apps = new QVBoxLayout;
-    apps->addWidget(m_appSearch);
-    apps->addWidget(m_apps);
-    auto *appsLabel = new QLabel(i18nc("@label:listbox", "Applications:"));
-    appsLabel->setBuddy(m_apps);
-    form->addRow(appsLabel, apps);
-    auto *appsNote = new QLabel(i18nc("@info", "Only on a connection for you alone, and only for applications Plasma "
+    auto *appsHelp = pnvHelpButton(QStringLiteral("appsHelp"), i18nc("@info", "Only on a connection for you alone, and only for applications Plasma "
                                                "started. In a list that goes directly, an application goes past the "
                                                "VPN before any list or mode, its DNS queries still through it. In a "
                                                "list that goes through the VPN, an application goes only through it "
@@ -114,16 +119,23 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
                                                "or a failure without the kill switch, lets it go directly. A Flatpak "
                                                "application is followed by its sandbox, which it can leave if it may "
                                                "start programs outside it."),
-                                this);
-    appsNote->setWordWrap(true);
-    form->addRow(appsNote);
+                                   this);
+    auto *search = new QHBoxLayout;
+    search->addWidget(m_appSearch);
+    search->addWidget(appsHelp);
+    auto *apps = new QVBoxLayout;
+    apps->addLayout(search);
+    apps->addWidget(m_apps);
+    auto *appsLabel = new QLabel(i18nc("@label:listbox", "Applications:"));
+    appsLabel->setBuddy(m_apps);
+    form->addRow(appsLabel, apps);
     form->addRow(m_appWarning);
     // Telegram cannot be followed as Plasma starts it: its networks instead, copied into the list (12.13b).
     m_telegram->setObjectName(QStringLiteral("addTelegram"));
     m_telegramNote->setObjectName(QStringLiteral("telegramNote"));
     m_telegramNote->setWordWrap(true);
-    form->addRow(m_telegram);
-    form->addRow(m_telegramNote);
+    form->addRow(QString(), pnvRow({m_telegram}, this));
+    form->addRow(QString(), m_telegramNote);
     connect(m_telegram, &QPushButton::clicked, this, [this] {
         QStringList subnets = lines(m_subnets);
         for (const QString &n : std::as_const(m_telegramNetworks))
@@ -141,16 +153,12 @@ PnvRoutingListsDialog::PnvRoutingListsDialog(QWidget *parent)
         m_telegramNetworks = networks;
         m_telegramFetched = QFileInfo(cidr).lastModified();
     }
-    auto *note = new QLabel(i18nc("@info", "AmneziaWG connections match a list's domains in what applications ask the "
-                                           "system's DNS."),
-                            this);
-    note->setWordWrap(true);
-    form->addRow(note);
     form->addRow(m_problems);
+    pnvAlignForms(right);
 
     auto *columns = new QHBoxLayout;
-    columns->addLayout(left, 1);
-    columns->addLayout(form, 2);
+    columns->addLayout(left);
+    columns->addWidget(right, 1);
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(columns);
     layout->addWidget(m_buttons);

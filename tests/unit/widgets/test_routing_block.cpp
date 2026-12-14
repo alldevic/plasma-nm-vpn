@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QToolButton>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
@@ -130,7 +131,7 @@ private Q_SLOTS:
         const NMStringMap data = written(block);
         QCOMPARE(data.value(QStringLiteral("direct-subnets")), QStringLiteral("192.0.2.0/24"));
         QCOMPARE(data.value(QStringLiteral("direct-domains")), QStringLiteral("bank.example"));
-        QVERIFY(block.findChild<QLabel *>(QStringLiteral("routingByResolver")));
+        QVERIFY(block.findChild<QToolButton *>(QStringLiteral("routingModeHelp"))->toolTip().contains(QLatin1String("system's DNS")));
     }
 
     void listState()

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "protectionblock.h"
 
+#include <QToolButton>
+
+#include "formstyle.h"
 #include "pnv-profile.h"
 #include "ui_protectionblock.h"
 #include "util.h"
@@ -20,8 +23,10 @@ PnvProtectionBlock::PnvProtectionBlock(const QString &service, QWidget *parent)
     ui->allowLan->setChecked(true);
     // The proxies opt in (8.5); AmneziaWG carries IPv6 when its own fields have IPv6 entries.
     m_ipv6 = service != QLatin1String(PNV_SERVICE_AMNEZIAWG);
+    pnvHintToHelp(ui->form, ui->killSwitchHint, ui->killSwitch);
+    QToolButton *ipv6Help = pnvHintToHelp(ui->form, ui->ipv6Hint, ui->ipv6);
     ui->ipv6->setVisible(m_ipv6);
-    ui->ipv6Hint->setVisible(m_ipv6);
+    ipv6Help->setVisible(m_ipv6);
     connect(ui->killSwitch, &QCheckBox::toggled, this, [this] {
         updateAllowLan();
         fieldChanged();

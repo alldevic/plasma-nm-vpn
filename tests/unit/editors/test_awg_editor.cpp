@@ -212,7 +212,7 @@ private Q_SLOTS:
         auto *allowed = widget.findChild<QLineEdit *>(QStringLiteral("allowedIps"));
         auto *box = widget.findChild<QCheckBox *>(QStringLiteral("killSwitch"));
         auto *reason = widget.findChild<QLabel *>(QStringLiteral("killSwitchReason"));
-        auto *hint = widget.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
+        auto *hint = widget.findChild<QToolButton *>(QStringLiteral("killSwitchHint"));
         QVERIFY(box->isEnabled());
         allowed->setText(QStringLiteral("10.0.0.0/8"));
         QVERIFY(!box->isEnabled() && reason->isVisibleTo(&widget) && !reason->text().isEmpty());
