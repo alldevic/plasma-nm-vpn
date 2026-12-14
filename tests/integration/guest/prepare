@@ -9,6 +9,9 @@ cores=$(readlink -f "$1")
 
 # apt's daily jobs take the dpkg lock in the middle of the package cases (seen once in CI, 8.20).
 systemctl stop apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service 2>/dev/null || true
+# The bench has no time server: systemd-timesyncd's queries for the Debian pool only add DNS to the uplink's captures
+# (test_59's capture of a probe, seen in CI and the VM, 12.21).
+systemctl stop systemd-timesyncd 2>/dev/null || true
 
 getent passwd plasma-nm-vpn >/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin plasma-nm-vpn
 # The ordinary user of the subscription cases (9.18-9.20), as in the local VM.
