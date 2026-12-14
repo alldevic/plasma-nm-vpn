@@ -53,6 +53,8 @@ typedef struct {
 /* How long a scope waits for its process: 50 × 20 ms. */
 #define SETTLE_MS 20
 #define SETTLE_TRIES 50
+/* Scopes waiting for their process at most: past it, one from a forced unit is forced at once (12.18). */
+#define PENDING_CAP 64
 
 enum { FORCED, DIRECT, KINDS };
 
@@ -171,6 +173,19 @@ static void classify(PnvAppWatch *w, const char *name, guint64 inode)
         g_hash_table_insert(w->classified, g_strdup(name), g_memdup2(&inode, sizeof inode));
 }
 
+static void unclassify(PnvAppWatch *w, const char *name)
+{
+    guint64 *classified = w->forced ? g_hash_table_lookup(w->classified, name) : NULL;
+    g_autofree char *set = NULL, *script = NULL;
+
+    if (!classified)
+        return;
+    set = set_name("fcls5", w->session->uuid);
+    script = g_strdup_printf("destroy element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, *classified);
+    nft(w->session, script);
+    g_hash_table_remove(w->classified, name);
+}
+
 static void status_changed(PnvAppWatch *w);
 
 static void add(PnvAppWatch *w, const char *name)
@@ -212,6 +227,9 @@ static void add(PnvAppWatch *w, const char *name)
     /* The directory itself, never a link: a unit is a directory systemd made. */
     if (fstatat(w->slice, name, &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISDIR(st.st_mode))
         return;
+    /* Classified once as not forced, at a rescan before its origin was known: the forced set alone counts (12.18). */
+    if (k == FORCED)
+        unclassify(w, name);
     set = set_name(w->kinds[k].set, s->uuid);
     script = g_strdup_printf("add element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, (guint64)st.st_ino);
     if (nft(s, script)) {
@@ -222,17 +240,9 @@ static void add(PnvAppWatch *w, const char *name)
 
 static void drop(PnvAppWatch *w, const char *name)
 {
-    guint64 *classified = w->forced ? g_hash_table_lookup(w->classified, name) : NULL;
-
     g_hash_table_remove(w->moved, name);
     g_hash_table_remove(w->pending, name);
-    if (classified) {
-        g_autofree char *set = set_name("fcls5", w->session->uuid);
-        g_autofree char *script =
-            g_strdup_printf("destroy element inet plasma_nm_vpn %s { %" G_GUINT64_FORMAT " }\n", set, *classified);
-        nft(w->session, script);
-        g_hash_table_remove(w->classified, name);
-    }
+    unclassify(w, name);
     for (guint k = 0; k < KINDS; k++) {
         g_autofree char *set = NULL, *script = NULL;
         guint64 *inode = g_hash_table_lookup(w->kinds[k].units, name);
@@ -383,8 +393,13 @@ static void decide(PnvAppWatch *w, const char *name, guint kind, const char *ori
     if (id)
         g_hash_table_insert(w->moved_id, g_strdup(name), g_strdup(id));
     g_hash_table_insert(w->moved, g_strdup(name), GUINT_TO_POINTER(kind + 1));
-    pnv_message(w->session, "applications: %s came from %s, %s", name, origin,
-                kind == FORCED ? "through the VPN" : "directly");
+    {
+        /* Unit names are the owner's to choose, newlines included: their control characters escaped in the journal, not
+         * systemd's own escapes (12.18). */
+        g_autofree char *n = g_strescape(name, "\\\""), *from = g_strescape(origin, "\\\"");
+        pnv_message(w->session, "applications: %s came from %s, %s", n, from,
+                    kind == FORCED ? "through the VPN" : "directly");
+    }
     /* The upgrade's notice (12.13): a direct application followed by the move goes directly for every site, which
      * 0.5.x did not do for it; said once per connection and application. */
     if (kind == DIRECT && by_name(w, name) != DIRECT) {
@@ -410,8 +425,8 @@ static gboolean settle(gpointer data)
             decide(w, name, p->kind, p->origin);
         else if (alive && ++p->tries < SETTLE_TRIES)
             continue;
-        /* A forced application placed by neither its origin nor its name: said (12.10). */
-        else if (p->kind == FORCED && by_name(w, name) != FORCED)
+        /* A forced application placed by neither its origin nor its name: said (12.10); not one that exited. */
+        else if (alive && p->kind == FORCED && by_name(w, name) != FORCED)
             name_in(w, w->unfollowed, listed_id(w, FORCED, p->origin));
         g_ptr_array_add(done, g_strdup(name));
     }
@@ -446,15 +461,21 @@ static void probe(PnvAppWatch *w, const char *name, gboolean created)
     if (!pnv_origin_find(&o, w->slice, name))
         goto out;
     k = inherited(w, o.unit, o.main);
-    if (k == KINDS || (!o.inside && !created)) {
-        if (k == KINDS && kind_of(w, o.unit) == DIRECT)
-            pnv_message(w->session, "applications: %s came from %s, not its own process: by its name", name, o.unit);
+    /* At a rescan (an overflow, login's first scan) a scope whose process is still in a forced unit waits for it as a
+     * new one does, rather than be classified by its name; a direct one falls back to its name (12.18). */
+    if (k == KINDS || (!o.inside && !created && k != FORCED)) {
+        if (k == KINDS && kind_of(w, o.unit) == DIRECT) {
+            g_autofree char *n = g_strescape(name, "\\\""), *from = g_strescape(o.unit, "\\\"");
+            pnv_message(w->session, "applications: %s came from %s, not its own process: by its name", n, from);
+        }
         goto out;
     }
-    if (o.inside) {
+    if (o.inside || (k == FORCED && g_hash_table_size(w->pending) >= PENDING_CAP)) {
         decide(w, name, k, o.unit);
         goto out;
     }
+    if (g_hash_table_size(w->pending) >= PENDING_CAP)
+        goto out;
     {
         Pending p = {.pid = o.pid, .pidfd = o.pidfd, .kind = k, .origin = o.unit};
         g_hash_table_insert(w->pending, g_strdup(name), g_memdup2(&p, sizeof p));

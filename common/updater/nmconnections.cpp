@@ -103,6 +103,12 @@ bool PnvNmConnections::update(const QString &uuid, const QString &name, const NM
     if (!c)
         return false;
     auto settings = c->settings();
+    // Never the provider's credentials into a connection the user has shared since (12.18).
+    if (!settings->permissions().contains(user())) {
+        if (error)
+            *error = QStringLiteral("the connection is not the user's own any more");
+        return false;
+    }
     settings->setId(name);
     const auto vpn = settings->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
     vpn->setData(data);

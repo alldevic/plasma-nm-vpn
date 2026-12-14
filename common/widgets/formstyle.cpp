@@ -5,6 +5,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QTextDocument>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWhatsThis>
@@ -73,13 +74,18 @@ QToolButton *pnvHelpButton(const QString &name, const QString &text, QWidget *pa
     button->setObjectName(name);
     button->setIcon(QIcon::fromTheme(QStringLiteral("help-contextual")));
     button->setAutoRaise(true);
-    button->setToolTip(text);
     button->setAccessibleName(i18nc("@info accessible name of a help button", "More about this"));
-    button->setAccessibleDescription(text);
+    pnvSetHelp(button, text);
     QObject::connect(button, &QToolButton::clicked, button, [button] {
         QWhatsThis::showText(button->mapToGlobal(QPoint(button->width() / 2, button->height())), button->toolTip(), button);
     });
     return button;
+}
+
+void pnvSetHelp(QToolButton *button, const QString &text)
+{
+    button->setToolTip(text.isEmpty() ? QString() : Qt::convertFromPlainText(text));
+    button->setAccessibleDescription(text);
 }
 
 QWidget *pnvRow(const QList<QWidget *> &widgets, QWidget *parent)

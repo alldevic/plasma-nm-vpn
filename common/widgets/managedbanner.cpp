@@ -67,7 +67,7 @@ void PnvManagedBanner::check(const QString &service, const NMStringMap &data, co
                                    "subscription's best server, rewriting its address, port, credentials and TLS settings. "
                                    "To keep one server, turn the automatic choice off in System Settings. Your name, "
                                    "mode, lists, protection and DNS stay as you set them.",
-                          title.isEmpty() ? s.value(QStringLiteral("host")).toString() : title));
+                          (title.isEmpty() ? s.value(QStringLiteral("host")).toString() : title).toHtmlEscaped()));
             animatedShow();
             return;
         }
@@ -87,7 +87,7 @@ void PnvManagedBanner::managed()
             return;
         setText(i18nc("@info", "Managed by the subscription “%1”: its updates change the server's address, port, "
                                "credentials and TLS settings. Your name, mode, lists, protection and DNS stay as you set them.",
-                      o.value(QStringLiteral("title")).toString()));
+                      o.value(QStringLiteral("title")).toString().toHtmlEscaped()));
         animatedShow();
     });
 }

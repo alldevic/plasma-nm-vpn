@@ -70,16 +70,28 @@ static char *unit_of(const PnvOrigin *o, pid_t pid)
     return g_strdup(line + 11);
 }
 
-static pid_t ppid_of(pid_t pid)
+/* A process's parent and session; FALSE when it is gone. */
+static gboolean stat_of(pid_t pid, pid_t *ppid, pid_t *session)
 {
     g_autofree char *path = g_strdup_printf("/proc/%d/stat", (int)pid);
     char buffer[1024], *end;
-    int ppid;
+    int p, sid;
 
     /* The name in parentheses may hold anything: the fields start after its last ')'. */
     if (!read_file(AT_FDCWD, path, buffer, sizeof buffer) || !(end = strrchr(buffer, ')')) ||
-        sscanf(end + 1, " %*c %d", &ppid) != 1)
-        return 0;
+        sscanf(end + 1, " %*c %d %*d %d", &p, &sid) != 2)
+        return FALSE;
+    *ppid = p;
+    if (session)
+        *session = sid;
+    return TRUE;
+}
+
+static pid_t ppid_of(pid_t pid)
+{
+    pid_t ppid = 0;
+
+    stat_of(pid, &ppid, NULL);
     return ppid;
 }
 
@@ -127,13 +139,19 @@ gboolean pnv_origin_alive(int pidfd)
 gboolean pnv_origin_find(PnvOrigin *o, int slice, const char *scope)
 {
     g_autofree char *unit = NULL, *parent = NULL;
-    pid_t pid;
-    int pidfd;
+    pid_t pid, ppid = 0, session = 0, again = 0;
+    int pidfd, parentfd;
 
     if (!pnv_scope_pid(scope, strlen(scope), &pid) || (pidfd = pidfd_open(pid, 0)) < 0)
         return FALSE;
     unit = unit_of(o, pid);
-    parent = unit_of(o, ppid_of(pid));
+    /* The parent pinned too, and still the parent once its unit is read: a pid reused meanwhile is not it (12.18). */
+    if (stat_of(pid, &ppid, &session) && ppid > 0 && (parentfd = pidfd_open(ppid, 0)) >= 0) {
+        parent = unit_of(o, ppid);
+        if (!stat_of(pid, &again, NULL) || again != ppid || !pnv_origin_alive(parentfd))
+            g_clear_pointer(&parent, g_free);
+        close(parentfd);
+    }
     o->inside = g_strcmp0(unit, scope) == 0;
     if (!followed(o, unit))
         g_clear_pointer(&unit, g_free);
@@ -144,8 +162,9 @@ gboolean pnv_origin_find(PnvOrigin *o, int slice, const char *scope)
     if (o->inside && !unit && followed(o, parent))
         unit = g_strdup(parent);
     /* Started by the manager: the unit's own process, the executable Plasma started for it, not one it launched in
-     * turn (the owner's rule for direct, 12.10). */
-    o->main = parent && !*parent;
+     * turn (the owner's rule for direct, 12.10). The manager makes a service's process a session leader; an orphan the
+     * manager inherited as the session's subreaper is in its launcher's session (12.18). */
+    o->main = parent && !*parent && session == pid;
     if (!pnv_origin_alive(pidfd))
         g_clear_pointer(&unit, g_free);
     o->pid = pid;

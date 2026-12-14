@@ -142,9 +142,9 @@ private Q_SLOTS:
     void hintIsShown()
     {
         Hysteria2Widget widget(profile(full), nullptr, extraList);
-        auto *hint = widget.findChild<QToolButton *>(QStringLiteral("killSwitchHint"));
+        auto *hint = widget.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
         QVERIFY(hint && hint->isVisibleTo(&widget));
-        QCOMPARE(hint->toolTip(),
+        QCOMPARE(hint->text(),
                  QStringLiteral("The kill switch applies only when all traffic goes through the VPN. It blocks IPv4 and "
                                 "IPv6 alike."));
     }

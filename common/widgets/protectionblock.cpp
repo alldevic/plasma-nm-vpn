@@ -23,7 +23,7 @@ PnvProtectionBlock::PnvProtectionBlock(const QString &service, QWidget *parent)
     ui->allowLan->setChecked(true);
     // The proxies opt in (8.5); AmneziaWG carries IPv6 when its own fields have IPv6 entries.
     m_ipv6 = service != QLatin1String(PNV_SERVICE_AMNEZIAWG);
-    pnvHintToHelp(ui->form, ui->killSwitchHint, ui->killSwitch);
+    // The kill switch's limit is a warning, so shown; the IPv6 advice behind a help button (12.16, 12.18).
     QToolButton *ipv6Help = pnvHintToHelp(ui->form, ui->ipv6Hint, ui->ipv6);
     ui->ipv6->setVisible(m_ipv6);
     ipv6Help->setVisible(m_ipv6);

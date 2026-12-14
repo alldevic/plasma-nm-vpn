@@ -23,6 +23,8 @@ PNV_WIDGETS_EXPORT QBoxLayout *pnvColumn(QWidget *parent);
 PNV_WIDGETS_EXPORT QLabel *pnvHeading(const QString &title, QWidget *parent = nullptr);
 // A help button: its text in a tooltip, shown on a click, and its accessible description.
 PNV_WIDGETS_EXPORT QToolButton *pnvHelpButton(const QString &name, const QString &text, QWidget *parent = nullptr);
+// A help button's text, always plain: a tooltip and QWhatsThis would take markup in it, provider text included.
+PNV_WIDGETS_EXPORT void pnvSetHelp(QToolButton *button, const QString &text);
 // widgets in a row at their own width, then a stretch: one cell of a form.
 PNV_WIDGETS_EXPORT QWidget *pnvRow(const QList<QWidget *> &widgets, QWidget *parent = nullptr);
 // hint's row of form replaced by a help button beside field, named as hint was, with its text.

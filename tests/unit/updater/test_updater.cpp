@@ -63,7 +63,7 @@ private Q_SLOTS:
         PnvFetchAnswer direct;
         direct.reason = QStringLiteral("transport");
         direct.path = QStringLiteral("direct");
-        direct.error = QStringLiteral("Could not resolve host: panel.example");
+        direct.error = QStringLiteral("Couldn't resolve host name"); // curl_easy_strerror: no host, no URL
         QVERIFY(pnvExplainFetch(direct, s, true).contains(QLatin1String("Connect a VPN")));
         QVERIFY(pnvExplainFetch(direct, s, true).contains(direct.error));
         PnvFetchAnswer ok;

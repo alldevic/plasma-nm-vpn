@@ -1,7 +1,10 @@
 # One subscription fetch (9.18). Root only to read the sessions' run directories (0700), where the fetch inbounds'
 # credentials are; no capability, the rest of the system read-only, and no way to systemd or the system bus, which
 # would start units as root (11.18): a probe goes to the core's probe socket, which systemd starts in its sandbox.
-# /run/systemd is empty but for systemd-resolved's directory, its stub resolv.conf and io.systemd.Resolve (12.16).
+# /run is empty but for what the fetch uses (12.16, 12.18): the sessions' state, the probe sockets, and the resolver
+# (io.systemd.Resolve, not its root-only Monitor; resolv.conf as resolved, NetworkManager or resolvconf keep it). Root
+# may connect to any root-owned socket, so none else is there (udev's would set the environment of its rules, a
+# container or VM manager's would start one). Its own PID and IPC namespaces: no signal to PID 1 or another process.
 [Unit]
 Description=plasma-nm-vpn subscription fetch
 CollectMode=inactive-or-failed
@@ -27,8 +30,13 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
-TemporaryFileSystem=/run/systemd:ro
-BindReadOnlyPaths=-/run/systemd/resolve
-InaccessiblePaths=/run/dbus
+TemporaryFileSystem=/run:ro
+BindReadOnlyPaths=-/run/plasma-nm-vpn -/run/plasma-nm-vpn-probe-sb.sock -/run/plasma-nm-vpn-probe-xray.sock
+BindReadOnlyPaths=-/run/systemd/resolve/io.systemd.Resolve -/run/systemd/resolve/stub-resolv.conf -/run/systemd/resolve/resolv.conf
+BindReadOnlyPaths=-/run/NetworkManager/resolv.conf -/run/NetworkManager/no-stub-resolv.conf -/run/resolvconf/resolv.conf
+InaccessiblePaths=-/dev/shm -/dev/mqueue
+PrivatePIDs=yes
+PrivateIPC=yes
+ProtectProc=invisible
 MemoryMax=128M
 RuntimeMaxSec=120

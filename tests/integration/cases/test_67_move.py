@@ -7,12 +7,13 @@
 # The next session's watcher finds the origin again by the children. The oracle is the uplink: the neutral site, which the mode sends direct, reached through the server or not.
 import os
 import subprocess
+import threading
 import time
 
 import pytest
 
 from conftest import sh
-from helpers import journal, lists_mirror, wait_for
+from helpers import cursor, journal, lists_mirror, wait_for
 from test_60_killswitch import names  # noqa: F401
 from test_61_routing import DIRECT, Uplink, routing_up, up
 from test_66_apps import NEUTRAL, USER, app_slice, owned
@@ -43,9 +44,10 @@ time.sleep(300)
 
 
 class App:
-    """The application, started by the owner's manager in SOURCE; wrapped: by a shell that stays its parent."""
+    """The application, started by the owner's manager in SOURCE; wrapped: by a shell that stays its parent;
+    orphaned: by a shell that exits, so that the manager, the session's subreaper, becomes its parent (12.18)."""
 
-    def __init__(self, wrapped=False, requests=1):
+    def __init__(self, wrapped=False, requests=1, orphaned=False):
         self.out = f"/tmp/pnv-move-{os.getpid()}-{time.monotonic_ns()}.out"
         with open(APP, "w") as f:
             f.write(APP_CODE)
@@ -53,8 +55,11 @@ class App:
         command = ["python3", "-I", APP, NEUTRAL, str(requests)]
         if wrapped:
             command = ["sh", "-c", " ".join(command) + "; true"]
+        if orphaned:
+            command = ["sh", "-c", " ".join(command) + " &"]
         sh(f"systemd-run --user -M {USER}@ --quiet --slice=app.slice --unit='{SOURCE}' "
-           f"-p CollectMode=inactive-or-failed -p StandardOutput=file:{self.out} -- "
+           + ("-p Type=forking " if orphaned else "")
+           + f"-p CollectMode=inactive-or-failed -p StandardOutput=file:{self.out} -- "
            + " ".join(f"'{c}'" for c in command))
         assert wait_for(lambda: os.path.exists(self.out) and "pid " in open(self.out).read(), timeout=10)
         self.pid = int(open(self.out).read().split()[1])
@@ -130,19 +135,20 @@ def test_forced_whatever_launched_it(names, app, wrapped):
     assert through(a.answers()[0])
 
 
-@pytest.mark.parametrize("wrapped", [False, True], ids=["main", "launched-in-turn"])
-def test_direct_only_for_the_unit_s_own_process(names, app, wrapped):
+@pytest.mark.parametrize("launch", ["main", "launched-in-turn", "orphaned"])
+def test_direct_only_for_the_unit_s_own_process(names, app, launch):
     """Direct only for the process the manager started for the unit (the owner's rule, 12.10): one it launched in turn
-    follows the mode, here the tunnel."""
+    follows the mode, here the tunnel; so does an orphan the manager inherited, not the session leader it starts
+    (12.18)."""
     app_slice()
     names.append("pnv-m-d")
     uuid = owned("pnv-m-d", "hysteria2")
     since = up("pnv-m-d", uuid)
     assert wait_for(lambda: "applications: following" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=10)
-    a = app(wrapped=wrapped)
+    a = app(wrapped=launch == "launched-in-turn", orphaned=launch == "orphaned")
     a.move()
     answer = a.answers()[0]
-    if wrapped:
+    if launch != "main":
         assert "direct site, you are" in answer and DIRECT not in answer, answer
         assert "not its own process: by its name" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
     else:
@@ -196,6 +202,30 @@ def test_the_next_session_knows_it(names, app):
     assert last and all(through(x) for x in last), last
     assert not far, lines
 
+
+
+def test_a_scope_made_before_the_first_scan(names, app):
+    """12.18: a scope the watcher first sees at a scan (login's, an overflow's), its process still in the forced unit,
+    waits for the process as a new scope does instead of being classified by its name for good."""
+    app_slice()
+    names.append("pnv-m-s")
+    uuid = forced("pnv-m-s", mode="blocked")
+    a = app()
+    os.mkdir(a.scope)
+    since = cursor()
+    with lists_mirror():
+        up_ = threading.Thread(target=routing_up, args=("pnv-m-s", uuid, "blocked"))
+        up_.start()
+        for _ in range(1200):
+            if "applications: following" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"):
+                break
+            time.sleep(0.05)
+        with open(os.path.join(a.scope, "cgroup.procs"), "w") as f:
+            f.write(str(a.pid))
+        up_.join()
+    assert f"app-pnvmover-{a.pid}.scope came from {SOURCE}, through the VPN" in journal(since,
+                                                                                        "GLIB_DOMAIN=plasma-nm-vpn")
+    assert through(a.answers()[0])
 
 # The alias table (schema.c), the fallback by name: a process moved into the scope from outside any unit.
 FORCED_ALIASES = [("opera", "app-org.chromium.Chromium-4721.scope", True),

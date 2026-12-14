@@ -286,9 +286,7 @@ combo box:All traffic through the VPN [Mode:]
 button:More about this (The mode applies only while this connection carries all traffic: with “Use only for resources on this connection” on the IPv4 tab it is ignored.)
 list:Your lists used by this connection [Your lists:]
 button:Edit Lists…
-button:More about this (Applications in your lists work only on a connection for you alone: on the General tab, uncheck “All users may connect”. A connection for all users ignores the direct ones and refuses those that go through the VPN, as does one used only for resources on it.
-
-If this connection is available to all users, they can read the entries of your lists it holds.)" "$(tab_walk kcmshell6 "$W" "DNS servers:" 5)"
+button:More about this (Applications in your lists work only on a connection for you alone: on the General tab, uncheck “All users may connect”. A connection for all users ignores the direct ones and refuses those that go through the VPN, as does one used only for resources on it.)" "$(tab_walk kcmshell6 "$W" "DNS servers:" 5)"
   no_subscriptions
   $vm "pkill -x kcmshell6; $G panel 2; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &); sleep 4

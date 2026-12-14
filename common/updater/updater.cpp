@@ -35,6 +35,16 @@ static constexpr qint64 AutoEveryS = 3 * 3600;
 static constexpr qint64 FreshS = 3600;
 static constexpr qint64 RecentS = 7 * 86400;
 
+// Provider text in a notification, which shows markup: no control or format characters, at most 64, escaped.
+static QString clean(const QString &text)
+{
+    QList<char32_t> kept;
+    for (const char32_t c : text.toUcs4())
+        if (QChar::category(c) != QChar::Other_Control && QChar::category(c) != QChar::Other_Format)
+            kept.append(c);
+    return QString::fromUcs4(kept.constData(), qMin<qsizetype>(kept.size(), 64)).toHtmlEscaped();
+}
+
 static qint64 now()
 {
     return QDateTime::currentSecsSinceEpoch();
@@ -151,7 +161,8 @@ void PnvUpdater::fetched(const QString &id, bool first, const PnvFetchAnswer &an
         s->lastError = error;
         if (++s->failures == FailingAfter)
             KNotification::event(QStringLiteral("subscriptionFailing"), i18nc("@title", "Subscription not updated"),
-                                 i18nc("@info", "%1: %2", s->title.isEmpty() ? QUrl(s->url).host() : s->title, error),
+                                 i18nc("@info", "%1: %2", clean(s->title.isEmpty() ? QUrl(s->url).host() : s->title),
+                                       error.toHtmlEscaped()),
                                  QStringLiteral("network-vpn"), KNotification::Persistent);
     }
     save();
@@ -167,7 +178,7 @@ void PnvUpdater::tick()
             fetch(s.id);
         if (s.expire > 0 && s.expire - now() < ExpiringWithin && !s.expiryNotified) {
             KNotification::event(QStringLiteral("subscriptionExpiring"), i18nc("@title", "Subscription expiring"),
-                                 i18nc("@info", "%1 expires on %2.", s.title.isEmpty() ? QUrl(s.url).host() : s.title,
+                                 i18nc("@info", "%1 expires on %2.", clean(s.title.isEmpty() ? QUrl(s.url).host() : s.title),
                                        QLocale().toString(QDateTime::fromSecsSinceEpoch(s.expire), QLocale::ShortFormat)),
                                  QStringLiteral("network-vpn"));
             s.expiryNotified = true;
@@ -806,15 +817,6 @@ void PnvUpdater::connectionUp(const QString &uuid)
     save();
 }
 
-// Provider text in a notification, which shows markup: no control or format characters, at most 64, escaped.
-static QString clean(const QString &text)
-{
-    QList<char32_t> kept;
-    for (const char32_t c : text.toUcs4())
-        if (QChar::category(c) != QChar::Other_Control && QChar::category(c) != QChar::Other_Format)
-            kept.append(c);
-    return QString::fromUcs4(kept.constData(), qMin<qsizetype>(kept.size(), 64)).toHtmlEscaped();
-}
 
 // The user's own keys a candidate must share with the connection that failed (11.4).
 static const char *const OwnKeys[] = {"routing", "routing-lists", "kill-switch", "allow-lan", "ipv6", "direct-apps",

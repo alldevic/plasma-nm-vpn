@@ -237,6 +237,10 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
                                                      "directly, and your provider sees which servers you test. Nothing switches "
                                                      "servers by itself unless you turn on the automatic choice."),
                                       servers);
+    // What the provider sees is a warning, so shown (12.18).
+    auto *measureWarning = plain(QStringLiteral("measureWarning"), servers);
+    measureWarning->setText(i18nc("@info", "With no connection of yours up, the measurement goes directly: your "
+                                           "provider sees which servers you test."));
     m_auto = new QCheckBox(i18nc("@option:check", "Choose the server automatically"), servers);
     m_auto->setObjectName(QStringLiteral("auto"));
     m_autoHelp = pnvHelpButton(QStringLiteral("autoHelp"), QString(), servers);
@@ -251,6 +255,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     serversLayout->addWidget(m_usable);
     serversLayout->addWidget(m_notices);
     serversLayout->addWidget(pnvRow({apply, measure, measureHelp}, servers));
+    serversLayout->addWidget(measureWarning);
     serversLayout->addWidget(pnvRow({m_auto, m_autoHelp}, servers));
     serversLayout->addWidget(m_autoNote);
     tabs->addTab(servers, i18nc("@title:group", "Servers"));
@@ -474,12 +479,11 @@ void PnvSubscriptionsKcm::showDetails()
                                              "through one.")
                             : QString());
     m_autoNote->setVisible(!m_autoNote->text().isEmpty());
-    m_autoHelp->setToolTip(i18nc("@info", "One connection, “%1 (auto)”, follows the best of your checked servers of "
+    pnvSetHelp(m_autoHelp, i18nc("@info", "One connection, “%1 (auto)”, follows the best of your checked servers of "
                                           "its protocol: every three hours they are measured through a connection of "
                                           "yours, never directly, and its server is rewritten only while it is not "
                                           "in use. Your other connections are never changed.",
                                  m_title->text()));
-    m_autoHelp->setAccessibleDescription(m_autoHelp->toolTip());
 
     // The defaults: the state keeps them; the user's lists to choose from.
     const QJsonObject d = s.value(QStringLiteral("defaults")).toObject();
@@ -629,8 +633,8 @@ QString PnvSubscriptionsKcm::state()
         if (!l->objectName().isEmpty() && !l->text().isEmpty())
             out.insert(l->objectName(), l->text());
     for (QToolButton *b : widget()->findChildren<QToolButton *>())
-        if (!b->objectName().isEmpty() && !b->toolTip().isEmpty())
-            out.insert(b->objectName(), b->toolTip());
+        if (!b->objectName().isEmpty() && !b->accessibleDescription().isEmpty())
+            out.insert(b->objectName(), b->accessibleDescription());
     QJsonArray rows;
     for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
         QTreeWidgetItem *row = m_servers->topLevelItem(i);

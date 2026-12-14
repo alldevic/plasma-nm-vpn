@@ -50,6 +50,12 @@ def state():
     shutil.chown(d, "pnv", "pnv")
     yield d
     shutil.rmtree(d, ignore_errors=True)
+    # Where pnv has an active session (the dev VM's desktop), polkit lets its updater make the connections: not left
+    # behind for the next cases.
+    for line in sh("nmcli -g UUID,NAME,TYPE connection show").splitlines():
+        uuid, _, rest = line.partition(":")
+        if rest.startswith("Стенд – ") and rest.endswith(":vpn"):
+            sh(f"nmcli connection delete {uuid}", check=False)
 
 
 @pytest.fixture(autouse=True, scope="module")

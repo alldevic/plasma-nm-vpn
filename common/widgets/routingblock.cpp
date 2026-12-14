@@ -71,10 +71,7 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     const QString listsHelp = i18nc("@info", "Applications in your lists work only on a connection for you alone: on the "
                                              "General tab, uncheck “All users may connect”. A connection for all users "
                                              "ignores the direct ones and refuses those that go through the VPN, as does one "
-                                             "used only for resources on it.")
-        + QStringLiteral("\n\n")
-        + i18nc("@info", "If this connection is available to all users, they can read the entries of "
-                         "your lists it holds.");
+                                             "used only for resources on it.");
     auto *form = new QFormLayout(this);
     form->addRow(buddy(i18nc("@label:listbox", "Mode:"), m_mode),
                  pnvRow({m_mode, pnvHelpButton(QStringLiteral("routingModeHelp"), modeHelp, this)}, this));
@@ -83,6 +80,10 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
     form->addRow(QString(), pnvRow({m_edit, pnvHelpButton(QStringLiteral("routingListsHelp"), listsHelp, this)}, this));
     form->addRow(m_own);
+    // A warning, so shown (12.18).
+    form->addRow(hint(this, QStringLiteral("routingShared"),
+                      i18nc("@info", "If this connection is available to all users, they can read the entries of "
+                                     "your lists it holds.")));
     auto *problems = new QLabel(this);
     problems->setObjectName(QStringLiteral("problems"));
     form->addRow(problems);

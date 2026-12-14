@@ -230,7 +230,7 @@ gboolean pnv_fetch_with(const char *url, const char *const *headers, const char 
         if (rc != CURLE_OK) {
             if (s.too_large || rc == CURLE_FILESIZE_EXCEEDED)
                 fail(error, "larger than %zu bytes", max);
-            else
+            else /* libcurl's fixed text, never CURLOPT_ERRORBUFFER's: the user sees it, and the URL is a secret */
                 fail(error, "%s", curl_easy_strerror(rc));
             break;
         }

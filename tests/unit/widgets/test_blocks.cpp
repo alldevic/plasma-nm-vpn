@@ -10,6 +10,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "formstyle.h"
 #include "advancedblock.h"
 #include "authblock.h"
 #include "messages.h"
@@ -165,14 +166,23 @@ private Q_SLOTS:
         expectProblem(defaults, "DNS servers");
     }
 
+    // A help button's text is plain: markup in it, provider text included, is shown as typed (12.18).
+    void helpTextIsPlain()
+    {
+        QWidget parent;
+        QToolButton *help = pnvHelpButton(QStringLiteral("help"), QStringLiteral("<b>Account suspended</b>"), &parent);
+        QVERIFY2(!help->toolTip().contains(QLatin1String("<b>")), qPrintable(help->toolTip()));
+        QCOMPARE(help->accessibleDescription(), QStringLiteral("<b>Account suspended</b>"));
+    }
+
     void protectionKillSwitchDisabled()
     {
         const NMStringMap data = map({{"kill-switch", "yes"}, {"allow-lan", "yes"}});
         PnvProtectionBlock block(Hy2);
-        auto *hint = block.findChild<QToolButton *>(QStringLiteral("killSwitchHint"));
+        auto *hint = block.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
         auto *reason = block.findChild<QLabel *>(QStringLiteral("killSwitchReason"));
         auto *box = block.findChild<QCheckBox *>(QStringLiteral("killSwitch"));
-        QVERIFY(hint->isVisibleTo(&block) && !hint->toolTip().isEmpty());
+        QVERIFY(hint->isVisibleTo(&block) && !hint->text().isEmpty());
         QVERIFY(!reason->isVisibleTo(&block));
         block.load(data);
         block.setKillSwitchDisabled(QStringLiteral("Allowed IPs do not include 0.0.0.0/0"));
