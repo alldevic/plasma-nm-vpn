@@ -65,7 +65,7 @@ The nine protocols come down to three cores, and WireGuard needs no work: it is 
 | 09 | Shadowsocks         | sing-box           | 0.3.0  | the 2022 and AEAD methods, no plugins (9.16b)                              |
 | 10 | VMess               | sing-box           | 0.4.0  | AEAD only, over TCP, WebSocket, gRPC or HTTPUpgrade, TLS or none (10.10)   |
 
-According to the sing-box changelog (pinned version 1.14.8), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
+According to the sing-box changelog (pinned version 1.14.9), all the required protocols are already there: ShadowTLS since 1.0, TUIC since 1.4, Hysteria2 since 1.5 (port hopping since 1.12), AnyTLS since 1.12.
 
 Details decided for 0.2.0 (stage 8):
 
