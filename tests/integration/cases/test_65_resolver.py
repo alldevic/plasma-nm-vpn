@@ -207,7 +207,13 @@ def test_a_killed_daemon_leaves_nothing(names):
 def test_a_full_set_takes_the_full_tunnel(names):
     uuid, since = domains(names, "except-ru", direct_domains="stand.test", pnv_test_hook="resolver-cap")
     res = address(uuid)
-    answers = [dig(res, name, "+short") for name in ("mine.stand.test", "lists.stand.test", "panel.stand.test")]
+    # The third answer fills the set. A query the bench's DNS lets go unanswered is asked again (CI, 0.6.1).
+    answers = {}
+    for name in ("mine.stand.test", "lists.stand.test", "panel.stand.test"):
+        for _ in range(3):
+            answers[name] = dig(res, name, "+short").strip()
+            if answers[name]:
+                break
     assert wait_for(lambda: "the direct set is full" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), timeout=10), \
         (answers, elements(uuid, "dd"))
     assert wait_for(lambda: SET_FULL in shown("pnv-a-res"), timeout=10)

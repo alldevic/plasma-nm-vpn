@@ -67,6 +67,7 @@ protected:
 private:
     QComboBox *m_security;
     QLabel *m_label, *m_note;
+    QFormLayout *m_noteForm;
 };
 
 // The shared TLS block, its keys written only with TLS (not-for-security).

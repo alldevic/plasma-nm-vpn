@@ -156,15 +156,15 @@ VmessSecurityBlock::VmessSecurityBlock(QWidget *parent)
     m_security->addItem(QStringLiteral("TLS"), QStringLiteral("tls"));
     m_note->setWordWrap(true);
     m_note->setText(i18nc("@info", "Without TLS, VMess is encrypted by its cipher only, and DPI recognizes it more easily."));
-    auto *form = new QFormLayout(this);
-    m_label = row(form, i18nc("@label:listbox", "Security:"), m_security);
-    form->addRow(m_note);
+    m_noteForm = new QFormLayout(this);
+    m_label = row(m_noteForm, i18nc("@label:listbox", "Security:"), m_security);
+    m_noteForm->addRow(m_note);
     connect(m_security, &QComboBox::currentIndexChanged, this, [this] {
-        m_note->setVisible(!tls());
+        m_noteForm->setRowVisible(m_note, !tls());
         Q_EMIT tlsChanged(tls());
         fieldChanged();
     });
-    setProblemLabel(problemLabel(form, this));
+    setProblemLabel(problemLabel(m_noteForm, this));
 }
 
 bool VmessSecurityBlock::tls() const
@@ -175,7 +175,7 @@ bool VmessSecurityBlock::tls() const
 void VmessSecurityBlock::load(const NMStringMap &data)
 {
     m_security->setCurrentIndex(qMax(0, m_security->findData(data.value(QStringLiteral("security")))));
-    m_note->setVisible(!tls());
+    m_noteForm->setRowVisible(m_note, !tls());
     Q_EMIT tlsChanged(tls());
 }
 

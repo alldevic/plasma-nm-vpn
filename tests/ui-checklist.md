@@ -51,7 +51,7 @@ The 0.2.0 items are met by the automated tests each names (decided 2026-12-02, 8
 - [x] A `vpn://` link with an Xray XHTTP Reality container (8.19) fills the VLESS form, and the extra XHTTP settings show in “Additional XHTTP parameters”. A full-access link, a subscription key and a backup are refused with their own messages. Automated: `test-import`, `test_97_import.py`.
 - [x] An xray or sing-box client config pasted into “Paste a link or a configuration here” (8.20) fills the editor of its default outbound: VLESS, Hysteria2, TUIC, AnyTLS, and ShadowTLS, whose group is “Import” with no “Export…”. The other servers are listed as not imported; a chain, a `urltest` and sing-box VLESS are refused with their messages. Automated: `test-import`, `test-sb-editors`, `test_97_import.py`.
 - [x] TUIC and AnyTLS have “Import and Export” (8.17): a `tuic://` link from v2rayN or Throne and an `anytls://` link fill their forms, and “Export…” lists the kill switch, IPv6 and `extra` as not carried. A `tuic://` link pasted into the AnyTLS form names “TUIC”. Automated: `test-sb-editors`, `test-import-widget`, `test-import`, `test-export`.
-- [ ] With “Ask for this password every time”, kded6's prompt asks for that type's secrets, and a secret stored “for this user only” goes to the keychain. Not checked in 0.2.0 (desktop only). The prompt's form is (`test-sb-editors`, `test-editor-plugins`), and a profile of each type made in its form connects (`test_98_sb_editors.py`, through NetworkManager as the applet does).
+- [x] With “Ask for this password every time”, kded6's prompt asks for that type's secrets, and a secret stored “for this user only” goes to the keychain. On the desktop, all eight types: `prompts`, `keychain` (0.6.1, 2026-12-16, Plasma 6.7.4 and 6.8.4). The prompt's form is (`test-sb-editors`, `test-editor-plugins`), and a profile of each type made in its form connects (`test_98_sb_editors.py`, through NetworkManager as the applet does).
 - [x] The strings are translated (Russian). Automated: `test-editor-plugins` (every text of the six forms and prompts, and every problem message, under `ru_RU.UTF-8`).
 
 ## Routing (0.3.0)
@@ -77,19 +77,19 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 - [x] The VLESS form's “Security” has Reality (key, short ID, spider path) or TLS (ALPN, certificate SHA-256, the note that the certificate is always checked); “Transport” has XHTTP, TCP, WebSocket, gRPC and HTTPUpgrade, each with its fields only; Reality over WebSocket or HTTPUpgrade, and TLS over TCP, are refused at the transport. Automated: `test-vless-editor`, `test-editor-plugins`; on the desktop: `forms04` (10.24).
 - [x] “+” lists “VMess”; its form has Server, Authentication (UUID, cipher), Transport (TCP, WebSocket, gRPC, HTTPUpgrade), TLS (none, with the note, or TLS with the shared block), Protection, Routing, Advanced, “Import and Export”. Automated: `test-sb-editors`, `test-editor-plugins`; on the desktop: `forms04` (10.24).
-- [ ] A `vless://` link with `security=tls` and a `vmess://` link fill the forms; `allowInsecure` on a VLESS link is refused with its message. Automated: `test-import`, `test_52_vless_transports.py`.
+- [x] A `vless://` link with `security=tls` and a `vmess://` link fill the forms; `allowInsecure` on a VLESS link is refused with its message (0.6.1, 2026-12-16, through Import… on the desktop). Automated: `test-import`, `test_52_vless_transports.py`.
 
 ## AmneziaWG's domain rules (0.4.0)
 
 - [x] AmneziaWG's “Routing” says that domains count by the system's DNS and that a browser's own DoH goes by addresses; a list's domains are saved (schema 4), and the lists dialog's note says the same. Automated: `test-routing-block`; on the desktop: `forms04` (10.24).
-- [ ] A profile made in its form with a direct domain routes that name directly. Automated: `test_64_routing_editors.py`, `test_65_resolver.py`.
-- [ ] The banners of the domain rules (the resolver down, a set full, no queries) read as written and are translated. Automated: `test_65_resolver.py`; checked with `msgfmt --statistics` (all translated).
+- [x] A profile made in its form with a direct domain routes that name directly (0.6.1: the full suite, 2026-12-16). Automated: `test_64_routing_editors.py`, `test_65_resolver.py`.
+- [x] The banners of the domain rules (the resolver down, a set full, no queries) read as written and are translated (0.6.1: 479 messages translated). Automated: `test_65_resolver.py`; checked with `msgfmt --statistics` (all translated).
 
 ## Applications that go directly (0.4.0)
 
 - [x] The lists dialog's “Applications” for a direct list: the installed applications with names and icons, type to search, Space to choose, each read with its state; a removed application stays as “(not installed)”; a browser is warned about; a list through the VPN refuses applications. Automated: `test-routing-block`; on the desktop: `apps` (10.24).
-- [ ] The Routing group's hint on “All users may connect” and precedence; a connection for all users says in its banner that the applications are ignored. Automated: `test-routing-block`, `test_66_apps.py`.
-- [ ] A profile made in its form with an application's list, for one user, sends the application directly. Automated: `test_64_routing_editors.py`, `test_66_apps.py`.
+- [x] The Routing page's hint on “All users may connect” and precedence (0.6.1: its help button); a connection for all users says in its banner that the applications are ignored. Automated: `test-routing-block`, `test_66_apps.py`.
+- [x] A profile made in its form with an application's list, for one user, sends the application directly (0.6.1: the full suite, 2026-12-16). Automated: `test_64_routing_editors.py`, `test_66_apps.py`.
 
 ## Latency (0.4.0)
 
@@ -113,8 +113,8 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 - [x] “Your Routing Lists” has “Import…” and “Export…”; an exported file (mode 0600) reads back as the same lists, and importing it again changes nothing. Automated: `test-routing-block`; on the desktop: `export` (10.24).
 - [x] Import shows what it changes (lists new, removed, going the other way; entries added and removed; the IPv4 share and the broadest prefixes the direct lists then send past the VPN, against the Russian list's bounds) and offers to replace; past the bounds, “Import” is enabled only with “Send these addresses past the VPN” checked. Nothing is saved before “Save”. Automated: `test-routing-block`; on the desktop: `export` (10.24).
-- [ ] A file that is not an export, too large, too deep, from a newer version, with a duplicate or bad name or a public suffix is refused with its sentence under the form. Automated: `test-profile`, `test-routing-block`, fuzz target `user-lists`.
-- [ ] The strings are translated (Russian). Checked with `msgfmt --statistics` (all translated).
+- [x] A file that is not an export, too large, too deep, from a newer version, with a duplicate or bad name or a public suffix is refused with its sentence under the form (0.6.1, 2026-12-16: not an export and from a newer version through the file dialog on the desktop). Automated: `test-profile`, `test-routing-block`, fuzz target `user-lists`.
+- [x] The strings are translated (Russian). Checked with `msgfmt --statistics` (all translated; 479 in 0.6.1).
 
 ## Shadowsocks (0.3.0)
 

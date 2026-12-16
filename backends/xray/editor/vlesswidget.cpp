@@ -146,7 +146,7 @@ void VlessSecurityBlock::update()
         m_form->setRowVisible(w, reality());
     m_form->setRowVisible(m_alpn, !reality());
     m_form->setRowVisible(m_pin, !reality());
-    m_tlsNote->setVisible(!reality());
+    m_form->setRowVisible(m_tlsNote, !reality());
     m_sni->setPlaceholderText(reality() ? i18nc("@info:placeholder", "The site the server borrows its TLS from")
                                         : i18nc("@info:placeholder", "The name in the server's certificate"));
     Q_EMIT securityChanged(reality());
