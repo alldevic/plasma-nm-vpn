@@ -144,7 +144,9 @@ void PnvEditorWidget::markInvalidPages()
         for (const Group &group : std::as_const(m_groups))
             for (PnvBlock *block : group.blocks)
                 invalid = invalid || (group.page == b.page && !block->isValid());
-        m_pages->setTabIcon(m_pages->indexOf(b.scroll), invalid ? QIcon::fromTheme(QStringLiteral("dialog-warning")) : QIcon());
+        m_pages->setTabIcon(m_pages->indexOf(b.scroll),
+                            invalid ? QIcon::fromTheme(QStringLiteral("dialog-warning"), style()->standardIcon(QStyle::SP_MessageBoxWarning))
+                                    : QIcon());
     }
 }
 
@@ -219,6 +221,8 @@ void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists, b
         return applyImport(data, secrets);
     }, dialog);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+    // Ours, not Qt's: Qt's own catalog may not be installed.
+    buttons->button(QDialogButtonBox::Close)->setText(i18nc("@action:button", "Close"));
     auto *layout = new QVBoxLayout(dialog);
     layout->addWidget(import);
     layout->addWidget(buttons);
