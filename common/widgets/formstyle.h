@@ -13,7 +13,7 @@ class QFormLayout;
 class QLabel;
 class QToolButton;
 
-// Labels right-aligned to the middle, the form centered in its column.
+// Labels right-aligned, the form at the left of its column (which pnvColumn centers).
 PNV_WIDGETS_EXPORT void pnvFormStyle(QFormLayout *form);
 // pnvFormStyle on every form under root, and one label column over them all: each label as wide as the widest.
 PNV_WIDGETS_EXPORT void pnvAlignForms(QWidget *root);
@@ -27,5 +27,25 @@ PNV_WIDGETS_EXPORT QToolButton *pnvHelpButton(const QString &name, const QString
 PNV_WIDGETS_EXPORT void pnvSetHelp(QToolButton *button, const QString &text);
 // widgets in a row at their own width, then a stretch: one cell of a form.
 PNV_WIDGETS_EXPORT QWidget *pnvRow(const QList<QWidget *> &widgets, QWidget *parent = nullptr);
+// field moved right by a check box's indicator: a setting that depends on the check box above it.
+PNV_WIDGETS_EXPORT QWidget *pnvIndented(QWidget *field);
 // hint's row of form replaced by a help button beside field, named as hint was, with its text.
 PNV_WIDGETS_EXPORT QToolButton *pnvHintToHelp(QFormLayout *form, QLabel *hint, QWidget *field);
+
+// A section that opens and closes under its heading.
+class PNV_WIDGETS_EXPORT PnvSection : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit PnvSection(const QString &title, QWidget *parent = nullptr);
+    QWidget *body() const
+    {
+        return m_body;
+    }
+    bool isExpanded() const;
+    void setExpanded(bool expanded);
+
+private:
+    QToolButton *m_header;
+    QWidget *m_body;
+};

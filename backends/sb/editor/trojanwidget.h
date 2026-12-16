@@ -7,6 +7,7 @@
 #include "pnv-editor.h"
 
 class QComboBox;
+class QFormLayout;
 class QLabel;
 class QLineEdit;
 
@@ -24,6 +25,7 @@ protected:
 private:
     void update();
 
+    QFormLayout *m_form;
     QComboBox *m_transport;
     QLineEdit *m_path, *m_host, *m_service;
     QList<QLabel *> m_labels;

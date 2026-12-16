@@ -58,14 +58,14 @@ TrojanTransportBlock::TrojanTransportBlock(QWidget *parent)
     m_path->setPlaceholderText(QStringLiteral("/"));
     m_host->setPlaceholderText(i18nc("@info:placeholder", "The server name when empty"));
     m_service->setPlaceholderText(i18nc("@info:placeholder", "As the server sets it; may be empty"));
-    auto *form = new QFormLayout(this);
+    m_form = new QFormLayout(this);
     const QList<QPair<QString, QWidget *>> rows{{i18nc("@label:listbox", "Transport:"), m_transport},
                                                 {i18nc("@label:textbox", "WebSocket path:"), m_path},
                                                 {i18nc("@label:textbox", "WebSocket host:"), m_host},
                                                 {i18nc("@label:textbox", "gRPC service:"), m_service}};
     for (const auto &[text, field] : rows) {
         QLabel *label = pnvBuddyLabel(text, field);
-        form->addRow(label, field);
+        m_form->addRow(label, field);
         m_labels.append(label);
     }
     connect(m_transport, &QComboBox::currentIndexChanged, this, [this] {
@@ -75,18 +75,16 @@ TrojanTransportBlock::TrojanTransportBlock(QWidget *parent)
     for (QLineEdit *e : {m_path, m_host, m_service})
         connect(e, &QLineEdit::textChanged, this, &TrojanTransportBlock::fieldChanged);
     update();
-    setProblemLabel(problemLabel(form, this));
+    setProblemLabel(problemLabel(m_form, this));
 }
 
+// Only the chosen transport's fields are shown (0.6.1).
 void TrojanTransportBlock::update()
 {
     const QString t = m_transport->currentData().toString();
-    for (int i : {1, 2}) {
-        m_labels[i]->setEnabled(t == QLatin1String("ws"));
-        (i == 1 ? m_path : m_host)->setEnabled(t == QLatin1String("ws"));
-    }
-    m_labels[3]->setEnabled(t == QLatin1String("grpc"));
-    m_service->setEnabled(t == QLatin1String("grpc"));
+    m_form->setRowVisible(m_path, t == QLatin1String("ws"));
+    m_form->setRowVisible(m_host, t == QLatin1String("ws"));
+    m_form->setRowVisible(m_service, t == QLatin1String("grpc"));
 }
 
 void TrojanTransportBlock::load(const NMStringMap &data)

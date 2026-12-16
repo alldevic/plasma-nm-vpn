@@ -86,8 +86,7 @@ AwgInterfaceBlock::AwgInterfaceBlock(QWidget *parent)
     : PnvBlock(Service, parent)
     , m_address(named<QLineEdit>(QStringLiteral("address"), this))
 {
-    m_address->setPlaceholderText(
-        i18nc("@info:placeholder", "One IPv4 address with its prefix, and one IPv6 if any, for example 10.8.0.2/32, fd00::2/128"));
+    m_address->setPlaceholderText(i18nc("@info:placeholder", "For example 10.8.0.2/32, fd00::2/128"));
     auto *form = new QFormLayout(this);
     m_label = pnvBuddyLabel(i18nc("@label:textbox", "Address:"), m_address);
     form->addRow(m_label, m_address);
@@ -230,6 +229,11 @@ AwgParamsBlock::AwgParamsBlock(const QString &allowlist, QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     m_rows = new QVBoxLayout;
     layout->addLayout(m_rows);
+    m_empty = named<QLabel>(QStringLiteral("paramsEmpty"), this);
+    m_empty->setWordWrap(true);
+    m_empty->setText(i18nc("@info", "Jc, Jmin, S1, H1 and the other parameters come with the server's configuration, "
+                                    "usually by import."));
+    layout->addWidget(m_empty);
     m_add = named<QPushButton>(QStringLiteral("addParam"), this);
     m_add->setText(i18nc("@action:button", "Add Parameter"));
     m_add->setIcon(QIcon::fromTheme(QStringLiteral("list-add")));
@@ -325,6 +329,7 @@ void AwgParamsBlock::refresh()
     for (const QString &k : std::as_const(m_keys))
         free = free || !used.contains(k);
     m_add->setEnabled(free);
+    m_empty->setVisible(m_rowList.isEmpty());
 }
 
 void AwgParamsBlock::load(const NMStringMap &data)

@@ -24,6 +24,12 @@ PnvProtectionBlock::PnvProtectionBlock(const QString &service, QWidget *parent)
     ui->killSwitchReason->setTextFormat(Qt::PlainText);
     ui->killSwitchReason->hide();
     ui->allowLan->setChecked(true);
+    // It depends on the kill switch, so it sits under it (0.6.1).
+    int row = -1;
+    QFormLayout::ItemRole role;
+    ui->form->getWidgetPosition(ui->allowLan, &row, &role);
+    delete ui->form->takeRow(row).fieldItem;
+    ui->form->insertRow(row, static_cast<QWidget *>(nullptr), pnvIndented(ui->allowLan));
     // The proxies opt in (8.5); AmneziaWG carries IPv6 when its own fields have IPv6 entries.
     m_ipv6 = service != QLatin1String(PNV_SERVICE_AMNEZIAWG);
     // The kill switch's limit is a warning, so shown; the IPv6 advice behind a help button (12.16, 12.18).

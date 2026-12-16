@@ -5,15 +5,19 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QStyle>
 #include <QTextDocument>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWhatsThis>
 
+#include "block.h"
+
 void pnvFormStyle(QFormLayout *form)
 {
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    // The column is centered already: a form of short fields alone would move its labels off the others' (0.6.1).
+    form->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
     form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
     form->setRowWrapPolicy(QFormLayout::DontWrapRows);
 }
@@ -24,7 +28,19 @@ void pnvAlignForms(QWidget *root)
     int width = 0;
     for (QFormLayout *form : root->findChildren<QFormLayout *>()) {
         pnvFormStyle(form);
+        // A block's form is one of a page's rows: the page sets the spacing between them.
+        if (qobject_cast<PnvBlock *>(form->parentWidget()))
+            form->setContentsMargins(0, 0, 0, 0);
         for (int row = 0; row < form->rowCount(); row++) {
+            // A text across the whole row (a problem, an explanation) goes under the fields, in their column.
+            if (QLayoutItem *span = form->itemAt(row, QFormLayout::SpanningRole); span && qobject_cast<QLabel *>(span->widget())) {
+                QWidget *text = span->widget();
+                const bool shown = form->isRowVisible(row);
+                const QFormLayout::TakeRowResult taken = form->takeRow(row);
+                delete taken.fieldItem;
+                form->insertRow(row, static_cast<QWidget *>(nullptr), text);
+                form->setRowVisible(row, shown);
+            }
             QLayoutItem *item = form->itemAt(row, QFormLayout::LabelRole);
             if (auto *label = item ? qobject_cast<QLabel *>(item->widget()) : nullptr) {
                 labels << label;
@@ -102,6 +118,16 @@ QWidget *pnvRow(const QList<QWidget *> &widgets, QWidget *parent)
     return row;
 }
 
+QWidget *pnvIndented(QWidget *field)
+{
+    auto *box = new QWidget(field->parentWidget());
+    auto *layout = new QHBoxLayout(box);
+    const QStyle *style = field->style();
+    layout->setContentsMargins(style->pixelMetric(QStyle::PM_IndicatorWidth) + style->pixelMetric(QStyle::PM_CheckBoxLabelSpacing), 0, 0, 0);
+    layout->addWidget(field);
+    return box;
+}
+
 QToolButton *pnvHintToHelp(QFormLayout *form, QLabel *hint, QWidget *field)
 {
     QToolButton *help = pnvHelpButton(hint->objectName(), hint->text(), field->parentWidget());
@@ -119,4 +145,39 @@ QToolButton *pnvHintToHelp(QFormLayout *form, QLabel *hint, QWidget *field)
     else
         form->insertRow(row, QString(), cell);
     return help;
+}
+
+PnvSection::PnvSection(const QString &title, QWidget *parent)
+    : QWidget(parent)
+    , m_header(new QToolButton(this))
+    , m_body(new QWidget(this))
+{
+    m_header->setObjectName(QStringLiteral("sectionHeader"));
+    m_header->setText(title);
+    m_header->setAutoRaise(true);
+    m_header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    QFont font = m_header->font();
+    font.setBold(true);
+    m_header->setFont(font);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(m_header, 0, Qt::AlignHCenter);
+    layout->addWidget(m_body);
+    connect(m_header, &QToolButton::clicked, this, [this] {
+        setExpanded(!isExpanded());
+    });
+    setExpanded(false);
+}
+
+bool PnvSection::isExpanded() const
+{
+    return m_body->isVisibleTo(this);
+}
+
+void PnvSection::setExpanded(bool expanded)
+{
+    m_header->setAccessibleDescription(expanded ? i18nc("@info accessible state of a section", "Expanded")
+                                                : i18nc("@info accessible state of a section", "Collapsed"));
+    m_header->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+    m_body->setVisible(expanded);
 }

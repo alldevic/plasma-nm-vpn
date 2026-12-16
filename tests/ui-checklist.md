@@ -9,7 +9,7 @@ Passed on 2026-11-28 with the build at commit `a8786d6` (6.8) in the local VM (D
 ## Adding a profile
 
 - [x] System Settings → Wi-Fi & Networking → “+” lists “Hysteria2”, “VLESS” (“VLESS XHTTP Reality” until 0.3.0) and “AmneziaWG”, each with “(plasma-nm-vpn)” as its description; each opens a form on a tab “VPN (hysteria2|vless|amneziawg)”.
-- [x] An empty form cannot be saved, and the problems under each block are sentences (“Server: required”, “Port: required”), never codes. Automated: every code has a rendered message (`test-blocks`), and invalid fields give readable messages (`test-*-editor`).
+- [x] An empty form cannot be saved; its pages are marked, and once a field is typed in (0.6.1) the problems under it are sentences (“Server: required”, “Port: required”), never codes. Automated: every code has a rendered message (`test-blocks`), and invalid fields give readable messages (`test-*-editor`).
 - [x] Keyboard: Tab moves through the fields in order, and the form scrolls to the focused field (a whole VLESS profile was entered this way).
 
 ## Secrets
@@ -69,7 +69,7 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 ## Trojan (0.3.0)
 
-- [x] “+” lists “Trojan” with “(plasma-nm-vpn)”; its form has Server (443 as the port placeholder), Authentication, Transport (TCP, WebSocket with path and host, gRPC with its service; only the chosen one's fields enabled), TLS with the fingerprints and the Reality key and short ID, Protection, Routing, Advanced, “Import and Export”. Automated: `test-editor-plugins`, `test_98_sb_editors.py`.
+- [x] “+” lists “Trojan” with “(plasma-nm-vpn)”; its form has Server (443 as the port placeholder), Authentication, Transport (TCP, WebSocket with path and host, gRPC with its service; only the chosen one's fields shown, 0.6.1), TLS with the fingerprints and the Reality key and short ID, Protection, Routing, Advanced, “Import and Export”. Automated: `test-editor-plugins`, `test_98_sb_editors.py`.
 - [x] A `trojan://` link from Marzban, Remnawave, 3x-ui or Hiddify fills the form; one over another transport or without TLS is refused with its message; “Export…” writes the link back. Automated: `test-import`, `test-export`, `test-subscription`.
 - [x] A profile of each transport, and with Reality, made in the form connects. Automated: `test_98_sb_editors.py`, `test_38_trojan.py`.
 
@@ -161,9 +161,9 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 The owner's remarks of 12.16 (design.md, “The forms' layout”); seen in the VM's Plasma session at 1280×800 on 2026-12-14.
 
-- [x] The editors: sections under headings, no group frames; one column of labels right-aligned to the fields across the sections; combo boxes and buttons at their own width; the routing and protection explanations behind **?** buttons (the text in their tooltip and accessible description, opened on a click); MTU, the additional parameters and Hysteria2's obfuscation and port hopping in a collapsed **Advanced** section that opens when one of them is set or invalid. Automated in part: `test_hysteria2_editor`, `test_routing_block`, `test_blocks` (the help buttons); `tests/desktop/run a11y` (Tab goes from a field to its help button).
+- [x] The editors (0.6.1): **Import…** (a dialog) and **Export…** above the pages **Server**, **Protocol** (none for Shadowsocks), **Routing**, **Protection**, **Advanced**; headings only on a page of several titled groups; one column of labels right-aligned to the fields on each page, a page of short fields included; problems and explanations under the fields, in their column; combo boxes and buttons at their own width; explanations behind **?** buttons (the text in their tooltip and accessible description, opened on a click); a page with an invalid field marked on its tab; the dialog of a new connection grows to the form; “(auto)”'s Server, Protocol and Advanced pages read-only, with a line saying so. Automated in part: `test_hysteria2_editor`, `test_routing_block`, `test_blocks` (the help buttons); `tests/desktop/run a11y` (Tab goes from a field to its help button).
 - [x] The lists dialog: the list of lists narrow, Add and Remove at their own width; the form in a centered column with right-aligned labels; the applications' and AmneziaWG's explanations behind **?**; the Telegram button at its own width.
-- [x] The subscriptions module: the list on the left; the title, traffic, expiry and last update in a form, the provider's texts and Update Now and the saved response under the values; then the **Servers**, **New connections** and **Fetching** tabs, each a centered form; nothing scrolls with the window maximized. Automated in part: `test_68_subscriptions_kcm.py` (the module's state, the help texts included), `tests/desktop/run a11y`, `latency`.
+- [x] The subscriptions module (0.6.1): the list on the left with the address field and its buttons always in view; a line of state with Update Now (the saved response in its menu), the error and the provider's announcement as banners, **Provider details** collapsed (links, notes, the device ID); then the **Servers** and **New connections** tabs; in System Settings nothing but the right side scrolls, and only when the details are open. Automated in part: `test_68_subscriptions_kcm.py` (the module's state, the help texts included), `tests/desktop/run a11y`, `latency`.
 
 ## Desktop checks (0.6.0)
 

@@ -109,7 +109,7 @@ VlessSecurityBlock::VlessSecurityBlock(const QString &fingerprintList, QWidget *
     m_pbk->setPlaceholderText(i18nc("@info:placeholder", "The server's public key, base64url"));
     m_sid->setPlaceholderText(i18nc("@info:placeholder", "Hex, up to 16 digits; may be empty"));
     m_spx->setPlaceholderText(QStringLiteral("/"));
-    m_alpn->setPlaceholderText(i18nc("@info:placeholder", "Comma-separated, for example h2,http/1.1; may be empty"));
+    m_alpn->setPlaceholderText(i18nc("@info:placeholder", "For example h2,http/1.1"));
     m_pin->setPlaceholderText(i18nc("@info:placeholder", "Empty for a certificate of a public authority"));
     m_form = new QFormLayout(this);
     row(m_form, i18nc("@label:listbox", "Security:"), m_security, m_labels);

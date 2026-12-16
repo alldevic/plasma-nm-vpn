@@ -3,19 +3,23 @@
 // flags, persistent and schema; the prompt widget.
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QLabel>
 #include <QToolButton>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QFile>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QScrollArea>
 #include <QTabWidget>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "hysteria2widget.h"
 #include "managedbanner.h"
+#include "routinglists.h"
 #include "passwordfield.h"
 #include "pnv-profile.h"
 #include "tlsblock.h"
@@ -246,6 +250,7 @@ private Q_SLOTS:
         QVERIFY(pages->tabIcon(4).isNull());
 
         Q_EMIT widget.findChild<PnvManagedBanner *>()->automatic();
+        QCOMPARE(widget.findChildren<QLabel *>(QStringLiteral("readOnlyNote")).size(), 3);
         auto *server = widget.findChild<QLineEdit *>(QStringLiteral("server"));
         auto *password = widget.findChild<PasswordField *>(QStringLiteral("password"));
         QVERIFY(server->isReadOnly() && password->findChild<QLineEdit *>()->isReadOnly() && mtu->isReadOnly());
@@ -256,6 +261,47 @@ private Q_SLOTS:
         QVERIFY(widget.findChild<QComboBox *>(QStringLiteral("routing"))->isEnabled());
         QVERIFY(!widget.findChild<QLineEdit *>(QStringLiteral("dns"))->isReadOnly());
         QVERIFY(widget.findChild<QCheckBox *>(QStringLiteral("killSwitch"))->isEnabled());
+    }
+
+    // A new form (0.6.1): its pages are marked from the start, its messages shown once a field is typed in.
+    void newFormIsQuiet()
+    {
+        Hysteria2Widget widget(profile({}), nullptr, extraList);
+        auto *server = widget.findChild<QLineEdit *>(QStringLiteral("server"));
+        auto *problems = server->parentWidget()->findChild<QLabel *>(QStringLiteral("problems"));
+        auto *pages = widget.findChild<QTabWidget *>(QStringLiteral("pages"));
+        QVERIFY(!widget.isValid() && !pages->tabIcon(0).isNull());
+        QVERIFY(!onPage(problems));
+        server->setText(QStringLiteral("bad host"));
+        QVERIFY(onPage(problems) && !problems->text().isEmpty());
+        // An existing profile shows what is wrong at once.
+        NMStringMap data = full;
+        data.insert(QStringLiteral("server"), QStringLiteral("bad host"));
+        Hysteria2Widget opened(profile(data), nullptr, extraList);
+        auto *shown = opened.findChild<QLineEdit *>(QStringLiteral("server"))->parentWidget()->findChild<QLabel *>(QStringLiteral("problems"));
+        QVERIFY(onPage(shown));
+    }
+
+    // plasma-nm watches its own kinds of fields only: a checked list of the user's is a change too (0.6.1); opening a
+    // dialog is none.
+    void listsAreAChange()
+    {
+        QTemporaryDir dir;
+        qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
+        QString error;
+        QVERIFY2(PnvRoutingLists::save({{QStringLiteral("work"), true, {QStringLiteral("work.example")}, {}, {}}}, &error),
+                 qPrintable(error));
+        NMStringMap data = full;
+        data.insert(QStringLiteral("routing"), QStringLiteral("blocked"));
+        Hysteria2Widget widget(profile(data), nullptr, extraList);
+        QSignalSpy changed(&widget, &SettingWidget::settingChanged);
+        widget.findChild<QPushButton *>(QStringLiteral("importDialogButton"))->click();
+        widget.findChild<QDialog *>()->reject();
+        QCOMPARE(changed.count(), 0);
+        auto *lists = widget.findChild<QListWidget *>(QStringLiteral("routing-lists"));
+        lists->item(0)->setCheckState(Qt::Checked);
+        QVERIFY(changed.count() > 0);
+        qunsetenv("XDG_CONFIG_HOME");
     }
 
     void prompt()

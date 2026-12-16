@@ -6,12 +6,14 @@
 #include <KCModule>
 #include <QJsonObject>
 
+class KMessageWidget;
 class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QStackedWidget;
 class QToolButton;
 class QTreeWidget;
 class QWidget;
@@ -42,8 +44,11 @@ private:
 
     QListWidget *m_list;
     QLineEdit *m_url, *m_dns, *m_filter;
-    QLabel *m_problem, *m_title, *m_usage, *m_expiry, *m_lastUpdate, *m_result, *m_announce, *m_links, *m_other,
-        *m_routingNote, *m_usable, *m_notices, *m_autoNote, *m_startNote;
+    QLabel *m_problem, *m_status, *m_empty, *m_links, *m_other, *m_routingNote, *m_usable, *m_notices, *m_autoNote,
+        *m_startNote;
+    KMessageWidget *m_result, *m_announce, *m_insecure;
+    QToolButton *m_update;
+    QStackedWidget *m_pages;
     QComboBox *m_routing, *m_start;
     QListWidget *m_lists;
     QCheckBox *m_killSwitch, *m_allowLan, *m_ipv6, *m_hwid, *m_auto;

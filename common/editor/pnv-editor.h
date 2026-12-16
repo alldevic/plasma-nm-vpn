@@ -19,6 +19,7 @@ class QBoxLayout;
 class QComboBox;
 class QLabel;
 class QPushButton;
+class QScrollArea;
 class QTabWidget;
 
 QLabel *pnvBuddyLabel(const QString &text, QWidget *buddy);
@@ -95,10 +96,16 @@ private:
     KMessageWidget *m_tooNew;
     QBoxLayout *m_top;
     QTabWidget *m_pages;
+    struct Built {
+        PnvPage page;
+        QScrollArea *scroll;
+        QBoxLayout *column;
+    };
+
     QPushButton *m_import = nullptr;
-    QList<QWidget *> m_quiet; // the import and export buttons, the import dialog
+    bool m_watching = false; // finish() is done: a block's change is the user's
     QList<Group> m_groups;
-    QList<QPair<PnvPage, QWidget *>> m_built;
+    QList<Built> m_built;
     QList<PnvBlock *> m_blocks;
     QList<QPair<QString, PasswordField *>> m_secrets;
     QStringList m_optional;

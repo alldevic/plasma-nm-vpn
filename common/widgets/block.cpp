@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "block.h"
 
+#include <QFormLayout>
 #include <QLabel>
 
 #include "messages.h"
@@ -10,6 +11,7 @@ struct PnvBlock::Private {
     PnvList *list = pnv_list_new();
     QStringList listProblems;
     QLabel *problemLabel = nullptr;
+    bool quiet = false;
 
     ~Private()
     {
@@ -83,12 +85,28 @@ void PnvBlock::setProblemLabel(QLabel *label)
     fieldChanged();
 }
 
+void PnvBlock::setProblemsQuiet(bool quiet)
+{
+    d->quiet = quiet;
+    showProblems();
+}
+
+void PnvBlock::showProblems()
+{
+    if (!d->problemLabel)
+        return;
+    const QStringList list = problems();
+    d->problemLabel->setText(list.join(QLatin1Char('\n')));
+    const bool shown = !list.isEmpty() && !d->quiet;
+    // A hidden label's row keeps its spacing unless the form hides the row.
+    if (auto *form = qobject_cast<QFormLayout *>(d->problemLabel->parentWidget()->layout()); form && form->indexOf(d->problemLabel) >= 0)
+        form->setRowVisible(d->problemLabel, shown);
+    else
+        d->problemLabel->setVisible(shown);
+}
+
 void PnvBlock::fieldChanged()
 {
-    if (d->problemLabel) {
-        const QStringList list = problems();
-        d->problemLabel->setText(list.join(QLatin1Char('\n')));
-        d->problemLabel->setVisible(!list.isEmpty());
-    }
+    showProblems();
     Q_EMIT changed();
 }

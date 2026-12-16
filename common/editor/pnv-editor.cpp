@@ -13,10 +13,13 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScopedValueRollback>
+#include <QScreen>
 #include <QScrollArea>
 #include <QStyle>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -84,15 +87,23 @@ PnvEditorWidget::PnvEditorWidget(const QString &service, const NetworkManager::V
 }
 
 // plasma-nm sizes the tab by this hint, between 600 and 800 pixels wide; a scroll area's own hint stops short of its
-// content. The height asks for a few rows of a page only: System Settings scrolls the whole editor past a taller one.
+// content. In System Settings the height asks for a few rows of a page only, as it scrolls the whole editor past a
+// taller one; the dialog of a new connection takes the hint as its size, so there it asks for the tallest page, within
+// most of the screen.
 QSize PnvEditorWidget::sizeHint() const
 {
-    int width = 0;
-    for (const auto &[page, scroll] : m_built)
-        width = qMax(width, static_cast<QScrollArea *>(scroll)->widget()->sizeHint().width());
+    int width = 0, height = 0;
+    for (const Built &b : m_built) {
+        width = qMax(width, b.scroll->widget()->sizeHint().width());
+        height = qMax(height, b.scroll->widget()->sizeHint().height());
+    }
     const int frame = 4 * m_pages->style()->pixelMetric(QStyle::PM_DefaultFrameWidth);
+    if (!window()->inherits("ConnectionEditorDialog"))
+        height = fontMetrics().lineSpacing() * 10;
+    else if (const QScreen *screen = this->screen())
+        height = qMin(height + frame, screen->availableGeometry().height() * 6 / 10);
     return {width + m_pages->style()->pixelMetric(QStyle::PM_ScrollBarExtent) + frame,
-            m_top->sizeHint().height() + m_pages->tabBar()->sizeHint().height() + fontMetrics().lineSpacing() * 10};
+            m_top->sizeHint().height() + m_pages->tabBar()->sizeHint().height() + height};
 }
 
 // A wrapped banner gives the layout a height for each width, which would count the tallest page in full: System
@@ -107,9 +118,14 @@ void PnvEditorWidget::addGroup(PnvPage page, const QString &title, const QList<P
     m_groups.append({page, title, blocks});
     for (PnvBlock *block : blocks) {
         m_blocks.append(block);
-        connect(block, &PnvBlock::changed, this, [this] {
+        connect(block, &PnvBlock::changed, this, [this, block] {
             markInvalidPages();
             Q_EMIT validChanged(isValid());
+            // plasma-nm watches fields of its own kinds only, not a list's check boxes (0.6.1).
+            if (m_watching) {
+                block->setProblemsQuiet(false);
+                Q_EMIT settingChanged();
+            }
         });
     }
 }
@@ -123,28 +139,42 @@ void PnvEditorWidget::addUserSettings(PnvProtectionBlock *protection)
 // A page with a field the validators reject is marked, so that it is found when Save stays disabled.
 void PnvEditorWidget::markInvalidPages()
 {
-    for (const auto &[page, scroll] : std::as_const(m_built)) {
+    for (const Built &b : std::as_const(m_built)) {
         bool invalid = false;
         for (const Group &group : std::as_const(m_groups))
             for (PnvBlock *block : group.blocks)
-                invalid = invalid || (group.page == page && !block->isValid());
-        m_pages->setTabIcon(m_pages->indexOf(scroll), invalid ? QIcon::fromTheme(QStringLiteral("dialog-warning")) : QIcon());
+                invalid = invalid || (group.page == b.page && !block->isValid());
+        m_pages->setTabIcon(m_pages->indexOf(b.scroll), invalid ? QIcon::fromTheme(QStringLiteral("dialog-warning")) : QIcon());
     }
 }
 
 // "(auto)": its subscription rewrites the server, the protocol and the advanced settings with every move, so they are
-// shown, not edited; where its secrets are kept stays the user's choice, as do the other pages (12.14).
+// shown, not edited, and look so; where its secrets are kept stays the user's choice, as do the other pages (12.14).
 void PnvEditorWidget::serverReadOnly()
 {
     if (m_import)
         m_import->setEnabled(false);
-    for (const auto &[page, scroll] : std::as_const(m_built)) {
-        if (page != PnvPage::Server && page != PnvPage::Protocol && page != PnvPage::Advanced)
+    for (const Built &b : std::as_const(m_built)) {
+        if (b.page != PnvPage::Server && b.page != PnvPage::Protocol && b.page != PnvPage::Advanced)
             continue;
-        for (QLineEdit *edit : scroll->findChildren<QLineEdit *>())
+        QScrollArea *scroll = b.scroll;
+        auto *note = new QLabel(i18nc("@info", "The subscription's automatic choice keeps this page."), scroll->widget());
+        note->setObjectName(QStringLiteral("readOnlyNote"));
+        note->setWordWrap(true);
+        b.column->insertWidget(0, note);
+        const auto muted = [](QWidget *edit) {
+            QPalette p = edit->palette();
+            p.setBrush(QPalette::Base, p.brush(QPalette::Window));
+            edit->setPalette(p);
+        };
+        for (QLineEdit *edit : scroll->findChildren<QLineEdit *>()) {
             edit->setReadOnly(true);
-        for (QPlainTextEdit *edit : scroll->findChildren<QPlainTextEdit *>())
+            muted(edit);
+        }
+        for (QPlainTextEdit *edit : scroll->findChildren<QPlainTextEdit *>()) {
             edit->setReadOnly(true);
+            muted(edit);
+        }
         for (QComboBox *box : scroll->findChildren<QComboBox *>())
             box->setEnabled(qobject_cast<PasswordField *>(box->parentWidget()) != nullptr);
         for (QAbstractButton *button : scroll->findChildren<QAbstractButton *>())
@@ -229,8 +259,6 @@ void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists, b
     }
     m_top->addWidget(pnvRow(row, this));
     m_top->addWidget(notice);
-    m_quiet = row;
-    m_quiet.append(dialog);
 }
 
 QString PnvEditorWidget::exportText(bool withSecrets) const
@@ -274,8 +302,10 @@ bool PnvEditorWidget::applyImport(const NMStringMap &data, const NMStringMap &se
         if (!replace)
             return false;
     }
-    for (PnvBlock *block : std::as_const(m_blocks))
+    for (PnvBlock *block : std::as_const(m_blocks)) {
         block->load(data);
+        block->setProblemsQuiet(false);
+    }
     // The storage stays the field's default; an optional secret the import has none of is not required.
     for (const auto &[key, field] : std::as_const(m_secrets)) {
         field->setText(secrets.value(key));
@@ -334,23 +364,35 @@ void PnvEditorWidget::finish(const NetworkManager::VpnSetting::Ptr &setting)
         column->addStretch();
         pnvAlignForms(content);
         m_pages->addTab(scroll, pageTitle(page));
-        m_built.append({page, scroll});
+        m_built.append({page, scroll, column});
     }
     if (setting)
         loadConfig(setting);
+    // A new form says what is missing once its fields are typed in; its pages' marks show it from the start.
+    if (!setting || setting->data().value(QStringLiteral("server")).isEmpty())
+        for (PnvBlock *block : std::as_const(m_blocks))
+            block->setProblemsQuiet(true);
     watchChangedSetting();
-    // plasma-nm takes any button's click for a change: opening import or export changes nothing, an import says so.
-    for (QWidget *w : std::as_const(m_quiet)) {
-        auto buttons = w->findChildren<QPushButton *>();
-        if (auto *button = qobject_cast<QPushButton *>(w))
-            buttons.append(button);
-        for (QPushButton *button : std::as_const(buttons))
-            disconnect(button, &QPushButton::clicked, this, &SettingWidget::settingChanged);
-    }
+    // plasma-nm takes any button's click for a change: opening import, export or the lists changes nothing, and what
+    // does change a block says so itself.
+    for (QPushButton *button : findChildren<QPushButton *>())
+        disconnect(button, &QPushButton::clicked, this, &SettingWidget::settingChanged);
+    m_watching = true;
+    // The dialog of a new connection is shown before plasma-nm adds the form, so it is sized without it: once the form
+    // is in it, it grows to the form's hint.
+    QTimer::singleShot(0, this, [this] {
+        QWidget *dialog = window();
+        if (!dialog->inherits("ConnectionEditorDialog") || !dialog->isVisible() || !dialog->screen())
+            return;
+        const QSize most = dialog->screen()->availableGeometry().size() * 9 / 10;
+        dialog->resize(dialog->size().expandedTo(dialog->sizeHint().boundedTo(most)));
+    });
 }
 
 void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
 {
+    // What a load changes is no change of the user's.
+    const QScopedValueRollback watching(m_watching, false);
     const NMStringMap data = setting.staticCast<NetworkManager::VpnSetting>()->data();
     for (PnvBlock *block : std::as_const(m_blocks))
         block->load(data);
@@ -373,6 +415,7 @@ void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
 
 void PnvEditorWidget::loadSecrets(const NetworkManager::Setting::Ptr &setting)
 {
+    const QScopedValueRollback watching(m_watching, false);
     const NMStringMap secrets = setting.staticCast<NetworkManager::VpnSetting>()->secrets();
     for (const auto &[key, field] : std::as_const(m_secrets))
         if (secrets.contains(key))

@@ -15,6 +15,7 @@
 #include "passwordfield.h"
 #include "pnv-profile.h"
 #include "shadowtlswidget.h"
+#include "trojanwidget.h"
 #include "tuicwidget.h"
 #include "vmesswidget.h"
 
@@ -194,6 +195,20 @@ private Q_SLOTS:
         box->setChecked(true);
         QVERIFY(onPage(warning) && !warning->text().isEmpty());
         QCOMPARE(saved(tuic).data().value(QStringLiteral("zero-rtt")), QStringLiteral("yes"));
+    }
+
+    // Only the chosen transport's fields are shown (0.6.1).
+    void trojanTransportFields()
+    {
+        TrojanWidget trojan(profile(PNV_SERVICE_TROJAN, {}), nullptr, DataDir);
+        auto *transport = trojan.findChild<QComboBox *>(QStringLiteral("transport"));
+        auto *path = trojan.findChild<QLineEdit *>(QStringLiteral("wsPath"));
+        auto *service = trojan.findChild<QLineEdit *>(QStringLiteral("grpcService"));
+        QVERIFY(!onPage(path) && !onPage(service));
+        transport->setCurrentIndex(transport->findData(QStringLiteral("ws")));
+        QVERIFY(onPage(path) && !onPage(service));
+        transport->setCurrentIndex(transport->findData(QStringLiteral("grpc")));
+        QVERIFY(!onPage(path) && onPage(service));
     }
 
     void tuicFields()

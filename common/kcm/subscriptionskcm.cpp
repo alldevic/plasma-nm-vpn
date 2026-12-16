@@ -3,6 +3,7 @@
 
 #include <KLocalizedString>
 #include <KMessageBox>
+#include <KMessageWidget>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
@@ -18,12 +19,18 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QMenu>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QStackedWidget>
 #include <QTabWidget>
+#include <QTextDocumentFragment>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 #include "formstyle.h"
 #include "pnv-profile.h"
@@ -132,10 +139,41 @@ static QString size(qint64 bytes)
     return QLocale().formattedDataSize(bytes);
 }
 
+// The right side asks for room for the servers' table: System Settings sizes a module's window by its hint (0.6.1).
+class PnvKcmPages : public QStackedWidget
+{
+public:
+    using QStackedWidget::QStackedWidget;
+    QSize sizeHint() const override
+    {
+        return {fontMetrics().averageCharWidth() * 110, fontMetrics().lineSpacing() * 34};
+    }
+};
+
+static KMessageWidget *banner(const QString &name, KMessageWidget::MessageType type, QWidget *parent)
+{
+    auto *w = new KMessageWidget(parent);
+    w->setObjectName(name);
+    w->setMessageType(type);
+    w->setWordWrap(true);
+    w->setCloseButtonVisible(false);
+    w->hide();
+    // Its text is read, not a Tab stop.
+    for (QLabel *text : w->findChildren<QLabel *>())
+        text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    return w;
+}
+
 // A provider's link as its domain, then the address itself: never a clickable rich-text link (9.20).
 static QString link(const QString &label, const QString &url)
 {
     return url.isEmpty() ? QString() : i18nc("@info a provider's link: what, its domain, the address", "%1: %2 (%3)", label, QUrl(url).host(), url);
+}
+
+static QString titleOf(const QJsonObject &s)
+{
+    const QString title = s.value(QStringLiteral("title")).toString();
+    return title.isEmpty() ? s.value(QStringLiteral("host")).toString() : title;
 }
 
 PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData &data, const QVariantList &args)
@@ -169,39 +207,73 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *leftColumn = new QWidget(w);
     leftColumn->setLayout(left);
     left->setContentsMargins(0, 0, 0, 0);
-    leftColumn->setMaximumWidth(leftColumn->fontMetrics().averageCharWidth() * 45);
+    left->setStretch(0, 1);
+    leftColumn->setMaximumWidth(leftColumn->fontMetrics().averageCharWidth() * 40);
     layout->addWidget(leftColumn, 1);
 
-    // The selected one (12.16): a short state, then its servers, its new connections' settings and its fetching in tabs.
-    m_details = new QWidget(w);
-    layout->addWidget(m_details, 2);
+    // The selected one (0.6.1): a line of state, the provider's banners and details, then its servers and its new
+    // connections' settings in tabs. Without a subscription, how to add one.
+    m_pages = new PnvKcmPages(w);
+    layout->addWidget(m_pages, 3);
+    m_empty = new QLabel(i18nc("@info", "No subscriptions yet. Paste the address your provider gave you into the field "
+                                        "under the list and press Add."),
+                         m_pages);
+    m_empty->setObjectName(QStringLiteral("emptyHint"));
+    m_empty->setWordWrap(true);
+    m_empty->setAlignment(Qt::AlignCenter);
+    m_pages->addWidget(m_empty);
+    auto *scroll = new QScrollArea(m_pages);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setFocusPolicy(Qt::NoFocus); // no Tab stop of its own
+    scroll->setWidgetResizable(true);
+    m_details = new QWidget(scroll);
+    scroll->setWidget(m_details);
+    m_pages->addWidget(scroll);
     QBoxLayout *details = pnvColumn(m_details);
-    m_title = plain(QStringLiteral("title"), m_details);
-    m_usage = plain(QStringLiteral("usage"), m_details);
-    m_expiry = plain(QStringLiteral("expiry"), m_details);
-    m_lastUpdate = plain(QStringLiteral("lastUpdate"), m_details);
-    m_result = plain(QStringLiteral("result"), m_details);
-    m_announce = plain(QStringLiteral("announce"), m_details);
-    m_links = plain(QStringLiteral("links"), m_details);
-    m_other = plain(QStringLiteral("otherUrls"), m_details);
+    m_status = plain(QStringLiteral("status"), m_details);
+    m_result = banner(QStringLiteral("result"), KMessageWidget::Error, m_details);
+    m_announce = banner(QStringLiteral("announce"), KMessageWidget::Information, m_details);
     m_routingNote = plain(QStringLiteral("routingNote"), m_details);
-    auto *stateForm = new QFormLayout;
-    stateForm->addRow(i18nc("@label", "Title:"), m_title);
-    stateForm->addRow(i18nc("@label", "Traffic:"), m_usage);
-    stateForm->addRow(i18nc("@label", "Expires:"), m_expiry);
-    stateForm->addRow(i18nc("@label", "Last update:"), m_lastUpdate);
-    // The provider's texts and the buttons under the values, outside the form: a form sizes wrapped lines wrongly.
-    auto *texts = new QWidget(m_details);
-    auto *textsLayout = new QVBoxLayout(texts);
-    for (QLabel *l : {m_result, m_announce, m_links, m_other, m_routingNote})
-        textsLayout->addWidget(l);
-    auto *updateButton = new QPushButton(QIcon::fromTheme(QStringLiteral("view-refresh")), i18nc("@action:button", "Update Now"), m_details);
-    updateButton->setObjectName(QStringLiteral("update"));
-    auto *pasteButton = new QPushButton(i18nc("@action:button", "Paste a Saved Response…"), m_details);
-    pasteButton->setObjectName(QStringLiteral("paste"));
-    textsLayout->addWidget(pnvRow({updateButton, pasteButton}, texts));
-    details->addLayout(stateForm);
-    details->addWidget(texts);
+    m_update = new QToolButton(m_details);
+    m_update->setObjectName(QStringLiteral("update"));
+    m_update->setText(i18nc("@action:button", "Update Now"));
+    m_update->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
+    m_update->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_update->setPopupMode(QToolButton::MenuButtonPopup);
+    auto *updateMenu = new QMenu(m_update);
+    QAction *paste = updateMenu->addAction(i18nc("@action:inmenu", "Paste a Saved Response…"));
+    paste->setObjectName(QStringLiteral("paste"));
+    m_update->setMenu(updateMenu);
+    auto *statusRow = new QHBoxLayout;
+    statusRow->addWidget(m_status, 1);
+    statusRow->addWidget(m_update);
+    details->addLayout(statusRow);
+    details->addWidget(m_result);
+    details->addWidget(m_announce);
+    details->addWidget(m_routingNote);
+
+    // The provider's links and notes, and the device ID it is sent, behind a heading (0.6.1).
+    auto *provider = new PnvSection(i18nc("@title:group", "Provider details"), m_details);
+    provider->setObjectName(QStringLiteral("provider"));
+    auto *providerLayout = new QVBoxLayout(provider->body());
+    m_links = plain(QStringLiteral("links"), provider->body());
+    m_other = plain(QStringLiteral("otherUrls"), provider->body());
+    m_hwid = new QCheckBox(i18nc("@option:check", "Send a device ID (HWID)"), provider->body());
+    m_hwid->setObjectName(QStringLiteral("hwid"));
+    auto *resetHwid = new QPushButton(i18nc("@action:button", "Reset Device ID"), provider->body());
+    resetHwid->setObjectName(QStringLiteral("resetHwid"));
+    providerLayout->addWidget(m_links);
+    providerLayout->addWidget(m_other);
+    providerLayout->addWidget(pnvRow({m_hwid, pnvHelpButton(QStringLiteral("fetchHelp"),
+                                                            i18nc("@info", "Each update asks the panel for share links, a sing-box "
+                                                                           "configuration and a Mihomo one, and takes the servers "
+                                                                           "of all three. Subscriptions are fetched through a VPN of "
+                                                                           "this computer whenever one is up, directly only when "
+                                                                           "none is."),
+                                                            provider->body()),
+                                       resetHwid},
+                                      provider->body()));
+    details->addWidget(provider);
     auto *tabs = new QTabWidget(m_details);
     tabs->setObjectName(QStringLiteral("tabs"));
     details->addWidget(tabs, 1);
@@ -213,6 +285,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_filter->setPlaceholderText(i18nc("@info:placeholder", "Filter by name or protocol"));
     m_filter->setClearButtonEnabled(true);
     m_filter->setAccessibleName(i18nc("@info accessible name", "Filter the servers"));
+    m_insecure = banner(QStringLiteral("insecureNote"), KMessageWidget::Warning, servers);
     m_servers = new QTreeWidget(servers);
     m_servers->setObjectName(QStringLiteral("servers"));
     m_servers->setAccessibleName(i18nc("@info accessible name", "Servers of the subscription"));
@@ -222,7 +295,10 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_servers->setSortingEnabled(true);
     m_servers->sortByColumn(-1, Qt::AscendingOrder);
     m_servers->setRootIsDecorated(false);
-    m_servers->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    // The state takes what is left; a long one shows in full as its tooltip.
+    m_servers->header()->setStretchLastSection(true);
+    for (int c : {NameColumn, ProtocolColumn, LatencyColumn})
+        m_servers->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
     m_usable = plain(QStringLiteral("usable"), servers);
     m_notices = plain(QStringLiteral("notices"), servers);
     auto *apply = new QPushButton(i18nc("@action:button", "Use the Checked Servers"), servers);
@@ -237,10 +313,6 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
                                                      "directly, and your provider sees which servers you test. Nothing switches "
                                                      "servers by itself unless you turn on the automatic choice."),
                                       servers);
-    // What the provider sees is a warning, so shown (12.18).
-    auto *measureWarning = plain(QStringLiteral("measureWarning"), servers);
-    measureWarning->setText(i18nc("@info", "With no connection of yours up, the measurement goes directly: your "
-                                           "provider sees which servers you test."));
     m_auto = new QCheckBox(i18nc("@option:check", "Choose the server automatically"), servers);
     m_auto->setObjectName(QStringLiteral("auto"));
     m_autoHelp = pnvHelpButton(QStringLiteral("autoHelp"), QString(), servers);
@@ -251,16 +323,17 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         m_problem->setText(error);
     });
     serversLayout->addWidget(m_filter);
+    serversLayout->addWidget(m_insecure);
     serversLayout->addWidget(m_servers, 1);
     serversLayout->addWidget(m_usable);
     serversLayout->addWidget(m_notices);
     serversLayout->addWidget(pnvRow({apply, measure, measureHelp}, servers));
-    serversLayout->addWidget(measureWarning);
     serversLayout->addWidget(pnvRow({m_auto, m_autoHelp}, servers));
     serversLayout->addWidget(m_autoNote);
     // The VPN at system start (0.6.1): plasma-nm offers it only in each network's own settings.
     m_start = new QComboBox(servers);
     m_start->setObjectName(QStringLiteral("start"));
+    m_start->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     auto *startLabel = new QLabel(i18nc("@label:listbox", "At system start:"), servers);
     startLabel->setBuddy(m_start);
     auto *startForm = new QFormLayout;
@@ -270,7 +343,9 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
                                                                     "mobile network of this computer, before you log in too: "
                                                                     "NetworkManager starts it as part of the network. If the "
                                                                     "connection fails to start, the network goes down with it; "
-                                                                    "choose “Do not connect” to get it back."),
+                                                                    "choose “Do not connect” to get it back. A network's own "
+                                                                    "“Automatically connect to VPN” in its General settings does "
+                                                                    "the same for that one network."),
                                                      servers)},
                              servers));
     serversLayout->addLayout(startForm);
@@ -280,6 +355,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
 
     auto *defaults = new QWidget(tabs);
     QBoxLayout *defaultsColumn = pnvColumn(defaults);
+    defaults->layout()->setContentsMargins(serversLayout->contentsMargins());
     auto *defaultsForm = new QFormLayout;
     m_routing = new QComboBox(defaults);
     m_routing->setObjectName(QStringLiteral("routing"));
@@ -298,13 +374,13 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_ipv6->setObjectName(QStringLiteral("ipv6"));
     m_dns = new QLineEdit(defaults);
     m_dns->setObjectName(QStringLiteral("dns"));
-    m_dns->setPlaceholderText(i18nc("@info:placeholder", "1.1.1.1 and 9.9.9.9 when empty"));
+    m_dns->setPlaceholderText(i18nc("@info:placeholder", "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"));
     auto *saveDefaults = new QPushButton(i18nc("@action:button", "Apply to the Connections"), defaults);
     saveDefaults->setObjectName(QStringLiteral("saveDefaults"));
     defaultsForm->addRow(i18nc("@label:listbox", "Mode:"), m_routing);
     defaultsForm->addRow(i18nc("@label:listbox", "Your lists:"), m_lists);
     defaultsForm->addRow(QString(), m_killSwitch);
-    defaultsForm->addRow(QString(), m_allowLan);
+    defaultsForm->addRow(QString(), pnvIndented(m_allowLan));
     defaultsForm->addRow(QString(), m_ipv6);
     defaultsForm->addRow(i18nc("@label:textbox", "DNS servers:"), m_dns);
     defaultsForm->addRow(QString(), pnvRow({saveDefaults, pnvHelpButton(QStringLiteral("defaultsHelp"),
@@ -315,27 +391,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     defaultsColumn->addStretch();
     tabs->addTab(defaults, i18nc("@title:group", "New connections"));
 
-    auto *fetch = new QWidget(tabs);
-    QBoxLayout *fetchColumn = pnvColumn(fetch);
-    auto *fetchForm = new QFormLayout;
-    m_hwid = new QCheckBox(i18nc("@option:check", "Send a device ID (HWID)"), fetch);
-    m_hwid->setObjectName(QStringLiteral("hwid"));
-    auto *resetHwid = new QPushButton(i18nc("@action:button", "Reset Device ID"), fetch);
-    resetHwid->setObjectName(QStringLiteral("resetHwid"));
-    fetchForm->addRow(QString(),
-                      pnvRow({m_hwid, pnvHelpButton(QStringLiteral("fetchHelp"),
-                                                    i18nc("@info", "Each update asks the panel for share links, a sing-box configuration and "
-                                                                   "a Mihomo one, and takes the servers of all three. Subscriptions are "
-                                                                   "fetched through a VPN of this computer whenever one is up, directly "
-                                                                   "only when none is."),
-                                                    fetch)},
-                             fetch));
-    fetchForm->addRow(QString(), pnvRow({resetHwid}, fetch));
-    fetchColumn->addLayout(fetchForm);
-    fetchColumn->addStretch();
-    tabs->addTab(fetch, i18nc("@title:group", "Fetching"));
     pnvAlignForms(m_details);
-    textsLayout->setContentsMargins(stateForm->labelForField(m_title)->minimumWidth() + stateForm->horizontalSpacing(), 0, 0, 0);
 
     connect(addButton, &QPushButton::clicked, this, &PnvSubscriptionsKcm::add);
     connect(m_url, &QLineEdit::returnPressed, this, &PnvSubscriptionsKcm::add);
@@ -350,10 +406,10 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         if (answer != KMessageBox::Cancel)
             removeSubscription(answer == KMessageBox::PrimaryAction);
     });
-    connect(updateButton, &QPushButton::clicked, this, [this] {
+    connect(m_update, &QToolButton::clicked, this, [this] {
         call(QStringLiteral("Update"), {current()});
     });
-    connect(pasteButton, &QPushButton::clicked, this, [this] {
+    connect(paste, &QAction::triggered, this, [this] {
         bool ok = false;
         const QString body = QInputDialog::getMultiLineText(widget(), i18nc("@title:window", "Saved Response"),
                                                             i18nc("@label", "The subscription's response as you saved it:"), {}, &ok);
@@ -371,7 +427,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     connect(m_auto, &QCheckBox::toggled, this, [this](bool on) {
         if (m_filling)
             return;
-        const QString title = m_title->text();
+        const QString title = titleOf(m_selected);
         if (!on && KMessageBox::warningContinueCancel(
                        widget(), i18nc("@info", "Remove the connection “%1 (auto)”? The automatic choice made it.", title.toHtmlEscaped()),
                        i18nc("@title:window", "Automatic Choice"),
@@ -443,28 +499,34 @@ void PnvSubscriptionsKcm::showDetails()
 {
     QListWidgetItem *item = m_list->currentItem();
     m_selected = item ? QJsonDocument::fromJson(item->data(Qt::UserRole).toByteArray()).object() : QJsonObject();
-    m_details->setEnabled(item);
+    m_pages->setCurrentIndex(item ? 1 : 0);
     if (!item)
         return;
     const QJsonObject &s = m_selected;
     m_filling = true;
-    m_title->setText(s.value(QStringLiteral("title")).toString().isEmpty() ? s.value(QStringLiteral("host")).toString()
-                                                                           : s.value(QStringLiteral("title")).toString());
+    // One line of state (0.6.1): the list names the subscription already.
+    QStringList state;
     const qint64 used = s.value(QStringLiteral("upload")).toInteger() + s.value(QStringLiteral("download")).toInteger();
     const qint64 total = s.value(QStringLiteral("total")).toInteger();
-    m_usage->setText(total > 0 ? i18nc("@info traffic", "%1 used of %2, %3 left", size(used), size(total), size(qMax<qint64>(0, total - used)))
-                               : used > 0 ? i18nc("@info traffic", "%1 used, no limit given", size(used))
-                                          : i18nc("@info traffic", "Not given"));
-    const qint64 expire = s.value(QStringLiteral("expire")).toInteger();
-    m_expiry->setText(expire > 0 ? QLocale().toString(QDateTime::fromSecsSinceEpoch(expire), QLocale::LongFormat)
-                                 : i18nc("@info expiry", "Not given"));
+    if (total > 0)
+        state << i18nc("@info traffic", "%1 of %2 used", size(used), size(total));
+    else if (used > 0)
+        state << i18nc("@info traffic", "%1 used", size(used));
+    if (const qint64 expire = s.value(QStringLiteral("expire")).toInteger(); expire > 0)
+        state << i18nc("@info expiry", "until %1", QLocale().toString(QDateTime::fromSecsSinceEpoch(expire).date(), QLocale::ShortFormat));
     const qint64 last = s.value(QStringLiteral("last-fetch")).toInteger();
-    m_lastUpdate->setText(last > 0 ? QLocale().toString(QDateTime::fromSecsSinceEpoch(last), QLocale::ShortFormat)
-                                   : i18nc("@info", "Not yet"));
+    state << (last > 0 ? i18nc("@info", "updated %1", QLocale().toString(QDateTime::fromSecsSinceEpoch(last), QLocale::ShortFormat))
+                       : i18nc("@info", "not updated yet"));
+    QString line = state.join(QStringLiteral(" · "));
+    line[0] = line[0].toUpper();
+    m_status->setText(line);
     const QString lastError = s.value(QStringLiteral("last-error")).toString();
-    m_result->setText(lastError.isEmpty() ? (last > 0 ? i18nc("@info", "Updated.") : QString()) : lastError);
-    m_announce->setText(s.value(QStringLiteral("announce")).toString());
-    m_announce->setVisible(!m_announce->text().isEmpty());
+    m_result->setText(lastError.toHtmlEscaped());
+    m_result->setVisible(!lastError.isEmpty());
+    // Provider text, never rich text (9.20).
+    const QString announce = s.value(QStringLiteral("announce")).toString();
+    m_announce->setText(announce.toHtmlEscaped());
+    m_announce->setVisible(!announce.isEmpty());
     QStringList links;
     for (const QString &l : {link(i18nc("@info", "Support"), s.value(QStringLiteral("support")).toString()),
                              link(i18nc("@info", "Web page"), s.value(QStringLiteral("web-page")).toString())})
@@ -496,7 +558,7 @@ void PnvSubscriptionsKcm::showDetails()
                                           "its protocol: every three hours they are measured through a connection of "
                                           "yours, never directly, and its server is rewritten only while it is not "
                                           "in use. Your other connections are never changed.",
-                                 m_title->text()));
+                                 titleOf(s)));
 
     // The defaults: the state keeps them; the user's lists to choose from.
     const QJsonObject d = s.value(QStringLiteral("defaults")).toObject();
@@ -511,6 +573,8 @@ void PnvSubscriptionsKcm::showDetails()
         li->setFlags(li->flags() | Qt::ItemIsUserCheckable);
         li->setCheckState(checked.contains(l.name) ? Qt::Checked : Qt::Unchecked);
     }
+    if (m_lists->count() == 0)
+        new QListWidgetItem(i18nc("@item", "No lists yet: make them with Edit Lists… in a connection's VPN settings."), m_lists);
     m_killSwitch->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
     m_allowLan->setChecked(d.value(QStringLiteral("allow-lan")).toBool(true));
     m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
@@ -520,6 +584,18 @@ void PnvSubscriptionsKcm::showDetails()
     const QJsonObject servers = QJsonDocument::fromJson(call(QStringLiteral("Servers"), {current()}).toString().toUtf8()).object();
     m_servers->clear();
     const QJsonArray usable = servers.value(QStringLiteral("servers")).toArray(), skipped = servers.value(QStringLiteral("skipped")).toArray();
+    const auto insecure = [](const QJsonValue &v) {
+        return v[QStringLiteral("data")][QStringLiteral("tls-insecure")].toString() == QLatin1String("yes");
+    };
+    // The provider's own choice, imported with a warning and never turned on by an update (10.4, 9.19): said once when
+    // it is every server's, by the server where only some have it.
+    const bool allInsecure = !usable.isEmpty() && std::all_of(usable.begin(), usable.end(), insecure);
+    const QString insecureWarning = i18nc("@info", "The server's certificate is not checked, as the provider set it: anyone "
+                                                   "on the path can pose as the server.");
+    m_insecure->setText(allInsecure ? i18nc("@info", "The provider turned the certificate check off for all its servers: "
+                                                     "anyone on the path can pose as them.")
+                                    : QString());
+    m_insecure->setVisible(allInsecure);
     for (const QJsonValue &v : usable) {
         const QJsonObject o = v.toObject();
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
@@ -534,17 +610,15 @@ void PnvSubscriptionsKcm::showDetails()
         latency(row, o.value(QStringLiteral("latency")).toObject());
         row->setData(NameColumn, Qt::UserRole, o.value(QStringLiteral("identity")).toString());
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
-        // The provider's own choice, imported with a warning and never turned on by an update (10.4, 9.19).
-        if (o.value(QStringLiteral("data")).toObject().value(QStringLiteral("tls-insecure")).toString() == QStringLiteral("yes")) {
-            const QString warning = i18nc("@info", "The server's certificate is not checked, as the provider set it: "
-                                                   "anyone on the path can pose as the server.");
+        if (insecure(v) && !allInsecure) {
             row->setIcon(NameColumn, QIcon::fromTheme(QStringLiteral("dialog-warning")));
-            row->setToolTip(NameColumn, warning);
+            row->setToolTip(NameColumn, insecureWarning);
             row->setText(StateColumn, row->text(StateColumn).isEmpty()
                                           ? i18nc("@item server state", "Certificate not checked")
                                           : i18nc("@item server state, then a warning", "%1, certificate not checked",
                                                   row->text(StateColumn)));
         }
+        row->setToolTip(StateColumn, row->text(StateColumn));
         row->setCheckState(NameColumn, o.value(QStringLiteral("chosen")).toBool() ? Qt::Checked : Qt::Unchecked);
     }
     static const QHash<QString, QString> reasons{
@@ -560,6 +634,7 @@ void PnvSubscriptionsKcm::showDetails()
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(), what});
         row->setText(StateColumn, i18nc("@item skipped server and why", "Skipped: %1",
                                         reasons.value(o.value(QStringLiteral("reason")).toString())));
+        row->setToolTip(StateColumn, row->text(StateColumn));
         row->setFlags(Qt::NoItemFlags);
     }
     m_usable->setText(i18nc("@info", "%1 of %2 servers usable", usable.size(), usable.size() + skipped.size()));
@@ -662,6 +737,11 @@ QString PnvSubscriptionsKcm::state()
     for (QLabel *l : widget()->findChildren<QLabel *>())
         if (!l->objectName().isEmpty() && !l->text().isEmpty())
             out.insert(l->objectName(), l->text());
+    for (KMessageWidget *m : widget()->findChildren<KMessageWidget *>())
+        if (!m->objectName().isEmpty() && !m->isHidden())
+            out.insert(m->objectName(), QTextDocumentFragment::fromHtml(m->text()).toPlainText());
+    if (!m_selected.isEmpty())
+        out.insert(QStringLiteral("selected"), titleOf(m_selected));
     for (QToolButton *b : widget()->findChildren<QToolButton *>())
         if (!b->objectName().isEmpty() && !b->accessibleDescription().isEmpty())
             out.insert(b->objectName(), b->accessibleDescription());

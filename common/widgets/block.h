@@ -27,6 +27,8 @@ public:
     // The rendered messages for what the validators reject; empty when the block is valid.
     QStringList problems() const;
     bool isValid() const;
+    // Quiet: the messages are not shown (a new form, until its fields are typed in), though the block stays invalid.
+    void setProblemsQuiet(bool quiet);
 
 Q_SIGNALS:
     void changed();
@@ -59,6 +61,8 @@ protected:
     void fieldChanged();
 
 private:
+    void showProblems();
+
     struct Private;
     std::unique_ptr<Private> d;
 };

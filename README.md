@@ -110,8 +110,8 @@ Shadowsocks servers do not offer. With another server the connection does not pa
 The form has its pages (from 0.6.1): **Server** (the address and the credentials), **Protocol** (TLS, the transport
 and the protocol's own settings; Shadowsocks has none), **Routing** (the mode, your lists and the DNS), **Protection**
 (the kill switch, IPv6) and **Advanced** (MTU, additional parameters). It checks every field as you type and explains
-what is wrong under the field; a page with such a field is marked, and **Save** stays disabled until the form is
-valid.
+what is wrong under the field (in a new form, once you type in it); a page with such a field is marked, and **Save**
+stays disabled until the form is valid.
 
 **Secrets** (password, UUID, keys) have the usual Plasma storage choices:
 
@@ -290,19 +290,21 @@ sites” both show your own address unless the site is in the blocked list or in
 connections of its servers, for you alone: the first ten at the first add, then those you check. It fetches the
 subscription again as the provider asks (daily without that), through a VPN of this computer whenever one is up,
 directly only when none is. The provider's changes reach the connections; yours (name, DNS, mode, kill switch and the
-rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows the
-traffic left and the expiry above three tabs: **Servers**, with each skipped server and the reason; **New
-connections**, the settings the connections get; **Fetching**, the device ID. The **?** buttons explain
-what is not obvious. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
+rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows a
+line of state (traffic, expiry, last update) with **Update Now**, the provider's announcement and **Provider details**
+(its links and notes, and the device ID), then two tabs: **Servers**, with each skipped server and the reason; **New
+connections**, the settings the connections get. A response saved by hand goes in from **Update Now**'s menu. The
+**?** buttons explain what is not obvious. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
 subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
 
 - **Choosing servers**: check the servers you want and press **Use the Checked Servers**; the filter finds them by name
   or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
   server whose protocol is not supported, or whose package is not installed, is listed with the reason. A server
-  whose certificate the provider set not to be checked is marked “Certificate not checked”.
+  whose certificate the provider set not to be checked is marked “Certificate not checked”; when the provider set it
+  so for all its servers, the module says it once above the list.
 - **Formats** (from 0.6.1): each update asks the provider for share links, a sing-box configuration and a Mihomo
   (Clash) one, and takes the servers of all three, each server once: some providers give a protocol in one format only.
-  A format the provider does not serve fails nothing. (0.6.0 asked for the one format chosen on **Fetching**.)
+  A format the provider does not serve fails nothing. (0.6.0 asked for the one format chosen on its **Fetching** tab.)
 - **At system start** (from 0.6.1): on the **Servers** tab, **At system start** picks one of your subscription's
   connections, or the automatic choice, to come up with every wired, Wi-Fi and mobile network of this computer, before
   you log in too. It is NetworkManager's own “Automatically connect to VPN” of each network (its **General** tab), which
@@ -315,7 +317,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor. A setting you
   change there stays as you set it across updates, except a password kept with the connection; **Detach** makes it an
   ordinary profile that updates no longer touch.
-- **Device ID (HWID)**: some providers limit the devices of a subscription. **Send a device ID (HWID)** sends a random
+- **Device ID (HWID)**: some providers limit the devices of a subscription. **Send a device ID (HWID)**, under
+  **Provider details**, sends a random
   ID made for that subscription (never one derived from this computer); it is off by default.
 - **Never taken from a subscription**: DNS servers, the kill switch and the local-network setting, IPv6, routes and
   routing rules, scripts and file paths. A weaker TLS check (`insecure`), a changed Reality key or pinned certificate

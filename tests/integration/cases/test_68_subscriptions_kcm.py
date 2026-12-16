@@ -36,7 +36,7 @@ def test_added_in_the_module(kcm_env):
                                 ["check", ["S0", "S1", "S11"]], ["wait", 3],
                                 ["defaults", {"routing": "except-ru", "kill-switch": True, "dns": "203.0.113.1"}],
                                 ["wait", 3], ["state"]])
-    assert first["subscriptions"] == 1 and first["title"] == "Стенд", first
+    assert first["subscriptions"] == 1 and first["selected"] == "Стенд", first
     assert "Работы 10.12" in first["announce"] and "t.me" in first["links"], first
     assert "elsewhere.example" in first["otherUrls"], first
     assert first["usable"].startswith("12 of 13") or first["usable"].startswith("12 из 13"), first

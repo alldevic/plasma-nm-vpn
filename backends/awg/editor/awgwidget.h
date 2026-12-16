@@ -80,6 +80,7 @@ private:
     QStringList m_names;    // their names in the awg config
     QVBoxLayout *m_rows;
     QPushButton *m_add;
+    QLabel *m_empty;
     QList<Row> m_rowList;
     int m_serial = 0;
 };

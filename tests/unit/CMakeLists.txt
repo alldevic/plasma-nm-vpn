@@ -118,7 +118,7 @@ if(BUILD_EDITORS)
     add_executable(test-sb-editors editors/test_sb_editors.cpp)
     target_compile_definitions(test-sb-editors PRIVATE PNV_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     target_link_libraries(test-sb-editors PRIVATE pnv-tuic-editor pnv-anytls-editor pnv-shadowtls-editor pnv-vmess-editor
-                          Qt6::Test)
+                          pnv-trojan-editor Qt6::Test)
     add_test(NAME sb-editors COMMAND test-sb-editors)
     set_tests_properties(sb-editors PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
     add_executable(test-vless-editor editors/test_vless_editor.cpp)

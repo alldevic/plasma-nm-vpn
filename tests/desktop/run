@@ -294,13 +294,12 @@ text:DNS servers: [DNS servers:] (1.1.1.1, 9.9.9.9 when all traffic goes through
   $vm "pkill -x kcmshell6; $G panel 2; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &); sleep 4
     cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$M' 'text:Address of a subscription to add=https://panel.stand.test/sub/dyn' click:Add wait:4" >/dev/null 2>&1
-  # The tab bar, and a step after kcmshell6's Close before the list, are no controls of focused.py's: their lines
-  # are empty (12.16).
+  # The tab bar is no control of focused.py's: its line is empty (12.16).
   compare "a11y: Tab through the subscriptions module" "text:Address of a subscription to add (https:// address of a subscription)
 button:Add
 button:Remove…
-button:Update Now
-button:Paste a Saved Response…
+push button menu:Update Now
+button:Provider details (Collapsed)
 
 text:Filter the servers (Filter by name or protocol)
 tree:Servers of the subscription
@@ -310,11 +309,10 @@ button:More about this (Each server is measured with a short query through it. W
 check box:Choose the server automatically
 button:More about this (One connection, “Стенд (auto)”, follows the best of your checked servers of its protocol: every three hours they are measured through a connection of yours, never directly, and its server is rewritten only while it is not in use. Your other connections are never changed.)
 combo box:Do not connect [At system start:]
-button:More about this (The server's connection comes up with every wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as part of the network. If the connection fails to start, the network goes down with it; choose “Do not connect” to get it back.)
+button:More about this (The server's connection comes up with every wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as part of the network. If the connection fails to start, the network goes down with it; choose “Do not connect” to get it back. A network's own “Automatically connect to VPN” in its General settings does the same for that one network.)
 button:Close (Close the current window or document)
-
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 18)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 17)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }
