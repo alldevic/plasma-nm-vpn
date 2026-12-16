@@ -101,7 +101,7 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 - [x] An application launched from Plasma (Chromium, from the task manager, whose browser process moves into a scope of its own) in a list through the VPN on a connection for one user in “only blocked sites” reaches a site the mode sends directly only through the VPN, nothing of it on the uplink; a program started in Konsole's scope follows the mode. Automated: `test_66_forced.py`; on the desktop: `forced` (11.20).
 - [x] After a forced connection's daemon dies under its kill switch, a notification and the kill switch's banner in Settings say that the applications sent through the VPN stay blocked until a connection or Clear. Automated: `test-banner`, `test_66_forced_life.py`; on the desktop: `forced_wait` (11.20).
 - [x] Logout and login with a connection that sends an application through the VPN up: after every session of the user ends and the user logs in again, a listed application's unit in the new `app.slice` still goes only through the VPN. On the desktop: `forced_relogin` (11.23; 11.12 left the row to the desktop).
-- [ ] Chromium-based browsers from their vendors (Google Chrome, Yandex Browser, …) and Electron applications, each forced, by an uplink capture: not checked (11.20's results).
+- [x] Chromium-based browsers from their vendors (Google Chrome, Yandex Browser, Brave, Vivaldi, Microsoft Edge, Opera) and Electron applications (Signal, Discord, Element, VS Code), each forced, by an uplink capture. Automated on the desktop: `kinds` (Chrome, Signal), `vendors` (0.6.1, the others).
 
 ## The offer and the automatic choice (0.5.0)
 

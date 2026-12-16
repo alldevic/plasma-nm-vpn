@@ -42,6 +42,9 @@
                          Telegram from Debian; prints its UUID
   directs NAME APPS      a Hysteria2 session for pnv alone in the full tunnel with APPS (desktop ids, comma-separated)
                          going directly; prints its UUID
+  vendors NAME           as kinds, sending the vendors' other browsers and Electron applications through the VPN
+                         (0.6.1): Yandex Browser, Brave, Vivaldi, Microsoft Edge, Opera, Discord, Element, VS Code
+  stop EXE               pnv's processes whose executable is under EXE end
   kind NAME DESKTOP EXE [URL]
                          DESKTOP (its desktop id) started as Plasma starts it (KIO, kstart), with URL if given; where
                          the neutral site's flows went (uplink, the forced TUN or else the session's), and, for each unit of its processes
@@ -276,18 +279,24 @@ def browser_oracle(desktop, kind):
 
 KINDS = "google-chrome,signal-desktop,flatpak:org.chromium.Chromium,org.telegram.desktop"
 APPS = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice"
+# The session's Wayland socket: wayland-0 on a fresh login, another number after KWin restarted.
+WAYLAND = next(iter(sorted(n for n in os.listdir("/run/user/1000") if n.startswith("wayland-") and n[8:].isdigit())), "wayland-0")
 SESSION = ["env", "XDG_RUNTIME_DIR=/run/user/1000", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
-           "WAYLAND_DISPLAY=wayland-0", "QT_QPA_PLATFORM=wayland", "XDG_CURRENT_DESKTOP=KDE",
+           f"WAYLAND_DISPLAY={WAYLAND}", "QT_QPA_PLATFORM=wayland", "XDG_CURRENT_DESKTOP=KDE",
            # As the Plasma session has it, with Flatpak's exports, where KIO finds a Flatpak's desktop file.
            "XDG_DATA_DIRS=/home/pnv/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:"
            "/usr/share"]
 
 
-def kinds(name):
+VENDORS = ("yandex-browser,brave-browser,vivaldi-stable,microsoft-edge,opera,discord,element-desktop,"
+           "com.microsoft.VSCode")
+
+
+def kinds(name, apps=KINDS):
     from helpers import lists_mirror
     from test_61_routing import routing_up
     from test_66_forced import forced as forced_profile
-    uuid = forced_profile(name, proxied_apps=KINDS, schema="6")
+    uuid = forced_profile(name, proxied_apps=apps, schema="6")
     with lists_mirror():
         routing_up(name, uuid, "blocked")
     print(uuid)
@@ -300,6 +309,15 @@ def directs(name, apps):
     sh(f"nmcli connection modify {name} connection.permissions user:pnv")
     up(name, uuid)
     print(uuid)
+
+
+def stop(exe):
+    for pid in sh("pgrep -u pnv", check=False).split():
+        try:
+            if os.readlink(f"/proc/{pid}/exe").startswith(exe):
+                os.kill(int(pid), 15)
+        except OSError:
+            continue
 
 
 def unit_probe(unit):
@@ -524,6 +542,10 @@ elif sys.argv[1] == "browser-oracle":
     browser_oracle(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "kinds":
     kinds(sys.argv[2])
+elif sys.argv[1] == "vendors":
+    kinds(sys.argv[2], VENDORS)
+elif sys.argv[1] == "stop":
+    stop(sys.argv[2])
 elif sys.argv[1] == "directs":
     directs(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "kind":

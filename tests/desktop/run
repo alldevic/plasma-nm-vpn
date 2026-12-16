@@ -3,7 +3,7 @@
 # the bench up, the build under test installed). AT-SPI reads and fills the session's widgets; QEMU presses the
 # keys AT-SPI cannot (the applet's QML buttons). Prints one line per item and "N/M"; exit 1 on any failure.
 # Checks (default: all, in this order): prompts, keychain, create, routing, lists, subscription, open_module, a11y,
-# banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, kinds, directs, readme,
+# banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, kinds, vendors, directs, readme,
 # forced_wait, choice, offer, offer_clear, forced_relogin (last: it leaves the wallet locked); each says what it checks above its
 # function. The bench needs stand-up's ECH record (9.22).
 set -uo pipefail
@@ -12,7 +12,8 @@ vm=$here/../../proto/vm/ssh
 domain=${PNV_DOMAIN:-pnv-forky}
 E='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus;'
 # A module started over ssh gets the Plasma session's environment, so that it has Plasma's dialogs (KDE's file dialog).
-K='export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6'
+# The session's Wayland socket is wayland-0 on a fresh login, another number after KWin restarted.
+K='export WAYLAND_DISPLAY=$(cd /run/user/1000 && ls -d wayland-[0-9] | head -1) QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6'
 G='cd ~/plasma-nm-vpn/tests/integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py'
 PROTOCOLS=(hysteria2 tuic anytls shadowtls trojan shadowsocks vless amneziawg)
 passed=0 total=0
@@ -704,6 +705,32 @@ check_kinds() {
   $vm "sudo nmcli -w 10 connection down $name >/dev/null 2>&1; $G delete $name" >/dev/null 2>&1
 }
 
+# The vendors' other browsers and Electron applications (0.6.1, 0.6.0's "Not checked"), each forced through the VPN
+# and started as Plasma starts it: a browser opens the neutral site only through the VPN, and every unit of each
+# application, its moved processes' scopes included, goes through the VPN.
+VENDOR_APPS=("yandex-browser /opt/yandex/browser Yandex Browser" "brave-browser /opt/brave.com/brave Brave"
+  "vivaldi-stable /opt/vivaldi Vivaldi" "microsoft-edge /opt/microsoft/msedge Microsoft Edge"
+  "opera /usr/lib/x86_64-linux-gnu/opera-stable Opera" "discord /usr/share/discord Discord"
+  "element-desktop /opt/Element Element" "com.microsoft.VSCode /usr/share/code VS Code")
+check_vendors() {
+  local name=pnv-d-vendors j a url
+  $vm "$G delete $name; $G vendors $name" >/dev/null 2>&1 || { result "vendors" "no session"; return; }
+  for a in "${VENDOR_APPS[@]}"; do
+    set -- $a
+    url=; case $1 in yandex-browser|brave-browser|vivaldi-stable|microsoft-edge|opera) url=http://198.51.100.77/?$RANDOM ;; esac
+    j=$($vm "$G kind $name $1 $2 $url" 2>/dev/null | tail -1)
+    if [ -n "$url" ]; then
+      jq -e '.uplink == 0 and .tunnel > 0 and (.units | length) > 0 and ([.units[]] | all(. == "through"))' >/dev/null <<<"$j" 2>&1 \
+        && result "vendors: ${*:3} only through the VPN" ok || result "vendors: ${*:3} only through the VPN" "${j:-no result}"
+    else
+      jq -e '(.units | length) > 0 and ([.units[]] | all(. == "through"))' >/dev/null <<<"$j" 2>&1 \
+        && result "vendors: ${*:3}, every unit through the VPN" ok || result "vendors: ${*:3}, every unit through the VPN" "${j:-no result}"
+    fi
+    $vm "$G stop $2" >/dev/null 2>&1; sleep 2
+  done
+  $vm "sudo nmcli -w 10 connection down $name >/dev/null 2>&1; $G delete $name" >/dev/null 2>&1
+}
+
 # Directly, as Plasma starts them (12.20, after 12.18's session-leader rule): on a connection for pnv alone in the full
 # tunnel with Google Chrome and Signal going directly, Chrome opens the neutral site only on the uplink, and every
 # unit of each, its moved process's scope included, goes directly.
@@ -1026,7 +1053,7 @@ check_browser() {
 
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
-[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers kinds directs readme forced_wait choice offer offer_clear forced_relogin
+[ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers kinds vendors directs readme forced_wait choice offer offer_clear forced_relogin
 for check in "$@"; do
   "check_$check"
 done
