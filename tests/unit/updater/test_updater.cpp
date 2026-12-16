@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT
 // The updater's core (9.18): its state file, the HWID, what a fetch's failure says, and a response into a state.
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "explain.h"
 #include "pnv-banners.h"
+#include "pnv-profile.h"
 #include "parse.h"
+#include "startvpn.h"
 #include "store.h"
 
 class TestUpdater : public QObject
@@ -103,6 +107,67 @@ private Q_SLOTS:
         const auto before = s.servers;
         QVERIFY(!pnvApplyResponse(s, "hello", {}, &error));
         QCOMPARE(s.servers, before);
+    }
+
+    void formatsCombined()
+    {
+        const auto server = [](const QString &identity, const QString &remark) {
+            return QJsonObject{{QStringLiteral("identity"), identity}, {QStringLiteral("remark"), remark}};
+        };
+        const auto skip = [](const QString &what, const QString &remark) {
+            return QJsonObject{{QStringLiteral("reason"), QStringLiteral("unsupported")}, {QStringLiteral("what"), what},
+                               {QStringLiteral("remark"), remark}};
+        };
+        PnvSubscriptionState links, singBox, s;
+        links.title = QStringLiteral("Links");
+        links.servers = {server(QStringLiteral("a"), QStringLiteral("One")), server(QStringLiteral("b"), QStringLiteral("Two"))};
+        links.skipped = {skip(QStringLiteral("x"), QStringLiteral("Three")), skip(QStringLiteral("y"), QString())};
+        links.otherUrls = {QStringLiteral("https://one.example/")};
+        singBox.title = QStringLiteral("sing-box");
+        singBox.routingIgnored = true;
+        singBox.servers = {server(QStringLiteral("b"), QStringLiteral("Two")), server(QStringLiteral("c"), QStringLiteral("Three"))};
+        singBox.skipped = {skip(QStringLiteral("y"), QString())};
+        singBox.otherUrls = {QStringLiteral("https://one.example/"), QStringLiteral("https://two.example/")};
+        pnvCombine(s, {links, singBox});
+        QCOMPARE(s.title, QStringLiteral("Links"));
+        QVERIFY(!s.routingIgnored);
+        QStringList identities;
+        for (const QJsonValue &v : std::as_const(s.servers))
+            identities << v[QStringLiteral("identity")].toString();
+        QCOMPARE(identities, (QStringList{QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}));
+        QCOMPARE(s.skipped, QJsonArray{skip(QStringLiteral("y"), QString())});
+        QCOMPARE(s.otherUrls, (QStringList{QStringLiteral("https://one.example/"), QStringLiteral("https://two.example/")}));
+
+        PnvSubscriptionState many;
+        for (int i = 0; i <= PNV_SUB_MAX_SERVERS; i++)
+            many.servers.append(server(QString::number(i), QStringLiteral("S%1").arg(i)));
+        pnvCombine(s, {many, many});
+        QCOMPARE(s.servers.size(), PNV_SUB_MAX_SERVERS);
+        QCOMPARE(s.skipped.size(), 1);
+        QCOMPARE(s.skipped[0][QStringLiteral("reason")].toString(), QStringLiteral("limit"));
+    }
+
+    void startSecondaries()
+    {
+        const auto base = [](const QString &type, const QStringList &secondaries, const QVariantMap &extra = {}) {
+            NMVariantMapMap m{{QStringLiteral("connection"), QVariantMap{{QStringLiteral("type"), type},
+                                                                         {QStringLiteral("secondaries"), secondaries}}}};
+            for (auto it = extra.cbegin(); it != extra.cend(); ++it)
+                m[QStringLiteral("connection")].insert(it.key(), it.value());
+            return m;
+        };
+        const QString wifi = QStringLiteral("802-11-wireless"), user = QStringLiteral("user-made"), old = QStringLiteral("old");
+        // The user's own secondary stays; the one placed before goes; the new one comes last, once.
+        QCOMPARE(pnvStartSecondaries(base(wifi, {user, old}), QStringLiteral("new"), {old}),
+                 (QStringList{user, QStringLiteral("new")}));
+        QCOMPARE(pnvStartSecondaries(base(QStringLiteral("802-3-ethernet"), {old, user}), old, {old}), (QStringList{old, user}));
+        QCOMPARE(pnvStartSecondaries(base(QStringLiteral("gsm"), {old}), QString(), {old}), QStringList());
+        QVERIFY(!pnvStartSecondaries(base(QStringLiteral("bridge"), {}), old, {}));
+        QVERIFY(!pnvStartSecondaries(base(QStringLiteral("vpn"), {}), old, {}));
+        QVERIFY(!pnvStartSecondaries(base(QStringLiteral("802-3-ethernet"), {}, {{QStringLiteral("master"), QStringLiteral("bond0")}}), old, {}));
+        NMVariantMapMap hotspot = base(wifi, {});
+        hotspot.insert(QStringLiteral("802-11-wireless"), QVariantMap{{QStringLiteral("mode"), QStringLiteral("ap")}});
+        QVERIFY(!pnvStartSecondaries(hotspot, old, {}));
     }
 };
 

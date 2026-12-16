@@ -23,8 +23,8 @@ SESSION = r"""
 import json, subprocess, sys, time
 updater = subprocess.Popen([sys.argv[1]])
 time.sleep(1.5)
-SIGNATURES = {"Add": "ssb", "Remove": "sb", "Update": "s", "List": "", "Servers": "s", "ImportResponse": "ss",
-              "SetHwid": "sb", "ResetHwid": "s", "SetAgent": "ss"}
+SIGNATURES = {"Add": "sb", "Remove": "sb", "Update": "s", "List": "", "Servers": "s", "ImportResponse": "ss",
+              "SetHwid": "sb", "ResetHwid": "s"}
 def call(method, *args):
     sig = SIGNATURES[method]
     r = subprocess.run(["busctl", "--user", "--json=short", "call", "io.github.alldevic.PlasmaNmVpn", "/Subscriptions",
@@ -87,7 +87,7 @@ def listing(state, steps_before, wait=4):
 
 def test_add_fetch_and_state(state):
     since = cursor()
-    results, subs = listing(state, [["Add", "https://panel.stand.test/sub/token-abc123", "plasma-nm-vpn", "false"]])
+    results, subs = listing(state, [["Add", "https://panel.stand.test/sub/token-abc123", "false"]])
     s = subs[0]
     assert s["title"] == "Стенд" and s["last-error"] == "", s
     assert s["servers"] == 4 and s["skipped"] == 1, s
@@ -100,27 +100,34 @@ def test_add_fetch_and_state(state):
 
 
 def test_refused_addresses(state):
-    results = session(state, [["Add", "happ://crypt2/AAAA", "plasma-nm-vpn", "false"],
-                              ["Add", "http://panel.stand.test/sub/good", "plasma-nm-vpn", "false"]])
+    results = session(state, [["Add", "happ://crypt2/AAAA", "false"],
+                              ["Add", "http://panel.stand.test/sub/good", "false"]])
     assert "Happ" in results[0]["err"] and "http://" in results[1]["err"], results
 
 
 def test_hwid_turned_on(state):
-    results, subs = listing(state, [["Add", "https://panel.stand.test/sub/hwid", "plasma-nm-vpn", "false"]])
+    results, subs = listing(state, [["Add", "https://panel.stand.test/sub/hwid", "false"]])
     assert "HWID" in subs[0]["last-error"] and subs[0]["servers"] == 0, subs
     sid = sub_id(results[0])
     results, subs = listing(state, [["SetHwid", sid, "true"], ["Update", sid]])
     assert subs[0]["last-error"] == "" and subs[0]["servers"] == 4, subs
 
 
-def test_formats_by_agent(state):
-    _, subs = listing(state, [["Add", "https://panel.stand.test/sub/good", "clash.meta", "false"]])
-    assert subs[0]["servers"] == 1 and subs[0]["routing-ignored"], subs
+def test_every_format_taken(state):
+    """Links, sing-box JSON and Mihomo YAML at each fetch (0.6.1): a server given in one format only is taken, a
+    format the panel refuses fails nothing, a server given in several is taken once."""
+    results, subs = listing(state, [["Add", "https://panel.stand.test/sub/split", "false"]])
+    s = subs[0]
+    assert s["last-error"] == "" and s["servers"] == 2 and s["skipped"] == 1 and not s["routing-ignored"], s
+    servers = value(session(state, [["Servers", sub_id(results[0])]])[0])["servers"]
+    assert sorted(x["remark"] for x in servers) == ["Bench Hysteria2", "Bench Trojan"], servers
+    _, subs = listing(state, [["Add", "https://panel.stand.test/sub/good", "false"]])
+    assert subs[-1]["servers"] == 4 and subs[-1]["skipped"] == 1 and not subs[-1]["routing-ignored"], subs
 
 
 def test_unreachable_first_add_then_a_saved_response(state):
     """No VPN up and the panel blocked directly: the message says so; a saved response fills the subscription."""
-    results, subs = listing(state, [["Add", "https://blocked-panel.stand.test/sub/x", "plasma-nm-vpn", "false"]])
+    results, subs = listing(state, [["Add", "https://blocked-panel.stand.test/sub/x", "false"]])
     assert "Connect a VPN" in subs[0]["last-error"], subs
     body = subprocess.run(["curl", "-s", "https://panel.stand.test/sub/good"], capture_output=True, text=True).stdout
     sid = sub_id(results[0])
@@ -135,7 +142,7 @@ def test_blocked_by_a_kill_switch(state, names):
     sh(f"kill -9 {daemon_of(uuid)}")
     assert wait_for(lambda: not units(uuid), timeout=20) and kill_switch(uuid)
     try:
-        _, subs = listing(state, [["Add", "https://panel.stand.test/sub/good", "plasma-nm-vpn", "false"]])
+        _, subs = listing(state, [["Add", "https://panel.stand.test/sub/good", "false"]])
         assert "kill switch block" in subs[0]["last-error"], subs
     finally:
         sh(f"plasma-nm-vpn-guard --clear {uuid}")

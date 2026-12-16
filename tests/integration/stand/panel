@@ -5,7 +5,8 @@ only) and 192.0.2.10 (on the ISP side: directly), and as other.panel.stand.test 
 redirects to another origin. Paths:
   /sub/<token>      the bench's servers as links (base64), sing-box JSON or Mihomo YAML by the User-Agent, with the
                     subscription headers; token "hwid" answers 404 without an x-hwid header, as panels with a device
-                    limit do
+                    limit do; token "split" gives Hysteria2 as links, Trojan as sing-box JSON and 404 as Mihomo
+                    YAML, as panels with a server in one format only (0.6.1)
   /echo             the request's headers as JSON
   /to-other         a redirect to other.panel.stand.test/echo
   /to-private       a redirect to https://127.0.0.1/
@@ -34,8 +35,10 @@ def links():
     ]
 
 
-def body(agent):
+def body(agent, token=""):
     agent = agent.lower()
+    if token == "split" and not ("clash" in agent or "mihomo" in agent or "sing-box" in agent):
+        return base64.b64encode((links()[0] + "\nvmess://e30=\n").encode())
     if "clash" in agent or "mihomo" in agent:
         s = env
         return ("proxies:\n"
@@ -88,8 +91,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             token = path[5:]
             if token == "hwid" and not self.headers.get("x-hwid"):
                 return self.send(404, b"Not Found", [("x-hwid-active", "true"), ("x-hwid-not-supported", "true")])
+            agent = self.headers.get("user-agent", "")
+            if token == "split" and "clash" in agent.lower():
+                return self.send(404, b"Not Found")
             extra = [("x-hwid-active", "true"), ("x-hwid-limit", "false")] if token == "hwid" else []
-            return self.send(200, body(self.headers.get("user-agent", "")), HEADERS + extra)
+            return self.send(200, body(agent, token), HEADERS + extra)
         self.send(404)
 
     def log_message(self, fmt, *args):

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QHash>
 #include <QJsonObject>
+#include <QSet>
 
 #include "pnv-profile.h"
 #include "store.h"
@@ -149,6 +150,62 @@ bool pnvApplyResponse(PnvSubscriptionState &s, const QByteArray &body, const QMa
             && std::all_of(it.value().cbegin(), it.value().cend(), [](QChar c) { return c.unicode() > 0x20 && c.unicode() < 0x7f; }))
             s.otherUrls << it.value();
     return true;
+}
+
+void pnvCombine(PnvSubscriptionState &s, const QList<PnvSubscriptionState> &parsed)
+{
+    const PnvSubscriptionState &first = parsed.first();
+    QSet<QString> identities, taken, seen;
+    QJsonArray servers, skipped, over;
+
+    s.title = first.title;
+    s.announce = first.announce;
+    s.support = first.support;
+    s.webPage = first.webPage;
+    s.upload = first.upload;
+    s.download = first.download;
+    s.total = first.total;
+    s.expire = first.expire;
+    s.updateHours = first.updateHours;
+    // A Mihomo configuration nearly always has rules: only the first format's routing is worth a note.
+    s.routingIgnored = first.routingIgnored;
+    s.otherUrls.clear();
+    for (const PnvSubscriptionState &p : parsed) {
+        for (const QString &url : p.otherUrls)
+            if (!s.otherUrls.contains(url))
+                s.otherUrls << url;
+        for (const QJsonValue &v : p.servers) {
+            const QJsonObject o = v.toObject();
+            const QString identity = o.value(QStringLiteral("identity")).toString(), remark = o.value(QStringLiteral("remark")).toString();
+            if (identities.contains(identity))
+                continue;
+            identities.insert(identity);
+            if (servers.size() >= PNV_SUB_MAX_SERVERS) {
+                over.append(QJsonObject{{QStringLiteral("reason"), QStringLiteral("limit")}, {QStringLiteral("what"), QString()},
+                                        {QStringLiteral("remark"), remark}});
+                continue;
+            }
+            taken.insert(remark);
+            servers.append(o);
+        }
+    }
+    QList<QJsonArray> lists;
+    for (const PnvSubscriptionState &p : parsed)
+        lists << p.skipped;
+    lists << over;
+    for (const QJsonArray &list : std::as_const(lists))
+        for (const QJsonValue &v : list) {
+            const QJsonObject o = v.toObject();
+            const QString remark = o.value(QStringLiteral("remark")).toString();
+            const QString key = o.value(QStringLiteral("reason")).toString() + QLatin1Char('\n')
+                + o.value(QStringLiteral("what")).toString() + QLatin1Char('\n') + remark;
+            if ((!remark.isEmpty() && taken.contains(remark)) || seen.contains(key))
+                continue;
+            seen.insert(key);
+            skipped.append(o);
+        }
+    s.servers = servers;
+    s.skipped = skipped;
 }
 
 bool pnvCheckSet(const QString &service, const NMStringMap &data, const NMStringMap &secrets, QString *error,

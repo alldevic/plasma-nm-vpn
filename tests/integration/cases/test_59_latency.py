@@ -72,7 +72,7 @@ def test_no_answer(data, why):
 
 def test_measured_through_the_updater(merge_env):
     serve([link(443, "good"), link(4999, "dead")])
-    r = session(merge_env, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
+    r = session(merge_env, [["Add", URL, "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
                             ["Servers", "@0"]])
     servers = {s["remark"]: s.get("latency", {}) for s in json.loads(r[2]["out"])["servers"]}
     assert "ms" in servers["good"] and "error" in servers["dead"], servers
@@ -84,7 +84,7 @@ def test_refused_while_a_split_session_is_up(merge_env, names, mode):
     uuid = routed("pnv-l-split", mode) if mode else hy2_profile("pnv-l-split")
     up("pnv-l-split", uuid)
     serve([link(443, "good")])
-    r = session(merge_env, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
+    r = session(merge_env, [["Add", URL, "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
                             ["Servers", "@0"]])
     latency = json.loads(r[2]["out"])["servers"][0].get("latency", {})
     if mode:
@@ -113,7 +113,7 @@ def test_measured_through_a_session_of_the_user_s(merge_env, names, core):
     serve([same.replace("198.51.100.1", "198.51.100.2")] + ([] if core == "hysteria2" else [link(443, "quic")]))
     since = cursor()
     cap = Uplink()
-    r = session(merge_env, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
+    r = session(merge_env, [["Add", URL, "false"], ["wait", 4], ["Measure", "@0"], ["wait", 15],
                             ["Servers", "@0"]])
     far, lines = cap.stop()
     latency = {o["remark"]: o.get("latency", {}) for o in json.loads(r[2]["out"])["servers"]}

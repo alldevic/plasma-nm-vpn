@@ -258,6 +258,23 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     serversLayout->addWidget(measureWarning);
     serversLayout->addWidget(pnvRow({m_auto, m_autoHelp}, servers));
     serversLayout->addWidget(m_autoNote);
+    // The VPN at system start (0.6.1): plasma-nm offers it only in each network's own settings.
+    m_start = new QComboBox(servers);
+    m_start->setObjectName(QStringLiteral("start"));
+    m_start->setAccessibleName(i18nc("@info accessible name", "Connect at system start"));
+    auto *startForm = new QFormLayout;
+    startForm->addRow(i18nc("@label:listbox", "At system start:"),
+                      pnvRow({m_start, pnvHelpButton(QStringLiteral("startHelp"),
+                                                     i18nc("@info", "The server's connection comes up with every wired, Wi-Fi and "
+                                                                    "mobile network of this computer, before you log in too: "
+                                                                    "NetworkManager starts it as part of the network. If the "
+                                                                    "connection fails to start, the network goes down with it; "
+                                                                    "choose “Do not connect” to get it back."),
+                                                     servers)},
+                             servers));
+    serversLayout->addLayout(startForm);
+    m_startNote = plain(QStringLiteral("startNote"), servers);
+    serversLayout->addWidget(m_startNote);
     tabs->addTab(servers, i18nc("@title:group", "Servers"));
 
     auto *defaults = new QWidget(tabs);
@@ -300,22 +317,18 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *fetch = new QWidget(tabs);
     QBoxLayout *fetchColumn = pnvColumn(fetch);
     auto *fetchForm = new QFormLayout;
-    m_agent = new QComboBox(fetch);
-    m_agent->setObjectName(QStringLiteral("agent"));
-    m_agent->addItem(i18nc("@item:inlistbox subscription format", "Share links"), QStringLiteral("plasma-nm-vpn"));
-    m_agent->addItem(i18nc("@item:inlistbox subscription format", "sing-box configuration"), QStringLiteral("sing-box"));
-    m_agent->addItem(i18nc("@item:inlistbox subscription format", "Mihomo (Clash) configuration"), QStringLiteral("clash.meta"));
     m_hwid = new QCheckBox(i18nc("@option:check", "Send a device ID (HWID)"), fetch);
     m_hwid->setObjectName(QStringLiteral("hwid"));
     auto *resetHwid = new QPushButton(i18nc("@action:button", "Reset Device ID"), fetch);
     resetHwid->setObjectName(QStringLiteral("resetHwid"));
-    fetchForm->addRow(i18nc("@label:listbox", "Ask for:"),
-                      pnvRow({m_agent, pnvHelpButton(QStringLiteral("fetchHelp"),
-                                                     i18nc("@info", "Subscriptions are fetched through a VPN of this computer whenever one is "
-                                                                    "up, directly only when none is."),
-                                                     fetch)},
+    fetchForm->addRow(QString(),
+                      pnvRow({m_hwid, pnvHelpButton(QStringLiteral("fetchHelp"),
+                                                    i18nc("@info", "Each update asks the panel for share links, a sing-box configuration and "
+                                                                   "a Mihomo one, and takes the servers of all three. Subscriptions are "
+                                                                   "fetched through a VPN of this computer whenever one is up, directly "
+                                                                   "only when none is."),
+                                                    fetch)},
                              fetch));
-    fetchForm->addRow(QString(), m_hwid);
     fetchForm->addRow(QString(), pnvRow({resetHwid}, fetch));
     fetchColumn->addLayout(fetchForm);
     fetchColumn->addStretch();
@@ -346,13 +359,13 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         if (ok)
             importResponse(body);
     });
-    connect(m_agent, &QComboBox::currentIndexChanged, this, [this] {
-        if (!m_filling)
-            call(QStringLiteral("SetAgent"), {current(), m_agent->currentData().toString()});
-    });
     connect(m_hwid, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_filling)
             call(QStringLiteral("SetHwid"), {current(), on});
+    });
+    connect(m_start, &QComboBox::currentIndexChanged, this, [this] {
+        if (!m_filling)
+            call(QStringLiteral("SetStart"), {current(), m_start->currentData().toString()});
     });
     connect(m_auto, &QCheckBox::toggled, this, [this](bool on) {
         if (m_filling)
@@ -470,7 +483,6 @@ void PnvSubscriptionsKcm::showDetails()
                                ? i18nc("@info", "The provider's routing rules are not used: choose the mode under “New connections”.")
                                : QString());
     m_routingNote->setVisible(!m_routingNote->text().isEmpty());
-    m_agent->setCurrentIndex(qMax(0, m_agent->findData(s.value(QStringLiteral("agent")).toString())));
     m_hwid->setChecked(s.value(QStringLiteral("hwid")).toBool());
     const QJsonObject choice = s.value(QStringLiteral("auto")).toObject();
     m_auto->setChecked(choice.value(QStringLiteral("on")).toBool());
@@ -550,6 +562,23 @@ void PnvSubscriptionsKcm::showDetails()
         row->setFlags(Qt::NoItemFlags);
     }
     m_usable->setText(i18nc("@info", "%1 of %2 servers usable", usable.size(), usable.size() + skipped.size()));
+    m_start->clear();
+    m_start->addItem(i18nc("@item:inlistbox VPN at system start", "Do not connect"), QString());
+    if (choice.value(QStringLiteral("on")).toBool())
+        m_start->addItem(i18nc("@item:inlistbox VPN at system start", "The automatic choice"), QStringLiteral("auto"));
+    for (const QJsonValue &v : usable)
+        if (v[QStringLiteral("chosen")].toBool() && !v[QStringLiteral("uuid")].toString().isEmpty())
+            m_start->addItem(v[QStringLiteral("remark")].toString(), v[QStringLiteral("identity")].toString());
+    m_start->setCurrentIndex(qMax(0, m_start->findData(s.value(QStringLiteral("start")).toString())));
+    QStringList refused;
+    for (const QJsonValue &v : s.value(QStringLiteral("start-refused")).toArray())
+        refused << v.toString();
+    m_startNote->setText(refused.isEmpty() ? QString()
+                                           : i18nc("@info %1 networks' names", "Not set on these networks, which you may not "
+                                                                               "change: %1. An administrator can add you to the "
+                                                                               "netdev group.",
+                                                   refused.join(QStringLiteral(", "))));
+    m_startNote->setVisible(!refused.isEmpty());
     const QJsonArray notices = servers.value(QStringLiteral("notices")).toArray();
     m_notices->setText(notices.isEmpty() ? QString()
                                          : i18ncp("@info", "An update was held back for %1 connection: a relaxed TLS check, a changed key or fewer routes. Check the connection's settings with the provider.",
@@ -563,7 +592,7 @@ void PnvSubscriptionsKcm::showDetails()
 void PnvSubscriptionsKcm::add()
 {
     QString error;
-    const QString id = call(QStringLiteral("Add"), {m_url->text().trimmed(), QStringLiteral("plasma-nm-vpn"), false}, &error).toString();
+    const QString id = call(QStringLiteral("Add"), {m_url->text().trimmed(), false}, &error).toString();
     m_problem->setText(error);
     if (id.isEmpty())
         return;

@@ -124,6 +124,10 @@ right after you save a new profile. This is a plasma-nm bug, fixed upstream in 6
 ([#6](https://github.com/alldevic/plasma-nm-vpn/issues/6)). Log out and back in, or run
 `systemctl --user restart plasma-kded6`; the stored password is not lost.
 
+The applet shows no traffic for a VPN connection (↓ 0 B/s, ↑ 0 B/s): plasma-nm does not read a VPN's statistics, for
+any VPN plugin ([KDE bug 268022](https://bugs.kde.org/show_bug.cgi?id=268022)). The entry of the network the VPN goes
+over shows its traffic, the VPN's included.
+
 **DNS:** set the DNS servers of your VPN provider in **Protection**. If the field is empty and all traffic goes
 through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy profile needs at least one IPv4 DNS server.
 
@@ -284,7 +288,7 @@ subscription again as the provider asks (daily without that), through a VPN of t
 directly only when none is. The provider's changes reach the connections; yours (name, DNS, mode, kill switch and the
 rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows the
 traffic left and the expiry above three tabs: **Servers**, with each skipped server and the reason; **New
-connections**, the settings the connections get; **Fetching**, what to ask the provider for. The **?** buttons explain
+connections**, the settings the connections get; **Fetching**, the device ID. The **?** buttons explain
 what is not obvious. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
 subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
 
@@ -292,6 +296,17 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
   server whose protocol is not supported, or whose package is not installed, is listed with the reason. A server
   whose certificate the provider set not to be checked is marked “Certificate not checked”.
+- **Formats** (from 0.6.1): each update asks the provider for share links, a sing-box configuration and a Mihomo
+  (Clash) one, and takes the servers of all three, each server once: some providers give a protocol in one format only.
+  A format the provider does not serve fails nothing. (0.6.0 asked for the one format chosen on **Fetching**.)
+- **At system start** (from 0.6.1): on the **Servers** tab, **At system start** picks one of your subscription's
+  connections, or the automatic choice, to come up with every wired, Wi-Fi and mobile network of this computer, before
+  you log in too. It is NetworkManager's own “Automatically connect to VPN” of each network (its **General** tab), which
+  the module sets on every network you may change and on new ones as they appear; a VPN's own “Connect automatically”
+  stays greyed out, as NetworkManager does not start a VPN by itself. If that VPN fails to start (its profile refused,
+  its core not starting), NetworkManager takes the network down with it: choose **Do not connect** to get it back. A
+  server that does not answer stops nothing: the connection comes up and its traffic waits for the server. Only one VPN at a time; the networks you may not change
+  (made for all users, when you are not in the `sudo` or `netdev` group) are listed.
 - **Updates** run in your Plasma session, so only while you are logged in, and through a VPN of this computer whenever
   one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor; **Detach** makes
   it an ordinary profile that updates no longer touch.

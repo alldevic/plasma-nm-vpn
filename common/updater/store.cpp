@@ -41,7 +41,6 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
 {
     return {{QStringLiteral("id"), s.id},
             {QStringLiteral("url"), s.url},
-            {QStringLiteral("agent"), s.agent},
             {QStringLiteral("hwid"), s.hwid},
             {QStringLiteral("hwid-id"), s.hwidId},
             {QStringLiteral("last-fetch"), s.lastFetch},
@@ -67,6 +66,7 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
                                                  {QStringLiteral("identity"), s.autoIdentity},
                                                  {QStringLiteral("service"), s.autoService},
                                                  {QStringLiteral("at"), s.autoAt}}},
+            {QStringLiteral("start"), QJsonObject{{QStringLiteral("server"), s.start}, {QStringLiteral("uuid"), s.startUuid}}},
             {QStringLiteral("skipped"), s.skipped},
             {QStringLiteral("defaults"), s.defaults},
             {QStringLiteral("managed"), s.managed},
@@ -82,7 +82,6 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     PnvSubscriptionState s;
     s.id = o.value(QStringLiteral("id")).toString();
     s.url = o.value(QStringLiteral("url")).toString();
-    s.agent = o.value(QStringLiteral("agent")).toString(s.agent);
     s.hwid = o.value(QStringLiteral("hwid")).toBool();
     s.hwidId = o.value(QStringLiteral("hwid-id")).toString();
     s.lastFetch = o.value(QStringLiteral("last-fetch")).toInteger();
@@ -111,6 +110,9 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     s.autoIdentity = a.value(QStringLiteral("identity")).toString();
     s.autoService = a.value(QStringLiteral("service")).toString();
     s.autoAt = a.value(QStringLiteral("at")).toInteger();
+    const QJsonObject start = o.value(QStringLiteral("start")).toObject();
+    s.start = start.value(QStringLiteral("server")).toString();
+    s.startUuid = start.value(QStringLiteral("uuid")).toString();
     s.skipped = o.value(QStringLiteral("skipped")).toArray();
     s.defaults = o.value(QStringLiteral("defaults")).toObject();
     s.managed = o.value(QStringLiteral("managed")).toObject();

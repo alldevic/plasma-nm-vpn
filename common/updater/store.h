@@ -12,7 +12,6 @@
 struct PnvSubscriptionState {
     QString id;
     QString url;
-    QString agent = QStringLiteral("plasma-nm-vpn"); // a preset of agents(): the panels pick the format by it
     bool hwid = false;
     QString hwidId;
     // The last fetch and the last that worked (seconds since the epoch), its result and the failures since.
@@ -43,13 +42,17 @@ struct PnvSubscriptionState {
     bool autoChoice = false;
     QString autoUuid, autoIdentity, autoService;
     qint64 autoAt = 0;
+    // The VPN at system start (0.6.1): a server's identity or "auto", and the connection last placed into the base
+    // connections' secondaries, which the updater alone takes out again.
+    QString start, startUuid;
 };
 
 class PnvSubscriptionStore
 {
 public:
     static QString path();
-    // User-Agent presets: ours (share links), sing-box (its JSON), clash.meta (Mihomo YAML).
+    // The User-Agents each fetch asks with, as panels pick the format by it: ours (share links), sing-box (its
+    // JSON), clash.meta (Mihomo YAML).
     static QStringList agents();
     static QString agentHeader(const QString &preset);
 

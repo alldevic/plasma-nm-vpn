@@ -26,8 +26,8 @@ public:
 public Q_SLOTS:
     // The package's version: the module talks only to an updater of its own release (10.1).
     Q_SCRIPTABLE QString Version();
-    // A new subscription by its https:// URL; its id, and its first fetch starts. agent: a preset name.
-    Q_SCRIPTABLE QString Add(const QString &url, const QString &agent, bool hwid);
+    // A new subscription by its https:// URL; its id, and its first fetch starts.
+    Q_SCRIPTABLE QString Add(const QString &url, bool hwid);
     // withConnections: the connections it made go too; otherwise they stay as plain ones.
     Q_SCRIPTABLE void Remove(const QString &id, bool withConnections);
     Q_SCRIPTABLE void Update(const QString &id);
@@ -39,7 +39,6 @@ public Q_SLOTS:
     Q_SCRIPTABLE void ImportResponse(const QString &id, const QString &body);
     Q_SCRIPTABLE void SetHwid(const QString &id, bool on);
     Q_SCRIPTABLE void ResetHwid(const QString &id);
-    Q_SCRIPTABLE void SetAgent(const QString &id, const QString &agent);
     // The servers that become connections (9.19), by identity (a JSON array); applied at once from the last fetch.
     Q_SCRIPTABLE void SetChosen(const QString &id, const QString &identities);
     // The defaults of new connections and of those the user has not changed: {routing, lists, kill-switch,
@@ -55,6 +54,9 @@ public Q_SLOTS:
     // The automatic choice (11.17): on makes the subscription's "(auto)" connection from its best checked server,
     // whose server the updater then rewrites; off removes that connection (the module asks first).
     Q_SCRIPTABLE void SetAuto(const QString &id, bool on);
+    // The VPN at system start (0.6.1): server, a chosen server's identity or "auto", empty for none; one subscription
+    // at a time has it. List() gives "start" and the base connections NM refused to change, "start-refused".
+    Q_SCRIPTABLE void SetStart(const QString &id, const QString &server);
 
 Q_SIGNALS:
     Q_SCRIPTABLE void Changed(const QString &id);
@@ -62,7 +64,8 @@ Q_SIGNALS:
 private:
     PnvSubscriptionState *subscription(const QString &id);
     void fetch(const QString &id);
-    void fetched(const QString &id, bool first, const PnvFetchAnswer &answer);
+    // answers: one per format, in agents()' order.
+    void fetched(const QString &id, bool first, const QList<PnvFetchAnswer> &answers);
     void tick();
     void save();
 
@@ -96,4 +99,7 @@ private:
     bool autoWeaker(const PnvSubscriptionState &s);
     void autoFailed(PnvSubscriptionState &s, const QString &name);
     void probeDone(const Probe &p, const QJsonObject &out);
+    QTimer m_startTimer; // after any change, the secondaries in step with the start choice
+    QStringList m_startRefused;
+    void placeAtStart();
 };

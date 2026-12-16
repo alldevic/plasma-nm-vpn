@@ -30,7 +30,7 @@ def automatic():
 
 def added(state, links):
     serve(links)
-    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4]])
+    r = session(state, [["Add", URL, "false"], ["wait", 4]])
     return r[0]["out"]
 
 

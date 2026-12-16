@@ -9,6 +9,10 @@
 #include <NetworkManagerQt/Ipv4Setting>
 #include <NetworkManagerQt/Manager>
 #include <NetworkManagerQt/VpnSetting>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingReply>
+#include <QDBusReply>
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QFile>
@@ -20,10 +24,13 @@
 #include <QUrl>
 #include <QUuid>
 
+#include <memory>
+
 #include "explain.h"
 #include "merge.h"
 #include "parse.h"
 #include "pnv-profile.h"
+#include "startvpn.h"
 
 // Retried after a failure within this, and notified once this many have failed in a row.
 static constexpr qint64 RetryAfter = 30 * 60;
@@ -57,6 +64,14 @@ PnvUpdater::PnvUpdater(QObject *parent)
     if (!m_store.load(&error))
         qWarning("%s", qPrintable(error));
     connect(&m_timer, &QTimer::timeout, this, &PnvUpdater::tick);
+    m_startTimer.setSingleShot(true);
+    m_startTimer.setInterval(2000);
+    connect(&m_startTimer, &QTimer::timeout, this, &PnvUpdater::placeAtStart);
+    connect(NetworkManager::settingsNotifier(), &NetworkManager::SettingsNotifier::connectionAdded, &m_startTimer,
+            qOverload<>(&QTimer::start));
+    connect(NetworkManager::settingsNotifier(), &NetworkManager::SettingsNotifier::connectionRemoved, &m_startTimer,
+            qOverload<>(&QTimer::start));
+    m_startTimer.start();
     // The first round after login waits for the connections that come up by themselves (9.18).
     const int delay = qEnvironmentVariableIsSet("PNV_UPDATER_DELAY") ? qEnvironmentVariableIntValue("PNV_UPDATER_DELAY") : 90;
     QTimer::singleShot(delay * 1000, this, [this] {
@@ -78,9 +93,92 @@ void PnvUpdater::save()
     QString error;
     if (!m_store.save(&error))
         qWarning("cannot save the subscriptions: %s", qPrintable(error));
+    m_startTimer.start();
 }
 
-QString PnvUpdater::Add(const QString &url, const QString &agent, bool hwid)
+void PnvUpdater::SetStart(const QString &id, const QString &server)
+{
+    PnvSubscriptionState *s = subscription(id);
+    if (!s)
+        return;
+    for (PnvSubscriptionState &other : m_store.all())
+        if (&other != s && !other.start.isEmpty()) {
+            other.start.clear();
+            Q_EMIT Changed(other.id);
+        }
+    s->start = server;
+    save();
+    Q_EMIT Changed(id);
+}
+
+void PnvUpdater::placeAtStart()
+{
+    QSet<QString> ours;
+    QString target;
+    PnvSubscriptionState *holder = nullptr;
+    bool changed = false;
+    for (PnvSubscriptionState &s : m_store.all()) {
+        if (!s.startUuid.isEmpty())
+            ours << s.startUuid;
+        if (s.start.isEmpty() || holder)
+            continue;
+        const QString uuid = s.start == QLatin1String("auto")
+            ? (s.autoChoice ? s.autoUuid : QString())
+            : s.managed.value(s.start).toObject().value(QStringLiteral("uuid")).toString();
+        const std::optional<bool> exists = uuid.isEmpty() ? std::optional<bool>(false) : m_nm.exists(uuid);
+        if (!exists)
+            return;
+        if (!*exists) {
+            // Its server unchecked, its connection deleted: no VPN at start.
+            s.start.clear();
+            changed = true;
+            continue;
+        }
+        target = uuid;
+        holder = &s;
+    }
+    QStringList refused;
+    for (const NetworkManager::Connection::Ptr &c : target.isEmpty() && ours.isEmpty() ? NetworkManager::Connection::List() : NetworkManager::listConnections()) {
+        const QDBusMessage get = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.NetworkManager"), c->path(),
+                                                                QStringLiteral("org.freedesktop.NetworkManager.Settings.Connection"),
+                                                                QStringLiteral("GetSettings"));
+        const QDBusReply<NMVariantMapMap> reply = QDBusConnection::systemBus().call(get, QDBus::Block, 10000);
+        if (!reply.isValid())
+            continue;
+        NMVariantMapMap settings = reply.value();
+        const std::optional<QStringList> next = pnvStartSecondaries(settings, target, ours);
+        QVariantMap connection = settings.value(QStringLiteral("connection"));
+        if (!next || *next == connection.value(QStringLiteral("secondaries")).toStringList())
+            continue;
+        // Unchanged otherwise, secrets left out: NM keeps the stored ones.
+        connection.insert(QStringLiteral("secondaries"), *next);
+        settings.insert(QStringLiteral("connection"), connection);
+        QDBusPendingReply<> update = c->update(settings);
+        update.waitForFinished();
+        if (update.isError()) {
+            refused << connection.value(QStringLiteral("id")).toString();
+            qWarning("the VPN at start not set on %s: %s", qPrintable(c->uuid()), qPrintable(update.error().message()));
+        }
+    }
+    changed = changed || refused != m_startRefused;
+    m_startRefused = refused;
+    for (PnvSubscriptionState &s : m_store.all()) {
+        const QString placed = &s == holder ? target : QString();
+        if (s.startUuid != placed) {
+            s.startUuid = placed;
+            changed = true;
+        }
+    }
+    if (!changed)
+        return;
+    QString error;
+    if (!m_store.save(&error))
+        qWarning("cannot save the subscriptions: %s", qPrintable(error));
+    for (const PnvSubscriptionState &s : m_store.all())
+        Q_EMIT Changed(s.id);
+}
+
+QString PnvUpdater::Add(const QString &url, bool hwid)
 {
     const QString refused = pnvRefuseUrl(url);
     if (!refused.isEmpty()) {
@@ -89,8 +187,6 @@ QString PnvUpdater::Add(const QString &url, const QString &agent, bool hwid)
         return {};
     }
     PnvSubscriptionState &s = m_store.add(url.trimmed());
-    if (PnvSubscriptionStore::agents().contains(agent))
-        s.agent = agent;
     s.hwid = hwid;
     const QString id = s.id;
     save();
@@ -100,7 +196,13 @@ QString PnvUpdater::Add(const QString &url, const QString &agent, bool hwid)
 
 void PnvUpdater::Remove(const QString &id, bool withConnections)
 {
-    const PnvSubscriptionState *s = m_store.find(id);
+    PnvSubscriptionState *s = m_store.find(id);
+    // Its VPN at start out of the networks first: the state that remembers it goes.
+    if (s && !s->startUuid.isEmpty()) {
+        s->start.clear();
+        placeAtStart();
+        s = m_store.find(id);
+    }
     if (s && withConnections) {
         for (auto it = s->managed.begin(); it != s->managed.end(); ++it)
             m_nm.remove(it.value().toObject().value(QStringLiteral("uuid")).toString());
@@ -124,21 +226,30 @@ void PnvUpdater::fetch(const QString &id)
     PnvSubscriptionState *s = m_store.find(id);
     if (!s || m_running.contains(id))
         return;
-    QList<QPair<QString, QString>> headers{{QStringLiteral("User-Agent"), PnvSubscriptionStore::agentHeader(s->agent)}};
-    if (s->hwid)
-        headers << qMakePair(QStringLiteral("x-hwid"), s->hwidId) << qMakePair(QStringLiteral("x-device-os"), QStringLiteral("Linux"));
+    const QStringList agents = PnvSubscriptionStore::agents();
     const bool first = s->lastSuccess == 0;
-    auto *client = new PnvFetchClient(this);
+    auto answers = std::make_shared<QList<PnvFetchAnswer>>(agents.size());
+    auto left = std::make_shared<qsizetype>(agents.size());
     m_running.insert(id);
-    connect(client, &PnvFetchClient::done, this, [this, client, id, first](const PnvFetchAnswer &answer) {
-        client->deleteLater();
-        m_running.remove(id);
-        fetched(id, first, answer);
-    });
-    client->fetch(s->url, headers);
+    // Every format at once: panels give some servers in one format only.
+    for (qsizetype i = 0; i < agents.size(); i++) {
+        QList<QPair<QString, QString>> headers{{QStringLiteral("User-Agent"), PnvSubscriptionStore::agentHeader(agents[i])}};
+        if (s->hwid)
+            headers << qMakePair(QStringLiteral("x-hwid"), s->hwidId) << qMakePair(QStringLiteral("x-device-os"), QStringLiteral("Linux"));
+        auto *client = new PnvFetchClient(this);
+        connect(client, &PnvFetchClient::done, this, [this, client, id, first, answers, left, i](const PnvFetchAnswer &answer) {
+            client->deleteLater();
+            (*answers)[i] = answer;
+            if (--*left)
+                return;
+            m_running.remove(id);
+            fetched(id, first, *answers);
+        });
+        client->fetch(s->url, headers);
+    }
 }
 
-void PnvUpdater::fetched(const QString &id, bool first, const PnvFetchAnswer &answer)
+void PnvUpdater::fetched(const QString &id, bool first, const QList<PnvFetchAnswer> &answers)
 {
     PnvSubscriptionState *s = m_store.find(id);
     if (!s)
@@ -147,11 +258,21 @@ void PnvUpdater::fetched(const QString &id, bool first, const PnvFetchAnswer &an
     m_latency.remove(id);
     if (PnvSubscriptionState *changed = subscription(id))
         changed->measured = {};
-    QString error = pnvExplainFetch(answer, *s, first);
+    QString error;
+    QList<PnvSubscriptionState> parsed;
+    for (const PnvFetchAnswer &answer : answers) {
+        PnvSubscriptionState part = *s;
+        QString reason = pnvExplainFetch(answer, *s, first);
+        if (reason.isEmpty() && !pnvApplyResponse(part, answer.body, answer.headers, &reason))
+            reason = i18nc("@info", "The panel's answer is not a subscription: %1", reason);
+        if (reason.isEmpty())
+            parsed << part;
+        else if (error.isEmpty())
+            error = reason;
+    }
     s->lastFetch = now();
-    if (error.isEmpty() && !pnvApplyResponse(*s, answer.body, answer.headers, &error))
-        error = i18nc("@info", "The panel's answer is not a subscription: %1", error);
-    if (error.isEmpty()) {
+    if (!parsed.isEmpty()) {
+        pnvCombine(*s, parsed);
         s->lastSuccess = s->lastFetch;
         s->failures = 0;
         s->lastError.clear();
@@ -220,8 +341,9 @@ QString PnvUpdater::List()
         list.append(QJsonObject{{QStringLiteral("id"), s.id},
                                 {QStringLiteral("host"), QUrl(s.url).host()},
                                 {QStringLiteral("title"), s.title},
-                                {QStringLiteral("agent"), s.agent},
                                 {QStringLiteral("hwid"), s.hwid},
+                                {QStringLiteral("start"), s.start},
+                                {QStringLiteral("start-refused"), QJsonArray::fromStringList(s.start.isEmpty() ? QStringList() : m_startRefused)},
                                 {QStringLiteral("last-fetch"), s.lastFetch},
                                 {QStringLiteral("last-success"), s.lastSuccess},
                                 {QStringLiteral("last-error"), s.lastError},
@@ -496,21 +618,6 @@ void PnvUpdater::ResetHwid(const QString &id)
         save();
         Q_EMIT Changed(id);
     }
-}
-
-void PnvUpdater::SetAgent(const QString &id, const QString &agent)
-{
-    PnvSubscriptionState *s = subscription(id);
-    if (!s)
-        return;
-    if (!PnvSubscriptionStore::agents().contains(agent)) {
-        if (calledFromDBus())
-            sendErrorReply(QStringLiteral("io.github.alldevic.PlasmaNmVpn.Error.Refused"), QStringLiteral("unknown agent"));
-        return;
-    }
-    s->agent = agent;
-    save();
-    Q_EMIT Changed(id);
 }
 
 void PnvUpdater::merge(PnvSubscriptionState &s, bool first)

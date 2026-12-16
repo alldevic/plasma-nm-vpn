@@ -1,7 +1,7 @@
 # The updater (9.8, 9.18): the user's subscriptions and the notifier of degraded states, autostarted in the Plasma
 # session. Its core is a static library, which the unit tests link.
 # The user's lists (9.15) are expanded into the defaults: their code, built here without the widgets library.
-add_library(pnv-updater-core STATIC store.cpp fetchclient.cpp explain.cpp parse.cpp merge.cpp
+add_library(pnv-updater-core STATIC store.cpp fetchclient.cpp explain.cpp parse.cpp merge.cpp startvpn.cpp
     ${PROJECT_SOURCE_DIR}/common/widgets/routinglists.cpp ${PROJECT_SOURCE_DIR}/common/widgets/messages.cpp
     ${PROJECT_SOURCE_DIR}/common/widgets/guardstatus.cpp)
 target_compile_definitions(pnv-updater-core PRIVATE TRANSLATION_DOMAIN="plasma-nm-vpn" PNV_VERSION="${PNV_VERSION}"

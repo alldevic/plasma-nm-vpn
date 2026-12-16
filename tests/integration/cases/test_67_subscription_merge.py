@@ -20,7 +20,7 @@ UPDATER = "/usr/lib/plasma-nm-vpn/plasma-nm-vpn-updater"
 RULE = "/etc/polkit-1/rules.d/90-pnv-test-own.rules"
 DYN = "/run/pnv-stand/panel-dyn"
 URL = "https://panel.stand.test/sub/dyn"
-SIGNATURES = {"Add": "ssb", "Update": "s", "List": "", "Servers": "s", "SetDefaults": "ss", "SetChosen": "ss",
+SIGNATURES = {"Add": "sb", "Update": "s", "List": "", "Servers": "s", "SetDefaults": "ss", "SetChosen": "ss",
               "ManagedBy": "sss", "Detach": "sss", "Remove": "sb", "Measure": "s", "SetAuto": "sb"}
 SESSION = r"""
 import json, os, subprocess, sys, time
@@ -122,7 +122,7 @@ def connections():
 def test_connections_follow_the_panel(merge_env):
     state = merge_env
     serve([link(20000 + i, f"S{i}", insecure=i != 2) for i in range(12)])
-    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4],
+    r = session(state, [["Add", URL, "false"], ["wait", 4],
                         ["List"]])
     sid = r[0]["out"]
     r = session(state, [["SetDefaults", sid, json.dumps({"kill-switch": True, "dns": "203.0.113.1"})], ["wait", 2]])
@@ -160,7 +160,7 @@ def test_connections_follow_the_panel(merge_env):
 def test_managed_in_the_editor_and_detached(merge_env):
     state = merge_env
     serve([link(20000, "S0")])
-    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4]])
+    r = session(state, [["Add", URL, "false"], ["wait", 4]])
     uuid = connections()["Стенд – S0"]["uuid"]
     form = f"QT_QPA_PLATFORM=offscreen {user_driver()} org.freedesktop.NetworkManager.pnv.hysteria2 edit {uuid}"
     r = session(state, [["sh", form], ["ManagedBy", "org.freedesktop.NetworkManager.pnv.hysteria2", "198.51.100.1", "20000"],

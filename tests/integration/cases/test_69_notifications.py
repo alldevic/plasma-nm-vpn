@@ -52,7 +52,7 @@ def test_failing_subscription(notes):
     """The third failed fetch in a row, as the module's "Update Now" brings them; not the first two."""
     state, sink, path = notes
     url = "https://panel.stand.test/none"
-    r = session(state, [["Add", url, "plasma-nm-vpn", "false"], ["wait", 4], ["Update", "@0"], ["wait", 4],
+    r = session(state, [["Add", url, "false"], ["wait", 4], ["Update", "@0"], ["wait", 4],
                         ["sh", f"cat {path} 2>/dev/null"], ["Update", "@0"], ["wait", 4]], sink=sink)
     assert "Subscription not updated" not in r[2]["out"], r[2]
     notes_ = shown(path)
@@ -68,7 +68,7 @@ def test_a_failed_server_brings_the_offer(notes):
     from test_67_subscription_merge import URL, connections, link, serve
     state, sink, path = notes
     serve([link(443, "good"), link(4999, "dead")])
-    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["List"]])
+    r = session(state, [["Add", URL, "false"], ["wait", 4], ["List"]])
     sid = r[0]["out"]
     session(state, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1"})], ["wait", 2]])
     conns = connections()
@@ -99,7 +99,7 @@ def test_a_failed_auto_brings_the_offer(notes):
     from test_67_subscription_merge import URL, link, serve
     state, sink, path = notes
     serve([link(4999, "dead"), link(443, "good")])
-    r = session(state, [["Add", URL, "plasma-nm-vpn", "false"], ["wait", 4], ["List"]])
+    r = session(state, [["Add", URL, "false"], ["wait", 4], ["List"]])
     sid = r[0]["out"]
     session(state, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1"})], ["wait", 2], ["SetAuto", sid, "true"]])
     a = automatic()
