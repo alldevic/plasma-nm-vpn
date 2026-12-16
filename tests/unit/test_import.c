@@ -900,6 +900,18 @@ static void test_client_refused(void)
     }
 }
 
+/* An address as the sni, as panels write for a self-signed server: no SNI, never a refused tls-sni (0.6.1). */
+static void test_sni_address(void)
+{
+    g_autoptr(PnvImport) hy2 = import_ok("hy2://secret@203.0.113.7:443?sni=203.0.113.7&insecure=1&udp_fragment=true");
+    g_autoptr(PnvImport) tuic = import_ok("tuic://" TUIC_UUID ":pass@203.0.113.7:8443?sni=2001:db8::7&alpn=h3");
+
+    g_assert_null(data(hy2, "tls-sni"));
+    g_assert_cmpstr(data(hy2, "extra"), ==, "{\"tls\":{\"disable_sni\":true},\"udp_fragment\":\"true\"}");
+    g_assert_null(data(tuic, "tls-sni"));
+    g_assert_cmpstr(data(tuic, "extra"), ==, "{\"tls\":{\"disable_sni\":true}}");
+}
+
 /* trojan:// as Marzban, Remnawave, 3x-ui and Hiddify write it (9.16a). */
 static void test_trojan_links(void)
 {
@@ -961,6 +973,7 @@ int main(int argc, char **argv)
     g_test_add_func("/import/bench-hysteria2", test_bench_hysteria2);
     g_test_add_func("/import/hysteria2-details", test_hysteria2_details);
     g_test_add_func("/import/hysteria2-unsupported", test_hysteria2_unsupported);
+    g_test_add_func("/import/sni-address", test_sni_address);
     g_test_add_func("/import/bench-vless", test_bench_vless);
     g_test_add_func("/import/vless-details", test_vless_details);
     g_test_add_func("/import/vless-transports", test_vless_transports);

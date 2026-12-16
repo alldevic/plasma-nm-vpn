@@ -240,6 +240,18 @@ static void put_extra(PnvImport *import, JsonObject *extra)
     put(import->data, "extra", text);
 }
 
+/* A link's sni. An address there means no SNI, as TLS sends none for one; a profile's tls-sni is a name. */
+static void put_sni(PnvImport *import, JsonObject *extra, const char *value)
+{
+    if (!g_hostname_is_ip_address(value)) {
+        put(import->data, "tls-sni", value);
+        return;
+    }
+    if (!json_object_has_member(extra, "tls"))
+        json_object_set_object_member(extra, "tls", json_object_new());
+    json_object_set_boolean_member(json_object_get_object_member(extra, "tls"), "disable_sni", TRUE);
+}
+
 static gboolean link_bool(const char *value, const char **out)
 {
     if (g_str_equal(value, "1") || g_ascii_strcasecmp(value, "true") == 0)
@@ -279,7 +291,7 @@ static PnvImport *import_hysteria2(const char *text, const PnvList *lists, PnvPr
         } else if (g_str_equal(name, "obfs-password")) {
             put(import->secrets, "obfs-password", value);
         } else if (g_str_equal(name, "sni")) {
-            put(import->data, "tls-sni", value);
+            put_sni(import, extra, value);
         } else if (g_str_equal(name, "insecure")) {
             if (!link_bool(value, &b))
                 return fail(p, PNV_E_BAD_BOOL, "insecure", NULL, 0, 0), NULL;
@@ -459,7 +471,7 @@ static PnvImport *import_tuic(const char *text, const PnvList *lists, PnvProblem
         const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
 
         if (g_str_equal(name, "sni")) {
-            put(import->data, "tls-sni", value);
+            put_sni(import, extra, value);
         } else if (g_str_equal(name, "alpn")) {
             put(import->data, "tls-alpn", value);
         } else if (g_str_equal(name, "congestion_control")) {
@@ -727,14 +739,7 @@ static PnvImport *import_trojan(const char *text, const PnvList *lists, PnvProbl
         if (g_str_equal(name, "type") || g_str_equal(name, "security") || g_str_equal(name, "headerType")) {
             continue;
         } else if (g_str_equal(name, "sni") || g_str_equal(name, "peer")) {
-            /* An IP address there means no SNI. */
-            if (g_hostname_is_ip_address(value)) {
-                g_autoptr(JsonObject) tls = json_object_new();
-                json_object_set_boolean_member(tls, "disable_sni", TRUE);
-                json_object_set_object_member(extra, "tls", g_steal_pointer(&tls));
-            } else {
-                put(import->data, "tls-sni", value);
-            }
+            put_sni(import, extra, value);
         } else if (g_str_equal(name, "allowInsecure") || g_str_equal(name, "insecure")) {
             if (!link_bool(value, &b))
                 return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
@@ -792,14 +797,7 @@ static PnvImport *import_anytls(const char *text, const PnvList *lists, PnvProbl
         const char *name = l.order->pdata[i], *value = g_hash_table_lookup(l.query, name);
 
         if (g_str_equal(name, "sni")) {
-            /* An IP address there means no SNI (the scheme). */
-            if (g_hostname_is_ip_address(value)) {
-                g_autoptr(JsonObject) tls = json_object_new();
-                json_object_set_boolean_member(tls, "disable_sni", TRUE);
-                json_object_set_object_member(extra, "tls", g_steal_pointer(&tls));
-            } else {
-                put(import->data, "tls-sni", value);
-            }
+            put_sni(import, extra, value);
         } else if (g_str_equal(name, "insecure") || g_str_equal(name, "allowInsecure")) {
             if (!link_bool(value, &b))
                 return fail(p, PNV_E_BAD_BOOL, name, NULL, 0, 0), NULL;
