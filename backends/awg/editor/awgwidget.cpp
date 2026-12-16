@@ -18,7 +18,6 @@
 #include "messages.h"
 #include "pnv-profile.h"
 #include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 
 static const QString Service = QStringLiteral(PNV_SERVICE_AMNEZIAWG);
@@ -364,17 +363,16 @@ AwgWidget::AwgWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *pa
     PasswordField *headerKey = secretField(HeaderProtectionKey, true);
     m_peer = new AwgPeerBlock;
     m_protection = new PnvProtectionBlock(Service);
-    addGroup(i18nc("@title:group", "Interface"),
+    addGroup(PnvPage::Server, i18nc("@title:group", "Interface"),
              {authBlock(i18nc("@label:textbox", "Private key:"), PrivateKey, privateKey), new AwgInterfaceBlock});
-    addGroup(i18nc("@title:group", "Peer"),
+    addGroup(PnvPage::Server, i18nc("@title:group", "Peer"),
              {new PnvServerBlock(Service, PnvServerBlock::SinglePort), m_peer,
               authBlock(i18nc("@label:textbox", "Preshared key:"), PresharedKey, presharedKey)});
-    addGroup(i18nc("@title:group", "AmneziaWG parameters"),
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "AmneziaWG parameters"),
              {authBlock(i18nc("@label:textbox", "Header protection key:"), HeaderProtectionKey, headerKey),
               new AwgParamsBlock(dataDir + QStringLiteral("/amneziawg-params.list"))});
-    addGroup(i18nc("@title:group", "Protection"), {m_protection});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({}, {new PnvAdvancedBlock(Service)});
+    addUserSettings(m_protection);
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service)});
     addImport({{"awg/", dataDir + QStringLiteral("/amneziawg-params.list")}});
     connect(m_peer, &PnvBlock::changed, this, &AwgWidget::updateKillSwitch);
     finish(setting);

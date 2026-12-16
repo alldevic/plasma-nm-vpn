@@ -120,38 +120,3 @@ QToolButton *pnvHintToHelp(QFormLayout *form, QLabel *hint, QWidget *field)
         form->insertRow(row, QString(), cell);
     return help;
 }
-
-PnvSection::PnvSection(const QString &title, QWidget *parent)
-    : QWidget(parent)
-    , m_header(new QToolButton(this))
-    , m_body(new QWidget(this))
-{
-    m_header->setObjectName(QStringLiteral("sectionHeader"));
-    m_header->setText(title);
-    m_header->setAutoRaise(true);
-    m_header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    QFont font = m_header->font();
-    font.setBold(true);
-    m_header->setFont(font);
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(m_header, 0, Qt::AlignHCenter);
-    layout->addWidget(m_body);
-    connect(m_header, &QToolButton::clicked, this, [this] {
-        setExpanded(!isExpanded());
-    });
-    setExpanded(false);
-}
-
-bool PnvSection::isExpanded() const
-{
-    return m_body->isVisibleTo(this);
-}
-
-void PnvSection::setExpanded(bool expanded)
-{
-    m_header->setAccessibleDescription(expanded ? i18nc("@info accessible state of a section", "Expanded")
-                                                : i18nc("@info accessible state of a section", "Collapsed"));
-    m_header->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
-    m_body->setVisible(expanded);
-}

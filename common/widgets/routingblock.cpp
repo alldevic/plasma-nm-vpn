@@ -75,15 +75,15 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     auto *form = new QFormLayout(this);
     form->addRow(buddy(i18nc("@label:listbox", "Mode:"), m_mode),
                  pnvRow({m_mode, pnvHelpButton(QStringLiteral("routingModeHelp"), modeHelp, this)}, this));
-    form->addRow(m_modeHint);
-    form->addRow(m_listState);
+    form->addRow(QString(), m_modeHint);
+    form->addRow(QString(), m_listState);
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
     form->addRow(QString(), pnvRow({m_edit, pnvHelpButton(QStringLiteral("routingListsHelp"), listsHelp, this)}, this));
-    form->addRow(m_own);
+    form->addRow(QString(), m_own);
     // A warning, so shown (12.18).
-    form->addRow(hint(this, QStringLiteral("routingShared"),
-                      i18nc("@info", "If this connection is available to all users, they can read the entries of "
-                                     "your lists it holds.")));
+    form->addRow(QString(), hint(this, QStringLiteral("routingShared"),
+                                 i18nc("@info", "If this connection is available to all users, they can read the "
+                                                "entries of your lists it holds.")));
     auto *problems = new QLabel(this);
     problems->setObjectName(QStringLiteral("problems"));
     form->addRow(problems);

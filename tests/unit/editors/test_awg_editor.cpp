@@ -10,11 +10,21 @@
 #include <QPushButton>
 #include <QStandardItemModel>
 #include <QTemporaryDir>
+#include <QScrollArea>
 #include <QTest>
 
 #include "awgwidget.h"
 #include "passwordfield.h"
 #include "pnv-profile.h"
+
+// Shown on its page of the form: the pages other than the current one are hidden (0.6.1).
+static bool onPage(const QWidget *w)
+{
+    const QWidget *page = w;
+    while (page && !qobject_cast<const QScrollArea *>(page))
+        page = page->parentWidget();
+    return page && w->isVisibleTo(page);
+}
 
 static const QString DataDir = QStringLiteral(PNV_SOURCE_DIR "/backends/awg/data");
 static const char KeyA[] = "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY=";
@@ -193,7 +203,7 @@ private Q_SLOTS:
         QCOMPARE(data.value(QStringLiteral("address")), QStringLiteral("100.64.0.2/24, 2001:db8:64::2/128"));
         QCOMPARE(data.value(QStringLiteral("schema")), QStringLiteral("2"));
         QVERIFY(!data.contains(QStringLiteral("ipv6")));
-        QVERIFY(!widget.findChild<QCheckBox *>(QStringLiteral("ipv6"))->isVisibleTo(&widget));
+        QVERIFY(!onPage(widget.findChild<QCheckBox *>(QStringLiteral("ipv6"))));
     }
 
     void oneIPv4Address()
@@ -214,12 +224,12 @@ private Q_SLOTS:
         auto *hint = widget.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
         QVERIFY(box->isEnabled());
         allowed->setText(QStringLiteral("10.0.0.0/8"));
-        QVERIFY(!box->isEnabled() && reason->isVisibleTo(&widget) && !reason->text().isEmpty());
+        QVERIFY(!box->isEnabled() && onPage(reason) && !reason->text().isEmpty());
         QCOMPARE(saved(widget).data().value(QStringLiteral("kill-switch")), QStringLiteral("yes")); // kept
         allowed->setText(QStringLiteral("0.0.0.0/1, 128.0.0.0/1"));
-        QVERIFY(box->isEnabled() && !reason->isVisibleTo(&widget));
+        QVERIFY(box->isEnabled() && !onPage(reason));
         QCOMPARE(saved(widget).data().value(QStringLiteral("allowed-ips")), QStringLiteral("0.0.0.0/0"));
-        QVERIFY(hint->isVisibleTo(&widget));
+        QVERIFY(onPage(hint));
         allowed->setText(QStringLiteral("::/0"));
         QVERIFY(!box->isEnabled() && reason->text().contains(QLatin1String("::/0")));
         allowed->setText(QStringLiteral("0.0.0.0/0, ::/0"));

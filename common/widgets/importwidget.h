@@ -33,9 +33,15 @@ public:
     bool importText(const QString &text);
     bool importFile(const QString &path);
     QString message() const;
+    // The message of the last import hidden, as for a fresh start.
+    void clearMessage();
 
     // The "Add VPN" entry of a service, as the editors' metadata names it.
     static QString entryName(const QString &service);
+
+Q_SIGNALS:
+    // After a successful import, with the message shown: KMessageWidget's type and rich text.
+    void imported(int type, const QString &text);
 
 private:
     bool import(const QByteArray &text, bool fromPasteField);

@@ -95,6 +95,11 @@ QString PnvImportWidget::message() const
     return m_message->isVisibleTo(this) ? m_message->text() : QString();
 }
 
+void PnvImportWidget::clearMessage()
+{
+    m_message->hide();
+}
+
 void PnvImportWidget::show(int type, const QString &title, const QStringList &items)
 {
     QString text = title.toHtmlEscaped();
@@ -195,5 +200,6 @@ bool PnvImportWidget::import(const QByteArray &text, bool fromPasteField)
         show(KMessageWidget::Positive, i18nc("@info", "Imported. Check the fields before saving."));
     else
         show(KMessageWidget::Warning, i18nc("@info", "Imported, with these changes:"), warnings);
+    Q_EMIT imported(m_message->messageType(), m_message->text());
     return true;
 }

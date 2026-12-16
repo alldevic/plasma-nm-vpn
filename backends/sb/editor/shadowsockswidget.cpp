@@ -10,8 +10,6 @@
 #include "advancedblock.h"
 #include "messages.h"
 #include "pnv-profile.h"
-#include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 
 static const QString Service = QStringLiteral(PNV_SERVICE_SHADOWSOCKS);
@@ -101,11 +99,10 @@ ShadowsocksWidget::ShadowsocksWidget(const NetworkManager::VpnSetting::Ptr &sett
     : PnvEditorWidget(Service, setting, parent)
 {
     PasswordField *password = secretField(Password, false);
-    addGroup(i18nc("@title:group", "Server"), {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
-    addGroup(QStringLiteral("Shadowsocks"), {new SsMethodBlock(dataDir + QStringLiteral("/shadowtls-ss-method.list"), password)});
-    addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowsocks-extra.list"))});
+    addGroup(PnvPage::Server, {}, {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
+    addGroup(PnvPage::Server, {}, {new SsMethodBlock(dataDir + QStringLiteral("/shadowtls-ss-method.list"), password)});
+    addUserSettings();
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowsocks-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/shadowsocks-extra.list")},
                {"ss-method/", dataDir + QStringLiteral("/shadowtls-ss-method.list")}});
     finish(setting);

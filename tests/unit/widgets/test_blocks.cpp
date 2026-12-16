@@ -154,7 +154,7 @@ private Q_SLOTS:
 
     void protectionRoundTrip()
     {
-        const NMStringMap data = map({{"kill-switch", "yes"}, {"allow-lan", "no"}, {"dns", "1.1.1.1, 9.9.9.9"}});
+        const NMStringMap data = map({{"kill-switch", "yes"}, {"allow-lan", "no"}});
         PnvProtectionBlock block(Hy2);
         block.load(data);
         QCOMPARE(written(block), data);
@@ -162,8 +162,19 @@ private Q_SLOTS:
         PnvProtectionBlock defaults(Hy2);
         defaults.load({});
         QCOMPARE(written(defaults), map({{"kill-switch", "no"}, {"allow-lan", "yes"}}));
-        typeInto(defaults, "dns", QStringLiteral("1.1.1.1, example.com"));
-        expectProblem(defaults, "DNS servers");
+    }
+
+    void dnsRoundTrip()
+    {
+        const NMStringMap data = map({{"dns", "1.1.1.1, 9.9.9.9"}});
+        PnvDnsBlock block(Hy2);
+        block.load(data);
+        QCOMPARE(written(block), data);
+        QVERIFY(block.isValid());
+        block.load({});
+        QCOMPARE(written(block), NMStringMap());
+        typeInto(block, "dns", QStringLiteral("1.1.1.1, example.com"));
+        expectProblem(block, "DNS servers");
     }
 
     // A help button's text is plain: markup in it, provider text included, is shown as typed (12.18).

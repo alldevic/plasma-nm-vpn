@@ -10,8 +10,6 @@
 
 #include "advancedblock.h"
 #include "pnv-profile.h"
-#include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 #include "tlsblock.h"
 
@@ -108,16 +106,16 @@ TuicWidget::TuicWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget *
     auto *tls = new PnvTlsBlock(Service);
     // The daemon takes h3 for an empty ALPN (design.md, "Decided for 0.2.0").
     tls->findChild<QLineEdit *>(QStringLiteral("alpn"))->setPlaceholderText(QStringLiteral("h3"));
-    addGroup(i18nc("@title:group", "Server"), {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
-    addGroup(i18nc("@title:group", "Authentication"),
+    addGroup(PnvPage::Server, {}, {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
+    addGroup(PnvPage::Server, {},
              {authBlock(i18nc("@label:textbox", "UUID:"), Uuid, uuid),
               authBlock(i18nc("@label:textbox", "Password:"), Password, password)});
-    addGroup(i18nc("@title:group", "TLS"), {tls});
-    addGroup(QStringLiteral("TUIC"), {new TuicBlock(dataDir + QStringLiteral("/tuic-congestion-control.list"),
-                                                    dataDir + QStringLiteral("/tuic-udp-relay-mode.list"))});
-    addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/tuic-extra.list"))});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "TLS"), {tls});
+    addGroup(PnvPage::Protocol, QStringLiteral("TUIC"),
+             {new TuicBlock(dataDir + QStringLiteral("/tuic-congestion-control.list"),
+                            dataDir + QStringLiteral("/tuic-udp-relay-mode.list"))});
+    addUserSettings();
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/tuic-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/tuic-extra.list")},
                {"congestion-control/", dataDir + QStringLiteral("/tuic-congestion-control.list")},
                {"udp-relay-mode/", dataDir + QStringLiteral("/tuic-udp-relay-mode.list")}});

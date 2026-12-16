@@ -196,9 +196,9 @@ check_create() {
     sleep 1; point 640 400
     if ! pick kcmshell6 "$CHOOSER" "$t" "list item"; then result "create $p" "not in the chooser"; continue; fi
     sleep 1.5
-    r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN ($p)' \
-      \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link $p)\" \
-      click:Import 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name' click:Save wait:2" 2>&1 | tail -1)
+    r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN ($p)' 'click:Import…' wait:1 &&
+      python3 form.py kcmshell6 'Import a Link or Configuration' \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link $p)\" click:Import wait:1 &&
+      python3 form.py kcmshell6 'New Connection (vpn)' click:Routing 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name' click:Save wait:2" 2>&1 | tail -1)
     uuid=$($vm "nmcli -g connection.uuid connection show $name" 2>/dev/null)
     if [ -z "$uuid" ]; then result "create $p" "not saved${r:+: $r}"; continue; fi
     if $vm "sudo sed -n '/^\[vpn-secrets\]/,/^\[/p' /etc/NetworkManager/system-connections/$name.nmconnection | grep -q '^password='" 2>/dev/null; then
@@ -238,8 +238,8 @@ check_open_module() {
   sleep 1; point 640 400
   pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "open module" "no Trojan in the chooser"; return; }
   sleep 1.5
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)' \
-    'text:Link or configuration to import=$url' click:Import 'click:Open VPN Subscriptions'" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)' 'click:Import…' wait:1 &&
+    python3 form.py kcmshell6 'Import a Link or Configuration' 'text:Link or configuration to import=$url' click:Import 'click:Open VPN Subscriptions'" >/dev/null 2>&1
   got=$($vm "$E for _ in \$(seq 60); do t=\$(python3 ~/plasma-nm-vpn/tests/desktop/read.py systemsettings 'Address of a subscription to add' 2>/dev/null) && [ -n \"\$t\" ] && echo \"\$t\" && exit; sleep 0.25; done" 2>/dev/null)
   [ "$got" = "$url" ] && result "open module: the address filled in" ok || result "open module: the address filled in" "${got:-no module}"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
@@ -257,6 +257,8 @@ check_open_module() {
 tab_walk() {
   local app=$1 window=$2 start=$3 n=$4 role=${5:-text} i
   pick "$app" "$window" "$start" "$role"; sleep 0.3
+  # A combo box's click opens its popup: Escape closes it, the focus stays.
+  [ "$role" = "combo box" ] && { virsh send-key "$domain" KEY_ESC >/dev/null; sleep 0.3; }
   for ((i = 0; i <= n; i++)); do
     [ "$i" -gt 0 ] && { virsh send-key "$domain" KEY_TAB >/dev/null; sleep 0.25; }
     $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/focused.py '$app' '$window'" 2>/dev/null
@@ -268,7 +270,7 @@ compare() {
   if [ "$2" = "$3" ]; then result "$1" ok; else result "$1" "$(diff <(echo "$2") <(echo "$3") | grep '^[<>]' | tr '\n' ' ')"; fi
 }
 
-# Accessibility on the desktop: the order Tab takes through the routing group and the subscriptions module, with
+# Accessibility on the desktop: the order Tab takes through the Routing page and the subscriptions module, with
 # the names and labels a screen reader announces; the secret field named after its label.
 check_a11y() {
   local W="New Connection (vpn)" M="VPN Subscriptions"
@@ -281,12 +283,13 @@ check_a11y() {
   compare "a11y: Tab through the secret field" "text:Port: [Port:] (443)
 password text:Password
 combo box:Store password for this user only (encrypted) (Password storage)" "$(tab_walk kcmshell6 "$W" "Port:" 2)"
-  compare "a11y: Tab through the routing group" "text:DNS servers: [DNS servers:] (1.1.1.1, 9.9.9.9 when all traffic goes through the VPN)
-combo box:All traffic through the VPN [Mode:]
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' click:Routing" >/dev/null 2>&1
+  compare "a11y: Tab through the Routing page" "combo box:All traffic through the VPN [Mode:]
 button:More about this (The mode applies only while this connection carries all traffic: with “Use only for resources on this connection” on the IPv4 tab it is ignored.)
 list:Your lists used by this connection [Your lists:]
 button:Edit Lists…
-button:More about this (Applications in your lists work only on a connection for you alone: on the General tab, uncheck “All users may connect”. A connection for all users ignores the direct ones and refuses those that go through the VPN, as does one used only for resources on it.)" "$(tab_walk kcmshell6 "$W" "DNS servers:" 5)"
+button:More about this (Applications in your lists work only on a connection for you alone: on the General tab, uncheck “All users may connect”. A connection for all users ignores the direct ones and refuses those that go through the VPN, as does one used only for resources on it.)
+text:DNS servers: [DNS servers:] (1.1.1.1, 9.9.9.9 when all traffic goes through the VPN)" "$(tab_walk kcmshell6 "$W" "All traffic through the VPN" 5 "combo box")"
   no_subscriptions
   $vm "pkill -x kcmshell6; $G panel 2; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &); sleep 4
@@ -306,10 +309,12 @@ button:Measure Latency
 button:More about this (Each server is measured with a short query through it. While a connection of yours to a server other than AmneziaWG is up, the measurement goes through it and reaches nothing else; while only another connection routes by a mode, nothing is measured, as the probes would go past it; with none up it goes directly, and your provider sees which servers you test. Nothing switches servers by itself unless you turn on the automatic choice.)
 check box:Choose the server automatically
 button:More about this (One connection, “Стенд (auto)”, follows the best of your checked servers of its protocol: every three hours they are measured through a connection of yours, never directly, and its server is rewritten only while it is not in use. Your other connections are never changed.)
+combo box:Do not connect [At system start:]
+button:More about this (The server's connection comes up with every wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as part of the network. If the connection fails to start, the network goes down with it; choose “Do not connect” to get it back.)
 button:Close (Close the current window or document)
 
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 16)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 18)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }
@@ -343,7 +348,7 @@ check_lists() {
   sleep 1; point 640 400
   pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "lists" "no Trojan in the chooser"; return; }
   sleep 1.5
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' 'click:Edit Lists…' wait:1" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' click:Routing 'click:Edit Lists…' wait:1" >/dev/null 2>&1
   if ! $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "dialog '$L'"; then
     result "lists: the dialog opens" "not shown"; return
   fi
@@ -374,10 +379,11 @@ check_routing() {
   sleep 1; point 640 400
   pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "routing" "no Trojan in the chooser"; return; }
   sleep 1.5
-  r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' \
-    \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link trojan)\" \
-    click:Import 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name'" 2>&1 | tail -1)
+  r=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' 'click:Import…' wait:1 &&
+    python3 form.py kcmshell6 'Import a Link or Configuration' \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link trojan)\" click:Import wait:1 &&
+    python3 form.py kcmshell6 'New Connection (vpn)' 'text:Connection name:=$name'" 2>&1 | tail -1)
   choose kcmshell6 'New Connection (vpn)' 'Ask for this password every time' 'Store password for all users (not encrypted)'
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' click:Routing 'text:DNS servers:=203.0.113.1'" >/dev/null 2>&1
   choose kcmshell6 'New Connection (vpn)' 'All except Russian sites' 'Only blocked sites'
   # The lists take a check only in a mode that uses them; Space checks one, as AT-SPI's Toggle does not.
   pick kcmshell6 'New Connection (vpn)' 'Через VPN (through the VPN)' 'list item' && sleep 0.5 && virsh send-key "$domain" KEY_SPACE >/dev/null
@@ -409,10 +415,11 @@ check_forms04() {
     sleep 1; point 640 400
     if ! pick kcmshell6 "$CHOOSER" "$t" "list item"; then result "form $t" "not in the chooser"; continue; fi
     sleep 1.5
-    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN ($p)'" >/dev/null 2>&1
+    $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN ($p)' click:Protocol" >/dev/null 2>&1
     # The certificate's pin shows under TLS only.
     [ "$p" = vless ] && choose kcmshell6 'New Connection (vpn)' Reality TLS
-    dump=$($vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null)
+    # The fields of the Server, Protocol and Routing pages, each shown in turn.
+    dump=$($vm "$E cd ~/plasma-nm-vpn/tests/desktop && for page in Protocol Server Routing; do python3 form.py kcmshell6 'New Connection (vpn)' click:\$page && python3 ui.py kcmshell6 dump; done" 2>/dev/null)
     case $p in
       vmess) want=("Cipher:" "Transport:" "UUID:" "Routing") ;;
       vless) want=("Security:" "Transport:" "Certificate SHA-256:" "ALPN:") ;;
@@ -435,7 +442,7 @@ lists_dialog() {
   sleep 1; point 640 400
   pick kcmshell6 "$CHOOSER" Trojan "list item" || return 1
   sleep 1.5
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' 'click:Edit Lists…' wait:1" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' click:Routing 'click:Edit Lists…' wait:1" >/dev/null 2>&1
   $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 dump" 2>/dev/null | grep -q "dialog 'Your Routing Lists'"
 }
 
@@ -733,10 +740,11 @@ check_readme() {
   sleep 1; point 640 400
   pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "readme" "no Trojan in the chooser"; return; }
   sleep 1.5
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' \
-    \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link trojan)\" \
-    click:Import 'text:DNS servers:=203.0.113.1' 'text:Connection name:=$name'" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' 'click:VPN (trojan)' 'click:Import…' wait:1 &&
+    python3 form.py kcmshell6 'Import a Link or Configuration' \"text:Link or configuration to import=\$(cd ../integration/cases && sudo PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:.. python3 ../../desktop/guest.py link trojan)\" click:Import wait:1 &&
+    python3 form.py kcmshell6 'New Connection (vpn)' 'text:Connection name:=$name'" >/dev/null 2>&1
   choose kcmshell6 'New Connection (vpn)' 'Ask for this password every time' 'Store password for all users (not encrypted)'
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' click:Routing 'text:DNS servers:=203.0.113.1'" >/dev/null 2>&1
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 'New Connection (vpn)' click:Save wait:2" >/dev/null 2>&1
   uuid=$($vm "nmcli -g connection.uuid connection show $name" 2>/dev/null)
   [ -n "$uuid" ] || { result "readme" "the profile was not made"; return; }
@@ -746,7 +754,7 @@ check_readme() {
   pick kcmshell6 "$W" "<html>$name</html>" "list item" && n=$((n + 1)); sleep 1.5
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' click:General" >/dev/null 2>&1 && n=$((n + 1))
   pick kcmshell6 "$W" "All users may connect to this network" "check box" && n=$((n + 1)); sleep 0.5
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)'" >/dev/null 2>&1 && n=$((n + 1))
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)' click:Routing" >/dev/null 2>&1 && n=$((n + 1))
   choose kcmshell6 "$W" 'All traffic through the VPN' 'Only blocked sites' && n=$((n + 1))
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:Edit Lists…' wait:1" >/dev/null 2>&1 && n=$((n + 1))
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$L' click:Add" >/dev/null 2>&1 && n=$((n + 1))

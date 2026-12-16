@@ -8,6 +8,7 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QTest>
 
 #include "anytlswidget.h"
@@ -16,6 +17,15 @@
 #include "shadowtlswidget.h"
 #include "tuicwidget.h"
 #include "vmesswidget.h"
+
+// Shown on its page of the form: the pages other than the current one are hidden (0.6.1).
+static bool onPage(const QWidget *w)
+{
+    const QWidget *page = w;
+    while (page && !qobject_cast<const QScrollArea *>(page))
+        page = page->parentWidget();
+    return page && w->isVisibleTo(page);
+}
 
 static const QString DataDir = QStringLiteral(PNV_SOURCE_DIR "/backends/sb/data");
 
@@ -180,9 +190,9 @@ private Q_SLOTS:
         TuicWidget tuic(profile(PNV_SERVICE_TUIC, {}), nullptr, DataDir);
         auto *box = tuic.findChild<QCheckBox *>(QStringLiteral("zeroRtt"));
         auto *warning = tuic.findChild<QLabel *>(QStringLiteral("zeroRttWarning"));
-        QVERIFY(!warning->isVisibleTo(&tuic));
+        QVERIFY(!onPage(warning));
         box->setChecked(true);
-        QVERIFY(warning->isVisibleTo(&tuic) && !warning->text().isEmpty());
+        QVERIFY(onPage(warning) && !warning->text().isEmpty());
         QCOMPARE(saved(tuic).data().value(QStringLiteral("zero-rtt")), QStringLiteral("yes"));
     }
 

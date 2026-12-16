@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "protectionblock.h"
 
+#include <KLocalizedString>
+#include <QFormLayout>
+#include <QLineEdit>
 #include <QToolButton>
 
 #include "formstyle.h"
@@ -33,7 +36,6 @@ PnvProtectionBlock::PnvProtectionBlock(const QString &service, QWidget *parent)
     });
     connect(ui->allowLan, &QCheckBox::toggled, this, &PnvProtectionBlock::fieldChanged);
     connect(ui->ipv6, &QCheckBox::toggled, this, &PnvProtectionBlock::fieldChanged);
-    connect(ui->dns, &QLineEdit::textChanged, this, &PnvProtectionBlock::fieldChanged);
     updateAllowLan();
     setProblemLabel(ui->problems);
 }
@@ -44,7 +46,6 @@ void PnvProtectionBlock::load(const NMStringMap &data)
 {
     ui->killSwitch->setChecked(data.value(KillSwitch) == QLatin1String("yes"));
     ui->allowLan->setChecked(data.value(AllowLan) != QLatin1String("no"));
-    ui->dns->setText(data.value(Dns));
     ui->ipv6->setChecked(data.value(Ipv6) == QLatin1String("yes"));
 }
 
@@ -52,7 +53,6 @@ void PnvProtectionBlock::write(NMStringMap &data) const
 {
     pnvSetBool(data, KillSwitch, ui->killSwitch->isChecked());
     pnvSetBool(data, AllowLan, ui->allowLan->isChecked());
-    pnvSet(data, Dns, ui->dns->text());
     // Left out when off: the profile then needs no schema 2 and stays readable by the 0.1.0 daemon (8.5).
     if (m_ipv6 && ui->ipv6->isChecked())
         data.insert(Ipv6, QStringLiteral("yes"));
@@ -76,9 +76,41 @@ void PnvProtectionBlock::updateAllowLan()
 QList<PnvBlock::Field> PnvProtectionBlock::fields() const
 {
     QList<Field> fields{{KillSwitch, ui->killSwitch->text().remove(QLatin1Char('&'))},
-                        {AllowLan, ui->allowLan->text().remove(QLatin1Char('&'))},
-                        {Dns, pnvLabel(ui->dnsLabel)}};
+                        {AllowLan, ui->allowLan->text().remove(QLatin1Char('&'))}};
     if (m_ipv6)
         fields.append({Ipv6, ui->ipv6->text().remove(QLatin1Char('&'))});
     return fields;
+}
+
+PnvDnsBlock::PnvDnsBlock(const QString &service, QWidget *parent)
+    : PnvBlock(service, parent)
+    , m_dns(new QLineEdit(this))
+{
+    m_dns->setObjectName(Dns);
+    m_dns->setPlaceholderText(i18nc("@info:placeholder", "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"));
+    m_label = new QLabel(i18nc("@label:textbox", "DNS servers:"), this);
+    m_label->setObjectName(QStringLiteral("dnsLabel"));
+    m_label->setBuddy(m_dns);
+    auto *problems = new QLabel(this);
+    problems->setObjectName(QStringLiteral("problems"));
+    auto *form = new QFormLayout(this);
+    form->addRow(m_label, m_dns);
+    form->addRow(problems);
+    connect(m_dns, &QLineEdit::textChanged, this, &PnvDnsBlock::fieldChanged);
+    setProblemLabel(problems);
+}
+
+void PnvDnsBlock::load(const NMStringMap &data)
+{
+    m_dns->setText(data.value(Dns));
+}
+
+void PnvDnsBlock::write(NMStringMap &data) const
+{
+    pnvSet(data, Dns, m_dns->text());
+}
+
+QList<PnvBlock::Field> PnvDnsBlock::fields() const
+{
+    return {{Dns, pnvLabel(m_label)}};
 }

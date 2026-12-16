@@ -11,8 +11,6 @@
 #include "advancedblock.h"
 #include "messages.h"
 #include "pnv-profile.h"
-#include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 
 static const QString Service = QStringLiteral(PNV_SERVICE_VLESS);
@@ -375,20 +373,19 @@ VlessWidget::VlessWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget
     : PnvEditorWidget(Service, setting, parent)
 {
     PasswordField *uuid = secretField(Uuid, false);
-    addGroup(i18nc("@title:group", "Server"), {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
-    addGroup(i18nc("@title:group", "Authentication"),
+    addGroup(PnvPage::Server, {}, {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
+    addGroup(PnvPage::Server, {},
              {authBlock(i18nc("@label:textbox", "UUID:"), Uuid, uuid), new VlessEncryptionBlock});
     auto *security = new VlessSecurityBlock(dataDir + QStringLiteral("/tls-fingerprint.list"));
-    addGroup(i18nc("@title:group", "Security"), {security});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "Security"), {security});
     auto *transport = new VlessTransportBlock;
     auto *xhttp = new VlessXhttpBlock(dataDir + QStringLiteral("/xhttp-mode.list"), dataDir + QStringLiteral("/xhttp-extra.list"));
     connect(transport, &VlessTransportBlock::transportChanged, xhttp, &VlessXhttpBlock::setUsed);
     connect(security, &VlessSecurityBlock::securityChanged, transport, &VlessTransportBlock::setReality);
     transport->setReality(security->reality());
-    addGroup(i18nc("@title:group", "Transport"), {transport, xhttp});
-    addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vless-extra.list"))});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "Transport"), {transport, xhttp});
+    addUserSettings();
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vless-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/vless-extra.list")},
                {"xhttp-extra/", dataDir + QStringLiteral("/xhttp-extra.list")},
                {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")},

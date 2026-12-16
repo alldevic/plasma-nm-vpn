@@ -2,6 +2,7 @@
 // The Hysteria2 editor form (6.3): what setting() returns to plasma-nm for a loaded profile, the secrets, the
 // flags, persistent and schema; the prompt widget.
 #include <QCheckBox>
+#include <QComboBox>
 #include <QLabel>
 #include <QToolButton>
 #include <QLineEdit>
@@ -9,12 +10,24 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QScrollArea>
+#include <QTabWidget>
 #include <QTest>
 
 #include "hysteria2widget.h"
+#include "managedbanner.h"
 #include "passwordfield.h"
 #include "pnv-profile.h"
 #include "tlsblock.h"
+
+// Shown on its page of the form: the pages other than the current one are hidden (0.6.1).
+static bool onPage(const QWidget *w)
+{
+    const QWidget *page = w;
+    while (page && !qobject_cast<const QScrollArea *>(page))
+        page = page->parentWidget();
+    return page && w->isVisibleTo(page);
+}
 
 static NMStringMap map(std::initializer_list<std::pair<const char *, const char *>> items)
 {
@@ -143,7 +156,7 @@ private Q_SLOTS:
     {
         Hysteria2Widget widget(profile(full), nullptr, extraList);
         auto *hint = widget.findChild<QLabel *>(QStringLiteral("killSwitchHint"));
-        QVERIFY(hint && hint->isVisibleTo(&widget));
+        QVERIFY(hint && onPage(hint));
         QCOMPARE(hint->text(),
                  QStringLiteral("The kill switch applies only when all traffic goes through the VPN. It blocks IPv4 and "
                                 "IPv6 alike."));
@@ -157,7 +170,7 @@ private Q_SLOTS:
         auto *box = widget.findChild<QCheckBox *>(QStringLiteral("ipv6"));
         auto *hint = widget.findChild<QToolButton *>(QStringLiteral("ipv6Hint"));
         auto *dns = widget.findChild<QLineEdit *>(QStringLiteral("dns"));
-        QVERIFY(box && box->isVisibleTo(&widget) && !box->isChecked() && hint->isVisibleTo(&widget));
+        QVERIFY(box && onPage(box) && !box->isChecked() && onPage(hint));
         QVERIFY(!saved(widget).data().contains(QStringLiteral("ipv6")));
         box->setChecked(true);
         dns->setText(QStringLiteral("203.0.113.1, 2001:db8:113::1"));
@@ -213,6 +226,36 @@ private Q_SLOTS:
         QCOMPARE(saved(widget).data().value(QStringLiteral("server")), QStringLiteral("other.example"));
         // The optional secret the import has none of is not required.
         QCOMPARE(saved(widget).data().value(QStringLiteral("obfs-password-flags")), QStringLiteral("4"));
+    }
+
+    // The pages (0.6.1): a page with a rejected field is marked; "(auto)" shows its server-bound pages read-only.
+    void pages()
+    {
+        Hysteria2Widget widget(profile(full), nullptr, extraList);
+        auto *pages = widget.findChild<QTabWidget *>(QStringLiteral("pages"));
+        QStringList titles;
+        for (int i = 0; i < pages->count(); i++)
+            titles << pages->tabText(i).remove(QLatin1Char('&'));
+        QCOMPARE(titles, (QStringList{QStringLiteral("Server"), QStringLiteral("Protocol"), QStringLiteral("Routing"),
+                                      QStringLiteral("Protection"), QStringLiteral("Advanced")}));
+        auto *mtu = widget.findChild<QLineEdit *>(QStringLiteral("mtu"));
+        QVERIFY(pages->tabIcon(4).isNull());
+        mtu->setText(QStringLiteral("10"));
+        QVERIFY(!pages->tabIcon(4).isNull() && pages->tabIcon(0).isNull());
+        mtu->clear();
+        QVERIFY(pages->tabIcon(4).isNull());
+
+        Q_EMIT widget.findChild<PnvManagedBanner *>()->automatic();
+        auto *server = widget.findChild<QLineEdit *>(QStringLiteral("server"));
+        auto *password = widget.findChild<PasswordField *>(QStringLiteral("password"));
+        QVERIFY(server->isReadOnly() && password->findChild<QLineEdit *>()->isReadOnly() && mtu->isReadOnly());
+        QVERIFY(password->findChild<QComboBox *>()->isEnabled());
+        QVERIFY(!widget.findChild<QCheckBox *>(QStringLiteral("insecure"))->isEnabled());
+        QVERIFY(!widget.findChild<QComboBox *>(QStringLiteral("obfs"))->isEnabled());
+        QVERIFY(!widget.findChild<QPushButton *>(QStringLiteral("importDialogButton"))->isEnabled());
+        QVERIFY(widget.findChild<QComboBox *>(QStringLiteral("routing"))->isEnabled());
+        QVERIFY(!widget.findChild<QLineEdit *>(QStringLiteral("dns"))->isReadOnly());
+        QVERIFY(widget.findChild<QCheckBox *>(QStringLiteral("killSwitch"))->isEnabled());
     }
 
     void prompt()

@@ -10,8 +10,6 @@
 #include "advancedblock.h"
 #include "messages.h"
 #include "pnv-profile.h"
-#include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 #include "tlsblock.h"
 
@@ -135,15 +133,14 @@ ShadowtlsWidget::ShadowtlsWidget(const NetworkManager::VpnSetting::Ptr &setting,
     // The TLS handshake goes to this site, which the server forwards it to.
     tls->findChild<QLineEdit *>(QStringLiteral("sni"))
         ->setPlaceholderText(i18nc("@info:placeholder", "The cover site, for example www.example.com"));
-    addGroup(i18nc("@title:group", "Server"), {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
-    addGroup(QStringLiteral("ShadowTLS"), {new ShadowtlsVersionBlock,
-                                           authBlock(i18nc("@label:textbox", "Password:"), Password, password), tls});
-    addGroup(QStringLiteral("Shadowsocks"),
+    addGroup(PnvPage::Server, {}, {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
+    addGroup(PnvPage::Server, QStringLiteral("ShadowTLS"),
+             {new ShadowtlsVersionBlock, authBlock(i18nc("@label:textbox", "Password:"), Password, password)});
+    addGroup(PnvPage::Server, QStringLiteral("Shadowsocks"),
              {new ShadowsocksBlock(dataDir + QStringLiteral("/shadowtls-ss-method.list"), ssPassword)});
-    addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({},
-             {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowtls-extra.list"))});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "TLS"), {tls});
+    addUserSettings();
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/shadowtls-extra.list"))});
     // No link format: sing-box client JSON only (8.20).
     addImport({{"extra/", dataDir + QStringLiteral("/shadowtls-extra.list")},
                {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")},

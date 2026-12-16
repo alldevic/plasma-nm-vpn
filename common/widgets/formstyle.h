@@ -29,21 +29,3 @@ PNV_WIDGETS_EXPORT void pnvSetHelp(QToolButton *button, const QString &text);
 PNV_WIDGETS_EXPORT QWidget *pnvRow(const QList<QWidget *> &widgets, QWidget *parent = nullptr);
 // hint's row of form replaced by a help button beside field, named as hint was, with its text.
 PNV_WIDGETS_EXPORT QToolButton *pnvHintToHelp(QFormLayout *form, QLabel *hint, QWidget *field);
-
-// A section that opens and closes under its heading.
-class PNV_WIDGETS_EXPORT PnvSection : public QWidget
-{
-    Q_OBJECT
-public:
-    explicit PnvSection(const QString &title, QWidget *parent = nullptr);
-    QWidget *body() const
-    {
-        return m_body;
-    }
-    bool isExpanded() const;
-    void setExpanded(bool expanded);
-
-private:
-    QToolButton *m_header;
-    QWidget *m_body;
-};

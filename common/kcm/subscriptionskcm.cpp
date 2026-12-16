@@ -261,9 +261,10 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     // The VPN at system start (0.6.1): plasma-nm offers it only in each network's own settings.
     m_start = new QComboBox(servers);
     m_start->setObjectName(QStringLiteral("start"));
-    m_start->setAccessibleName(i18nc("@info accessible name", "Connect at system start"));
+    auto *startLabel = new QLabel(i18nc("@label:listbox", "At system start:"), servers);
+    startLabel->setBuddy(m_start);
     auto *startForm = new QFormLayout;
-    startForm->addRow(i18nc("@label:listbox", "At system start:"),
+    startForm->addRow(startLabel,
                       pnvRow({m_start, pnvHelpButton(QStringLiteral("startHelp"),
                                                      i18nc("@info", "The server's connection comes up with every wired, Wi-Fi and "
                                                                     "mobile network of this computer, before you log in too: "

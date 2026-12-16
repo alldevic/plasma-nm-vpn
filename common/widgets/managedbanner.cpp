@@ -64,11 +64,12 @@ void PnvManagedBanner::check(const QString &service, const NMStringMap &data, co
             const QString title = s.value(QStringLiteral("title")).toString();
             removeAction(m_detach);
             setText(i18nc("@info", "The automatic choice of the subscription “%1”: it moves this connection to the "
-                                   "subscription's best server, rewriting its address, port, credentials and TLS settings. "
-                                   "To keep one server, turn the automatic choice off in System Settings. Your name, "
-                                   "mode, lists, protection and DNS stay as you set them.",
+                                   "subscription's best server, rewriting the Server, Protocol and Advanced pages, so they "
+                                   "are not edited here. To keep one server, turn the automatic choice off in System "
+                                   "Settings. Your name, routing and protection stay as you set them.",
                           (title.isEmpty() ? s.value(QStringLiteral("host")).toString() : title).toHtmlEscaped()));
             animatedShow();
+            Q_EMIT automatic();
             return;
         }
         managed();
@@ -85,8 +86,9 @@ void PnvManagedBanner::managed()
         const QJsonObject o = reply.isValid() ? QJsonDocument::fromJson(reply.value().toUtf8()).object() : QJsonObject();
         if (o.isEmpty())
             return;
-        setText(i18nc("@info", "Managed by the subscription “%1”: its updates change the server's address, port, "
-                               "credentials and TLS settings. Your name, mode, lists, protection and DNS stay as you set them.",
+        setText(i18nc("@info", "Managed by the subscription “%1”: its updates bring the server's new address, port, "
+                               "credentials and TLS settings. A setting you change here stays as you set it, except a "
+                               "password kept with the connection, which follows the subscription.",
                       o.value(QStringLiteral("title")).toString().toHtmlEscaped()));
         animatedShow();
     });

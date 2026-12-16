@@ -3,12 +3,14 @@
 
 #include "block.h"
 
+class QLineEdit;
+
 namespace Ui
 {
 class ProtectionBlock;
 }
 
-// "Protection": kill-switch (default no), allow-lan (default yes), dns, and for the proxies ipv6 (default no, 8.8).
+// "Protection": kill-switch (default no), allow-lan (default yes), and for the proxies ipv6 (default no, 8.8).
 // The editor cannot see never-default, so the hint next to the kill switch is always shown (design.md, "Leak
 // protection").
 class PNV_WIDGETS_EXPORT PnvProtectionBlock : public PnvBlock
@@ -33,4 +35,22 @@ private:
 
     std::unique_ptr<Ui::ProtectionBlock> ui;
     bool m_ipv6 = false;
+};
+
+// dns: the servers asked while all traffic goes through the VPN, on the Routing page (0.6.1).
+class PNV_WIDGETS_EXPORT PnvDnsBlock : public PnvBlock
+{
+    Q_OBJECT
+public:
+    explicit PnvDnsBlock(const QString &service, QWidget *parent = nullptr);
+
+    void load(const NMStringMap &data) override;
+    void write(NMStringMap &data) const override;
+
+protected:
+    QList<Field> fields() const override;
+
+private:
+    QLabel *m_label;
+    QLineEdit *m_dns;
 };

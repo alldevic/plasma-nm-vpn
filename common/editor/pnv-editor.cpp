@@ -3,14 +3,23 @@
 
 #include <KLocalizedString>
 #include <KMessageWidget>
+#include <QAbstractButton>
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QScrollBar>
+#include <QStyle>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 #include "exportdialog.h"
 #include "formstyle.h"
@@ -18,6 +27,8 @@
 #include "managedbanner.h"
 #include "pnv-profile.h"
 #include "pnv-secrets.h"
+#include "protectionblock.h"
+#include "routingblock.h"
 
 void PnvChoice::fill(QComboBox *box, const QStringList &entries)
 {
@@ -53,80 +64,93 @@ PnvEditorWidget::PnvEditorWidget(const QString &service, const NetworkManager::V
     : SettingWidget(setting, parent)
     , m_service(service)
 {
-    // plasma-nm's dialog does not grow with the form: the groups scroll instead of being squeezed.
-    m_scroll = new QScrollArea(this);
-    m_scroll->setFrameShape(QFrame::NoFrame);
-    m_scroll->setFocusPolicy(Qt::NoFocus); // no Tab stop of its own before the first field
-    m_scroll->setWidgetResizable(true);
-    auto *content = new QWidget(m_scroll);
-    m_scroll->setWidget(content);
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
-    outer->addWidget(m_scroll);
-    m_content = pnvColumn(content);
-    m_content->addWidget(new PnvKillSwitchBanner(content));
-    m_content->addWidget(m_managed = new PnvManagedBanner(content));
-    m_tooNew = new KMessageWidget(content);
+    m_top = new QVBoxLayout;
+    outer->addLayout(m_top);
+    m_top->addWidget(new PnvKillSwitchBanner(this));
+    m_top->addWidget(m_managed = new PnvManagedBanner(this));
+    m_tooNew = new KMessageWidget(this);
     m_tooNew->setObjectName(QStringLiteral("tooNew"));
     m_tooNew->setMessageType(KMessageWidget::Error);
     m_tooNew->setWordWrap(true);
     m_tooNew->setCloseButtonVisible(false);
     m_tooNew->hide();
-    m_content->addWidget(m_tooNew);
+    m_top->addWidget(m_tooNew);
+    m_pages = new QTabWidget(this);
+    m_pages->setObjectName(QStringLiteral("pages"));
+    outer->addWidget(m_pages);
+    connect(m_managed, &PnvManagedBanner::automatic, this, &PnvEditorWidget::serverReadOnly);
 }
 
-// plasma-nm sizes the tab by this hint, between 600 and 800 pixels; a scroll area's own hint stops short of its content.
+// plasma-nm sizes the tab by this hint, between 600 and 800 pixels wide; a scroll area's own hint stops short of its
+// content. The height asks for a few rows of a page only: System Settings scrolls the whole editor past a taller one.
 QSize PnvEditorWidget::sizeHint() const
 {
-    return {m_scroll->widget()->sizeHint().width() + m_scroll->verticalScrollBar()->sizeHint().width(),
-            SettingWidget::sizeHint().height()};
+    int width = 0;
+    for (const auto &[page, scroll] : m_built)
+        width = qMax(width, static_cast<QScrollArea *>(scroll)->widget()->sizeHint().width());
+    const int frame = 4 * m_pages->style()->pixelMetric(QStyle::PM_DefaultFrameWidth);
+    return {width + m_pages->style()->pixelMetric(QStyle::PM_ScrollBarExtent) + frame,
+            m_top->sizeHint().height() + m_pages->tabBar()->sizeHint().height() + fontMetrics().lineSpacing() * 10};
 }
 
-void PnvEditorWidget::addGroup(const QString &title, const QList<PnvBlock *> &blocks)
+// A wrapped banner gives the layout a height for each width, which would count the tallest page in full: System
+// Settings would scroll the whole editor past it. sizeHint's height is the one asked for.
+bool PnvEditorWidget::hasHeightForWidth() const
 {
-    m_content->addWidget(pnvHeading(title));
+    return false;
+}
+
+void PnvEditorWidget::addGroup(PnvPage page, const QString &title, const QList<PnvBlock *> &blocks)
+{
+    m_groups.append({page, title, blocks});
     for (PnvBlock *block : blocks) {
-        m_content->addWidget(block);
         m_blocks.append(block);
         connect(block, &PnvBlock::changed, this, [this] {
+            markInvalidPages();
             Q_EMIT validChanged(isValid());
         });
     }
 }
 
-void PnvEditorWidget::addAdvanced(const QString &title, const QList<PnvBlock *> &blocks)
+void PnvEditorWidget::addUserSettings(PnvProtectionBlock *protection)
 {
-    if (!m_advanced) {
-        m_advanced = new PnvSection(i18nc("@title:group", "Advanced"));
-        m_advanced->setObjectName(QStringLiteral("advanced"));
-        auto *layout = new QVBoxLayout(m_advanced->body());
-        layout->setContentsMargins(0, 0, 0, 0);
-    }
-    if (!title.isEmpty())
-        m_advanced->body()->layout()->addWidget(pnvHeading(title));
-    for (PnvBlock *block : blocks) {
-        m_advanced->body()->layout()->addWidget(block);
-        m_blocks.append(block);
-        m_advancedBlocks.append(block);
-        connect(block, &PnvBlock::changed, this, [this, block] {
-            if (!block->isValid())
-                m_advanced->setExpanded(true);
-            Q_EMIT validChanged(isValid());
-        });
+    addGroup(PnvPage::Routing, {}, {new PnvRoutingBlock(m_service), new PnvDnsBlock(m_service)});
+    addGroup(PnvPage::Protection, {}, {protection ? protection : new PnvProtectionBlock(m_service)});
+}
+
+// A page with a field the validators reject is marked, so that it is found when Save stays disabled.
+void PnvEditorWidget::markInvalidPages()
+{
+    for (const auto &[page, scroll] : std::as_const(m_built)) {
+        bool invalid = false;
+        for (const Group &group : std::as_const(m_groups))
+            for (PnvBlock *block : group.blocks)
+                invalid = invalid || (group.page == page && !block->isValid());
+        m_pages->setTabIcon(m_pages->indexOf(scroll), invalid ? QIcon::fromTheme(QStringLiteral("dialog-warning")) : QIcon());
     }
 }
 
-// The "Advanced" section opens when one of its settings is set or invalid.
-void PnvEditorWidget::openAdvanced()
+// "(auto)": its subscription rewrites the server, the protocol and the advanced settings with every move, so they are
+// shown, not edited; where its secrets are kept stays the user's choice, as do the other pages (12.14).
+void PnvEditorWidget::serverReadOnly()
 {
-    NMStringMap data;
-    bool invalid = false;
-    for (PnvBlock *block : std::as_const(m_advancedBlocks)) {
-        block->write(data);
-        invalid = invalid || !block->isValid();
+    if (m_import)
+        m_import->setEnabled(false);
+    for (const auto &[page, scroll] : std::as_const(m_built)) {
+        if (page != PnvPage::Server && page != PnvPage::Protocol && page != PnvPage::Advanced)
+            continue;
+        for (QLineEdit *edit : scroll->findChildren<QLineEdit *>())
+            edit->setReadOnly(true);
+        for (QPlainTextEdit *edit : scroll->findChildren<QPlainTextEdit *>())
+            edit->setReadOnly(true);
+        for (QComboBox *box : scroll->findChildren<QComboBox *>())
+            box->setEnabled(qobject_cast<PasswordField *>(box->parentWidget()) != nullptr);
+        for (QAbstractButton *button : scroll->findChildren<QAbstractButton *>())
+            if (!qobject_cast<PasswordField *>(button->parentWidget()))
+                button->setEnabled(false);
     }
-    if (m_advanced && (invalid || !data.isEmpty()))
-        m_advanced->setExpanded(true);
 }
 
 PasswordField *PnvEditorWidget::secretField(const QString &key, bool optional)
@@ -159,24 +183,54 @@ PasswordField::PasswordOption PnvEditorWidget::secretOption(const QString &, con
 void PnvEditorWidget::addImport(const QList<PnvImportWidget::ListFile> &lists, bool withExport)
 {
     m_lists = lists;
+    auto *dialog = new QDialog(this);
+    dialog->setWindowTitle(i18nc("@title:window", "Import a Link or Configuration"));
     auto *import = new PnvImportWidget(m_service, lists, [this](const NMStringMap &data, const NMStringMap &secrets) {
         return applyImport(data, secrets);
+    }, dialog);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+    auto *layout = new QVBoxLayout(dialog);
+    layout->addWidget(import);
+    layout->addWidget(buttons);
+    dialog->resize(dialog->fontMetrics().averageCharWidth() * 70, dialog->sizeHint().height());
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+
+    auto *notice = new KMessageWidget(this);
+    notice->setObjectName(QStringLiteral("importNotice"));
+    notice->setWordWrap(true);
+    notice->hide();
+    // Imported: the dialog closes, its message stays above the pages.
+    connect(import, &PnvImportWidget::imported, this, [dialog, notice](int type, const QString &text) {
+        dialog->accept();
+        notice->setMessageType(KMessageWidget::MessageType(type));
+        notice->setText(text);
+        notice->animatedShow();
     });
-    // Under the kill switch and subscription banners, above the sections.
-    m_content->insertWidget(2, pnvHeading(withExport ? i18nc("@title:group", "Import and Export") : i18nc("@title:group", "Import")));
-    m_content->insertWidget(3, import);
-    if (!withExport)
-        return;
-    auto *exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")),
-                                         i18nc("@action:button", "Export…"));
-    exportButton->setObjectName(QStringLiteral("exportButton"));
-    m_content->insertWidget(4, exportButton, 0, Qt::AlignLeft);
-    connect(exportButton, &QPushButton::clicked, this, [this] {
-        NetworkManager::VpnSetting vpn;
-        vpn.fromMap(setting());
-        PnvExportDialog dialog(m_service, vpn.data(), vpn.secrets(), m_lists, this);
-        dialog.exec();
+
+    m_import = new QPushButton(QIcon::fromTheme(QStringLiteral("document-import")), i18nc("@action:button", "Import…"), this);
+    m_import->setObjectName(QStringLiteral("importDialogButton"));
+    connect(m_import, &QPushButton::clicked, this, [import, dialog, notice] {
+        import->clearMessage();
+        notice->hide();
+        dialog->open();
     });
+    QList<QWidget *> row{m_import};
+    if (withExport) {
+        auto *exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")),
+                                             i18nc("@action:button", "Export…"), this);
+        exportButton->setObjectName(QStringLiteral("exportButton"));
+        connect(exportButton, &QPushButton::clicked, this, [this] {
+            NetworkManager::VpnSetting vpn;
+            vpn.fromMap(setting());
+            PnvExportDialog dialog(m_service, vpn.data(), vpn.secrets(), m_lists, this);
+            dialog.exec();
+        });
+        row.append(exportButton);
+    }
+    m_top->addWidget(pnvRow(row, this));
+    m_top->addWidget(notice);
+    m_quiet = row;
+    m_quiet.append(dialog);
 }
 
 QString PnvEditorWidget::exportText(bool withSecrets) const
@@ -228,21 +282,71 @@ bool PnvEditorWidget::applyImport(const NMStringMap &data, const NMStringMap &se
         if (secrets.value(key).isEmpty() && m_optional.contains(key))
             field->setPasswordOption(PasswordField::NotRequired);
     }
-    openAdvanced();
+    markInvalidPages();
     Q_EMIT validChanged(isValid());
     slotWidgetChanged();
     return true;
 }
 
+static QString pageTitle(PnvPage page)
+{
+    switch (page) {
+    case PnvPage::Server:
+        return i18nc("@title:tab", "Server");
+    case PnvPage::Protocol:
+        return i18nc("@title:tab", "Protocol");
+    case PnvPage::Routing:
+        return i18nc("@title:tab", "Routing");
+    case PnvPage::Protection:
+        return i18nc("@title:tab", "Protection");
+    case PnvPage::Advanced:
+        return i18nc("@title:tab", "Advanced");
+    }
+    return {};
+}
+
 void PnvEditorWidget::finish(const NetworkManager::VpnSetting::Ptr &setting)
 {
-    if (m_advanced)
-        m_content->addWidget(m_advanced);
-    m_content->addStretch();
-    pnvAlignForms(m_scroll->widget());
+    for (PnvPage page : {PnvPage::Server, PnvPage::Protocol, PnvPage::Routing, PnvPage::Protection, PnvPage::Advanced}) {
+        QList<const Group *> groups;
+        for (const Group &group : std::as_const(m_groups))
+            if (group.page == page)
+                groups.append(&group);
+        if (groups.isEmpty())
+            continue;
+        const bool headings = std::count_if(groups.cbegin(), groups.cend(), [](const Group *g) {
+                                  return !g->title.isEmpty();
+                              }) > 1;
+        // plasma-nm's dialog does not grow with the form: a long page scrolls instead of being squeezed.
+        auto *scroll = new QScrollArea(m_pages);
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setFocusPolicy(Qt::NoFocus); // no Tab stop of its own before the first field
+        scroll->setWidgetResizable(true);
+        auto *content = new QWidget(scroll);
+        scroll->setWidget(content);
+        QBoxLayout *column = pnvColumn(content);
+        for (const Group *group : std::as_const(groups)) {
+            if (headings && !group->title.isEmpty())
+                column->addWidget(pnvHeading(group->title));
+            for (PnvBlock *block : group->blocks)
+                column->addWidget(block);
+        }
+        column->addStretch();
+        pnvAlignForms(content);
+        m_pages->addTab(scroll, pageTitle(page));
+        m_built.append({page, scroll});
+    }
     if (setting)
         loadConfig(setting);
     watchChangedSetting();
+    // plasma-nm takes any button's click for a change: opening import or export changes nothing, an import says so.
+    for (QWidget *w : std::as_const(m_quiet)) {
+        auto buttons = w->findChildren<QPushButton *>();
+        if (auto *button = qobject_cast<QPushButton *>(w))
+            buttons.append(button);
+        for (QPushButton *button : std::as_const(buttons))
+            disconnect(button, &QPushButton::clicked, this, &SettingWidget::settingChanged);
+    }
 }
 
 void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
@@ -255,7 +359,7 @@ void PnvEditorWidget::loadConfig(const NetworkManager::Setting::Ptr &setting)
     loadSecrets(setting);
     m_userName = setting.staticCast<NetworkManager::VpnSetting>()->username();
     m_managed->check(m_service, data, m_userName);
-    openAdvanced();
+    markInvalidPages();
     // The form writes only the keys it knows: saving a newer release's profile would drop the rest silently (11.1).
     const uint schema = data.value(QStringLiteral("schema"), QStringLiteral("1")).toUInt();
     if (schema > PNV_SCHEMA_VERSION) {

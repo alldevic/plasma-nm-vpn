@@ -17,6 +17,10 @@ public:
     explicit PnvManagedBanner(QWidget *parent = nullptr);
     void check(const QString &service, const NMStringMap &data, const QString &userName = QString());
 
+Q_SIGNALS:
+    // The connection is its subscription's "(auto)".
+    void automatic();
+
 private:
     void managed();
 

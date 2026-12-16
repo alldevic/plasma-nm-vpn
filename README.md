@@ -107,8 +107,11 @@ anyone on the path can pose as the server.
 **ShadowTLS** needs a server running sing-box: UDP (DNS included) goes over Shadowsocks' UDP over TCP, which other
 Shadowsocks servers do not offer. With another server the connection does not pass its check and gives up.
 
-The form checks every field as you type and explains what is wrong under the field's group; **Save** stays disabled
-until the form is valid.
+The form has its pages (from 0.6.1): **Server** (the address and the credentials), **Protocol** (TLS, the transport
+and the protocol's own settings; Shadowsocks has none), **Routing** (the mode, your lists and the DNS), **Protection**
+(the kill switch, IPv6) and **Advanced** (MTU, additional parameters). It checks every field as you type and explains
+what is wrong under the field; a page with such a field is marked, and **Save** stays disabled until the form is
+valid.
 
 **Secrets** (password, UUID, keys) have the usual Plasma storage choices:
 
@@ -128,12 +131,12 @@ The applet shows no traffic for a VPN connection (↓ 0 B/s, ↑ 0 B/s): plasma-
 any VPN plugin ([KDE bug 268022](https://bugs.kde.org/show_bug.cgi?id=268022)). The entry of the network the VPN goes
 over shows its traffic, the VPN's included.
 
-**DNS:** set the DNS servers of your VPN provider in **Protection**. If the field is empty and all traffic goes
+**DNS:** set the DNS servers of your VPN provider on the **Routing** page. If the field is empty and all traffic goes
 through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy profile needs at least one IPv4 DNS server.
 
 ### IPv6
 
-- Hysteria2, TUIC, AnyTLS, ShadowTLS, Trojan, Shadowsocks and VLESS: check **Send IPv6 through the VPN** in **Protection**. The server must
+- Hysteria2, TUIC, AnyTLS, ShadowTLS, Trojan, Shadowsocks and VLESS: check **Send IPv6 through the VPN** on the **Protection** page. The server must
   have IPv6 connectivity itself. From 0.3.0 the connection checks it: through the tunnel it asks a DNS server over
   IPv6 (your first IPv6 DNS server, otherwise Cloudflare's and then Quad9's) and remembers the answer for a day. If the
   server cannot reach IPv6, the connection goes on with IPv4 only and says so, instead of leaving IPv6 sites hanging.
@@ -144,9 +147,9 @@ through the VPN, 1.1.1.1 (Cloudflare) and 9.9.9.9 (Quad9) are used. A proxy prof
 
 ### Import and export
 
-Every editor has an **Import and Export** group at the top (ShadowTLS: **Import** only):
+Every editor has **Import…** and **Export…** above its pages (ShadowTLS: **Import…** only):
 
-- Paste into the field and press **Import**, or press **Open File…**:
+- **Import…** opens a window: paste into the field and press **Import**, or press **Open File…**:
   - links: `hysteria2://` or `hy2://`, `tuic://`, `anytls://`, `trojan://`, `ss://`, `vmess://` (v2rayN's), `vless://`;
   - an AmneziaWG `.conf`;
   - a `vpn://` key from AmneziaVPN (“Share” → connection) with an AmneziaWG or an Xray (XHTTP with Reality)
@@ -154,8 +157,9 @@ Every editor has an **Import and Export** group at the top (ShadowTLS: **Import*
   - an xray or sing-box client configuration (JSON). This is the only way to import ShadowTLS, which has no link
     format.
 
-  The form is filled in. Anything the form has no field for is listed: dropped, or carried into **Additional
-  parameters** (under **Advanced**, which then opens) where the core supports it. Check the fields, set the DNS if you want, and save. A link or
+  The window closes and the form is filled in. Anything the form has no field for is listed above the pages: dropped,
+  or carried into **Additional parameters** (on the **Advanced** page) where the core supports it. Check the fields,
+  set the DNS if you want, and save. A link or
   configuration for another protocol tells you which VPN type to add instead. From a configuration with several
   servers, the one it uses by default is imported and the others are listed.
 - **Export…** gives the profile back as a link or a `.conf`, to copy or to save to a file. Secrets are left out unless
@@ -185,7 +189,7 @@ profiles; use **Export…** in the editor.
 
 ## Routing
 
-**Routing** in each editor picks what goes through the VPN:
+The **Routing** page of each editor picks what goes through the VPN:
 
 - **All traffic through the VPN**: as before; your provider sees only the connection to the VPN server.
 - **All except Russian sites**: `.ru`, `.su` and `.рф` sites and Russian addresses go directly, everything else
@@ -195,7 +199,7 @@ profiles; use **Export…** in the editor.
   for a service the list lacks, add it to a list of your own.
 
 The modes use [runetfreedom](https://github.com/runetfreedom)'s lists (GPL-3.0), downloaded every six hours through
-the VPN itself, never directly, and checked before use; the group shows the list's date and size. Until a list is
+the VPN itself, never directly, and checked before use; the page shows the list's date and size. Until a list is
 there, or when it is older than 30 days, the connection goes entirely through the VPN and says so. A mode applies
 only while the connection carries all traffic (not with “Use only for resources on this connection” on the IPv4
 tab). AmneziaWG has no core that sees names, so a connection runs a small resolver of its own on the tunnel: the
@@ -308,8 +312,9 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   server that does not answer stops nothing: the connection comes up and its traffic waits for the server. Only one VPN at a time; the networks you may not change
   (made for all users, when you are not in the `sudo` or `netdev` group) are listed.
 - **Updates** run in your Plasma session, so only while you are logged in, and through a VPN of this computer whenever
-  one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor; **Detach** makes
-  it an ordinary profile that updates no longer touch.
+  one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor. A setting you
+  change there stays as you set it across updates, except a password kept with the connection; **Detach** makes it an
+  ordinary profile that updates no longer touch.
 - **Device ID (HWID)**: some providers limit the devices of a subscription. **Send a device ID (HWID)** sends a random
   ID made for that subscription (never one derived from this computer); it is off by default.
 - **Never taken from a subscription**: DNS servers, the kill switch and the local-network setting, IPv6, routes and
@@ -346,7 +351,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   choice off asks before it removes the connection; deleting the connection turns the choice off. AmneziaWG servers
   are ranked by their last successful connection only. “(auto)”'s editor says it is the subscription's automatic
   choice, without **Detach** (from 0.6.0; in 0.5.x it looked like the connection made from the same server, and its
-  Detach detached that one): to keep one server, turn the choice off.
+  Detach detached that one): to keep one server, turn the choice off. Its **Server**, **Protocol** and **Advanced**
+  pages are read-only (from 0.6.1), as every move rewrites them; its routing and protection are yours.
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 
@@ -411,7 +417,7 @@ transports too. Existing profiles are unchanged; guides with the old name mean t
 
 ## Kill switch
 
-**Block traffic outside the VPN (kill switch)** in **Protection** keeps traffic from leaving past the tunnel when it
+**Block traffic outside the VPN (kill switch)** on the **Protection** page keeps traffic from leaving past the tunnel when it
 drops. While the VPN reconnects, after a network change or after sleep, nothing goes out directly. If the connection
 cannot be restored, the block stays until you clear it.
 

@@ -11,8 +11,6 @@
 #include "authblock.h"
 #include "passwordfield.h"
 #include "pnv-profile.h"
-#include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 #include "tlsblock.h"
 
@@ -120,14 +118,13 @@ Hysteria2Widget::Hysteria2Widget(const NetworkManager::VpnSetting::Ptr &setting,
     PasswordField *password = secretField(Password, false);
     PasswordField *obfsPassword = secretField(ObfsPassword, true);
     m_obfs = new Hysteria2ObfsBlock(obfsPassword);
-    addGroup(i18nc("@title:group", "Server"), {new PnvServerBlock(Service, PnvServerBlock::PortList)});
-    addGroup(i18nc("@title:group", "Authentication"), {authBlock(i18nc("@label:textbox", "Password:"), Password, password)});
+    addGroup(PnvPage::Server, {}, {new PnvServerBlock(Service, PnvServerBlock::PortList)});
+    addGroup(PnvPage::Server, {}, {authBlock(i18nc("@label:textbox", "Password:"), Password, password)});
     // No fingerprint over QUIC, no pin field (design.md, "Profile data schema").
-    addGroup(i18nc("@title:group", "TLS"), {new PnvTlsBlock(Service)});
-    addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({}, {new PnvAdvancedBlock(Service, extraAllowlist)});
-    addAdvanced(i18nc("@title:group", "Obfuscation, port hopping"), {m_obfs});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "TLS"), {new PnvTlsBlock(Service)});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "Obfuscation, port hopping"), {m_obfs});
+    addUserSettings();
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service, extraAllowlist)});
     addImport({{"extra/", extraAllowlist}});
     finish(setting);
 }

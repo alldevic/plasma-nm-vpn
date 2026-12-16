@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-16 07:27+0000\n"
+"POT-Creation-Date: 2026-12-16 09:50+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: backends/awg/editor/awgwidget.cpp:91
+#: backends/awg/editor/awgwidget.cpp:90
 #, kde-format
 msgctxt "@info:placeholder"
 msgid ""
@@ -26,128 +26,104 @@ msgid ""
 "10.8.0.2/32, fd00::2/128"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:93
+#: backends/awg/editor/awgwidget.cpp:92
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Address:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:122
+#: backends/awg/editor/awgwidget.cpp:121
 #, kde-format
 msgctxt "@info"
 msgid "%1: one IPv4 address, and at most one IPv6 address"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:136
+#: backends/awg/editor/awgwidget.cpp:135
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Base64"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:137
+#: backends/awg/editor/awgwidget.cpp:136
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "0.0.0.0/0, ::/0 for all traffic, or subnets"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:138
+#: backends/awg/editor/awgwidget.cpp:137
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Seconds or a range such as 25-35; off when empty"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:140
-#: backends/xray/editor/vlesswidget.cpp:119
+#: backends/awg/editor/awgwidget.cpp:139
+#: backends/xray/editor/vlesswidget.cpp:117
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Public key:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:141
+#: backends/awg/editor/awgwidget.cpp:140
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Allowed IPs:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:142
+#: backends/awg/editor/awgwidget.cpp:141
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Keepalive:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:235
+#: backends/awg/editor/awgwidget.cpp:234
 #, kde-format
 msgctxt "@action:button"
 msgid "Add Parameter"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:267
+#: backends/awg/editor/awgwidget.cpp:266
 #, kde-format
 msgctxt "@info:tooltip"
 msgid "Remove this parameter"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:367
+#: backends/awg/editor/awgwidget.cpp:366
 #, kde-format
 msgctxt "@title:group"
 msgid "Interface"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:368 backends/awg/editor/awgwidget.cpp:407
+#: backends/awg/editor/awgwidget.cpp:367 backends/awg/editor/awgwidget.cpp:405
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Private key:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:369
+#: backends/awg/editor/awgwidget.cpp:368
 #, kde-format
 msgctxt "@title:group"
 msgid "Peer"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:371 backends/awg/editor/awgwidget.cpp:408
+#: backends/awg/editor/awgwidget.cpp:370 backends/awg/editor/awgwidget.cpp:406
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Preshared key:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:372
+#: backends/awg/editor/awgwidget.cpp:371
 #, kde-format
 msgctxt "@title:group"
 msgid "AmneziaWG parameters"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:373 backends/awg/editor/awgwidget.cpp:409
+#: backends/awg/editor/awgwidget.cpp:372 backends/awg/editor/awgwidget.cpp:407
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Header protection key:"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:375 backends/sb/editor/anytlswidget.cpp:27
-#: backends/sb/editor/hysteria2widget.cpp:127
-#: backends/sb/editor/shadowsockswidget.cpp:106
-#: backends/sb/editor/shadowtlswidget.cpp:143
-#: backends/sb/editor/trojanwidget.cpp:172
-#: backends/sb/editor/tuicwidget.cpp:118 backends/sb/editor/vmesswidget.cpp:222
-#: backends/xray/editor/vlesswidget.cpp:389
-#, kde-format
-msgctxt "@title:group"
-msgid "Protection"
-msgstr ""
-
-#: backends/awg/editor/awgwidget.cpp:376 backends/sb/editor/anytlswidget.cpp:28
-#: backends/sb/editor/hysteria2widget.cpp:128
-#: backends/sb/editor/shadowsockswidget.cpp:107
-#: backends/sb/editor/shadowtlswidget.cpp:144
-#: backends/sb/editor/trojanwidget.cpp:173
-#: backends/sb/editor/tuicwidget.cpp:119 backends/sb/editor/vmesswidget.cpp:223
-#: backends/xray/editor/vlesswidget.cpp:390
-#, kde-format
-msgctxt "@title:group"
-msgid "Routing"
-msgstr ""
-
-#: backends/awg/editor/awgwidget.cpp:391
+#: backends/awg/editor/awgwidget.cpp:389
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -155,130 +131,109 @@ msgid ""
 "through the VPN"
 msgstr ""
 
-#: backends/awg/editor/awgwidget.cpp:392
+#: backends/awg/editor/awgwidget.cpp:390
 #, kde-format
 msgctxt "@info"
 msgid ""
 "Allowed IPs do not include 0.0.0.0/0, so not all traffic goes through the VPN"
 msgstr ""
 
-#: backends/sb/editor/anytlswidget.cpp:24
-#: backends/sb/editor/hysteria2widget.cpp:123
-#: backends/sb/editor/shadowsockswidget.cpp:104
+#: backends/sb/editor/anytlswidget.cpp:23
+#: backends/sb/editor/anytlswidget.cpp:35
+#: backends/sb/editor/hysteria2widget.cpp:122
+#: backends/sb/editor/hysteria2widget.cpp:140
+#: backends/sb/editor/shadowsockswidget.cpp:42
+#: backends/sb/editor/shadowsockswidget.cpp:113
+#: backends/sb/editor/shadowtlswidget.cpp:81
 #: backends/sb/editor/shadowtlswidget.cpp:138
-#: backends/sb/editor/trojanwidget.cpp:167
-#: backends/sb/editor/tuicwidget.cpp:111 backends/sb/editor/vmesswidget.cpp:215
-#: backends/xray/editor/vlesswidget.cpp:378
-#, kde-format
-msgctxt "@title:group"
-msgid "Server"
-msgstr ""
-
-#: backends/sb/editor/anytlswidget.cpp:25
-#: backends/sb/editor/hysteria2widget.cpp:124
-#: backends/sb/editor/trojanwidget.cpp:168
-#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/vmesswidget.cpp:216
-#: backends/xray/editor/vlesswidget.cpp:379
-#, kde-format
-msgctxt "@title:group"
-msgid "Authentication"
-msgstr ""
-
-#: backends/sb/editor/anytlswidget.cpp:25
-#: backends/sb/editor/anytlswidget.cpp:37
-#: backends/sb/editor/hysteria2widget.cpp:124
-#: backends/sb/editor/hysteria2widget.cpp:143
-#: backends/sb/editor/shadowsockswidget.cpp:44
-#: backends/sb/editor/shadowsockswidget.cpp:116
-#: backends/sb/editor/shadowtlswidget.cpp:83
-#: backends/sb/editor/shadowtlswidget.cpp:140
-#: backends/sb/editor/trojanwidget.cpp:168
-#: backends/sb/editor/trojanwidget.cpp:182
-#: backends/sb/editor/tuicwidget.cpp:114 backends/sb/editor/tuicwidget.cpp:129
+#: backends/sb/editor/trojanwidget.cpp:166
+#: backends/sb/editor/trojanwidget.cpp:179
+#: backends/sb/editor/tuicwidget.cpp:112 backends/sb/editor/tuicwidget.cpp:127
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Password:"
 msgstr ""
 
-#: backends/sb/editor/anytlswidget.cpp:26
-#: backends/sb/editor/hysteria2widget.cpp:126
-#: backends/sb/editor/trojanwidget.cpp:170
-#: backends/sb/editor/tuicwidget.cpp:115 backends/sb/editor/vmesswidget.cpp:221
+#: backends/sb/editor/anytlswidget.cpp:24
+#: backends/sb/editor/hysteria2widget.cpp:124
+#: backends/sb/editor/shadowtlswidget.cpp:141
+#: backends/sb/editor/trojanwidget.cpp:168
+#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/vmesswidget.cpp:219
 #, kde-format
 msgctxt "@title:group"
 msgid "TLS"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:34
+#: backends/sb/editor/hysteria2widget.cpp:32
 #, kde-format
 msgctxt "@item:inlistbox no obfuscation"
 msgid "None"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:37
-#: backends/sb/editor/tuicwidget.cpp:49
+#: backends/sb/editor/hysteria2widget.cpp:35
+#: backends/sb/editor/tuicwidget.cpp:47
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Seconds; the core's default when empty"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:40
-#: backends/sb/editor/hysteria2widget.cpp:41
+#: backends/sb/editor/hysteria2widget.cpp:38
+#: backends/sb/editor/hysteria2widget.cpp:39
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Not set"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:44
+#: backends/sb/editor/hysteria2widget.cpp:42
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Obfuscation:"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:45
-#: backends/sb/editor/hysteria2widget.cpp:144
+#: backends/sb/editor/hysteria2widget.cpp:43
+#: backends/sb/editor/hysteria2widget.cpp:141
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Obfuscation password:"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:47
+#: backends/sb/editor/hysteria2widget.cpp:45
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Port hopping interval:"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:48
+#: backends/sb/editor/hysteria2widget.cpp:46
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Upload, Mbit/s:"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:49
+#: backends/sb/editor/hysteria2widget.cpp:47
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Download, Mbit/s:"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:110
+#: backends/sb/editor/hysteria2widget.cpp:108
 #, kde-format
 msgctxt "@label"
 msgid "Obfuscation"
 msgstr ""
 
-#: backends/sb/editor/hysteria2widget.cpp:130
+#: backends/sb/editor/hysteria2widget.cpp:125
 #, kde-format
 msgctxt "@title:group"
 msgid "Obfuscation, port hopping"
 msgstr ""
 
-#: backends/sb/editor/shadowsockswidget.cpp:32
+#: backends/sb/editor/shadowsockswidget.cpp:30
 #, kde-format
 msgctxt "@option:check"
 msgid "UDP over TCP"
 msgstr ""
 
-#: backends/sb/editor/shadowsockswidget.cpp:38
+#: backends/sb/editor/shadowsockswidget.cpp:36
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -286,20 +241,20 @@ msgid ""
 "which sing-box servers take."
 msgstr ""
 
-#: backends/sb/editor/shadowsockswidget.cpp:43
-#: backends/sb/editor/shadowtlswidget.cpp:82
+#: backends/sb/editor/shadowsockswidget.cpp:41
+#: backends/sb/editor/shadowtlswidget.cpp:80
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Method:"
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:47
+#: backends/sb/editor/shadowtlswidget.cpp:45
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Version:"
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:75
+#: backends/sb/editor/shadowtlswidget.cpp:73
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -308,102 +263,102 @@ msgid ""
 "check fails."
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:137
+#: backends/sb/editor/shadowtlswidget.cpp:135
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The cover site, for example www.example.com"
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:157
+#: backends/sb/editor/shadowtlswidget.cpp:154
 #, kde-format
 msgctxt "@label:textbox"
 msgid "ShadowTLS password:"
 msgstr ""
 
-#: backends/sb/editor/shadowtlswidget.cpp:158
+#: backends/sb/editor/shadowtlswidget.cpp:155
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Shadowsocks password:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:61 backends/sb/editor/vmesswidget.cpp:96
+#: backends/sb/editor/trojanwidget.cpp:59 backends/sb/editor/vmesswidget.cpp:94
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server name when empty"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:62 backends/sb/editor/vmesswidget.cpp:97
+#: backends/sb/editor/trojanwidget.cpp:60 backends/sb/editor/vmesswidget.cpp:95
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "As the server sets it; may be empty"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:64 backends/sb/editor/vmesswidget.cpp:99
-#: backends/xray/editor/vlesswidget.cpp:223
+#: backends/sb/editor/trojanwidget.cpp:62 backends/sb/editor/vmesswidget.cpp:97
+#: backends/xray/editor/vlesswidget.cpp:221
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Transport:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:65
+#: backends/sb/editor/trojanwidget.cpp:63
 #, kde-format
 msgctxt "@label:textbox"
 msgid "WebSocket path:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:66
+#: backends/sb/editor/trojanwidget.cpp:64
 #, kde-format
 msgctxt "@label:textbox"
 msgid "WebSocket host:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:67
+#: backends/sb/editor/trojanwidget.cpp:65
 #, kde-format
 msgctxt "@label:textbox"
 msgid "gRPC service:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:131
+#: backends/sb/editor/trojanwidget.cpp:129
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Empty for TLS; for Reality, the server's public key"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:132
-#: backends/xray/editor/vlesswidget.cpp:112
+#: backends/sb/editor/trojanwidget.cpp:130
+#: backends/xray/editor/vlesswidget.cpp:110
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Hex, up to 16 digits; may be empty"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:135
+#: backends/sb/editor/trojanwidget.cpp:133
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Reality public key:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:135
-#: backends/xray/editor/vlesswidget.cpp:120
+#: backends/sb/editor/trojanwidget.cpp:133
+#: backends/xray/editor/vlesswidget.cpp:118
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Short ID:"
 msgstr ""
 
-#: backends/sb/editor/trojanwidget.cpp:169
-#: backends/sb/editor/vmesswidget.cpp:218
-#: backends/xray/editor/vlesswidget.cpp:388
+#: backends/sb/editor/trojanwidget.cpp:167
+#: backends/sb/editor/vmesswidget.cpp:216
+#: backends/xray/editor/vlesswidget.cpp:386
 #, kde-format
 msgctxt "@title:group"
 msgid "Transport"
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:33
+#: backends/sb/editor/tuicwidget.cpp:31
 #, kde-format
 msgctxt "@option:check"
 msgid "0-RTT handshake"
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:46
+#: backends/sb/editor/tuicwidget.cpp:44
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -411,76 +366,76 @@ msgid ""
 "turn this on only if the server's applications tolerate that."
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:52
+#: backends/sb/editor/tuicwidget.cpp:50
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Congestion control:"
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:53
+#: backends/sb/editor/tuicwidget.cpp:51
 #, kde-format
 msgctxt "@label:listbox"
 msgid "UDP relay mode:"
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:54
+#: backends/sb/editor/tuicwidget.cpp:52
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Heartbeat:"
 msgstr ""
 
-#: backends/sb/editor/tuicwidget.cpp:113 backends/sb/editor/tuicwidget.cpp:129
-#: backends/sb/editor/vmesswidget.cpp:217
-#: backends/sb/editor/vmesswidget.cpp:232
-#: backends/xray/editor/vlesswidget.cpp:380
-#: backends/xray/editor/vlesswidget.cpp:401
+#: backends/sb/editor/tuicwidget.cpp:111 backends/sb/editor/tuicwidget.cpp:127
+#: backends/sb/editor/vmesswidget.cpp:215
+#: backends/sb/editor/vmesswidget.cpp:229
+#: backends/xray/editor/vlesswidget.cpp:378
+#: backends/xray/editor/vlesswidget.cpp:398
 #, kde-format
 msgctxt "@label:textbox"
 msgid "UUID:"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:59
+#: backends/sb/editor/vmesswidget.cpp:57
 #, kde-format
 msgctxt "@item:inlistbox VMess cipher"
 msgid "Automatic (AES-128-GCM)"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:63
+#: backends/sb/editor/vmesswidget.cpp:61
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Cipher:"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:100
-#: backends/xray/editor/vlesswidget.cpp:225
-#: backends/xray/editor/vlesswidget.cpp:326
+#: backends/sb/editor/vmesswidget.cpp:98
+#: backends/xray/editor/vlesswidget.cpp:223
+#: backends/xray/editor/vlesswidget.cpp:324
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Path:"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:100
-#: backends/xray/editor/vlesswidget.cpp:226
-#: backends/xray/editor/vlesswidget.cpp:327
+#: backends/sb/editor/vmesswidget.cpp:98
+#: backends/xray/editor/vlesswidget.cpp:224
+#: backends/xray/editor/vlesswidget.cpp:325
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Host:"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:101
-#: backends/xray/editor/vlesswidget.cpp:227
+#: backends/sb/editor/vmesswidget.cpp:99
+#: backends/xray/editor/vlesswidget.cpp:225
 #, kde-format
 msgctxt "@label:textbox"
 msgid "gRPC service name:"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:157
+#: backends/sb/editor/vmesswidget.cpp:155
 #, kde-format
 msgctxt "@item:inlistbox VMess security"
 msgid "None"
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:160
+#: backends/sb/editor/vmesswidget.cpp:158
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -488,74 +443,74 @@ msgid ""
 "more easily."
 msgstr ""
 
-#: backends/sb/editor/vmesswidget.cpp:162
-#: backends/xray/editor/vlesswidget.cpp:117
+#: backends/sb/editor/vmesswidget.cpp:160
+#: backends/xray/editor/vlesswidget.cpp:115
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Security:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:71
+#: backends/xray/editor/vlesswidget.cpp:69
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "none, or a VLESS Encryption (ML-KEM) key"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:75
+#: backends/xray/editor/vlesswidget.cpp:73
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Encryption:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:111
+#: backends/xray/editor/vlesswidget.cpp:109
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server's public key, base64url"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:114
+#: backends/xray/editor/vlesswidget.cpp:112
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Comma-separated, for example h2,http/1.1; may be empty"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:115
+#: backends/xray/editor/vlesswidget.cpp:113
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Empty for a certificate of a public authority"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:118 common/widgets/*.ui:30
+#: backends/xray/editor/vlesswidget.cpp:116 common/widgets/*.ui:26
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Server name (SNI):"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:121
+#: backends/xray/editor/vlesswidget.cpp:119
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Spider path:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:122 common/widgets/*.ui:34
+#: backends/xray/editor/vlesswidget.cpp:120 common/widgets/*.ui:30
 #, kde-format
 msgctxt "@label:textbox"
 msgid "ALPN:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:123 common/widgets/*.ui:40
+#: backends/xray/editor/vlesswidget.cpp:121 common/widgets/*.ui:36
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Certificate SHA-256:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:124 common/widgets/*.ui:38
+#: backends/xray/editor/vlesswidget.cpp:122 common/widgets/*.ui:34
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Fingerprint:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:127
+#: backends/xray/editor/vlesswidget.cpp:125
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -564,129 +519,153 @@ msgid ""
 "turn the check off."
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:152
+#: backends/xray/editor/vlesswidget.cpp:150
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The site the server borrows its TLS from"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:153
+#: backends/xray/editor/vlesswidget.cpp:151
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The name in the server's certificate"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:210
+#: backends/xray/editor/vlesswidget.cpp:208
 #, kde-format
 msgctxt "@item:inlistbox VLESS transport"
 msgid "XHTTP"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:211
+#: backends/xray/editor/vlesswidget.cpp:209
 #, kde-format
 msgctxt "@item:inlistbox VLESS transport"
 msgid "TCP"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:215
+#: backends/xray/editor/vlesswidget.cpp:213
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "None"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:216
+#: backends/xray/editor/vlesswidget.cpp:214
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "Vision (xtls-rprx-vision)"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:217
+#: backends/xray/editor/vlesswidget.cpp:215
 #, kde-format
 msgctxt "@item:inlistbox VLESS flow"
 msgid "Vision, UDP 443 too (xtls-rprx-vision-udp443)"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:220
-#: backends/xray/editor/vlesswidget.cpp:322 common/widgets/*.ui:32
+#: backends/xray/editor/vlesswidget.cpp:218
+#: backends/xray/editor/vlesswidget.cpp:320 common/widgets/*.ui:28
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server address"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:221
+#: backends/xray/editor/vlesswidget.cpp:219
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "May be empty"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:224
+#: backends/xray/editor/vlesswidget.cpp:222
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Flow:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:323
+#: backends/xray/editor/vlesswidget.cpp:321
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:325 common/kcm/subscriptionskcm.cpp:303
+#: backends/xray/editor/vlesswidget.cpp:323 common/kcm/subscriptionskcm.cpp:304
 #: common/widgets/routingblock.cpp:76
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Mode:"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:328
+#: backends/xray/editor/vlesswidget.cpp:326
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Additional XHTTP parameters (JSON):"
 msgstr ""
 
-#: backends/xray/editor/vlesswidget.cpp:382
+#: backends/xray/editor/vlesswidget.cpp:380
 #, kde-format
 msgctxt "@title:group"
 msgid "Security"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:100
+#: common/editor/pnv-editor.cpp:187
 #, kde-format
-msgctxt "@title:group"
-msgid "Advanced"
+msgctxt "@title:window"
+msgid "Import a Link or Configuration"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:166
+#: common/editor/pnv-editor.cpp:210 common/widgets/routinglistsdialog.cpp:169
 #, kde-format
-msgctxt "@title:group"
-msgid "Import and Export"
+msgctxt "@action:button"
+msgid "Import…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:166
-#, kde-format
-msgctxt "@title:group"
-msgid "Import"
-msgstr ""
-
-#: common/editor/pnv-editor.cpp:171 common/widgets/routinglistsdialog.cpp:170
+#: common/editor/pnv-editor.cpp:220 common/widgets/routinglistsdialog.cpp:170
 #, kde-format
 msgctxt "@action:button"
 msgid "Export…"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:217
+#: common/editor/pnv-editor.cpp:271
 #, kde-format
 msgctxt "@title:window"
 msgid "Replace the Fields?"
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:218
+#: common/editor/pnv-editor.cpp:272
 #, kde-format
 msgctxt "@info"
 msgid "The imported settings replace the ones in the form."
 msgstr ""
 
-#: common/editor/pnv-editor.cpp:262
+#: common/editor/pnv-editor.cpp:295
+#, kde-format
+msgctxt "@title:tab"
+msgid "Server"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:297
+#, kde-format
+msgctxt "@title:tab"
+msgid "Protocol"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:299
+#, kde-format
+msgctxt "@title:tab"
+msgid "Routing"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:301
+#, kde-format
+msgctxt "@title:tab"
+msgid "Protection"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:303
+#, kde-format
+msgctxt "@title:tab"
+msgid "Advanced"
+msgstr ""
+
+#: common/editor/pnv-editor.cpp:366
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -891,17 +870,11 @@ msgstr ""
 
 #: common/kcm/subscriptionskcm.cpp:264
 #, kde-format
-msgctxt "@info accessible name"
-msgid "Connect at system start"
-msgstr ""
-
-#: common/kcm/subscriptionskcm.cpp:266
-#, kde-format
 msgctxt "@label:listbox"
 msgid "At system start:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:268
+#: common/kcm/subscriptionskcm.cpp:269
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -911,103 +884,103 @@ msgid ""
 "it; choose “Do not connect” to get it back."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:278
+#: common/kcm/subscriptionskcm.cpp:279
 #, kde-format
 msgctxt "@title:group"
 msgid "Servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:285 common/widgets/routingblock.cpp:55
+#: common/kcm/subscriptionskcm.cpp:286 common/widgets/routingblock.cpp:55
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All traffic through the VPN"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:286 common/widgets/routingblock.cpp:56
+#: common/kcm/subscriptionskcm.cpp:287 common/widgets/routingblock.cpp:56
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All except Russian sites"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:287 common/widgets/routingblock.cpp:57
+#: common/kcm/subscriptionskcm.cpp:288 common/widgets/routingblock.cpp:57
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "Only blocked sites"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:290
+#: common/kcm/subscriptionskcm.cpp:291
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Your lists for new connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:292 common/widgets/*.ui:10
+#: common/kcm/subscriptionskcm.cpp:293 common/widgets/*.ui:10
 #, kde-format
 msgctxt "@option:check"
 msgid "Block traffic outside the VPN (kill switch)"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:294 common/widgets/*.ui:14
+#: common/kcm/subscriptionskcm.cpp:295 common/widgets/*.ui:14
 #, kde-format
 msgctxt "@option:check"
 msgid "Allow the local network while blocked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:296 common/widgets/*.ui:16
+#: common/kcm/subscriptionskcm.cpp:297 common/widgets/*.ui:16
 #, kde-format
 msgctxt "@option:check"
 msgid "Send IPv6 through the VPN"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:300
+#: common/kcm/subscriptionskcm.cpp:301
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "1.1.1.1 and 9.9.9.9 when empty"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:301
+#: common/kcm/subscriptionskcm.cpp:302
 #, kde-format
 msgctxt "@action:button"
 msgid "Apply to the Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:304 common/widgets/routingblock.cpp:80
+#: common/kcm/subscriptionskcm.cpp:305 common/widgets/routingblock.cpp:80
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Your lists:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:308 common/widgets/*.ui:20
+#: common/kcm/subscriptionskcm.cpp:309 common/widgets/protectionblock.cpp:91
 #, kde-format
 msgctxt "@label:textbox"
 msgid "DNS servers:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:310
+#: common/kcm/subscriptionskcm.cpp:311
 #, kde-format
 msgctxt "@info"
 msgid "Applied to new connections and to those you have not changed."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:315
+#: common/kcm/subscriptionskcm.cpp:316
 #, kde-format
 msgctxt "@title:group"
 msgid "New connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:320
+#: common/kcm/subscriptionskcm.cpp:321
 #, kde-format
 msgctxt "@option:check"
 msgid "Send a device ID (HWID)"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:322
+#: common/kcm/subscriptionskcm.cpp:323
 #, kde-format
 msgctxt "@action:button"
 msgid "Reset Device ID"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:326
+#: common/kcm/subscriptionskcm.cpp:327
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1017,67 +990,67 @@ msgid ""
 "is."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:335
+#: common/kcm/subscriptionskcm.cpp:336
 #, kde-format
 msgctxt "@title:group"
 msgid "Fetching"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:345
+#: common/kcm/subscriptionskcm.cpp:346
 #, kde-format
 msgctxt "@info"
 msgid "Remove the subscription “%1”?"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:346
+#: common/kcm/subscriptionskcm.cpp:347
 #, kde-format
 msgctxt "@title:window"
 msgid "Remove Subscription"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:347
+#: common/kcm/subscriptionskcm.cpp:348
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove With Its Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:348
+#: common/kcm/subscriptionskcm.cpp:349
 #, kde-format
 msgctxt "@action:button"
 msgid "Keep the Connections"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:357
+#: common/kcm/subscriptionskcm.cpp:358
 #, kde-format
 msgctxt "@title:window"
 msgid "Saved Response"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:358
+#: common/kcm/subscriptionskcm.cpp:359
 #, kde-format
 msgctxt "@label"
 msgid "The subscription's response as you saved it:"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:375
+#: common/kcm/subscriptionskcm.cpp:376
 #, kde-format
 msgctxt "@info"
 msgid "Remove the connection “%1 (auto)”? The automatic choice made it."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:376
+#: common/kcm/subscriptionskcm.cpp:377
 #, kde-format
 msgctxt "@title:window"
 msgid "Automatic Choice"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:377
+#: common/kcm/subscriptionskcm.cpp:378
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove the Connection"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:418
+#: common/kcm/subscriptionskcm.cpp:419
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1085,61 +1058,61 @@ msgid ""
 "subscriptions."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:436
+#: common/kcm/subscriptionskcm.cpp:437
 #, kde-format
 msgctxt "@info"
 msgid "The subscription service does not answer: %1"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:454
+#: common/kcm/subscriptionskcm.cpp:455
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used of %2, %3 left"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:455
+#: common/kcm/subscriptionskcm.cpp:456
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used, no limit given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:456
+#: common/kcm/subscriptionskcm.cpp:457
 #, kde-format
 msgctxt "@info traffic"
 msgid "Not given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:459
+#: common/kcm/subscriptionskcm.cpp:460
 #, kde-format
 msgctxt "@info expiry"
 msgid "Not given"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:462
+#: common/kcm/subscriptionskcm.cpp:463
 #, kde-format
 msgctxt "@info"
 msgid "Not yet"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:464
+#: common/kcm/subscriptionskcm.cpp:465
 #, kde-format
 msgctxt "@info"
 msgid "Updated."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:468
+#: common/kcm/subscriptionskcm.cpp:469
 #, kde-format
 msgctxt "@info"
 msgid "Support"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:469
+#: common/kcm/subscriptionskcm.cpp:470
 #, kde-format
 msgctxt "@info"
 msgid "Web page"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:478
+#: common/kcm/subscriptionskcm.cpp:479
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1147,7 +1120,7 @@ msgid ""
 "followed: %1. Add it yourself if you trust it."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:483
+#: common/kcm/subscriptionskcm.cpp:484
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1155,7 +1128,7 @@ msgid ""
 "connections”."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:490
+#: common/kcm/subscriptionskcm.cpp:491
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1163,7 +1136,7 @@ msgid ""
 "through one."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:494
+#: common/kcm/subscriptionskcm.cpp:495
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1173,31 +1146,31 @@ msgid ""
 "Your other connections are never changed."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:528
+#: common/kcm/subscriptionskcm.cpp:529
 #, kde-format
 msgctxt "@item server state"
 msgid "In use"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:529
+#: common/kcm/subscriptionskcm.cpp:530
 #, kde-format
 msgctxt "@item server state"
 msgid "Automatic choice"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:530
+#: common/kcm/subscriptionskcm.cpp:531
 #, kde-format
 msgctxt "@item server state"
 msgid "New"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:531
+#: common/kcm/subscriptionskcm.cpp:532
 #, kde-format
 msgctxt "@item server state"
 msgid "Connection"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:538
+#: common/kcm/subscriptionskcm.cpp:539
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1205,79 +1178,79 @@ msgid ""
 "the path can pose as the server."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:543
+#: common/kcm/subscriptionskcm.cpp:544
 #, kde-format
 msgctxt "@item server state"
 msgid "Certificate not checked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:544
+#: common/kcm/subscriptionskcm.cpp:545
 #, kde-format
 msgctxt "@item server state, then a warning"
 msgid "%1, certificate not checked"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:550
+#: common/kcm/subscriptionskcm.cpp:551
 #, kde-format
 msgctxt "@item skipped server"
 msgid "protocol not supported"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:551
+#: common/kcm/subscriptionskcm.cpp:552
 #, kde-format
 msgctxt "@item skipped server"
 msgid "not supported"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:552
+#: common/kcm/subscriptionskcm.cpp:553
 #, kde-format
 msgctxt "@item skipped server"
 msgid "its package is not installed"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:553
+#: common/kcm/subscriptionskcm.cpp:554
 #, kde-format
 msgctxt "@item skipped server"
 msgid "carries only some subnets"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:554
+#: common/kcm/subscriptionskcm.cpp:555
 #, kde-format
 msgctxt "@item skipped server"
 msgid "Happ's own encrypted link"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:555
+#: common/kcm/subscriptionskcm.cpp:556
 #, kde-format
 msgctxt "@item skipped server"
 msgid "over the limit of 500 servers"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:560
+#: common/kcm/subscriptionskcm.cpp:561
 #, kde-format
 msgctxt "@item skipped server and why"
 msgid "Skipped: %1"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:564
+#: common/kcm/subscriptionskcm.cpp:565
 #, kde-format
 msgctxt "@info"
 msgid "%1 of %2 servers usable"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:566
+#: common/kcm/subscriptionskcm.cpp:567
 #, kde-format
 msgctxt "@item:inlistbox VPN at system start"
 msgid "Do not connect"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:568
+#: common/kcm/subscriptionskcm.cpp:569
 #, kde-format
 msgctxt "@item:inlistbox VPN at system start"
 msgid "The automatic choice"
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:577
+#: common/kcm/subscriptionskcm.cpp:578
 #, kde-format
 msgctxt "@info %1 networks' names"
 msgid ""
@@ -1285,7 +1258,7 @@ msgid ""
 "can add you to the netdev group."
 msgstr ""
 
-#: common/kcm/subscriptionskcm.cpp:584
+#: common/kcm/subscriptionskcm.cpp:585
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1644,18 +1617,6 @@ msgctxt "@info accessible name of a help button"
 msgid "More about this"
 msgstr ""
 
-#: common/widgets/formstyle.cpp:153
-#, kde-format
-msgctxt "@info accessible state of a section"
-msgid "Expanded"
-msgstr ""
-
-#: common/widgets/formstyle.cpp:154
-#, kde-format
-msgctxt "@info accessible state of a section"
-msgid "Collapsed"
-msgstr ""
-
 #: common/widgets/importwidget.cpp:30
 #, kde-format
 msgctxt "@info:placeholder"
@@ -1698,7 +1659,7 @@ msgctxt "@item:inlistbox file filter"
 msgid "All files (*)"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:119
+#: common/widgets/importwidget.cpp:124
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1707,31 +1668,31 @@ msgid ""
 "date."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:137
+#: common/widgets/importwidget.cpp:142
 #, kde-format
 msgctxt "@info"
 msgid "Cannot read %1: %2"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:153
+#: common/widgets/importwidget.cpp:158
 #, kde-format
 msgctxt "@info"
 msgid "This is a %1 connection: add it as “%1” in the list of VPN types."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:175
+#: common/widgets/importwidget.cpp:180
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was imported:"
 msgstr ""
 
-#: common/widgets/importwidget.cpp:195
+#: common/widgets/importwidget.cpp:200
 #, kde-format
 msgctxt "@info"
 msgid "Imported. Check the fields before saving."
 msgstr ""
 
-#: common/widgets/importwidget.cpp:197
+#: common/widgets/importwidget.cpp:202
 #, kde-format
 msgctxt "@info"
 msgid "Imported, with these changes:"
@@ -1832,18 +1793,20 @@ msgstr ""
 msgctxt "@info"
 msgid ""
 "The automatic choice of the subscription “%1”: it moves this connection to "
-"the subscription's best server, rewriting its address, port, credentials and "
-"TLS settings. To keep one server, turn the automatic choice off in System "
-"Settings. Your name, mode, lists, protection and DNS stay as you set them."
+"the subscription's best server, rewriting the Server, Protocol and Advanced "
+"pages, so they are not edited here. To keep one server, turn the automatic "
+"choice off in System Settings. Your name, routing and protection stay as you "
+"set them."
 msgstr ""
 
-#: common/widgets/managedbanner.cpp:88
+#: common/widgets/managedbanner.cpp:89
 #, kde-format
 msgctxt "@info"
 msgid ""
-"Managed by the subscription “%1”: its updates change the server's address, "
-"port, credentials and TLS settings. Your name, mode, lists, protection and "
-"DNS stay as you set them."
+"Managed by the subscription “%1”: its updates bring the server's new "
+"address, port, credentials and TLS settings. A setting you change here stays "
+"as you set it, except a password kept with the connection, which follows the "
+"subscription."
 msgstr ""
 
 #: common/widgets/messages.cpp:18
@@ -2321,6 +2284,12 @@ msgid ""
 "lists under Routing"
 msgstr ""
 
+#: common/widgets/protectionblock.cpp:90
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"
+msgstr ""
+
 #: common/widgets/routingblock.cpp:52
 #, kde-format
 msgctxt "@action:button"
@@ -2707,12 +2676,6 @@ msgstr ""
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Applications:"
-msgstr ""
-
-#: common/widgets/routinglistsdialog.cpp:169
-#, kde-format
-msgctxt "@action:button"
-msgid "Import…"
 msgstr ""
 
 #: common/widgets/routinglistsdialog.cpp:174
@@ -3140,37 +3103,31 @@ msgid ""
 "instead of using IPv4."
 msgstr ""
 
-#: common/widgets/*.ui:22
-#, kde-format
-msgctxt "@info:placeholder"
-msgid "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"
-msgstr ""
-
-#: common/widgets/*.ui:24
+#: common/widgets/*.ui:20
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Server:"
 msgstr ""
 
-#: common/widgets/*.ui:26
+#: common/widgets/*.ui:22
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "Host name or IP address"
 msgstr ""
 
-#: common/widgets/*.ui:28
+#: common/widgets/*.ui:24
 #, kde-format
 msgctxt "@label:textbox"
 msgid "Port:"
 msgstr ""
 
-#: common/widgets/*.ui:36
+#: common/widgets/*.ui:32
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "For example h3, comma-separated"
 msgstr ""
 
-#: common/widgets/*.ui:42
+#: common/widgets/*.ui:38
 #, kde-format
 msgctxt "@option:check"
 msgid "Do not verify the server certificate (insecure)"

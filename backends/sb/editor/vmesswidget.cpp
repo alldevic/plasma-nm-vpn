@@ -9,8 +9,6 @@
 
 #include "advancedblock.h"
 #include "pnv-profile.h"
-#include "protectionblock.h"
-#include "routingblock.h"
 #include "serverblock.h"
 
 static const QString Service = QStringLiteral(PNV_SERVICE_VMESS);
@@ -212,16 +210,15 @@ VmessWidget::VmessWidget(const NetworkManager::VpnSetting::Ptr &setting, QWidget
     PasswordField *uuid = secretField(Uuid, false);
     auto *security = new VmessSecurityBlock;
     auto *tls = new VmessTlsBlock(Service, dataDir + QStringLiteral("/tls-fingerprint.list"));
-    addGroup(i18nc("@title:group", "Server"), {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
-    addGroup(i18nc("@title:group", "Authentication"),
+    addGroup(PnvPage::Server, {}, {new PnvServerBlock(Service, PnvServerBlock::SinglePort)});
+    addGroup(PnvPage::Server, {},
              {authBlock(i18nc("@label:textbox", "UUID:"), Uuid, uuid), new VmessCipherBlock});
-    addGroup(i18nc("@title:group", "Transport"), {new VmessTransportBlock});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "Transport"), {new VmessTransportBlock});
     connect(security, &VmessSecurityBlock::tlsChanged, tls, &VmessTlsBlock::setUsed);
     tls->setUsed(false);
-    addGroup(i18nc("@title:group", "TLS"), {security, tls});
-    addGroup(i18nc("@title:group", "Protection"), {new PnvProtectionBlock(Service)});
-    addGroup(i18nc("@title:group", "Routing"), {new PnvRoutingBlock(Service)});
-    addAdvanced({}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vmess-extra.list"))});
+    addGroup(PnvPage::Protocol, i18nc("@title:group", "TLS"), {security, tls});
+    addUserSettings();
+    addGroup(PnvPage::Advanced, {}, {new PnvAdvancedBlock(Service, dataDir + QStringLiteral("/vmess-extra.list"))});
     addImport({{"extra/", dataDir + QStringLiteral("/vmess-extra.list")},
                {"tls-fingerprint/", dataDir + QStringLiteral("/tls-fingerprint.list")}});
     finish(setting);
