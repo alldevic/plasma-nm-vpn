@@ -1,3 +1,23 @@
+plasma-nm-vpn (0.6.1) unstable; urgency=medium
+
+  * The editors in pages (Server, Protocol, Routing, Protection, Advanced),
+    import in a dialog; "(auto)"'s server pages read-only; a checked list
+    is a change plasma-nm sees; a new form says what is missing once typed
+    in; the dialog of a new connection grows to the form.
+  * VPN Subscriptions: a line of state, the provider's details collapsed,
+    the servers' table taking the room; every format asked at each fetch
+    and merged; "At system start" brings one of its VPNs up with the
+    networks.
+  * A Hysteria2 or TUIC link with an address as its SNI is imported, with
+    no SNI sent.
+  * VLESS over TCP with TLS, XTLS Vision included (schema 7).
+  * Checked with plasma-nm 6.8; the vendors' other browsers and Electron
+    applications checked through the VPN.
+  * Cores unchanged: sing-box 1.14.9, xray 26.11.9, amneziawg-go
+    v3.1.20261116 and awg from amneziawg-tools v3.1.20260812.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Wed, 16 Dec 2026 20:06:49 +0700
+
 plasma-nm-vpn (0.6.0) unstable; urgency=medium
 
   * Applications in the lists followed into a unit of another name, as the

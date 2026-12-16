@@ -90,6 +90,12 @@ downgrade disconnects them itself if you do not, and their applications then fol
 applications goes with them; the kill switch's block stays, and Clear removes it as before. The automatic server
 choice stops: “(auto)” stays a plain connection to its last server. Do not edit connections in 0.4.x's editors.
 
+**To 0.6.x** from 0.5.x, connections may stay up; log out and back in before you edit a profile, your lists or a
+subscription. **From 0.4.x or older**, disconnect every plasma-nm-vpn connection first. Profiles of 0.5.x and 0.6.0 work
+unchanged. Going back to 0.5.x refuses the profiles with a Flatpak application, Opera or Signal through the VPN; going
+back from 0.6.1 to 0.6.0 refuses VLESS over TCP with TLS, and the VPN chosen for **At system start** keeps coming up
+with your networks until you clear each network's “Automatically connect to VPN”.
+
 ## Creating a profile
 
 System Settings → Wi-Fi & Networking (or the network applet → Configure) → **+** → pick **Hysteria2**, **TUIC**,
