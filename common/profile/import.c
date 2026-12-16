@@ -340,10 +340,9 @@ static PnvImport *import_vless(const char *text, const PnvList *lists, PnvProble
     if (!g_str_equal(transport, "raw") && !g_strv_contains(transports, transport))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "type", NULL, 0, 0), NULL;
     reality = g_strcmp0(security, "reality") == 0;
-    /* Reality as xray has it; TLS but over TCP, which 10.4 did not take; never neither. */
-    if ((!reality && g_strcmp0(security, "tls") != 0) || (reality && (g_str_equal(transport, "ws") ||
-                                                                     g_str_equal(transport, "httpupgrade"))) ||
-        (!reality && g_str_equal(transport, "raw")))
+    /* Reality as xray has it; TLS over every transport, TCP included from 0.6.1; never neither. */
+    if ((!reality && g_strcmp0(security, "tls") != 0) ||
+        (reality && (g_str_equal(transport, "ws") || g_str_equal(transport, "httpupgrade"))))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
     if (g_str_equal(transport, "raw") && header && *header && !g_str_equal(header, "none"))
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, "headerType", 0, 0), NULL;

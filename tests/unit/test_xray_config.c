@@ -90,7 +90,7 @@ static void test_golden(void)
         }
         n++;
     }
-    g_assert_cmpuint(n, >=, 11);
+    g_assert_cmpuint(n, >=, 12);
 }
 
 static gboolean has_member(JsonNode *node, const char *name)
@@ -277,6 +277,10 @@ static void test_transport(void)
         {"schema=4 transport=httpupgrade", PNV_E_NOT_FOR_SECURITY},
         {"schema=4 transport=ws security=tls", PNV_E_NOT_FOR_SECURITY},
         {"schema=4 transport=raw security=tls -reality-pbk", PNV_E_NOT_FOR_SECURITY},
+        /* TCP with TLS from schema 7 (0.6.1), Vision included; Reality's keys still not with TLS. */
+        {"schema=7 transport=raw security=tls -reality-pbk", PNV_OK},
+        {"schema=7 transport=raw security=tls -reality-pbk flow=xtls-rprx-vision tls-alpn=h2", PNV_OK},
+        {"schema=7 transport=raw security=tls reality-pbk=OkmsNCxt-wKj42ChHHmk1l-F1XTIG5qE7KoKeOtO0U4", PNV_E_NOT_FOR_SECURITY},
         {"schema=4 tls-alpn=h2", PNV_E_NOT_FOR_SECURITY},
         {"schema=4 tls-pin-sha256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", PNV_E_NOT_FOR_SECURITY},
         {"schema=4 security=tls -reality-pbk tls-pin-sha256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", PNV_OK},
@@ -328,6 +332,9 @@ static void test_transport(void)
         g_hash_table_insert(data, "transport", "xhttp");
         g_hash_table_insert(data, "security", "tls");
         g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 4);
+        /* TCP with TLS (0.6.1). */
+        g_hash_table_insert(data, "transport", "raw");
+        g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 7);
     }
 }
 

@@ -15,7 +15,7 @@ IPv6 через туннель, маршрутизацией, которая п�
 | Trojan поверх TCP, WebSocket или gRPC, с TLS или Reality | `plasma-nm-vpn-sb` | sing-box |
 | Shadowsocks (методы 2022 и AEAD) | `plasma-nm-vpn-sb` | sing-box |
 | VMess поверх TCP, WebSocket, gRPC или HTTPUpgrade, с TLS или без | `plasma-nm-vpn-sb` | sing-box |
-| VLESS с Reality поверх XHTTP (с VLESS Encryption), TCP с Vision или gRPC; с TLS поверх XHTTP, WebSocket, gRPC или HTTPUpgrade | `plasma-nm-vpn-xray` | Xray |
+| VLESS с Reality поверх XHTTP (с VLESS Encryption), TCP с Vision или gRPC; с TLS поверх XHTTP, WebSocket, gRPC, HTTPUpgrade или TCP (с 0.6.1, также с Vision) | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go и awg |
 
 `plasma-nm-vpn` ставит все три пакета; в `plasma-nm-vpn-common` лежит общее. Профили создаются и подключаются из сетевых
@@ -520,7 +520,6 @@ DNS-запросы системы и спрашивает **DNS-серверы**
 - **Зашифрованные (age) подписки**: в Debian пока нет библиотеки age на C, и неизвестен провайдер, который их отдаёт.
 - **Модуль ядра AmneziaWG**: его известные ошибки в апстриме ещё открыты, по замерам он не быстрее amneziawg-go, а
   установленный его может загрузить любой пользователь (docs/design.md).
-- **VLESS поверх TCP с TLS** (без Reality): его не предлагает ни одна проверенная нами панель.
 - **Приложения через VPN у подключения для всех пользователей**: оно решало бы за программы всех пользователей; такое
   подключение отказывается от списка.
 - **Отслеживание Telegram по его процессу**: Plasma запускает его через D-Bus, где его нельзя отличить; вместо этого

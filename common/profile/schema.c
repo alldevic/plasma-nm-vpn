@@ -416,8 +416,8 @@ static gboolean shadowsocks_check(const PnvProfile *profile, const PnvList *list
 }
 
 /* The keys of a transport only with it, flow only with raw (9.10, 10.8); the defaults of xhttp-mode and of the
- * paths count as unset. Reality over raw, XHTTP and gRPC, as xray has it; TLS over every transport but raw, which
- * 10.4 did not take. */
+ * paths count as unset. Reality over raw, XHTTP and gRPC, as xray has it; TLS over every transport, raw from schema 7
+ * (0.6.1), XTLS Vision included. */
 static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GNUC_UNUSED, PnvProblem *p)
 {
     const PnvVless *v = &profile->vless;
@@ -443,7 +443,7 @@ static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GN
                         v->tls_alpn ? "tls-alpn" : v->tls_pin_sha256 ? "tls-pin-sha256" : "transport", NULL, 0, 0);
         return v->reality_pbk || fail(p, PNV_E_MISSING, "reality-pbk", NULL, 0, 0);
     }
-    if (g_str_equal(t, "raw") || v->reality_pbk || v->reality_sid || v->reality_spx)
+    if ((g_str_equal(t, "raw") && profile->schema < 7) || v->reality_pbk || v->reality_sid || v->reality_spx)
         return fail(p, PNV_E_NOT_FOR_SECURITY,
                     v->reality_pbk ? "reality-pbk" : v->reality_sid ? "reality-sid"
                     : v->reality_spx ? "reality-spx" : "transport",
@@ -1230,6 +1230,10 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
             needed = MAX(needed, 2);
         if (f->type == T_CHOICE && f->later && g_strv_contains(f->later, value))
             needed = MAX(needed, f->later_since);
+        /* VLESS over TCP with TLS (0.6.1): 0.6.0 took raw with Reality only. */
+        if (g_str_equal(key, "security") && g_str_equal(value, "tls") && g_str_equal(service, PNV_SERVICE_VLESS) &&
+            g_strcmp0(g_hash_table_lookup(data, "transport"), "raw") == 0)
+            needed = MAX(needed, 7);
         if (f->type == T_APP_LIST) {
             g_auto(GStrv) ids = g_strsplit(value, ",", -1);
             for (char **id = ids; *id; id++) {

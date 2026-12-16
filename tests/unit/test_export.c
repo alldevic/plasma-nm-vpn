@@ -173,6 +173,21 @@ static void test_vless_vision(void)
     g_assert_null(strstr(text, "path="));
 }
 
+/* TCP with TLS and Vision (0.6.1): type=tcp, security=tls and the flow; the link imports back. */
+static void test_vless_tcp_tls(void)
+{
+    const char *const data[] = {"server", "vl.example.com", "port", "443", "schema", "7", "transport", "raw",
+                                "security", "tls", "flow", "xtls-rprx-vision", "tls-sni", "vl.example.com",
+                                "tls-alpn", "h2,http/1.1", NULL};
+    const char *const secrets[] = {"uuid", UUID, NULL};
+    const char *const carried[] = {"server", "port", "transport", "security", "flow", "tls-sni", "tls-alpn", NULL};
+    g_autofree char *text = NULL;
+    g_autofree char *lost = round_trip(PNV_SERVICE_VLESS, data, secrets, TRUE, carried, &text);
+
+    g_assert_cmpstr(lost, ==, "");
+    g_assert_nonnull(strstr(text, "type=tcp&security=tls&encryption=none&flow=xtls-rprx-vision"));
+}
+
 /* 10.8: TLS and the transports' own fields, and none of another transport's. */
 static void test_vless_transports(void)
 {
@@ -434,6 +449,7 @@ int main(int argc, char **argv)
     g_test_add_func("/export/ipv6-fields", test_ipv6_fields);
     g_test_add_func("/export/vless", test_vless);
     g_test_add_func("/export/vless-vision", test_vless_vision);
+    g_test_add_func("/export/vless-tcp-tls", test_vless_tcp_tls);
     g_test_add_func("/export/vless-transports", test_vless_transports);
     g_test_add_func("/export/vmess", test_vmess);
     g_test_add_func("/export/amneziawg", test_amneziawg);

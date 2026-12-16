@@ -247,11 +247,11 @@ void VlessTransportBlock::setReality(bool reality)
     fieldChanged();
 }
 
-// Reality over raw, XHTTP and gRPC; TLS over all but raw (10.4).
+// Reality over raw, XHTTP and gRPC; TLS over all of them, raw from schema 7 (0.6.1), which the form then writes.
 QStringList VlessTransportBlock::extraProblems() const
 {
     const QString t = transport();
-    if (m_reality ? t == QStringLiteral("ws") || t == QStringLiteral("httpupgrade") : t == QStringLiteral("raw"))
+    if (m_reality && (t == QStringLiteral("ws") || t == QStringLiteral("httpupgrade")))
         return {problem(PNV_E_NOT_FOR_SECURITY, "transport", m_labels[0])};
     return {};
 }

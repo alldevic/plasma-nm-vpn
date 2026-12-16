@@ -1,4 +1,4 @@
-# VLESS over TLS and over gRPC, WebSocket and HTTPUpgrade (10.8, 10.9): the bench serves each transport with TLS by
+# VLESS over TLS and over gRPC, WebSocket, HTTPUpgrade and TCP (10.8, 10.9; TCP with TLS 0.6.1): the bench serves each transport with TLS by
 # a certificate of its CA for vl.stand.test, and gRPC with Reality too. xray trusts only its own roots (Mozilla's),
 # not the system's, so the bench's certificate is pinned (tls-pin-sha256); a self-signed certificate without a pin,
 # or with another certificate's pin, gets no traffic through. The profiles the daemon refuses through nmcli, and a
@@ -21,6 +21,7 @@ TRANSPORTS = {
     "grpc": ("8461", {"grpc_service": "pnv-grpc"}),
     "httpupgrade": ("8462", {"httpupgrade_path": "/hu"}),
     "xhttp": ("8463", {}),
+    "raw": ("8466", {}),
 }
 
 
@@ -29,10 +30,10 @@ def pin(path="/run/pnv-stand/vl.crt"):
 
 
 def tls(name, transport, port=None, sni="vl.stand.test", **override):
-    """The bench's VLESS over TLS with its certificate pinned: schema 4, no Reality keys; the XHTTP path only for
-    XHTTP."""
+    """The bench's VLESS over TLS with its certificate pinned: schema 4 (7 for TCP, 0.6.1), no Reality keys; the XHTTP
+    path only for XHTTP."""
     default_port, fields = TRANSPORTS[transport]
-    fields = {"schema": "4", "security": "tls", "transport": transport, "port": port or default_port,
+    fields = {"schema": "7" if transport == "raw" else "4", "security": "tls", "transport": transport, "port": port or default_port,
               "tls_sni": sni, "tls_pin_sha256": pin(), "reality_pbk": "", "reality_sid": "", **fields, **override}
     if transport != "xhttp":
         fields["xhttp_path"] = ""
@@ -56,6 +57,26 @@ def test_tls_through_the_tunnel(names, transport):
     config = sh(f"cat /run/plasma-nm-vpn/{uuid}/config.json")
     assert f'"network" : "{transport}"' in config and '"security" : "tls"' in config
     assert "realitySettings" not in config
+
+
+def test_tcp_tls_with_vision(names):
+    """0.6.1: TCP with TLS and XTLS Vision, as 3x-ui serves it."""
+    names.append("pnv-vt-vis")
+    uuid = tls("pnv-vt-vis", "raw", port="8467", flow="xtls-rprx-vision")
+    assert connect("pnv-vt-vis").returncode == 0
+    assert "pnv stand: internet" in fetch("http://stand.test/")
+    config = sh(f"cat /run/plasma-nm-vpn/{uuid}/config.json")
+    assert '"flow" : "xtls-rprx-vision"' in config and '"security" : "tls"' in config
+
+
+def test_tcp_tls_needs_schema_7(names):
+    """0.6.1: a profile of TCP with TLS that claims an older schema is refused, as 0.6.0's daemon refuses it."""
+    names.append("pnv-vt-s6")
+    uuid = tls("pnv-vt-s6", "raw", schema="6")
+    since = cursor()
+    assert connect("pnv-vt-s6").returncode != 0
+    assert "profile rejected (not-for-security)" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
+    assert not units(uuid)
 
 
 def test_grpc_with_reality(names):

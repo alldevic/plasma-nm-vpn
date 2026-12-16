@@ -139,6 +139,26 @@ private Q_SLOTS:
         QVERIFY(!widget.isValid());
     }
 
+    // TCP with TLS (0.6.1): offered with TLS, Vision too; the form writes schema 7, which it needs.
+    void tcpWithTls()
+    {
+        const NMStringMap ws = map({{"schema", "4"}, {"server", "vl.example.com"}, {"port", "443"}, {"encryption", "none"},
+                                    {"security", "tls"}, {"transport", "ws"}, {"tls-sni", "vl.example.com"}});
+        VlessWidget widget(profile(ws, map({{"uuid", uuid.toUtf8().constData()}})), nullptr, DataDir);
+        auto *transport = widget.findChild<QComboBox *>(QStringLiteral("transport"));
+        transport->setCurrentIndex(transport->findData(QStringLiteral("raw")));
+        auto *flow = widget.findChild<QComboBox *>(QStringLiteral("flow"));
+        flow->setCurrentIndex(flow->findData(QStringLiteral("xtls-rprx-vision")));
+        QVERIFY(widget.isValid());
+        const NMStringMap data = saved(widget).data();
+        QCOMPARE(data.value(QStringLiteral("schema")), QStringLiteral("7"));
+        QCOMPARE(data.value(QStringLiteral("transport")), QStringLiteral("raw"));
+        QCOMPARE(data.value(QStringLiteral("security")), QStringLiteral("tls"));
+        QCOMPARE(data.value(QStringLiteral("flow")), QStringLiteral("xtls-rprx-vision"));
+        VlessWidget reloaded(profile(data, map({{"uuid", uuid.toUtf8().constData()}})), nullptr, DataDir);
+        QVERIFY(reloaded.isValid());
+    }
+
     void newProfile()
     {
         VlessWidget widget(profile({}), nullptr, DataDir);

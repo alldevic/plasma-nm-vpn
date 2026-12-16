@@ -142,12 +142,12 @@ EOF
 
   # VLESS over TLS (10.9): WebSocket, gRPC, HTTPUpgrade and XHTTP with a certificate of the bench's CA for
   # vl.stand.test (made in servers()); gRPC with Reality; WebSocket with the self-signed hy2 certificate, which
-  # clients must refuse.
-  vless_in() { # port network settings security
+  # clients must refuse; TCP (raw) with TLS, without and with Vision (0.6.1).
+  vless_in() { # port network settings security [flow]
     local a
     for a in 198.51.100.1 2001:db8:100::1; do
-      printf '\n    {"listen": "%s", "port": %s, "protocol": "vless", "settings": {"clients": [{"id": "%s"}], "decryption": "none"},\n     "streamSettings": {"network": "%s", %s, %s}},' \
-        "$a" "$1" "$VLESS_UUID" "$2" "$3" "$4"
+      printf '\n    {"listen": "%s", "port": %s, "protocol": "vless", "settings": {"clients": [{%s"id": "%s"}], "decryption": "none"},\n     "streamSettings": {"network": "%s", %s, %s}},' \
+        "$a" "$1" "${5:+\"flow\": \"$5\", }" "$VLESS_UUID" "$2" "$3" "$4"
     done
   }
   # VMess (10.11): over TCP and WebSocket without TLS, over WebSocket, gRPC and HTTPUpgrade with TLS of the bench's
@@ -177,6 +177,8 @@ $(vless_in 8462 httpupgrade '"httpupgradeSettings": {"path": "/hu"}' "$tls")
 $(vless_in 8463 xhttp "\"xhttpSettings\": {\"path\": \"$VLESS_PATH\"}" "$tls")
 $(vless_in 8464 grpc '"grpcSettings": {"serviceName": "pnv-grpc"}' "$reality")
 $(vless_in 8465 ws '"wsSettings": {"path": "/vl"}' "$self")
+$(vless_in 8466 raw '"rawSettings": {}' "$tls")
+$(vless_in 8467 raw '"rawSettings": {}' "$tls" xtls-rprx-vision)
 $(vmess_in 8470 tcp '"tcpSettings": {}' '"security": "none"')
 $(vmess_in 8471 ws '"wsSettings": {"path": "/vm"}' '"security": "none"')
 $(vmess_in 8472 ws '"wsSettings": {"path": "/vm"}' "$tls")

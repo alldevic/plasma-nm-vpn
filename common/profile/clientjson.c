@@ -275,9 +275,9 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     raw = !network || g_str_equal(network, "raw") || g_str_equal(network, "tcp");
     if (!raw && !g_strv_contains(networks, network))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "network", NULL, 0, 0), NULL;
-    /* As the vless:// import (10.8): Reality over raw, XHTTP and gRPC; TLS over the others. */
+    /* As the vless:// import (10.8): Reality over raw, XHTTP and gRPC; TLS over all of them (raw from 0.6.1). */
     tls = g_strcmp0(security, "tls") == 0;
-    if ((!tls && g_strcmp0(security, "reality") != 0) || (tls && raw) ||
+    if ((!tls && g_strcmp0(security, "reality") != 0) ||
         (!tls && (g_strcmp0(network, "ws") == 0 || g_strcmp0(network, "httpupgrade") == 0)))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "security", NULL, 0, 0), NULL;
     /* TCP's HTTP header obfuscation is a transport of its own, which the profile does not carry. */
@@ -841,8 +841,8 @@ static PnvImport *sb_anytls(JsonObject *o, const PnvList *lists)
     return g_steal_pointer(&import);
 }
 
-/* VLESS (9.10, 10.8): sing-box has no XHTTP; Reality without a transport or over gRPC, TLS over ws, grpc or
- * httpupgrade, as the vless:// import takes them. */
+/* VLESS (9.10, 10.8): sing-box has no XHTTP; Reality without a transport or over gRPC, TLS without one (from 0.6.1)
+ * or over ws, grpc or httpupgrade, as the vless:// import takes them. */
 static PnvImport *sb_vless(JsonObject *o, const PnvList *lists, PnvProblem *p)
 {
     static const char *const known[] = {"type", "tag", "server", "server_port", "uuid", "flow", "packet_encoding",
@@ -863,8 +863,7 @@ static PnvImport *sb_vless(JsonObject *o, const PnvList *lists, PnvProblem *p)
         g_autofree char *what = g_strconcat("sing-box vless over ", type ? type : "a transport", NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
     }
-    if (!tls || !is_true(tls, "enabled") || (is_reality && type && !g_str_equal(type, "grpc")) ||
-        (!is_reality && !transport))
+    if (!tls || !is_true(tls, "enabled") || (is_reality && type && !g_str_equal(type, "grpc")))
         return fail(p, PNV_E_IMPORT_NOT_REALITY, "tls", NULL, 0, 0), NULL;
     if (!is_reality && is_true(tls, "insecure"))
         return fail(p, PNV_E_IMPORT_INSECURE, "tls.insecure", NULL, 0, 0), NULL;

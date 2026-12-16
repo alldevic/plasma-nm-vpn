@@ -15,7 +15,7 @@ provider subscriptions:
 | Trojan over TCP, WebSocket or gRPC, with TLS or Reality | `plasma-nm-vpn-sb` | sing-box |
 | Shadowsocks (2022 and AEAD methods) | `plasma-nm-vpn-sb` | sing-box |
 | VMess over TCP, WebSocket, gRPC or HTTPUpgrade, with TLS or without | `plasma-nm-vpn-sb` | sing-box |
-| VLESS with Reality over XHTTP (with VLESS Encryption), TCP with Vision or gRPC; with TLS over XHTTP, WebSocket, gRPC or HTTPUpgrade | `plasma-nm-vpn-xray` | Xray |
+| VLESS with Reality over XHTTP (with VLESS Encryption), TCP with Vision or gRPC; with TLS over XHTTP, WebSocket, gRPC, HTTPUpgrade or TCP (from 0.6.1, Vision too) | `plasma-nm-vpn-xray` | Xray |
 | AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go and awg |
 
 `plasma-nm-vpn` installs all three packages; `plasma-nm-vpn-common` holds what they share. Profiles are created and connected
@@ -508,7 +508,6 @@ Deferred to later versions (the [plan](docs/plan.md)'s stage 13), and why:
 - **Encrypted (age) subscriptions**: Debian has no C library for age yet, and no provider is known to serve them.
 - **The AmneziaWG kernel module**: its known bugs are still open upstream, it measured no faster than amneziawg-go,
   and once installed any user can load it (docs/design.md).
-- **VLESS over TCP with TLS** (without Reality): no panel we tested offers it.
 - **Applications through the VPN on a connection for all users**: it would decide for every user's programs; such a
   connection refuses the list.
 - **Telegram followed by its process**: Plasma starts it through D-Bus, where it cannot be told apart; its networks in

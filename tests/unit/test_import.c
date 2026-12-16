@@ -192,10 +192,9 @@ static void test_vless_details(void)
     g_assert_cmpstr(data(e, "xhttp-extra"), ==, "{\"xPaddingBytes\":\"100-1000\"}");
     import_fails(bad_extra, PNV_E_EXTRA_NOT_ALLOWED);
     import_fails(path_extra, PNV_E_EXTRA_FORBIDDEN);
-    /* 10.8: Reality not over ws or httpupgrade, TLS not over TCP (10.4), never neither; no other transport. */
+    /* 10.8: Reality not over ws or httpupgrade, never neither; no other transport. */
     import_fails("vless://u@h.example:443?type=ws&security=reality", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=httpupgrade&security=reality", PNV_E_IMPORT_NOT_REALITY);
-    import_fails("vless://u@h.example:443?type=tcp&security=tls", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=ws&security=none", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=ws", PNV_E_IMPORT_NOT_REALITY);
     import_fails("vless://u@h.example:443?type=kcp&security=tls", PNV_E_IMPORT_NOT_REALITY);
@@ -217,6 +216,17 @@ static void test_vless_details(void)
         g_assert_cmpstr(vw, ==, "dropped:path:0 dropped:host:0");
         g_assert_cmpstr(data(n, "transport"), ==, "raw");
         g_assert_null(data(n, "flow"));
+    }
+    /* TCP with TLS (0.6.1), with Vision as 3x-ui writes it. */
+    {
+        g_autoptr(PnvImport) t = import_ok("vless://a3f1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a59@vl.stand.test:443?type=tcp"
+                                           "&security=tls&encryption=none&flow=xtls-rprx-vision&sni=vl.stand.test"
+                                           "&fp=chrome&alpn=h2%2Chttp%2F1.1#tcp-tls");
+        g_assert_cmpstr(data(t, "transport"), ==, "raw");
+        g_assert_cmpstr(data(t, "security"), ==, "tls");
+        g_assert_cmpstr(data(t, "flow"), ==, "xtls-rprx-vision");
+        g_assert_cmpstr(data(t, "tls-alpn"), ==, "h2,http/1.1");
+        g_assert_null(t->warnings->len ? "warned" : NULL);
     }
     /* No secret: an export without secrets imports with the field empty. */
     {
@@ -790,6 +800,14 @@ static void test_client_xray(void)
         g_assert_cmpstr(data(v, "reality-sid"), ==, "6ba85179e30d4fc2");
         g_assert_null(data(v, "xhttp-path"));
     }
+    /* TCP with TLS and Vision (0.6.1). */
+    {
+        g_autoptr(PnvImport) t = client_ok("xray-tcp-tls.json", PNV_SERVICE_VLESS);
+        g_assert_cmpstr(data(t, "transport"), ==, "raw");
+        g_assert_cmpstr(data(t, "security"), ==, "tls");
+        g_assert_cmpstr(data(t, "flow"), ==, "xtls-rprx-vision");
+        g_assert_cmpstr(data(t, "tls-sni"), ==, "vl.example.com");
+    }
     client_fails("xray-reality-xhttp.json", PNV_SERVICE_TUIC, PNV_E_IMPORT_OTHER_SERVICE);
 }
 
@@ -801,6 +819,11 @@ static void test_client_singbox(void)
     g_autoptr(PnvImport) stls = client_ok("sb-shadowtls.json", PNV_SERVICE_SHADOWTLS);
     g_autoptr(PnvImport) selected = client_ok("sb-selector.json", PNV_SERVICE_TUIC);
     g_autoptr(PnvImport) vless = client_ok("sb-vless.json", PNV_SERVICE_VLESS);
+    /* TLS without a transport is TCP with TLS (0.6.1). */
+    g_autoptr(PnvImport) tcp_tls = client_ok("sb-vless-tls.json", PNV_SERVICE_VLESS);
+    g_assert_cmpstr(data(tcp_tls, "transport"), ==, "raw");
+    g_assert_cmpstr(data(tcp_tls, "security"), ==, "tls");
+    g_assert_cmpstr(data(tcp_tls, "flow"), ==, "xtls-rprx-vision");
     g_autofree char *wh = warnings(hy2), *ws = warnings(selected), *wst = warnings(stls);
 
     g_assert_cmpstr(data(hy2, "ports"), ==, "20000-20100,443");
