@@ -1084,6 +1084,8 @@ The owner's remarks of 2026-12-16 on 0.6.0, decided with the owner the same day:
 The owner's plan of 2026-12-24: the cores' updates, straight to the latest (the intermediate issues closed), and
 `ImportLink` for PLTV, a TV box without the editors.
 
+**Published** 2026-12-24: `b338119` on master, tag `v0.6.2` (the release commit and, before it, a fix CI found: the probe's SOCKS hop through a session was Xray's removed `settings.servers`; VMess and Trojan client configurations of the flat form imported too). CI on the test repository before: build, the full integration suite, the upgrade from 0.6.1; the release run: build, attest, the upgrades from 0.6.1, 0.5.0, 0.4.1 and 0.3.0, sign (the owner) and publish; issues #11, #12 and #13 closed. The local dev VM was reset by its iTCO watchdog after every S3 resume (`proto/vm/slirp` now sets its action to none).
+
 - **The cores**: sing-box 1.14.11 (1.14.10 dropped the CCM and OCM services and rejects unknown fields in route and DNS
   rule actions; our configs pass unchanged), Xray 26.12.22, amneziawg-go v3.1.20261221 (a tag without a release: a relay
   path in `device/`, `go.mod` unchanged). The golden directories are renamed to the new versions.
