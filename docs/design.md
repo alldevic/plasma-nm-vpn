@@ -1156,6 +1156,13 @@ The owner's plan of 2026-12-24: the cores' updates, straight to the latest (the 
   through the tunnel to a container, as `ks-fwd` knows only the way out. Established flows from a `pnv-*` interface
   pass; the host and its containers' networks stay apart, as the setting says. The README describes containers.
 
+**Published** 2026-12-25: `4855f36` on master, tag `v0.6.3`. On the test repository before, on `229c672` (the release
+is it plus the changelog and this document): build, the full integration suite, the upgrades from 0.6.1 and 0.6.2. The
+release run 51659026826: build, attest, the upgrades from 0.6.2, 0.5.0, 0.4.1 and 0.3.0, sign (the owner) and publish.
+Checked from the public repository: the index's signature, every package's SHA-256 against it, every package's
+attestation. In the VM, on packages of `229c672`'s tree: 40 of 40 VLESS connections, and 150 of 150 queries to 1.1.1.1
+answered after 6000 to another server (21% failed on 0.6.2). Not checked: a real browser going on from HTTP/3 to TCP.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.
