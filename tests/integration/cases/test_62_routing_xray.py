@@ -77,7 +77,7 @@ def test_reused_udp_ports(names, mode):
     names.append("pnv-x-udp")
     uuid = routed("pnv-x-udp", mode, kill_switch="yes")
     routing_up("pnv-x-udp", uuid, mode)
-    check_reused_ports(mode)
+    check_reused_ports(udp_direct=mode == "blocked", other_ports=mode == "except-ru")
 
 
 def test_user_entries_win(names):

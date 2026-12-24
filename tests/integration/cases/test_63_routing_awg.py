@@ -10,7 +10,7 @@ from conftest import sh
 from helpers import core_pid, cursor, daemon_timers, fetch, journal, lists_mirror, no_traces, ok, serve_lists, units, wait_for
 from test_40_awg import CLIENT6, awg
 from test_60_killswitch import daemon_of, kill_switch, names  # noqa: F401
-from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, raw, routing_up, up
+from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, check_reused_ports, raw, routing_up, up
 
 pytestmark = pytest.mark.routing
 
@@ -88,6 +88,15 @@ def test_blocked_by_the_oracle(names):
     far, lines = cap.stop()
     assert not any(a.startswith("203.0.113.") for a in far), lines
     assert far <= {"5.255.255.77"}, lines
+
+
+@pytest.mark.parametrize("mode", ["except-ru", "blocked"])
+def test_reused_udp_ports(names, mode):
+    """The kernel routes every datagram by its own address: what 0.6.3 fixed in the proxy cores was never here."""
+    names.append("pnv-a-udp")
+    uuid = routed("pnv-a-udp", mode, kill_switch="yes")
+    routing_up("pnv-a-udp", uuid, mode)
+    check_reused_ports(udp_direct=True)
 
 
 def test_user_subnets_win(names):

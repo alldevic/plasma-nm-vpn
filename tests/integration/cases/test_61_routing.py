@@ -182,8 +182,9 @@ def udp_after(first, then):
         s.sendto(b"then", then)
 
 
-def check_reused_ports(mode):
-    """0.6.3: the cores tell UDP flows apart by their source alone, so a port used before must change nothing."""
+def check_reused_ports(udp_direct, other_ports=True):
+    """0.6.3: the proxy cores tell UDP flows apart by their source alone, so a port used before must change nothing.
+    udp_direct: whether the mode sends UDP to the direct site directly; other_ports: UDP other than DNS and QUIC too."""
     with udp() as s:
         assert all([answered(s, server) for server in (RESOLVER, FOREIGN) * 3])
     for port in (443, 9999):
@@ -196,11 +197,10 @@ def check_reused_ports(mode):
     cap = Uplink()
     for port in (443, 9999):
         udp_after((RU, port), (FOREIGN, 443))
-        if mode == "except-ru":
+        if other_ports:
             udp_after((RU, port), (FOREIGN, 9998))
     far, lines = cap.stop()
-    # In "only blocked sites" UDP still goes direct to the rest.
-    assert far == (set() if mode == "except-ru" else {RU}), lines
+    assert far == ({RU} if udp_direct else set()), lines
 
 
 @pytest.mark.parametrize("mode", ["except-ru", "blocked"])
@@ -208,7 +208,8 @@ def test_reused_udp_ports(names, mode):
     names.append("pnv-r-udp")
     uuid = routed("pnv-r-udp", mode, kill_switch="yes")
     routing_up("pnv-r-udp", uuid, mode)
-    check_reused_ports(mode)
+    # "Only blocked sites" leaves UDP direct, and with it the ports other than DNS's and QUIC's (0.6.3).
+    check_reused_ports(udp_direct=mode == "blocked", other_ports=mode == "except-ru")
 
 
 def test_doh_and_dot_go_through_the_server(names):
