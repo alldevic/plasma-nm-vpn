@@ -133,12 +133,18 @@ gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **err
 
 /* The proxy cores keep a UDP flow by its source address and port alone, routed once; xray also answers DNS and QUIC
  * from the flow's first server (0.6.3). So each server's DNS and QUIC enter the TUN from a source address of the
- * server's own, before other NAT (a container's masquerading); xray's forced traffic keeps its own source. */
+ * server's own, before other NAT (a container's masquerading); xray's forced traffic keeps its own source. For IPv4
+ * a hash picks one of the addresses: a map, as nft takes a bare hash for an address in the host's byte order. */
+#define UDP_SOURCES 1000
+
 gboolean pnv_udp_sources_install(const char *uuid, const char *tun, GError **error)
 {
+    g_autoptr(GString) map = g_string_new(NULL);
     g_autofree char *script = NULL;
 
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
+    for (guint i = 0; i < UDP_SOURCES; i++)
+        g_string_append_printf(map, "%s%u : 198.19.%u.%u", i ? ", " : "", i, i / 250, i % 250 + 1);
     script = g_strdup_printf("add table inet plasma_nm_vpn\n"
                              "add chain inet plasma_nm_vpn src-%1$s { type nat hook postrouting priority srcnat - 10; "
                              "policy accept; }\n"
@@ -146,10 +152,10 @@ gboolean pnv_udp_sources_install(const char *uuid, const char *tun, GError **err
                              "add rule inet plasma_nm_vpn src-%1$s oifname != \"%2$s\" return\n"
                              "add rule inet plasma_nm_vpn src-%1$s meta mark and 0xff000000 == 0x52000000 return\n"
                              "add rule inet plasma_nm_vpn src-%1$s meta nfproto ipv4 udp dport { 53, 443, 853 } "
-                             "snat ip to jhash ip daddr mod 65536 offset 3323133952\n"
+                             "snat ip to jhash ip daddr mod %3$d map { %4$s }\n"
                              "add rule inet plasma_nm_vpn src-%1$s meta nfproto ipv6 udp dport { 53, 443, 853 } "
                              "snat ip6 to ip6 daddr & ::ffff:ffff:ffff:ffff:ffff:ffff | fd70:6e76::\n",
-                             uuid, tun);
+                             uuid, tun, UDP_SOURCES, map->str);
     return pnv_nft_run(script, error);
 }
 

@@ -9,7 +9,8 @@ from helpers import cursor, fetch, journal, lists_mirror, no_traces, serve_lists
 from test_50_xray import vless
 from test_51_vision import vision
 from test_60_killswitch import daemon_of, kill_switch, names  # noqa: F401
-from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, check_reused_ports, raw, routing_up, up
+from test_61_routing import (BANNER, DIRECT, SERVER, Uplink, banner, check_reused_ports, check_sources, raw, routing_up,
+                             up)
 
 pytestmark = pytest.mark.routing
 
@@ -78,6 +79,7 @@ def test_reused_udp_ports(names, mode):
     uuid = routed("pnv-x-udp", mode, kill_switch="yes")
     routing_up("pnv-x-udp", uuid, mode)
     check_reused_ports(udp_direct=mode == "blocked", other_ports=mode == "except-ru")
+    check_sources(uuid)
 
 
 def test_user_entries_win(names):

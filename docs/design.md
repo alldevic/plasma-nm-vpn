@@ -1147,8 +1147,11 @@ The owner's plan of 2026-12-24: the cores' updates, straight to the latest (the 
   - “Only blocked sites” (the owner): UDP stays direct. Left open: UDP other than DNS and HTTP/3 to a blocked address
     from a port just used for direct UDP goes past the tunnel.
   - In every mode, each server's DNS and QUIC (UDP 53, 443, 853) enter a proxy core's TUN from a source address of
-    the server's own (`src-<uuid>`, a NAT chain before a container manager's masquerading), so that no two servers
-    share a flow; xray's forced applications keep their source.
+    their own (`src-<uuid>`, a NAT chain before a container manager's masquerading), so that two servers share a flow
+    only by a rare collision; xray's forced applications keep their source. For IPv4 a hash of the server's address
+    picks one of 1000 addresses of 198.19.0.0/16, through a map: nft takes a bare hash in the host's byte order, so the
+    first version gave addresses like 127.x.19.198, which Xray dropped (found by CI, one VLESS session in eight). The
+    server's own low bytes would do too, but 8.8.8.8 and 77.88.8.8 share them.
 - **Containers with “Allow the local network” off** (the owner, 2026-12-25): the kill switch rejects what comes back
   through the tunnel to a container, as `ks-fwd` knows only the way out. Established flows from a `pnv-*` interface
   pass; the host and its containers' networks stay apart, as the setting says. The README describes containers.

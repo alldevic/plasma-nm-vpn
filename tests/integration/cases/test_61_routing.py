@@ -11,7 +11,7 @@ import time
 import pytest
 
 from conftest import sh
-from helpers import cursor, fetch, journal, lists_mirror, no_traces, serve_lists, units, wait_for
+from helpers import cursor, fetch, journal, lists_mirror, no_traces, serve_lists, tun, units, wait_for
 from test_32_network import hy2
 from test_60_killswitch import daemon_of, kill_switch, names, succeeded  # noqa: F401
 
@@ -77,7 +77,8 @@ class Uplink:
             parts = line.split()
             if len(parts) > 4 and parts[1] in ("IP", "IP6"):
                 for end in (parts[2], parts[4].rstrip(":")):
-                    addr = end.rsplit(".", 1)[0]
+                    # ICMP has no port.
+                    addr = end.rsplit(".", 1)[0] if end.count(".") in (1, 4) else end
                     if addr not in ("192.0.2.2", "2001:db8:1::2"):
                         far.add(addr)
         return far, lines
@@ -203,6 +204,20 @@ def check_reused_ports(udp_direct, other_ports=True):
     assert far == ({RU} if udp_direct else set()), lines
 
 
+def check_sources(uuid):
+    """The sources DNS enters the proxy core's TUN from: 198.19.0.0/16, one per server but for a rare collision."""
+    cap = subprocess.Popen(["tcpdump", "-n", "-l", "-i", tun(uuid), "udp dst port 53"], stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, text=True)
+    time.sleep(1)
+    for last in range(1, 21):
+        with udp() as s:
+            s.sendto(b"source", (f"203.0.113.{last}", 53))
+    time.sleep(1)
+    cap.terminate()
+    sources = {l.split()[2].rsplit(".", 1)[0] for l in cap.communicate()[0].splitlines() if " > 203.0.113." in l}
+    assert all(a.startswith("198.19.") for a in sources) and len(sources) > 15, sources
+
+
 @pytest.mark.parametrize("mode", ["except-ru", "blocked"])
 def test_reused_udp_ports(names, mode):
     names.append("pnv-r-udp")
@@ -210,6 +225,7 @@ def test_reused_udp_ports(names, mode):
     routing_up("pnv-r-udp", uuid, mode)
     # "Only blocked sites" leaves UDP direct, and with it the ports other than DNS's and QUIC's (0.6.3).
     check_reused_ports(udp_direct=mode == "blocked", other_ports=mode == "except-ru")
+    check_sources(uuid)
 
 
 def test_doh_and_dot_go_through_the_server(names):
