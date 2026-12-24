@@ -1,11 +1,19 @@
-# Keys a profile's extra may set, merged into the vless outbound, xray 26.11.9. Not here: what the generator
-# sets (settings, the address, port and id, xhttpSettings, realitySettings, sockopt.interface), proxySettings
+# Keys a profile's extra may set, merged into the vless outbound, xray 26.12.22. Not here: what the generator
+# sets (the rest of settings: the address, port and id, xhttpSettings, realitySettings, sockopt.interface), proxySettings
 # and sockopt.dialerProxy (they divert traffic to another outbound), sockopt.mark (policy routing), sendThrough.
+# mux: Xray 26.12 ignores it; the daemon writes it as settings.multiplex (0.6.2). settings: only multiplex (schema 8).
 mux
 mux.enabled
 mux.concurrency
 mux.xudpConcurrency
 mux.xudpProxyUDP443
+settings
+settings.multiplex
+settings.multiplex.maxInnerConns
+settings.multiplex.xudpMaxInnerConns
+settings.multiplex.xudpProxyUDP443
+settings.multiplex.maxReuseTimes
+settings.multiplex.xudpMaxReuseTimes
 streamSettings
 streamSettings.sockopt
 streamSettings.sockopt.tcpFastOpen

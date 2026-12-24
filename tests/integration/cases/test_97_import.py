@@ -258,7 +258,7 @@ def exported(service, uuid, tmp_path, secrets):
 
 def test_mlkem_survives_import_export_import(names, tmp_path):
     names += ["pnv-i-mlkem", "pnv-i-mlkem2"]
-    golden = open(f"{os.path.dirname(__file__)}/../../golden/xray-26.11.9/mlkem.json").read()
+    golden = open(f"{os.path.dirname(__file__)}/../../golden/xray-26.12.22/mlkem.json").read()
     value = golden[golden.index("mlkem768x25519plus."):]
     value = value[:value.index('"')]
     link = vless_link().replace("encryption=none", f"encryption={value}")

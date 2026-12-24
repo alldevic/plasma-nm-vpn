@@ -18,18 +18,10 @@
       "tag": "proxy",
       "protocol": "vless",
       "settings": {
-        "vnext": [
-          {
-            "address": "",
-            "port": 0,
-            "users": [
-              {
-                "id": "",
-                "encryption": "none"
-              }
-            ]
-          }
-        ]
+        "address": "",
+        "port": 0,
+        "id": "",
+        "encryption": "none"
       },
       "streamSettings": {
         "network": "xhttp",

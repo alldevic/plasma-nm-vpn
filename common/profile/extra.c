@@ -148,3 +148,37 @@ gboolean pnv_parse_extra(const char *key, const char *value, const PnvList *allo
         *out = json_object_ref(json_node_get_object(root));
     return TRUE;
 }
+
+static gint64 int_member(JsonObject *o, const char *name)
+{
+    JsonNode *n = json_object_get_member(o, name);
+
+    return n && JSON_NODE_HOLDS_VALUE(n) && json_node_get_value_type(n) == G_TYPE_INT64 ? json_node_get_int(n) : 0;
+}
+
+/* Xray 26.11 (app/proxyman/outbound): only with "enabled"; a negative concurrency kept TCP off the pool, any other up
+ * to 128 meant 128; a positive xudpConcurrency gave UDP a pool of its own, 0 the TCP one. A negative one kept UDP off
+ * the pool, which 26.12 cannot say: UDP then shares the TCP pool. */
+JsonObject *pnv_xray_multiplex(JsonObject *mux)
+{
+    JsonNode *enabled = mux ? json_object_get_member(mux, "enabled") : NULL;
+    gint64 tcp, udp;
+    JsonObject *out;
+
+    if (!enabled || !JSON_NODE_HOLDS_VALUE(enabled) || json_node_get_value_type(enabled) != G_TYPE_BOOLEAN ||
+        !json_node_get_boolean(enabled))
+        return NULL;
+    tcp = int_member(mux, "concurrency");
+    tcp = tcp < 0 ? 0 : MAX(tcp, 128);
+    udp = MAX(int_member(mux, "xudpConcurrency"), 0);
+    if (!tcp && !udp)
+        return NULL;
+    out = json_object_new();
+    if (tcp)
+        json_object_set_int_member(out, "maxInnerConns", tcp);
+    if (udp)
+        json_object_set_int_member(out, "xudpMaxInnerConns", udp);
+    if (json_object_has_member(mux, "xudpProxyUDP443"))
+        json_object_set_member(out, "xudpProxyUDP443", json_node_copy(json_object_get_member(mux, "xudpProxyUDP443")));
+    return out;
+}

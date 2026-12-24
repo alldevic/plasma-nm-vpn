@@ -233,7 +233,7 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
 {
     const PnvVless *v = &profile->vless;
     g_autoptr(JsonNode) root = NULL;
-    JsonObject *outbound, *server, *user, *stream, *xhttp, *reality, *settings;
+    JsonObject *outbound, *server, *stream, *xhttp, *reality, *settings;
 
     if (!JSON_NODE_HOLDS_OBJECT(template)) {
         g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the template is not a JSON object");
@@ -245,24 +245,24 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
                "settings"),
         "name", target->tun);
     outbound = json_array_get_object_element(json_object_get_array_member(json_node_get_object(root), "outbounds"), 0);
-    server = json_array_get_object_element(json_object_get_array_member(member(outbound, "settings"), "vnext"), 0);
-    user = json_array_get_object_element(json_object_get_array_member(server, "users"), 0);
+    /* The flat settings: Xray 26.12 refuses the nested vnext (0.6.2). */
+    server = member(outbound, "settings");
     stream = member(outbound, "streamSettings");
     xhttp = member(stream, "xhttpSettings");
     reality = member(stream, "realitySettings");
 
     json_object_set_string_member(server, "address", target->server_ip);
     json_object_set_int_member(server, "port", v->port);
-    json_object_set_string_member(user, "id", v->uuid);
-    json_object_set_string_member(user, "encryption", v->encryption);
+    json_object_set_string_member(server, "id", v->uuid);
+    json_object_set_string_member(server, "encryption", v->encryption);
 
     json_object_set_string_member(stream, "network", v->transport);
     if (!g_str_equal(v->transport, "xhttp"))
         json_object_remove_member(stream, "xhttpSettings");
     if (g_str_equal(v->transport, "raw")) {
-        /* VLESS over TCP (9.10): xray's raw transport, Vision in the user's flow. */
+        /* VLESS over TCP (9.10): xray's raw transport, Vision as its flow. */
         if (v->flow)
-            json_object_set_string_member(user, "flow", v->flow);
+            json_object_set_string_member(server, "flow", v->flow);
     } else if (g_str_equal(v->transport, "xhttp")) {
         json_object_set_string_member(xhttp, "host", host_of(profile, v->xhttp_host));
         json_object_set_string_member(xhttp, "path", v->xhttp_path);
@@ -326,6 +326,17 @@ char *pnv_xray_vless_config(JsonNode *template, const PnvProfile *profile, const
         add_forced(json_node_get_object(root), target);
     if (profile->extra)
         merge(outbound, profile->extra);
+    /* Xray 26.12 ignores the legacy mux: a profile of 0.6.1 keeps multiplexing as settings.multiplex, unless its extra
+     * gives that itself (0.6.2). */
+    if (json_object_has_member(outbound, "mux")) {
+        JsonNode *mux = json_object_get_member(outbound, "mux");
+        JsonObject *multiplex = JSON_NODE_HOLDS_OBJECT(mux) ? pnv_xray_multiplex(json_node_get_object(mux)) : NULL;
+        if (multiplex && !json_object_has_member(server, "multiplex"))
+            json_object_set_object_member(server, "multiplex", multiplex);
+        else if (multiplex)
+            json_object_unref(multiplex);
+        json_object_remove_member(outbound, "mux");
+    }
     return json_to_string(root, TRUE);
 }
 

@@ -29,7 +29,7 @@ add_test(NAME lists COMMAND test-lists)
 add_executable(test-sb-config test_sb_config.c)
 target_link_libraries(test-sb-config PRIVATE pnv-sb-config)
 add_test(NAME sb-config COMMAND test-sb-config ${PROJECT_SOURCE_DIR}/backends/sb/data
-         ${PROJECT_SOURCE_DIR}/tests/golden/sing-box-1.14.9)
+         ${PROJECT_SOURCE_DIR}/tests/golden/sing-box-1.14.11)
 
 add_executable(test-awg-profile test_awg_profile.c)
 target_link_libraries(test-awg-profile PRIVATE pnv-profile)
@@ -51,7 +51,7 @@ add_test(NAME pool6 COMMAND test-pool6)
 add_executable(test-xray-config test_xray_config.c)
 target_link_libraries(test-xray-config PRIVATE pnv-xray-config)
 add_test(NAME xray-config COMMAND test-xray-config ${PROJECT_SOURCE_DIR}/backends/xray/data
-         ${PROJECT_SOURCE_DIR}/tests/golden/xray-26.11.9)
+         ${PROJECT_SOURCE_DIR}/tests/golden/xray-26.12.22)
 
 add_executable(test-subscription test_subscription.c)
 target_link_libraries(test-subscription PRIVATE pnv-profile)

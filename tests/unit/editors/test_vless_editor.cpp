@@ -206,7 +206,7 @@ private Q_SLOTS:
 
     void mlkemKeptByteForByte()
     {
-        QFile golden(QStringLiteral(PNV_SOURCE_DIR "/tests/golden/xray-26.11.9/mlkem.json"));
+        QFile golden(QStringLiteral(PNV_SOURCE_DIR "/tests/golden/xray-26.12.22/mlkem.json"));
         QVERIFY(golden.open(QIODevice::ReadOnly));
         const QString key = QString::fromUtf8(golden.readAll());
         const qsizetype start = key.indexOf(QLatin1String("mlkem768x25519plus."));
@@ -224,7 +224,7 @@ private Q_SLOTS:
     // The 6.8 chain: an ML-KEM value saved, exported, imported into a new profile, unchanged.
     void mlkemSurvivesExportAndImport()
     {
-        QFile golden(QStringLiteral(PNV_SOURCE_DIR "/tests/golden/xray-26.11.9/mlkem.json"));
+        QFile golden(QStringLiteral(PNV_SOURCE_DIR "/tests/golden/xray-26.12.22/mlkem.json"));
         QVERIFY(golden.open(QIODevice::ReadOnly));
         const QString key = QString::fromUtf8(golden.readAll());
         const qsizetype start = key.indexOf(QLatin1String("mlkem768x25519plus."));

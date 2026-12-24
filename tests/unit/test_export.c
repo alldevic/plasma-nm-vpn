@@ -127,7 +127,7 @@ static void test_ipv6_server(void)
 
 static void test_vless(void)
 {
-    g_autofree char *golden_path = g_build_filename(source, "tests/golden/xray-26.11.9/mlkem.json", NULL);
+    g_autofree char *golden_path = g_build_filename(source, "tests/golden/xray-26.12.22/mlkem.json", NULL);
     g_autofree char *golden = NULL, *mlkem = NULL, *text = NULL, *plain = NULL;
     const char *start;
 

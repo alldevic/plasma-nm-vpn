@@ -50,7 +50,7 @@ def test_resave_keeps_mlkem_and_persistent(names):
     """An ML-KEM encryption written outside the editor survives a save through it, byte for byte."""
     names.append("pnv-v-mlkem")
     uuid = new("pnv-v-mlkem")["uuid"]
-    golden = open(f"{os.path.dirname(__file__)}/../../golden/xray-26.11.9/mlkem.json").read()
+    golden = open(f"{os.path.dirname(__file__)}/../../golden/xray-26.12.22/mlkem.json").read()
     start = golden.index("mlkem768x25519plus.")
     value = golden[start:golden.index('"', start)]
     sh(f"nmcli connection modify pnv-v-mlkem +vpn.data encryption={value} vpn.persistent no")

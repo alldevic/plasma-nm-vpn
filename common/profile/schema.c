@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "pnv-profile.h"
+#include "private.h"
 
 typedef enum {
     T_UINT,
@@ -437,6 +437,9 @@ static gboolean vless_check(const PnvProfile *profile, const PnvList *lists G_GN
         stray = v->hu_host ? "httpupgrade-host" : "httpupgrade-path";
     if (stray)
         return fail(p, PNV_E_NOT_FOR_TRANSPORT, stray, NULL, 0, 0);
+    /* settings.multiplex (0.6.2): what 0.6.1's allowlist refuses. */
+    if (profile->schema < 8 && profile->extra && json_object_has_member(profile->extra, "settings"))
+        return fail(p, PNV_E_EXTRA_NOT_ALLOWED, "extra", "settings", 0, 0);
     if (g_str_equal(v->security, "reality")) {
         if (g_str_equal(t, "ws") || g_str_equal(t, "httpupgrade") || v->tls_alpn || v->tls_pin_sha256)
             return fail(p, PNV_E_NOT_FOR_SECURITY,
@@ -1203,6 +1206,17 @@ gboolean pnv_check_field(const char *service, const char *key, const char *value
     return apply(f, key, value, allowlist, scratch, p) && check_dns(protocol, scratch, p);
 }
 
+static gboolean extra_has_settings(const char *value)
+{
+    g_autoptr(JsonParser) parser = json_parser_new();
+    JsonNode *root;
+
+    if (pnv_json_nesting(value) > 8 || !json_parser_load_from_data(parser, value, -1, NULL))
+        return FALSE;
+    root = json_parser_get_root(parser);
+    return root && JSON_NODE_HOLDS_OBJECT(root) && json_object_has_member(json_node_get_object(root), "settings");
+}
+
 guint pnv_profile_schema_needed(const char *service, GHashTable *data)
 {
     const Protocol *protocol = find_protocol(service);
@@ -1230,6 +1244,9 @@ guint pnv_profile_schema_needed(const char *service, GHashTable *data)
             needed = MAX(needed, 2);
         if (f->type == T_CHOICE && f->later && g_strv_contains(f->later, value))
             needed = MAX(needed, f->later_since);
+        /* Xray's settings.multiplex in extra (0.6.2). */
+        if (g_str_equal(key, "extra") && g_str_equal(service, PNV_SERVICE_VLESS) && extra_has_settings(value))
+            needed = MAX(needed, 8);
         /* VLESS over TCP with TLS (0.6.1): 0.6.0 took raw with Reality only. */
         if (g_str_equal(key, "security") && g_str_equal(value, "tls") && g_str_equal(service, PNV_SERVICE_VLESS) &&
             g_strcmp0(g_hash_table_lookup(data, "transport"), "raw") == 0)

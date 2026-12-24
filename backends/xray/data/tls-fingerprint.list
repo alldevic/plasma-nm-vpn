@@ -1,4 +1,4 @@
-# Reality fingerprints of xray 26.11.9 (transport/internet/tls/tls.go): the presets and the "modern" set.
+# Reality fingerprints of xray 26.12.22 (transport/internet/tls/tls.go): the presets and the "modern" set.
 # Not here: "unsafe" (no uTLS, which Reality needs) and the outdated OtherFingerprints.
 chrome
 firefox

@@ -16,7 +16,8 @@ static const char *const lists[][2] = {
     {"tls-fingerprint/", "chrome\nfirefox\n"},
     {"xhttp-mode/", "auto\npacket-up\n"},
     {"extra/", "mux\nmux.enabled\nstreamSettings\nstreamSettings.realitySettings\n"
-               "streamSettings.realitySettings.mldsa65Verify\n"},
+               "streamSettings.realitySettings.mldsa65Verify\nsettings\nsettings.multiplex\n"
+               "settings.multiplex.maxInnerConns\nsettings.multiplex.xudpProxyUDP443\n"},
     {"xhttp-extra/", "xmux\nxmux.maxConcurrency\nuplinkChunkSize\n"},
     {"congestion-control/", "cubic\nbbr\n"},
     {"udp-relay-mode/", "native\nquic\nstream\n"},

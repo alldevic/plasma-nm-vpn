@@ -256,10 +256,11 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     static const char *const networks[] = {"xhttp", "ws", "grpc", "httpupgrade", NULL};
     static const char *const reality_known[] = {"serverName", "publicKey", "shortId", "spiderX", "fingerprint", NULL};
     static const char *const xhttp_known[] = {"host", "path", "mode", "extra", NULL};
+    static const char *const mux_known[] = {"enabled", "concurrency", "xudpConcurrency", "xudpProxyUDP443", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VLESS);
-    g_autoptr(JsonObject) extra = json_object_new(), xhttp_extra = json_object_new();
+    g_autoptr(JsonObject) extra = json_object_new(), xhttp_extra = json_object_new(), legacy = NULL;
     g_autofree char *network = NULL, *security = NULL, *header = NULL;
-    JsonObject *settings, *server, *user, *stream, *reality, *xhttp, *raw_settings;
+    JsonObject *settings, *server, *user, *stream, *reality, *xhttp, *raw_settings, *mux;
     gboolean raw, tls;
     JsonObjectIter it;
     const char *name;
@@ -363,7 +364,19 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
                 to_extra(import, xhttp_extra, "xhttp-extra", "xhttp-extra/", name, node, lists);
     }
 
-    rest_to_extra(import, extra, pnv_json_object(out, "mux"), "mux", (const char *const[]){NULL}, lists);
+    /* Xray 26.12's settings.multiplex, or the legacy mux as what it did (0.6.2). */
+    mux = pnv_json_object(out, "mux");
+    legacy = pnv_json_object(settings, "multiplex") ? NULL : pnv_xray_multiplex(mux);
+    rest_to_extra(import, extra, legacy ? legacy : pnv_json_object(settings, "multiplex"), "settings.multiplex",
+                  (const char *const[]){NULL}, lists);
+    if (mux) {
+        json_object_iter_init_ordered(&it, mux);
+        while (json_object_iter_next_ordered(&it, &name, &node))
+            if (!g_strv_contains(mux_known, name)) {
+                g_autofree char *full = g_strconcat("mux.", name, NULL);
+                warn(import, PNV_W_DROPPED, full, NULL);
+            }
+    }
     rest_to_extra(import, extra, pnv_json_object(stream, "sockopt"), "streamSettings.sockopt",
                   (const char *const[]){NULL}, lists);
     json_object_iter_init_ordered(&it, out);

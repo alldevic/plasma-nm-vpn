@@ -808,6 +808,22 @@ static void test_client_xray(void)
         g_assert_cmpstr(data(t, "flow"), ==, "xtls-rprx-vision");
         g_assert_cmpstr(data(t, "tls-sni"), ==, "vl.example.com");
     }
+    /* The legacy mux as what it did, and Xray 26.12's settings.multiplex as it is, which wins (0.6.2); schema 8. */
+    {
+        g_autoptr(PnvImport) m = client_ok("xray-vision-mux.json", PNV_SERVICE_VLESS);
+        g_autoptr(PnvImport) n = client_ok("xray-multiplex.json", PNV_SERVICE_VLESS);
+        g_autofree char *wm = warnings(m), *wn = warnings(n);
+
+        g_assert_cmpstr(data(m, "extra"), ==,
+                        "{\"settings\":{\"multiplex\":{\"maxInnerConns\":128,\"xudpMaxInnerConns\":16,"
+                        "\"xudpProxyUDP443\":\"skip\"}}}");
+        g_assert_cmpstr(data(m, "schema"), ==, "8");
+        g_assert_nonnull(strstr(wm, "dropped:mux.xudp_path:0"));
+        g_assert_cmpstr(data(n, "extra"), ==,
+                        "{\"settings\":{\"multiplex\":{\"maxInnerConns\":8,\"xudpMaxInnerConns\":16,"
+                        "\"maxReuseTimes\":512}}}");
+        g_assert_nonnull(strstr(wn, "dropped:settings.multiplex.seed:0"));
+    }
     client_fails("xray-reality-xhttp.json", PNV_SERVICE_TUIC, PNV_E_IMPORT_OTHER_SERVICE);
 }
 

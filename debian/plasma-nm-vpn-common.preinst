@@ -16,4 +16,16 @@ if [ "$1" = upgrade ] && dpkg --compare-versions "$2" lt 0.5~; then
     done
 fi
 
+# Xray 26.12 (0.6.2) refuses the nested VLESS outbound that the daemon of an older release writes: a VLESS session
+# of it would fail at its next reconnect, with the new core. So the upgrade waits until those are down (the owner,
+# 2026-12-24).
+if [ "$1" = upgrade ] && dpkg --compare-versions "$2" lt 0.6.2~; then
+    for exe in /proc/[0-9]*/exe; do
+        if [ "$(readlink "$exe" 2>/dev/null)" = /usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray ]; then
+            echo "plasma-nm-vpn: a VLESS connection of plasma-nm-vpn ${2%%+*} is up. Disconnect it, then upgrade again." >&2
+            exit 1
+        fi
+    done
+fi
+
 #DEBHELPER#

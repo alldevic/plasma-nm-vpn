@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-#define PNV_SCHEMA_VERSION 7
+#define PNV_SCHEMA_VERSION 8
 
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
@@ -442,6 +442,9 @@ gboolean pnv_parse_alpn(const char *key, const char *value, GPtrArray **out, Pnv
 /* Member paths are looked up as prefix + path; an entry "a.*" allows any member name directly under a. */
 gboolean pnv_parse_extra(const char *key, const char *value, const PnvList *allowed, const char *prefix, JsonObject **out,
                          PnvProblem *problem);
+/* Xray's legacy outbound "mux" as the "settings.multiplex" of Xray 26.12 that does what it did: a new object, or NULL
+ * when it multiplexed nothing (0.6.2). */
+JsonObject *pnv_xray_multiplex(JsonObject *mux);
 
 /* Import (6.6, 8.17, 8.18, 8.20): a hysteria2://, hy2://, vless://, tuic:// or anytls:// link, an AmneziaWG .conf,
  * AmneziaVPN's vpn:// (or its JSON pasted as is), or an xray or sing-box client config → the profile's fields. The result passes the validators above;

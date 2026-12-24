@@ -3,6 +3,7 @@
 # not the system's, so the bench's certificate is pinned (tls-pin-sha256); a self-signed certificate without a pin,
 # or with another certificate's pin, gets no traffic through. The profiles the daemon refuses through nmcli, and a
 # link imported in the editor.
+import json
 import subprocess
 import time
 
@@ -67,6 +68,26 @@ def test_tcp_tls_with_vision(names):
     assert "pnv stand: internet" in fetch("http://stand.test/")
     config = sh(f"cat /run/plasma-nm-vpn/{uuid}/config.json")
     assert '"flow" : "xtls-rprx-vision"' in config and '"security" : "tls"' in config
+
+
+@pytest.mark.parametrize("how", ["mux", "multiplex"])
+def test_multiplex_through_an_older_server(names, how):
+    """0.6.2: Xray 26.12's settings.multiplex, from the legacy mux of a 0.6.1 profile (as what 26.11 did with it) or
+    given itself (schema 8), through the bench's Xray 26.11 server: Mux.Cool is the same on the wire."""
+    names.append("pnv-vt-mux")
+    if how == "mux":
+        uuid = tls("pnv-vt-mux", "raw", extra=json.dumps({"mux": {"enabled": True, "concurrency": 8}}))
+    else:
+        uuid = tls("pnv-vt-mux", "raw", schema="8",
+                   extra=json.dumps({"settings": {"multiplex": {"maxInnerConns": 8}}}))
+    since = cursor()
+    assert connect("pnv-vt-mux").returncode == 0
+    for _ in range(3):
+        assert "pnv stand: internet" in fetch("http://stand.test/")
+    proxy = next(o for o in json.loads(sh(f"cat /run/plasma-nm-vpn/{uuid}/config.json"))["outbounds"]
+                 if o.get("tag") == "proxy")
+    assert "mux" not in proxy and proxy["settings"]["multiplex"] == {"maxInnerConns": 128 if how == "mux" else 8}
+    assert 'legacy "mux"' not in journal(since)
 
 
 def test_tcp_tls_needs_schema_7(names):

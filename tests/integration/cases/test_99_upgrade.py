@@ -60,6 +60,11 @@ def before_050():
     return version_of_old().startswith(("0.1.", "0.2.", "0.3.", "0.4."))
 
 
+def before_062():
+    """A release whose xray daemon writes the nested VLESS outbound, which Xray 26.12 refuses (0.6.2)."""
+    return ok(f"dpkg --compare-versions {version_of_old()} lt 0.6.2~")
+
+
 @pytest.fixture
 def release(request):
     """The published release installed; returns the upgrade to the build under test. From a release before 0.5.0
@@ -96,6 +101,8 @@ def working():
 @session_up
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_old_session_survives_a_core_crash(names, release, protocol):
+    if protocol == "vless" and before_062():
+        pytest.skip("an upgrade from before 0.6.2 waits for its VLESS sessions (Xray 26.12)")
     names.append("pnv-u-crash")
     uuid, daemon = connected_old("pnv-u-crash", protocol)
     release()
@@ -361,6 +368,27 @@ def test_upgrade_from_an_older_series_waits_for_its_sessions(names):
     since = cursor()
     assert connect("pnv-u-old").returncode == 0 and succeeded(since, uuid)
     assert isolated(uuid, core_pid(uuid)) and working()
+
+
+def test_upgrade_waits_for_an_older_vless_session(names):
+    """0.6.2: Xray 26.12 refuses the nested VLESS outbound an older daemon writes, so every package's preinst refuses
+    while that daemon runs; with its connection down the upgrade goes through and the profile connects again."""
+    if before_050() or not before_062():
+        pytest.skip("from 0.5.0 to before 0.6.2 only")
+    install(OLD_DEBS)
+    old = version()
+    names.append("pnv-u-vless")
+    uuid, daemon = connected_old("pnv-u-vless", "vless")
+    r = dpkg_install(NEW_DEBS)
+    assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
+    assert version() == old and daemon_of(uuid) == daemon and working()
+    sh("nmcli connection down pnv-u-vless")
+    assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray'"), timeout=30)
+    install(NEW_DEBS)
+    assert version() != old
+    since = cursor()
+    assert connect("pnv-u-vless").returncode == 0 and succeeded(since, uuid)
+    assert working()
 
 
 @session_up

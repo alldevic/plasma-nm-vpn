@@ -93,6 +93,39 @@ static void test_golden(void)
     g_assert_cmpuint(n, >=, 12);
 }
 
+/* Xray 26.11's mux as 26.12's settings.multiplex (0.6.2): NULL is ordinary connections. */
+static void test_multiplex(void)
+{
+    static const char *const cases[][2] = {
+        {"{}", NULL},
+        {"{\"enabled\":false,\"concurrency\":8}", NULL},
+        {"{\"enabled\":\"true\",\"concurrency\":8}", NULL},
+        {"{\"enabled\":true}", "{\"maxInnerConns\":128}"},
+        {"{\"enabled\":true,\"concurrency\":8}", "{\"maxInnerConns\":128}"},
+        {"{\"enabled\":true,\"concurrency\":512}", "{\"maxInnerConns\":512}"},
+        {"{\"enabled\":true,\"concurrency\":-1}", NULL},
+        {"{\"enabled\":true,\"concurrency\":-1,\"xudpConcurrency\":16}", "{\"xudpMaxInnerConns\":16}"},
+        {"{\"enabled\":true,\"xudpConcurrency\":-1,\"xudpProxyUDP443\":\"allow\"}",
+         "{\"maxInnerConns\":128,\"xudpProxyUDP443\":\"allow\"}"},
+    };
+
+    for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {
+        g_autoptr(JsonNode) in = json_from_string(cases[i][0], NULL);
+        g_autoptr(JsonObject) out = pnv_xray_multiplex(json_node_get_object(in));
+        g_autoptr(JsonNode) node = out ? json_node_init_object(json_node_alloc(), out) : NULL;
+        g_autofree char *got = node ? json_to_string(node, FALSE) : NULL;
+
+        if (g_strcmp0(got, cases[i][1]) != 0)
+            g_error("case %zu (%s): got %s, want %s", i, cases[i][0], got, cases[i][1]);
+    }
+
+    g_autoptr(GHashTable) data = g_hash_table_new(g_str_hash, g_str_equal);
+    g_hash_table_insert(data, "extra", "{\"mux\":{\"enabled\":true}}");
+    g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 1);
+    g_hash_table_insert(data, "extra", "{\"settings\":{\"multiplex\":{\"maxInnerConns\":8}}}");
+    g_assert_cmpuint(pnv_profile_schema_needed(PNV_SERVICE_VLESS, data), ==, 8);
+}
+
 static gboolean has_member(JsonNode *node, const char *name)
 {
     if (JSON_NODE_HOLDS_OBJECT(node)) {
@@ -213,6 +246,10 @@ static void test_rejected(void)
         {"extra", "{\"streamSettings\":{\"sockopt\":{\"dialerProxy\":\"direct\"}}}", PNV_E_EXTRA_NOT_ALLOWED},
         {"extra", "{\"proxySettings\":{\"tag\":\"direct\"}}", PNV_E_EXTRA_NOT_ALLOWED},
         {"extra", "{\"settings\":{\"vnext\":[]}}", PNV_E_EXTRA_NOT_ALLOWED},
+        /* settings.multiplex from schema 8 only (0.6.2); the rest of settings never. */
+        {"extra", "{\"settings\":{\"multiplex\":{\"maxInnerConns\":8}}}", PNV_E_EXTRA_NOT_ALLOWED},
+        {"schema=8 extra", "{\"settings\":{\"address\":\"203.0.113.9\"}}", PNV_E_EXTRA_NOT_ALLOWED},
+        {"schema=8 extra", "{\"settings\":{\"multiplex\":{\"reverse\":1}}}", PNV_E_EXTRA_NOT_ALLOWED},
         {"extra", "{\"streamSettings\":{\"realitySettings\":{\"mldsa65Verify\":\"x\",\"masterKeyLog\":\"/tmp/k\"}}}",
          PNV_E_EXTRA_NOT_ALLOWED},
         {"extra", "{\"streamSettings\":{\"sockopt\":{\"tcpFastOpen\":true}},\"tag\":\"x\"}", PNV_E_EXTRA_NOT_ALLOWED},
@@ -242,7 +279,12 @@ static void test_rejected(void)
         g_hash_table_insert(data, "reality-pbk", "OkmsNCxt-wKj42ChHHmk1l-F1XTIG5qE7KoKeOtO0U4");
         g_hash_table_insert(data, "tls-sni", "www.stand.test");
         g_hash_table_insert(secrets, "uuid", "3c2b9a7e-5f1d-4e8a-9b6c-0d7e8f9a1b2c");
-        g_hash_table_insert(data, (gpointer)cases[i].key, (gpointer)cases[i].value);
+        if (g_str_has_prefix(cases[i].key, "schema=8 ")) {
+            g_hash_table_insert(data, "schema", "8");
+            g_hash_table_insert(data, (gpointer)(cases[i].key + 9), (gpointer)cases[i].value);
+        } else {
+            g_hash_table_insert(data, (gpointer)cases[i].key, (gpointer)cases[i].value);
+        }
         profile = parse(data, secrets, &p);
         if (profile || p.code != cases[i].code)
             g_error("case %zu (%s=%s): got %s, want %s", i, cases[i].key, cases[i].value,
@@ -366,6 +408,7 @@ int main(int argc, char **argv)
     data_dir = argv[1];
     golden_dir = argv[2];
     g_test_add_func("/xray/golden", test_golden);
+    g_test_add_func("/xray/multiplex", test_multiplex);
     g_test_add_func("/xray/routing-invariants", test_routing_invariants);
     g_test_add_func("/xray/rejected", test_rejected);
     g_test_add_func("/xray/transport", test_transport);
