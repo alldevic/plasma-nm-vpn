@@ -96,7 +96,8 @@ unchanged. Going back to 0.5.x refuses the profiles with a Flatpak application, 
 back from 0.6.1 to 0.6.0 refuses VLESS over TCP with TLS, and the VPN chosen for **At system start** keeps coming up
 with your networks until you clear each network's “Automatically connect to VPN”. **To 0.6.2**, disconnect your
 VLESS connections first: its Xray no longer reads the configuration a VLESS connection of an older release runs with,
-so while one is up the upgrade stops with “Disconnect it, then upgrade again”; the other connections may stay up.
+so while one is up the upgrade stops with “Disconnect it, then upgrade again”, and once it is down
+`sudo apt --fix-broken install` finishes it; the other connections may stay up.
 Going back from 0.6.2 to 0.6.1 refuses a VLESS profile whose additional parameters set `settings.multiplex`.
 
 ## Creating a profile

@@ -18,8 +18,8 @@ New cores, and a connection from one link for devices without the editors.
   Settings, a TV box for instance; the README's Subscriptions section shows the call and its answer.
 
 **Upgrading:** disconnect your VLESS connections first: Xray 26.12 no longer reads the configuration a VLESS connection
-of an older release runs with, so while one is up the upgrade stops with “Disconnect it, then upgrade again”. The other
-connections may stay up. Then `sudo apt update && sudo apt upgrade`, and log out and back in before you edit a
+of an older release runs with, so while one is up the upgrade stops with “Disconnect it, then upgrade again”; once it
+is down, `sudo apt --fix-broken install` finishes the upgrade. The other connections may stay up. Then `sudo apt update && sudo apt upgrade`, and log out and back in before you edit a
 connection.
 
 | Package | Core |
@@ -48,7 +48,7 @@ Every `.deb` has a build provenance attestation: `gh attestation verify <file> -
 
 **Обновление:** сначала отключите подключения VLESS: Xray 26.12 больше не читает конфигурацию, с которой работает
 подключение VLESS прежнего выпуска, поэтому, пока такое поднято, обновление останавливается с «Disconnect it, then
-upgrade again». Остальные подключения могут оставаться поднятыми. Затем `sudo apt update && sudo apt upgrade`, и,
+upgrade again»; когда оно отключено, обновление доделывает `sudo apt --fix-broken install`. Остальные подключения могут оставаться поднятыми. Затем `sudo apt update && sudo apt upgrade`, и,
 прежде чем править подключение, выйдите из системы и войдите снова.
 
 | Пакет | Ядро |
