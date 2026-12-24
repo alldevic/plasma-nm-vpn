@@ -1,0 +1,15 @@
+#!/bin/bash
+# cases [PYTEST-ARGS...]: integration cases in pnv-forky with the test build of `unit` (~/bt/utb), installed into
+# /tmp/tbx as the cases' PNV_TEST_BUILD_DIR. Run detached as root, so an ssh drop does not stop them; waits and prints
+# the summary (the whole log is /var/tmp/reg.log in the guest). The bench must be up (tests/integration/stand/stand-up).
+# Example: proto/vm/cases cases/test_65_resolver.py
+here=$(dirname "$(readlink -f "$0")")
+"$here/sync" || exit 1
+args=$(printf ' %q' "$@")
+"$here/ssh" "sudo rm -rf /tmp/tbx /var/tmp/reg.done && sudo DESTDIR=/tmp/tbx cmake --install ~/bt/utb >/dev/null &&
+  sudo setsid -f sh -c 'cd /home/pnv/plasma-nm-vpn/tests/integration &&
+    PYTHONDONTWRITEBYTECODE=1 PNV_TEST_BUILD=1 PNV_TEST_BUILD_DIR=/tmp/tbx PNV_KVM=1 \
+    PNV_EDITOR_FORM=/home/pnv/bt/utb/tests/integration/tools/pnv-editor-form \
+    timeout 5000 python3 -m pytest -q -p no:cacheprovider$args >/var/tmp/reg.log 2>&1; touch /var/tmp/reg.done' </dev/null >/dev/null 2>&1" || exit 1
+until "$here/ssh" "test -e /var/tmp/reg.done" 2>/dev/null; do sleep 15; done
+"$here/ssh" "grep -E '^(FAILED|ERROR) |passed|failed|error' /var/tmp/reg.log | tail -20"

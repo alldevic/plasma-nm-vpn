@@ -1,0 +1,18 @@
+#!/bin/bash
+# click [move] X Y: QEMU's absolute pointer to X Y on pnv-forky's 1280x800 screen, then a left click unless "move".
+# wheel N: N wheel steps down (negative: up) at the pointer.
+qmp() { virsh qemu-monitor-command pnv-forky "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[$1]}}" >/dev/null; }
+case $1 in
+  wheel)
+    b=wheel-down n=$2; [ "$n" -lt 0 ] && b=wheel-up n=$((-n))
+    for ((i = 0; i < n; i++)); do
+      qmp "{\"type\":\"btn\",\"data\":{\"down\":true,\"button\":\"$b\"}}"; qmp "{\"type\":\"btn\",\"data\":{\"down\":false,\"button\":\"$b\"}}"; sleep 0.05
+    done
+    exit 0 ;;
+  move) shift; only_move=1 ;;
+esac
+qmp "{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$(($1 * 32767 / 1279))}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$(($2 * 32767 / 799))}}"
+[ -n "${only_move:-}" ] && exit 0
+sleep 0.15
+qmp '{"type":"btn","data":{"down":true,"button":"left"}}'; sleep 0.08
+qmp '{"type":"btn","data":{"down":false,"button":"left"}}'

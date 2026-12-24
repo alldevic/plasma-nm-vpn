@@ -6,6 +6,7 @@
 # banner, browser, forms04, apps, export, latency, apps_browser, notifications, forced, pickers, kinds, vendors, directs, readme,
 # forced_wait, choice, offer, offer_clear, forced_relogin (last: it leaves the wallet locked); each says what it checks above its
 # function. The bench needs stand-up's ECH record (9.22).
+# `source tests/desktop/run` defines the helpers (point, pick, choose, connections_module, ...) without running checks.
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 vm=$here/../../proto/vm/ssh
@@ -1051,6 +1052,8 @@ check_browser() {
   $vm "$G lists off" >/dev/null 2>&1
 }
 
+# Sourced (`source tests/desktop/run`), it only defines the helpers above, for a step by hand.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 unlock || { echo "the wallet stays locked" >&2; exit 1; }
 plasma_nm=$($vm "dpkg-query -W -f='\${Version}' plasma-nm" 2>/dev/null)
 [ $# -gt 0 ] || set -- prompts keychain create routing lists subscription open_module a11y banner browser forms04 apps export latency apps_browser notifications forced pickers kinds vendors directs readme forced_wait choice offer offer_clear forced_relogin

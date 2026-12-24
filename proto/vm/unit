@@ -1,0 +1,12 @@
+#!/bin/bash
+# unit [CTEST-ARGS...]: the working tree into ~/bt/ut in pnv-forky, built in ~/bt/utb, then ctest (offscreen Qt).
+# The first errors of a failed build are printed instead.
+here=$(dirname "$(readlink -f "$0")")
+rsync -a --delete --exclude=.git --exclude=/tests/integration/stand/secrets --exclude=/cores-staging --exclude=/build \
+  --exclude='/obj-*' --exclude=__pycache__ --exclude=debian/.debhelper \
+  -e "ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR" \
+  "$here/../../" pnv@127.0.0.1:bt/ut/ || exit 1
+args=$(printf ' %q' "$@")
+exec "$here/ssh" "mkdir -p ~/bt/utb && cd ~/bt/utb && { cmake -UPNV_VERSION ~/bt/ut >/tmp/cm.log 2>&1 || { tail -20 /tmp/cm.log; exit 1; }; } &&
+  { cmake --build . -j\$(nproc) >/tmp/build.log 2>&1 || { grep -E 'error|Error' /tmp/build.log | head -30; exit 1; }; } &&
+  QT_QPA_PLATFORM=offscreen ctest -j4 --output-on-failure$args 2>&1 | tail -25"

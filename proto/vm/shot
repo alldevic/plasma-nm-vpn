@@ -1,0 +1,11 @@
+#!/bin/bash
+# shot FILE.png: pnv-forky's screen. The pointer moves first, so that a blanked display wakes.
+here=$(dirname "$(readlink -f "$0")")
+"$here/click" move 600 790
+tmp=$(mktemp --suffix=.ppm)
+sleep "${SHOT_DELAY:-1}"
+virsh screenshot pnv-forky "$tmp" >/dev/null &&
+  uv run -q --with pillow python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])" "$tmp" "$1"
+rc=$?
+rm -f "$tmp"
+exit $rc

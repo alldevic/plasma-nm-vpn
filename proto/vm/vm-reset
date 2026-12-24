@@ -8,4 +8,5 @@ snap=${1:-clean}
 
 virsh -c "$uri" destroy "$name" 2>/dev/null || true
 virsh -c "$uri" snapshot-revert "$name" "$snap" --force
+"$(dirname "$(readlink -f "$0")")/slirp"
 virsh -c "$uri" start "$name"

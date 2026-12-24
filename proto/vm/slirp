@@ -1,0 +1,31 @@
+#!/bin/bash
+# slirp: pnv-forky's NIC on QEMU's own user network (slirp) instead of passt, ssh still at 127.0.0.1:2222. passt
+# copies the host's routes when it starts and configures no IPv4 for the guest when the host's default route is a
+# TUN without a gateway (a VPN of the host's, plasma-nm-vpn's included); slirp's DHCP (10.0.2.15) does not depend on
+# them. The guest names the NIC enp0s6. Also the iTCO watchdog's action becomes none: QEMU leaves its timer running
+# after an S3 resume (test_90, test_91) and the guest was reset within a minute. A snapshot's revert brings its saved
+# definition back, so vm-reset runs this again. Idempotent; the domain must be shut off.
+set -euo pipefail
+name=pnv-forky
+xml=$(mktemp)
+trap 'rm -f "$xml"' EXIT
+virsh dumpxml --inactive "$name" > "$xml"
+grep -q 'netdev=pnvnet' "$xml" && ! grep -q "<watchdog model='itco' action='reset'/>" "$xml" && exit 0
+python3 - "$xml" <<'PY'
+import re, sys
+path = sys.argv[1]
+s = open(path).read().replace("<watchdog model='itco' action='reset'/>", "<watchdog model='itco' action='none'/>")
+if "netdev=pnvnet" in s:
+    open(path, "w").write(s)
+    sys.exit()
+mac = re.search(r"<interface type='user'>.*?<mac address='([^']+)'/>", s, re.S).group(1)
+s, n = re.subn(r"\n\s*<interface type='user'>.*?</interface>", "", s, flags=re.S)
+assert n == 1, "no user interface"
+s = s.replace("<domain type='kvm'>", "<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>", 1)
+args = ["-netdev", "user,id=pnvnet,hostfwd=tcp:127.0.0.1:2222-:22",
+        "-device", f"virtio-net-pci,netdev=pnvnet,mac={mac},bus=pcie.0,addr=0x6"]
+s = s.replace("</domain>", "  <qemu:commandline>\n" + "".join(f"    <qemu:arg value='{a}'/>\n" for a in args)
+              + "  </qemu:commandline>\n</domain>", 1)
+open(path, "w").write(s)
+PY
+virsh define "$xml" >/dev/null
