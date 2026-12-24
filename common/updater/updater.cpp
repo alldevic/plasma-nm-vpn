@@ -14,6 +14,7 @@
 #include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QFile>
 #include <QHostAddress>
@@ -27,6 +28,7 @@
 #include <memory>
 
 #include "explain.h"
+#include "importlink.h"
 #include "merge.h"
 #include "parse.h"
 #include "pnv-profile.h"
@@ -323,6 +325,34 @@ void PnvUpdater::tick()
 QString PnvUpdater::Version()
 {
     return QStringLiteral(PNV_VERSION);
+}
+
+QString PnvUpdater::ImportLink(const QString &text, const QString &name, const QString &defaults)
+{
+    const auto answer = [](const QJsonObject &o) {
+        return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    };
+    const PnvImportedLink link = pnvImportLink(text, name, defaults);
+    if (!link.error.isEmpty())
+        return answer({{QStringLiteral("error"), link.error}, {QStringLiteral("detail"), link.detail}});
+    QJsonObject out{{QStringLiteral("service"), link.service}, {QStringLiteral("warnings"), QJsonArray::fromStringList(link.warnings)}};
+    if (const auto found = m_nm.findServer(link.service, link.data)) {
+        out.insert(QStringLiteral("uuid"), found->first);
+        out.insert(QStringLiteral("name"), found->second);
+        out.insert(QStringLiteral("exists"), true);
+        return answer(out);
+    }
+    QString error;
+    const QString uuid = m_nm.create(link.service, link.name, link.data, link.secrets, &error);
+    if (uuid.isEmpty()) {
+        // NM's message names no secret: it refuses the settings, it does not echo them.
+        qWarning("cannot create an imported connection: %s", qPrintable(error));
+        return answer({{QStringLiteral("error"), QStringLiteral("not-created")}, {QStringLiteral("detail"), error}});
+    }
+    out.insert(QStringLiteral("uuid"), uuid);
+    out.insert(QStringLiteral("name"), link.name);
+    out.insert(QStringLiteral("exists"), false);
+    return answer(out);
 }
 
 static bool ownProxySession(const QString &probed = {});

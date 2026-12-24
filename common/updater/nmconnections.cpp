@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "nmconnections.h"
 
+#include "importlink.h"
+
 #include <NetworkManagerQt/ActiveConnection>
 #include <NetworkManagerQt/Connection>
 #include <NetworkManagerQt/ConnectionSettings>
@@ -10,6 +12,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusReply>
+#include <QDBusArgument>
 #include <pwd.h>
 #include <unistd.h>
 
@@ -40,6 +43,34 @@ static NMVariantMapMap withSecrets(const NetworkManager::ConnectionSettings::Ptr
     vpn.insert(QStringLiteral("secrets"), QVariant::fromValue(secrets));
     map.insert(QStringLiteral("vpn"), vpn);
     return map;
+}
+
+std::optional<QPair<QString, QString>> PnvNmConnections::findServer(const QString &service, const NMStringMap &data)
+{
+    const QString nm = QStringLiteral("org.freedesktop.NetworkManager");
+    QDBusMessage list = QDBusMessage::createMethodCall(nm, QStringLiteral("/org/freedesktop/NetworkManager/Settings"),
+                                                       QStringLiteral("org.freedesktop.NetworkManager.Settings"),
+                                                       QStringLiteral("ListConnections"));
+    const QDBusReply<QList<QDBusObjectPath>> paths = QDBusConnection::systemBus().call(list, QDBus::Block, 10000);
+    if (!paths.isValid())
+        return std::nullopt;
+    for (const QDBusObjectPath &path : paths.value()) {
+        const QDBusMessage get = QDBusMessage::createMethodCall(nm, path.path(),
+                                                                QStringLiteral("org.freedesktop.NetworkManager.Settings.Connection"),
+                                                                QStringLiteral("GetSettings"));
+        const QDBusReply<NMVariantMapMap> settings = QDBusConnection::systemBus().call(get, QDBus::Block, 10000);
+        if (!settings.isValid())
+            continue;
+        const QVariantMap connection = settings.value().value(QStringLiteral("connection"));
+        const QVariantMap vpn = settings.value().value(QStringLiteral("vpn"));
+        if (connection.value(QStringLiteral("type")).toString() != QLatin1String("vpn"))
+            continue;
+        const NMStringMap other = qdbus_cast<NMStringMap>(vpn.value(QStringLiteral("data")));
+        if (pnvSameServer(service, data, vpn.value(QStringLiteral("service-type")).toString(), other))
+            return QPair<QString, QString>{connection.value(QStringLiteral("uuid")).toString(),
+                                           connection.value(QStringLiteral("id")).toString()};
+    }
+    return std::nullopt;
 }
 
 std::optional<PnvConnections::Connection> PnvNmConnections::find(const QString &uuid)

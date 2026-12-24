@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-16 13:23+0000\n"
+"POT-Creation-Date: 2026-12-24 04:49+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1467,37 +1467,49 @@ msgid ""
 "until you reconnect."
 msgstr ""
 
-#: common/updater/updater.cpp:267
+#: common/updater/importlink.cpp:75
+#, kde-format
+msgctxt "@info"
+msgid "%1 is not installed: its connections need the package %2."
+msgstr ""
+
+#: common/updater/importlink.cpp:120
+#, kde-format
+msgctxt "@info"
+msgid "The defaults are not a JSON object."
+msgstr ""
+
+#: common/updater/updater.cpp:269
 #, kde-format
 msgctxt "@info"
 msgid "The panel's answer is not a subscription: %1"
 msgstr ""
 
-#: common/updater/updater.cpp:284
+#: common/updater/updater.cpp:286
 #, kde-format
 msgctxt "@title"
 msgid "Subscription not updated"
 msgstr ""
 
-#: common/updater/updater.cpp:285
+#: common/updater/updater.cpp:287
 #, kde-format
 msgctxt "@info"
 msgid "%1: %2"
 msgstr ""
 
-#: common/updater/updater.cpp:301
+#: common/updater/updater.cpp:303
 #, kde-format
 msgctxt "@title"
 msgid "Subscription expiring"
 msgstr ""
 
-#: common/updater/updater.cpp:302
+#: common/updater/updater.cpp:304
 #, kde-format
 msgctxt "@info"
 msgid "%1 expires on %2."
 msgstr ""
 
-#: common/updater/updater.cpp:457
+#: common/updater/updater.cpp:487
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1505,31 +1517,31 @@ msgid ""
 "Choose “All traffic through the VPN” for it, or disconnect it, to measure."
 msgstr ""
 
-#: common/updater/updater.cpp:818
+#: common/updater/updater.cpp:848
 #, kde-format
 msgctxt "@item a connection's name"
 msgid "%1 (auto)"
 msgstr ""
 
-#: common/updater/updater.cpp:821
+#: common/updater/updater.cpp:851
 #, kde-format
 msgctxt "@info"
 msgid "Check at least one server of the subscription first."
 msgstr ""
 
-#: common/updater/updater.cpp:822
+#: common/updater/updater.cpp:852
 #, kde-format
 msgctxt "@info"
 msgid "The automatic connection could not be made."
 msgstr ""
 
-#: common/updater/updater.cpp:1016
+#: common/updater/updater.cpp:1046
 #, kde-format
 msgctxt "@title"
 msgid "Connection failed"
 msgstr ""
 
-#: common/updater/updater.cpp:1017
+#: common/updater/updater.cpp:1047
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1537,19 +1549,19 @@ msgid ""
 "you send through the VPN: they go directly until a connection is up."
 msgstr ""
 
-#: common/updater/updater.cpp:1020
+#: common/updater/updater.cpp:1050
 #, kde-format
 msgctxt "@info"
 msgid "“%1” failed. Connect to “%2” instead?"
 msgstr ""
 
-#: common/updater/updater.cpp:1022
+#: common/updater/updater.cpp:1052
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear and Connect"
 msgstr ""
 
-#: common/updater/updater.cpp:1023
+#: common/updater/updater.cpp:1053
 #, kde-format
 msgctxt "@action:button"
 msgid "Connect"

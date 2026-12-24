@@ -53,17 +53,23 @@ const PnvList *listsFor(const char *service, gpointer data)
 {
     auto *lists = static_cast<Lists *>(data);
     const QString key = QString::fromLatin1(service);
-    // vpn:// may become either of its two services; each must be installed for its own servers (subscription.c).
-    const bool amnezia = key == QLatin1String(PNV_IMPORT_AMNEZIA);
+    if (!lists->loaded.contains(key))
+        lists->loaded.insert(key, pnvServiceLists(service, lists->shareDir));
+    return lists->loaded.value(key);
+}
 
-    if (lists->loaded.contains(key))
-        return lists->loaded.value(key);
+} // namespace
+
+PnvList *pnvServiceLists(const char *service, const QString &shareDir)
+{
+    // vpn:// may become either of its two services; each must be installed for its own servers (subscription.c).
+    const bool amnezia = g_str_equal(service, PNV_IMPORT_AMNEZIA);
     PnvList *all = pnv_list_new();
     bool any = false;
     for (const auto &f : files) {
         const bool wanted = amnezia ? (g_str_equal(f.service, PNV_SERVICE_AMNEZIAWG) || g_str_equal(f.service, PNV_SERVICE_VLESS))
                                     : g_str_equal(f.service, service);
-        const QString dir = lists->shareDir + QLatin1Char('/') + QLatin1String(f.package);
+        const QString dir = shareDir + QLatin1Char('/') + QLatin1String(f.package);
         if (!wanted || !QDir(dir).exists())
             continue;
         const QByteArray path = (dir + QLatin1Char('/') + QLatin1String(f.file)).toUtf8();
@@ -71,12 +77,21 @@ const PnvList *listsFor(const char *service, gpointer data)
     }
     if (!any) {
         pnv_list_free(all);
-        all = nullptr;
+        return nullptr;
     }
-    lists->loaded.insert(key, all);
     return all;
 }
 
+QString pnvServicePackage(const QString &service)
+{
+    for (const auto &f : files)
+        if (service == QLatin1String(f.service))
+            return QStringLiteral("plasma-nm-vpn-") + QLatin1String(f.package);
+    return {};
+}
+
+namespace
+{
 QJsonObject table(GHashTable *t)
 {
     QJsonObject o;

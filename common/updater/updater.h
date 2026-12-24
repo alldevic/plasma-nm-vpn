@@ -57,6 +57,11 @@ public Q_SLOTS:
     // The VPN at system start (0.6.1): server, a chosen server's identity or "auto", empty for none; one subscription
     // at a time has it. List() gives "start" and the base connections NM refused to change, "start-refused".
     Q_SCRIPTABLE void SetStart(const QString &id, const QString &server);
+    // One link, a client config, an AmneziaWG .conf or a vpn:// key into a plain connection of the user's (0.6.2),
+    // for a device without the editors: parsed as the editors parse it, named name (empty: the link's own), with the
+    // defaults of SetDefaults (empty: as a new profile), its secrets stored with it. JSON {uuid, name, service,
+    // exists, warnings}, exists when a connection to the same server is there already; or {error, detail}.
+    Q_SCRIPTABLE QString ImportLink(const QString &text, const QString &name, const QString &defaults);
 
 Q_SIGNALS:
     Q_SCRIPTABLE void Changed(const QString &id);

@@ -16,4 +16,7 @@ public:
     void remove(const QString &uuid) override;
     // NM has no such connection: false; it could not be asked: nothing.
     std::optional<bool> exists(const QString &uuid);
+    // A VPN connection the user can see to the same server (pnvSameServer): its UUID and name, asked of NM itself, so
+    // that one made a moment ago counts.
+    std::optional<QPair<QString, QString>> findServer(const QString &service, const NMStringMap &data);
 };

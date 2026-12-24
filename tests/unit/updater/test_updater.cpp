@@ -3,10 +3,12 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QDir>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "explain.h"
+#include "importlink.h"
 #include "pnv-banners.h"
 #include "pnv-profile.h"
 #include "parse.h"
@@ -168,6 +170,72 @@ private Q_SLOTS:
         NMVariantMapMap hotspot = base(wifi, {});
         hotspot.insert(QStringLiteral("802-11-wireless"), QVariantMap{{QStringLiteral("mode"), QStringLiteral("ap")}});
         QVERIFY(!pnvStartSecondaries(hotspot, old, {}));
+    }
+
+    // ImportLink (0.6.2): the editors' import with the installed package's lists, the defaults, the name, the refusals.
+    void importLink()
+    {
+        const QString share = QStringLiteral(PNV_SOURCE_DIR "/tests/unit/data/share");
+        const auto fixture = [](const char *name) {
+            QFile f(QStringLiteral(PNV_SOURCE_DIR "/tests/unit/data/import/") + QLatin1String(name));
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        };
+        const PnvImportedLink hy2 = pnvImportLink(fixture("bench-hysteria2.txt"), {}, {}, share);
+        QVERIFY2(hy2.error.isEmpty(), qPrintable(hy2.detail));
+        QCOMPARE(hy2.service, QStringLiteral(PNV_SERVICE_HYSTERIA2));
+        QCOMPARE(hy2.name, QStringLiteral("bench"));
+        QCOMPARE(hy2.data.value(QStringLiteral("server")), QStringLiteral("srv.stand.test"));
+        QCOMPARE(hy2.data.value(QStringLiteral("password-flags")), QStringLiteral("0"));
+        QVERIFY(!hy2.secrets.value(QStringLiteral("password")).isEmpty());
+
+        // A name given wins; the defaults of SetDefaults reach the keys, with the lists' schema.
+        const PnvImportedLink vless = pnvImportLink(fixture("bench-vless.txt"), QStringLiteral("Офис"),
+                                                    QStringLiteral(R"({"routing": "blocked", "kill-switch": true})"), share);
+        QVERIFY2(vless.error.isEmpty(), qPrintable(vless.detail));
+        QCOMPARE(vless.name, QStringLiteral("Офис"));
+        QCOMPARE(vless.data.value(QStringLiteral("routing")), QStringLiteral("blocked"));
+        QCOMPARE(vless.data.value(QStringLiteral("kill-switch")), QStringLiteral("yes"));
+        QVERIFY(vless.data.value(QStringLiteral("schema")).toInt() >= 3);
+
+        // A .conf has no name of its own; its DNS stays without defaults that name one.
+        const PnvImportedLink awg = pnvImportLink(fixture("bench-amneziawg.conf"), {}, QStringLiteral(R"({"routing": "except-ru"})"), share);
+        QVERIFY2(awg.error.isEmpty(), qPrintable(awg.detail));
+        QCOMPARE(awg.service, QStringLiteral(PNV_SERVICE_AMNEZIAWG));
+        QVERIFY(awg.name.startsWith(QLatin1String("AmneziaWG ")));
+        QCOMPARE(awg.data.value(QStringLiteral("dns")), QStringLiteral("203.0.113.1"));
+        QCOMPARE(awg.data.value(QStringLiteral("routing")), QStringLiteral("except-ru"));
+
+        // vpn:// and client JSON name their service once parsed.
+        const PnvImportedLink amnezia = pnvImportLink(fixture("amnezia/awg-3.1.txt"), {}, {}, share);
+        QVERIFY2(amnezia.error.isEmpty(), qPrintable(amnezia.detail));
+        QCOMPARE(amnezia.service, QStringLiteral(PNV_SERVICE_AMNEZIAWG));
+        const PnvImportedLink json = pnvImportLink(fixture("client/sb-vless-tls.json"), {}, {}, share);
+        QVERIFY2(json.error.isEmpty(), qPrintable(json.detail));
+        QCOMPARE(json.service, QStringLiteral(PNV_SERVICE_VLESS));
+
+        // Refused: not a link, a broken one, bad defaults, a service whose package is not installed.
+        QCOMPARE(pnvImportLink(QStringLiteral("hello"), {}, {}, share).error, QStringLiteral("import-format"));
+        const PnvImportedLink broken = pnvImportLink(QStringLiteral("vless://@:"), {}, {}, share);
+        QVERIFY(!broken.error.isEmpty() && !broken.detail.isEmpty());
+        QCOMPARE(pnvImportLink(fixture("bench-vless.txt"), {}, QStringLiteral("[]"), share).error, QStringLiteral("bad-defaults"));
+        QTemporaryDir onlySb;
+        QVERIFY(QFile::link(QDir(share).absoluteFilePath(QStringLiteral("sb")), onlySb.filePath(QStringLiteral("sb"))));
+        const PnvImportedLink missing = pnvImportLink(fixture("bench-vless.txt"), {}, {}, onlySb.path());
+        QCOMPARE(missing.error, QStringLiteral("not-installed"));
+        QVERIFY(missing.detail.contains(QLatin1String("plasma-nm-vpn-xray")));
+        QVERIFY(pnvImportLink(fixture("bench-hysteria2.txt"), {}, {}, onlySb.path()).error.isEmpty());
+    }
+
+    void sameServer()
+    {
+        const auto data = [](const char *server, const char *portKey, const char *port) {
+            return NMStringMap{{QStringLiteral("server"), QLatin1String(server)}, {QLatin1String(portKey), QLatin1String(port)}};
+        };
+        const QString hy2 = QStringLiteral(PNV_SERVICE_HYSTERIA2), vless = QStringLiteral(PNV_SERVICE_VLESS);
+        QVERIFY(pnvSameServer(hy2, data("srv.example", "ports", "443"), hy2, data("SRV.example", "ports", "443")));
+        QVERIFY(!pnvSameServer(hy2, data("srv.example", "ports", "443"), hy2, data("srv.example", "ports", "8443")));
+        QVERIFY(!pnvSameServer(hy2, data("srv.example", "ports", "443"), vless, data("srv.example", "port", "443")));
+        QVERIFY(pnvSameServer(vless, data("198.51.100.1", "port", "443"), vless, data("198.51.100.1", "port", "443")));
     }
 };
 
