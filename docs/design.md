@@ -1123,7 +1123,7 @@ The owner's plan of 2026-12-24: the cores' updates, straight to the latest (the 
   its default route (a TUN without a gateway) the guest got no IPv4. The domain uses QEMU's own slirp instead
   (`proto/vm/slirp`, run again by `vm-reset` after a revert), and the helper scripts for the VM live in `proto/vm`.
 
-## Planned for 0.6.3
+## Decided for 0.6.3
 
 - **The meta package refuses too.** 0.6.2's refusal of an upgrade while a VLESS connection of an older release is up
   sits in the preinst of the packages with a daemon; apt unpacks the meta package `plasma-nm-vpn` and the keyring
