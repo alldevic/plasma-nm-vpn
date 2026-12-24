@@ -95,7 +95,10 @@ HTTPUpgrade, от профилей AmneziaWG с доменами ваших сп
 системы и войдите снова. **С 0.4.x и старше** сначала отключите все подключения plasma-nm-vpn. Профили 0.5.x и 0.6.0
 работают без изменений. Откат на 0.5.x отвергает профили с приложением Flatpak, Opera или Signal через VPN; откат с
 0.6.1 на 0.6.0 отвергает VLESS поверх TCP с TLS, а VPN, выбранный в **При старте системы**, продолжает подниматься
-вместе с сетями, пока вы не снимете у каждой сети «Автоматически подключаться к VPN».
+вместе с сетями, пока вы не снимете у каждой сети «Автоматически подключаться к VPN». **На 0.6.2** сначала отключите
+подключения VLESS: его Xray больше не читает конфигурацию, с которой работает подключение VLESS прежнего выпуска, поэтому,
+пока такое поднято, обновление останавливается с «Disconnect it, then upgrade again»; остальные подключения могут
+оставаться поднятыми.
 
 ## Создание профиля
 
@@ -372,6 +375,16 @@ VPN.
   предлагает **Отсоединить** (с 0.6.0; в 0.5.x он выглядел как подключение к тому же серверу, и «Отсоединить»
   отсоединяло то подключение): чтобы оставить один сервер, выключите выбор. Его вкладки **Сервер**, **Протокол** и
   **Дополнительно** только для чтения (с 0.6.1): каждый переход их переписывает; маршрутизация и защита — ваши.
+- **Одна ссылка из скрипта** (с 0.6.2): для устройства без редакторов (например, ТВ-приставки) служба обновления
+  на сеансовой шине D-Bus делает ваше подключение из одной ссылки, клиентской конфигурации, `.conf` AmneziaWG или
+  `vpn://`, разобранных так же, как в редакторах, с сохранёнными секретами, так что оно поднимается без запроса пароля:
+  `busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions
+  ImportLink sss '<ссылка>' '<имя>' '<настройки>'`. Пустое имя берётся из ссылки, иначе «<протокол> <сервер>»;
+  настройки — объект JSON с ключами вкладки **Новые подключения** (`routing`, `lists`, `kill-switch`, `allow-lan`,
+  `ipv6`, `dns`), пустые — как у нового профиля. Ответ — одна строка JSON, `{"uuid", "name", "service", "exists",
+  "warnings"}` или `{"error", "detail"}`, без секретов. Подключение к тому же серверу и порту того же протокола заново
+  не делается: возвращается уже существующее с `"exists": true`. Протокол, чей пакет не установлен, отвергается
+  (`not-installed`).
 - Адрес подписки работает как пароль. Он хранится в `~/.local/state/plasma-nm-vpn/subscriptions.json`, доступном
   только вам, и никогда не пишется в журнал или в подключения.
 
@@ -543,9 +556,9 @@ plasma-nm под GPL, поэтому собранный редактор вме�
 
 | Ядро | Лицензия | Исходники |
 |------|----------|-----------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.9 | GPL-3.0-or-later с дополнительным условием: «In addition, no derivative work may use the name or imply association with this application without prior consent» | `sing-box-*-source.tar.xz` (с зависимостями Go) в файлах каждого релиза |
-| [Xray](https://github.com/XTLS/Xray-core) 26.11.9 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.11.9) |
-| [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261116 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later с дополнительным условием: «In addition, no derivative work may use the name or imply association with this application without prior consent» | `sing-box-*-source.tar.xz` (с зависимостями Go) в файлах каждого релиза |
+| [Xray](https://github.com/XTLS/Xray-core) 26.12.22 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.12.22) |
+| [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261221 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg из [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` в файлах каждого релиза |
 
 Проект не связан с sing-box. Поэтому его пакет называется `plasma-nm-vpn-sb` и ни один его идентификатор не содержит

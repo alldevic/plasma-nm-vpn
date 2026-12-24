@@ -94,7 +94,9 @@ choice stops: “(auto)” stays a plain connection to its last server. Do not e
 subscription. **From 0.4.x or older**, disconnect every plasma-nm-vpn connection first. Profiles of 0.5.x and 0.6.0 work
 unchanged. Going back to 0.5.x refuses the profiles with a Flatpak application, Opera or Signal through the VPN; going
 back from 0.6.1 to 0.6.0 refuses VLESS over TCP with TLS, and the VPN chosen for **At system start** keeps coming up
-with your networks until you clear each network's “Automatically connect to VPN”.
+with your networks until you clear each network's “Automatically connect to VPN”. **To 0.6.2**, disconnect your
+VLESS connections first: its Xray no longer reads the configuration a VLESS connection of an older release runs with,
+so while one is up the upgrade stops with “Disconnect it, then upgrade again”; the other connections may stay up.
 
 ## Creating a profile
 
@@ -362,6 +364,16 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   choice, without **Detach** (from 0.6.0; in 0.5.x it looked like the connection made from the same server, and its
   Detach detached that one): to keep one server, turn the choice off. Its **Server**, **Protocol** and **Advanced**
   pages are read-only (from 0.6.1), as every move rewrites them; its routing and protection are yours.
+- **A single link from a script** (from 0.6.2): for a device without the editors (a TV box, say), the updater's
+  session D-Bus service makes a connection of yours from one link, client configuration, AmneziaWG `.conf` or `vpn://`,
+  parsed as the editors parse it, its secrets stored with it, so it comes up without a password prompt:
+  `busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions
+  ImportLink sss '<link>' '<name>' '<defaults>'`. An empty name takes the link's own, else “<protocol> <server>”; the
+  defaults are a JSON object with the keys of **New connections** (`routing`, `lists`, `kill-switch`, `allow-lan`,
+  `ipv6`, `dns`), empty for a new profile's. It answers with one JSON line, `{"uuid", "name", "service", "exists",
+  "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
+  protocol is not made again: its own comes back with `"exists": true`. A protocol whose package is not installed is
+  refused (`not-installed`).
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
 
@@ -530,9 +542,9 @@ The packages ship these cores unchanged:
 
 | Core | License | Sources |
 |------|---------|---------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.9 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` (with the Go dependencies) in each release's assets |
-| [Xray](https://github.com/XTLS/Xray-core) 26.11.9 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.11.9) |
-| [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261116 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` (with the Go dependencies) in each release's assets |
+| [Xray](https://github.com/XTLS/Xray-core) 26.12.22 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.12.22) |
+| [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261221 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg from [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` in each release's assets |
 
 This project is not associated with sing-box. That is why its package is named `plasma-nm-vpn-sb` and none of its

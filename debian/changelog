@@ -1,3 +1,16 @@
+plasma-nm-vpn (0.6.2~dev) UNRELEASED; urgency=medium
+
+  * Development of 0.6.2.
+  * Cores: sing-box 1.14.11, xray 26.12.22 (the flat VLESS outbound),
+    amneziawg-go v3.1.20261221. An upgrade from an older release waits
+    until its VLESS connections are down.
+  * VLESS multiplexing as Xray 26.12's settings.multiplex (schema 8); the
+    legacy mux of a profile is written as what it did.
+  * ImportLink: one link, configuration or vpn:// into a connection over
+    the updater's D-Bus service.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Thu, 24 Dec 2026 12:00:00 +0700
+
 plasma-nm-vpn (0.6.1) unstable; urgency=medium
 
   * The editors in pages (Server, Protocol, Routing, Protection, Advanced),
