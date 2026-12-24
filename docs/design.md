@@ -1161,7 +1161,11 @@ is it plus the changelog and this document): build, the full integration suite, 
 release run 51659026826: build, attest, the upgrades from 0.6.2, 0.5.0, 0.4.1 and 0.3.0, sign (the owner) and publish.
 Checked from the public repository: the index's signature, every package's SHA-256 against it, every package's
 attestation. In the VM, on packages of `229c672`'s tree: 40 of 40 VLESS connections, and 150 of 150 queries to 1.1.1.1
-answered after 6000 to another server (21% failed on 0.6.2). Not checked: a real browser going on from HTTP/3 to TCP.
+answered after 6000 to another server (21% failed on 0.6.2). From the public
+repository, in VMs: the README's installation in a clean system (six packages at 0.6.3, the timer and the fetch socket
+active); from the published 0.6.1 with a VLESS connection up, apt refuses with every package left at 0.6.1, no unmet
+dependencies and the connection carrying on, and after the disconnect the same command upgrades all six and VLESS
+connects; the reused-port measurements on the published packages without a loss or a leak. Not checked: a real browser going on from HTTP/3 to TCP.
 
 ## Work plan
 
