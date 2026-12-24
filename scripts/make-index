@@ -61,15 +61,10 @@ for deb in "$in"/*.deb; do
   echo "fresh $file ($pkg $ver)"
 done
 
-# Source archives are rebuilt reproducibly; if a rebuild ever differs, the published one stays.
+# Source archives always come from this build: their notice names the release, and a name an earlier release used must not
+# bring its file back (0.7.0 was published with 0.6.3's archive so).
 for src in "$in"/*.tar.xz; do
-  file=$(basename "$src")
-  if [ -n "$prev" ] && curl -fsSL -o "$work/$file" "$base/$file" 2>/dev/null; then
-    cmp -s "$src" "$work/$file" || echo "warning: $file differs from the one in $prev; keeping the published one"
-    cp "$work/$file" "$out/$file"
-  else
-    cp "$src" "$out/$file"
-  fi
+  cp "$src" "$out/"
 done
 
 cd "$out"
