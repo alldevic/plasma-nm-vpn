@@ -1214,6 +1214,21 @@ There is no 0.6.4: what was planned for it is here, and the feedback on 0.6.3 go
   although a link to another server would do (section 6(d), `SourceAndBinaryOnDifferentSites`): we would answer for its
   staying there. This is our reading of the license and of the FSF's FAQ (2026-12-25), not a lawyer's.
 
+**Published** 2026-12-25: `37d12ea` on master, tag `v0.7.0`. On the test repository before: build and the full
+integration suite on `1ae3e99` (what follows it changes documents, `scripts/make-sources` and the release's list of
+upgrades), the upgrades from 0.6.3, 0.6.0 and 0.5.0, and a rehearsal of the release. The release run 51675136302 took 13
+minutes with the owner's approval (0.6.3's about 50): packages 5, the source archives 3 beside them, the upgrades from
+0.6.3 and 0.5.0 up to 7. The upgrades are this short because the cases with a connection up skip releases before 0.7.0;
+from 0.7.1 on they run again. Checked from the public repository: the index's signature, every package's SHA-256 against
+it, every package's attestation; in VMs, the README's installation in a clean system, and `apt upgrade` from 0.6.3 to
+0.7.0 followed by `apt autoremove`, which leaves one package and the keyring, every unit active and every file verified.
+
+**The source archive was replaced after the publication** (the owner's word). `scripts/make-index` took an archive whose
+name an earlier release already had from that release, so 0.7.0 came out with 0.6.3's 190 MB. The rehearsal could not
+show it: the test repository's latest release was 0.6.0, with another sing-box. The archive built by the same run
+(9.9 MB, the same bytes as the rehearsal's) took its place; the signed index does not cover it and did not change. The
+script now always takes the build's own archives. A rehearsal has to start from the main repository's latest release.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.
