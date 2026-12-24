@@ -394,13 +394,14 @@ static PnvImport *xray_vless(JsonObject *out, const PnvList *lists, PnvProblem *
     return g_steal_pointer(&import);
 }
 
-/* xray's Trojan (9.16a): servers[0]; network tcp, ws or grpc; security tls or reality. */
+/* xray's Trojan (9.16a): servers[0] or the flat settings of newer Xray; network tcp, ws or grpc; security tls or
+ * reality. */
 static PnvImport *xray_trojan(JsonObject *out, const PnvList *lists, PnvProblem *p)
 {
     static const char *const stream_known[] = {"network", "security", "tlsSettings", "realitySettings", "wsSettings",
                                                "grpcSettings", "sockopt", "rawSettings", "tcpSettings", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_TROJAN);
-    JsonObject *server = element(array(pnv_json_object(out, "settings"), "servers"), 0);
+    JsonObject *settings = pnv_json_object(out, "settings"), *server = element(array(settings, "servers"), 0);
     JsonObject *stream = pnv_json_object(out, "streamSettings"), *tls, *reality;
     g_autofree char *network = pnv_json_scalar(stream, "network"), *security = pnv_json_scalar(stream, "security");
     gboolean ws = g_strcmp0(network, "ws") == 0, grpc = g_strcmp0(network, "grpc") == 0;
@@ -408,6 +409,7 @@ static PnvImport *xray_trojan(JsonObject *out, const PnvList *lists, PnvProblem 
     const char *name;
     JsonNode *node;
 
+    server = server ? server : settings;
     if (network && !ws && !grpc && !g_str_equal(network, "tcp") && !g_str_equal(network, "raw")) {
         g_autofree char *what = g_strconcat("trojan over ", network, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;
@@ -454,7 +456,7 @@ static PnvImport *xray_trojan(JsonObject *out, const PnvList *lists, PnvProblem 
     return g_steal_pointer(&import);
 }
 
-/* xray's VMess (10.10): vnext[0], AEAD (alterId 0); network tcp without a header, ws, grpc or httpupgrade; security
+/* xray's VMess (10.10): vnext[0] or the flat settings of newer Xray, AEAD (alterId 0); network tcp without a header, ws, grpc or httpupgrade; security
  * tls or none. */
 static PnvImport *xray_vmess(JsonObject *out, const PnvList *lists, PnvProblem *p)
 {
@@ -462,14 +464,16 @@ static PnvImport *xray_vmess(JsonObject *out, const PnvList *lists, PnvProblem *
                                                "httpupgradeSettings", "sockopt", "rawSettings", "tcpSettings", NULL};
     static const char *const networks[] = {"tcp", "raw", "ws", "grpc", "httpupgrade", NULL};
     g_autoptr(PnvImport) import = pnv_import_new(PNV_SERVICE_VMESS);
-    JsonObject *server = element(array(pnv_json_object(out, "settings"), "vnext"), 0);
-    JsonObject *user = element(array(server, "users"), 0), *stream = pnv_json_object(out, "streamSettings");
+    JsonObject *settings = pnv_json_object(out, "settings"), *server = element(array(settings, "vnext"), 0);
+    JsonObject *user = server ? element(array(server, "users"), 0) : settings;
+    JsonObject *stream = pnv_json_object(out, "streamSettings");
     g_autofree char *network = pnv_json_scalar(stream, "network"), *security = pnv_json_scalar(stream, "security");
     g_autofree char *aid = pnv_json_scalar(user, "alterId"), *header = NULL;
     JsonObjectIter it;
     const char *name;
     JsonNode *node;
 
+    server = server ? server : settings;
     if (network && !g_strv_contains(networks, network)) {
         g_autofree char *what = g_strconcat("vmess over ", network, NULL);
         return fail(p, PNV_E_IMPORT_UNSUPPORTED, NULL, what, 0, 0), NULL;

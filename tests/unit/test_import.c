@@ -792,6 +792,16 @@ static void test_client_xray(void)
         g_assert_cmpstr(secret(vm, "uuid"), ==, "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
     }
     client_fails("xray-vmess.json", PNV_SERVICE_VLESS, PNV_E_IMPORT_OTHER_SERVICE);
+    /* Xray 26.12's flat settings, VMess and Trojan alike. */
+    {
+        g_autoptr(PnvImport) vm = client_ok("xray-vmess-flat.json", PNV_SERVICE_VMESS);
+        g_autoptr(PnvImport) tr = client_ok("xray-trojan-flat.json", PNV_SERVICE_TROJAN);
+        g_assert_cmpstr(data(vm, "server"), ==, "203.0.113.10");
+        g_assert_cmpstr(secret(vm, "uuid"), ==, "2dd61d93-75d8-4da4-ac0e-6aece7eac365");
+        g_assert_cmpstr(data(tr, "server"), ==, "203.0.113.10");
+        g_assert_cmpstr(data(tr, "port"), ==, "443");
+        g_assert_cmpstr(secret(tr, "password"), ==, "Tr0jan-pass");
+    }
     /* TCP with Vision (9.10). */
     {
         g_autoptr(PnvImport) v = client_ok("xray-vision.json", PNV_SERVICE_VLESS);

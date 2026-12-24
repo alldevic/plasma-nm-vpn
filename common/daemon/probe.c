@@ -142,16 +142,12 @@ static char *through(const char *config, const char *core, guint port, const cha
     }
     json_object_set_string_member(via, "tag", "via");
     if (xray) {
-        JsonObject *settings = json_object_new(), *server = json_object_new(), *account = json_object_new();
-        JsonArray *servers = json_array_new(), *users = json_array_new();
-        json_object_set_string_member(account, "user", user);
-        json_object_set_string_member(account, "pass", password);
-        json_array_add_object_element(users, account);
-        json_object_set_string_member(server, "address", "127.0.0.1");
-        json_object_set_int_member(server, "port", port);
-        json_object_set_array_member(server, "users", users);
-        json_array_add_object_element(servers, server);
-        json_object_set_array_member(settings, "servers", servers);
+        /* Xray 26.12's flat SOCKS outbound: settings.servers is refused. */
+        JsonObject *settings = json_object_new();
+        json_object_set_string_member(settings, "address", "127.0.0.1");
+        json_object_set_int_member(settings, "port", port);
+        json_object_set_string_member(settings, "user", user);
+        json_object_set_string_member(settings, "pass", password);
         json_object_set_string_member(via, "protocol", "socks");
         json_object_set_object_member(via, "settings", settings);
     } else {
