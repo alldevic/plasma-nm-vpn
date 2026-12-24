@@ -166,7 +166,10 @@ jobs:
           # The given release, or the latest; while a tag is being released, that is the previous one. None: a first
           # release.
           if tag=${FROM:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null)}; [ -n "$tag" ]; then
-            scripts/fetch-release "$GITHUB_REPOSITORY" "$tag" old-debs
+            # The test repository has few releases of its own: any other is the published one.
+            repo=$GITHUB_REPOSITORY
+            gh release view "$tag" --repo "$repo" >/dev/null 2>&1 || repo=alldevic/plasma-nm-vpn
+            scripts/fetch-release "$repo" "$tag" old-debs
             echo tag="$tag" >> "$GITHUB_OUTPUT"
           else
             echo "no published release in $GITHUB_REPOSITORY: nothing to upgrade from"
