@@ -1167,6 +1167,50 @@ active); from the published 0.6.1 with a VLESS connection up, apt refuses with e
 dependencies and the connection carrying on, and after the disconnect the same command upgrades all six and VLESS
 connects; the reused-port measurements on the published packages without a loss or a leak. Not checked: a real browser going on from HTTP/3 to TCP.
 
+## Planned for 0.6.4
+
+The owner's fixes, as they come, and:
+
+- **A smaller source archive** (the owner, 2026-12-25). `sing-box-*-source.tar.xz` is 190 of the 222 MB of a release and
+  takes 790 of the 1089 s of its build. 1.81 of its 1.87 GB unpacked are `libcronet.a`, `.so` and `.dll`, prebuilt for
+  every platform in `vendor/github.com/sagernet/cronet-go/lib/`. Without them it is 10 MB, packed in 20 s (measured
+  locally, not in CI), and sing-box builds from it offline with the tags of the shipped binary.
+  - `scripts/make-sources` deletes the `libcronet.*` files, and only them, after `go mod vendor`, and fails if a
+    library is left. The Go files and every license stay.
+  - A notice at the top of the archive says what was removed, the date, and where cronet-go's and naiveproxy's sources
+    and the libraries are. The date is our release's, from `debian/changelog`, so that a tag always gives the same
+    archive.
+  - The archive is made in a job of its own beside the upgrade checks; the signing waits for both. That job also
+    builds sing-box from the archive offline, so that a release never carries sources that do not build.
+  - The README, the release text and `debian/copyright` say that the archive is without the prebuilt libraries.
+- **The GPL and the removed libraries.** GPL-3 section 1 asks for the *source code* needed to generate, install, run
+  and modify the shipped binary. The libraries are object code; their own source was never in the archive. The shipped
+  binary has none of it: it is built with `CGO_ENABLED=0` and `with_purego`, where cronet-go's library package is one
+  constant with a version, and `libcronet.so` would be loaded at run time, only for the NaiveProxy outbound. We neither
+  ship that library nor support that outbound. Section 5(a) asks a modified source for a prominent notice with a date,
+  hence the notice. If a package ever ships `libcronet.so`, its source has to be published too: for the FSF a program
+  and a library it loads and calls are one program (GPL FAQ, `GPLPlugins`). The archive itself stays in our releases,
+  although a link to another server would do (section 6(d), `SourceAndBinaryOnDifferentSites`): we would answer for its
+  staying there. This is our reading of the license and of the FSF's FAQ (2026-12-25), not a lawyer's.
+- **`debian/copyright` names old cores**: sing-box 1.14.7, Xray 26.11.9 and amneziawg-go v3.1.20261116 instead of
+  1.14.11, 26.12.22 and v3.1.20261221. Correct them, and let a check compare them with `cores/*.env`.
+
+## Planned for 0.7.0
+
+- **Two packages instead of six** (the owner, 2026-12-25): `plasma-nm-vpn` with everything, and
+  `plasma-nm-vpn-archive-keyring`, which has to be installable alone. The reason is simplicity: one preinst instead of
+  six copies, no versions to keep in step, no half-installed sets. It saves neither time nor size: the packages are
+  31.4 MB now and 30.9 MB merged, and building the debs takes 27 s of the 180 s package build. Whoever wants a single
+  protocol downloads 31 MB instead of 2 to 19.
+  - `apt upgrade` never removes a package, so the four old names stay as empty transitional packages for as long as
+    upgrades from 0.6.x are supported. The new package has `Breaks` and `Replaces` on their 0.6.x versions.
+  - The files move between packages while connections may be up: the old packages' `prerm` and `postrm` must not take
+    down sessions or chains. Tested from 0.6.x with a connection of each core up.
+  - The package version no longer carries the core's version; the release notes and the README name the cores.
+  - The licenses: sing-box (GPL-3), Xray (MPL-2.0), awg (GPL-2) and our MIT code remain separate programs, started as
+    processes, so one package with them is an aggregate (GPL-3 section 5, GPL-2 section 2; GPL FAQ,
+    `MereAggregation`), as the release already is. Every core's license file and the source archives stay.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.
