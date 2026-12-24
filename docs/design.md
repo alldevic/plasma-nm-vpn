@@ -1131,6 +1131,8 @@ The owner's plan of 2026-12-24: the cores' updates, straight to the latest (the 
   `apt --fix-broken install` (found in 0.6.2's acceptance, said in the README and the release text). The same check in
   the meta package's preinst stops the upgrade before anything is unpacked; test_99 checks that every package stays
   configured at the old version after the refusal and that a plain `apt upgrade` finishes after the disconnect.
+  The check also missed a daemon whose package had been upgraded before with the connection up, as its executable is
+  then “(deleted)” (found by that case).
 - **UDP of a reused port** (the owner's report of 2026-12-25: about 20% of the queries to 1.1.1.1 and 8.8.8.8 lost on a
   host where containers start and stop often). Both proxy cores tell the UDP flows of their TUN apart by the source
   address and port alone, route a flow once, by its first datagram, and keep it up to 300 s. In the split modes a port

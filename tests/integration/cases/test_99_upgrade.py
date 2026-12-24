@@ -388,12 +388,15 @@ def test_upgrade_waits_for_an_older_vless_session(names):
     install(OLD_DEBS)
     old = version()
     names.append("pnv-u-vless")
-    uuid, daemon = connected_old("pnv-u-vless", "vless")
     assert dpkg_install_all(OLD_DEBS).returncode == 0
+    uuid, daemon = connected_old("pnv-u-vless", "vless")
     before = states()
-    r = dpkg_install_all(NEW_DEBS)
-    assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
-    assert states() == before
+    for again in (False, True):
+        # Again: the packages replaced under the daemon, as an earlier upgrade with the connection up leaves it.
+        assert not again or dpkg_install_all(OLD_DEBS).returncode == 0
+        r = dpkg_install_all(NEW_DEBS)
+        assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
+        assert states() == before
     assert version() == old and daemon_of(uuid) == daemon and working()
     sh("nmcli connection down pnv-u-vless")
     assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray'"), timeout=30)
