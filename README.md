@@ -54,7 +54,10 @@ System Settings and Plasma's secret agent (kded6) keep the editors they loaded. 
 missing from the settings and the password prompt may not appear. Connections that are up keep running through an
 update, except one from a release before 0.7.0.
 
-**To 0.7.0** from any older release, disconnect every plasma-nm-vpn connection first, then run the same command. While one
+**Which upgrades are supported:** before 1.0, from the two previous minor versions (to 0.7.x from 0.6.x and 0.5.x). An older
+version upgrades by the same command, but that is not tested. From 1.0.0 on, every later 1.x will take an upgrade.
+
+**To 0.7.0**, disconnect every plasma-nm-vpn connection first, then run the same command. While one
 is up, the upgrade stops with “Disconnect it, then upgrade again” and changes nothing. Profiles, lists and subscriptions
 stay as they are. The kill switch does not block while you are disconnected. 0.7.0 is one package: `plasma-nm-vpn-common`,
 `-sb`, `-xray` and `-amneziawg` are empty now, and `sudo apt autoremove` removes those that came with `plasma-nm-vpn`. To go

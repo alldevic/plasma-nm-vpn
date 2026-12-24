@@ -18,4 +18,4 @@ above when an upgrade takes its series directory.
 release every package's `preinst` waits until its connections are down.
 
 0.7.0 merges the packages and supports upgrades only with the connections down, from every older release (decided by
-the owner, 2026-12-25).
+the owner, 2026-12-25). Which releases an upgrade is supported from: design.md, “Which upgrades are supported”.

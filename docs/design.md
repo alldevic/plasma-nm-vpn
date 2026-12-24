@@ -160,6 +160,13 @@ The new packages add almost no system dependencies. nftables has priority `impor
 
 From 0.2.0, the daemon loads every data file it needs at Connect and does not read them again (`pnv_data_file`); at Connect it also checks that the installed files are at its own version (`/usr/share/plasma-nm-vpn/<series>/version`), so a connection made while dpkg is halfway through an upgrade fails with “being upgraded” instead of running with the old rules. That closes the channel through which 0.2.0 reaches a running 0.1.0 session, with one exception from 0.3.0: a routing session reads its series' `lists.conf` again when it reconnects, and AmneziaWG's when a newer list arrives. So the exemption of 0.2.0 is a permanent contract: the `cores` set (created by the templates themselves, with a frozen definition) and its rule stay, and later releases only fill the set. Before a core starts, the daemon adds the current exemption to every chain that lacks it, of running sessions and of blocks of an older release. An editor of the previous release still loaded in a running session does not check the schema and drops keys it does not know when it saves, so the README asks to restart the session before editing profiles.
 
+**Which upgrades are supported** (decided by the owner, 2026-12-25):
+- before 1.0, from the two previous minor versions: to 0.7.x from 0.6.x and 0.5.x. A release's pipeline checks both. From an older one the upgrade is neither refused nor checked;
+- from 1.0.0 on, from 1.0.0 and everything after it to every later 1.x;
+- 2.0.0 breaks compatibility.
+
+What goes with an upgrade path goes when the path does: the transitional packages of 0.7.0 are dropped in 0.9.0, the first version not upgraded to from 0.6.x. Whether connections may stay up is decided per version, below.
+
 **Upgrades to 0.4.0** (decided 2026-12-04, 10.1) are supported from 0.3.0 and 0.2.0, and from 0.1.0 with its connections down. The apt source follows the latest release, so 0.1.0 installations go straight to 0.4.0, and 0.1.0's files are gone: every package's `preinst` refuses an upgrade from 0.1.x while a daemon of ours runs, and says to disconnect first. Nothing of 0.3.0 is frozen, as its sessions fail safe without their series directory (test_99): a sing-box or xray routing session takes newer lists as its core reloads them, checked by the new fetcher; an AmneziaWG session, whose daemon applies them, keeps the one it applied; after a reconnect any of them goes entirely through the tunnel, its `lists.conf` gone; a 0.3.0 updater still running skips every server as not installed, which leaves the connections as they are, until the user logs in again. From 0.4.0:
 - new behaviour comes only in new keys, never as new values of keys an older release accepts loosely (`routing-lists`, `extra`), and a daemon that cannot honor a key refuses the profile (`PNV_E_UNKNOWN_KEY`, `PNV_E_SCHEMA_TOO_NEW`);
 - the System Settings module asks the updater for its version (`Version` on `io.github.alldevic.PlasmaNmVpn`) and, when the session still runs an older one, asks to log out and back in rather than call it.
@@ -1177,7 +1184,7 @@ There is no 0.6.4: what was planned for it is here, and the feedback on 0.6.3 go
   scripts, no versions to keep in step, no half-installed sets. It saves neither time nor size: the packages are 31.4 MB
   now and 30.9 MB merged, and building the debs takes 27 s of the 180 s package build. Whoever wants a single protocol
   downloads 31 MB instead of 2 to 19.
-  - The four old names stay as empty transitional packages for as long as upgrades from 0.6.x are supported. Without
+  - The four old names stay as empty transitional packages through 0.8.x, while upgrades from 0.6.x are supported. Without
     them `apt upgrade`, which never removes a package, would leave the users on 0.6.3, and `apt full-upgrade` would run
     0.6.3's removal scripts, which disconnect the VPN and clear the kill switch (simulated with apt 3.3.9, 2026-12-25).
     `plasma-nm-vpn` has `Breaks` and `Replaces` on their versions before 0.7.

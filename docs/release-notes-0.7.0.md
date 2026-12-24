@@ -9,7 +9,7 @@ One package instead of five. How the VPN works does not change.
 **Upgrading:** disconnect every plasma-nm-vpn connection, run `sudo apt update && sudo apt upgrade`, then log out and
 back in and connect again.
 - While a connection is up, the upgrade stops with “Disconnect it, then upgrade again” and changes nothing. This is
-  needed once, for the upgrade to 0.7.0 from any older release.
+  needed once, for the upgrade to 0.7.0. Upgrades are tested from 0.6.x and 0.5.x.
 - The kill switch does not block while you are disconnected: until you connect again, traffic goes without the VPN.
 - Profiles, lists and subscriptions stay as they are.
 
@@ -39,7 +39,7 @@ Every `.deb` has a build provenance attestation: `gh attestation verify <file> -
 **Обновление:** отключите все подключения plasma-nm-vpn, выполните `sudo apt update && sudo apt upgrade`, затем выйдите
 из сеанса, войдите снова и подключитесь.
 - Пока хоть одно подключение поднято, обновление останавливается с «Disconnect it, then upgrade again» и ничего не
-  меняет. Это нужно один раз, при обновлении на 0.7.0 с любого прежнего выпуска.
+  меняет. Это нужно один раз, при обновлении на 0.7.0. Обновление проверено с 0.6.x и 0.5.x.
 - Пока вы отключены, kill switch не блокирует: до нового подключения трафик идёт без VPN.
 - Профили, списки и подписки остаются как были.
 

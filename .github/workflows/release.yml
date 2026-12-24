@@ -86,8 +86,8 @@ jobs:
         with:
           subject-path: out/*.deb
 
-  # The upgrade from the previous release, and from older ones (9.2, 10.1), on exactly these packages; nothing is
-  # signed if one fails.
+  # The upgrade from the previous release and from the minor version before it (design.md, "Which upgrades are
+  # supported"), on exactly these packages; nothing is signed if one fails.
   upgrade:
     needs: build
     permissions:
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['', v0.5.0, v0.3.0]
+        from: ['', v0.5.0]
     uses: ./.github/workflows/upgrade.yml
     with:
       debs-artifact: build
