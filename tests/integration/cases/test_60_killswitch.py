@@ -156,6 +156,34 @@ def test_daemon_crash_after_success_blocks(names, protocol, allow_lan):
     assert "inherited=true" not in sh(f"cat /run/plasma-nm-vpn/{uuid}/state")
 
 
+@pytest.fixture
+def container():
+    """What a container manager makes: a network namespace on a bridge-like link, forwarding and masquerading."""
+    forward = sh("cat /proc/sys/net/ipv4/ip_forward").strip()
+    sh("""ip netns add pnv-ct && ip link add pnvct0 type veth peer name eth0 netns pnv-ct
+          ip addr add 10.77.0.1/24 dev pnvct0 && ip link set pnvct0 up
+          ip -n pnv-ct addr add 10.77.0.2/24 dev eth0 && ip -n pnv-ct link set eth0 up
+          ip -n pnv-ct route add default via 10.77.0.1
+          echo 1 > /proc/sys/net/ipv4/ip_forward
+          nft 'table ip pnvct { chain nat { type nat hook postrouting priority srcnat; ip saddr 10.77.0.0/24 oifname != "pnvct0" masquerade; }; }'""")
+    yield "ip netns exec pnv-ct "
+    sh(f"nft destroy table ip pnvct; ip netns del pnv-ct; ip link del pnvct0 2>/dev/null; "
+       f"echo {forward} > /proc/sys/net/ipv4/ip_forward", check=False)
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_container_through_the_tunnel_without_the_lan(names, container, protocol):
+    """0.6.3: allow-lan=no keeps the host off the containers' network, not their traffic out of the tunnel."""
+    names.append("pnv-k-ct")
+    uuid = make(protocol, "pnv-k-ct", allow_lan="no")
+    since = cursor()
+    assert connect("pnv-k-ct").returncode == 0 and succeeded(since, uuid)
+    assert "pnv stand: internet" in sh(f"{container} curl -s -m 5 http://203.0.113.1/", check=False)
+    for _ in range(3):
+        assert ok(f"{container} dig +short +tries=1 +time=3 @1.1.1.1 stand.test")
+    assert not ok("ping -c 1 -W 1 10.77.0.2")
+
+
 def test_lan_dns_is_rejected_while_blocked(names):
     names.append("pnv-k-landns")
     uuid = make("hysteria2", "pnv-k-landns", allow_lan="yes")

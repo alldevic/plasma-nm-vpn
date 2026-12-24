@@ -35,6 +35,16 @@ def dpkg_install(debs):
     return subprocess.run(["dpkg", "-i", *files], capture_output=True, text=True, timeout=300)
 
 
+def dpkg_install_all(debs):
+    """With the meta package and the keyring, which apt unpacks first (0.6.3)."""
+    return subprocess.run(["dpkg", "-i", *sorted(glob.glob(f"{debs}/plasma-nm-vpn*_*.deb"))], capture_output=True,
+                          text=True, timeout=300)
+
+
+def states():
+    return sh("dpkg-query -W -f='${Package} ${db:Status-Abbrev} ${Version}\\n' 'plasma-nm-vpn*'").splitlines()
+
+
 def install(debs):
     r = dpkg_install(debs)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -379,12 +389,18 @@ def test_upgrade_waits_for_an_older_vless_session(names):
     old = version()
     names.append("pnv-u-vless")
     uuid, daemon = connected_old("pnv-u-vless", "vless")
-    r = dpkg_install(NEW_DEBS)
+    assert dpkg_install_all(OLD_DEBS).returncode == 0
+    before = states()
+    r = dpkg_install_all(NEW_DEBS)
     assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
+    assert states() == before
     assert version() == old and daemon_of(uuid) == daemon and working()
     sh("nmcli connection down pnv-u-vless")
     assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray'"), timeout=30)
-    install(NEW_DEBS)
+    r = dpkg_install_all(NEW_DEBS)
+    assert r.returncode == 0, r.stderr
+    # The other cases install and downgrade the packages with a daemon alone.
+    sh("dpkg -P plasma-nm-vpn plasma-nm-vpn-archive-keyring")
     assert version() != old
     since = cursor()
     assert connect("pnv-u-vless").returncode == 0 and succeeded(since, uuid)

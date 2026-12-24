@@ -113,13 +113,33 @@
           "su",
           "xn--p1ai"
         ],
-        "outbound" : "direct"
+        "action" : "reject",
+        "network" : "udp",
+        "port" : 443
+      },
+      {
+        "domain_suffix" : [
+          "ru",
+          "su",
+          "xn--p1ai"
+        ],
+        "outbound" : "direct",
+        "network" : "tcp"
       },
       {
         "rule_set" : [
           "list-1"
         ],
-        "outbound" : "direct"
+        "action" : "reject",
+        "network" : "udp",
+        "port" : 443
+      },
+      {
+        "rule_set" : [
+          "list-1"
+        ],
+        "outbound" : "direct",
+        "network" : "tcp"
       }
     ],
     "default_domain_resolver" : "remote",

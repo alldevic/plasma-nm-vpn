@@ -167,15 +167,16 @@ static JsonArray *cidrs(const GArray *v4, const GArray *v6)
     return a;
 }
 
-/* {"<match>": values, "outbound": outbound} or, with outbound NULL, {"<match>": values, "action": "reject"}. */
-static void add_rule(JsonArray *rules, const char *match, JsonArray *values, const char *outbound)
+/* {"<match>": values, "outbound": outbound} or, with outbound NULL, {"<match>": values, "action": "reject"};
+ * no values: no rule, NULL. */
+static JsonObject *add_rule(JsonArray *rules, const char *match, JsonArray *values, const char *outbound)
 {
     JsonObject *rule = json_object_new();
 
     if (!json_array_get_length(values)) {
         json_array_unref(values);
         json_object_unref(rule);
-        return;
+        return NULL;
     }
     json_object_set_array_member(rule, match, values);
     if (outbound)
@@ -183,6 +184,22 @@ static void add_rule(JsonArray *rules, const char *match, JsonArray *values, con
     else
         json_object_set_string_member(rule, "action", "reject");
     json_array_add_object_element(rules, rule);
+    return rule;
+}
+
+/* What the mode sends direct. sing-box keeps a UDP flow by its source port and routes it once, so in "all except Russian
+ * sites" a port reused after a direct flow would take DNS and foreign datagrams past the tunnel: only TCP goes direct
+ * there, HTTP/3 is refused so that the client goes on over TCP, and other UDP falls through to the proxy (0.6.3). */
+static void add_direct(JsonArray *rules, const char *match, JsonArray *values, gboolean except_ru)
+{
+    JsonObject *quic = except_ru ? add_rule(rules, match, json_array_ref(values), NULL) : NULL;
+    JsonObject *direct = add_rule(rules, match, values, "direct");
+
+    if (quic) {
+        json_object_set_string_member(quic, "network", "udp");
+        json_object_set_int_member(quic, "port", 443);
+        json_object_set_string_member(direct, "network", "tcp");
+    }
 }
 
 /* The suffixes that make "all except Russian sites" what it says: never from a list (9.4). */
@@ -245,10 +262,10 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
     }
     add_rule(rules, "domain_suffix", ptr_strings(profile->proxied_domains), "proxy");
     add_rule(rules, "ip_cidr", cidrs(profile->proxied4, profile->proxied6), "proxy");
-    add_rule(rules, "domain_suffix", ptr_strings(profile->direct_domains), "direct");
-    add_rule(rules, "ip_cidr", cidrs(profile->direct4, profile->direct6), "direct");
+    add_direct(rules, "domain_suffix", ptr_strings(profile->direct_domains), except_ru);
+    add_direct(rules, "ip_cidr", cidrs(profile->direct4, profile->direct6), except_ru);
     if (except_ru)
-        add_rule(rules, "domain_suffix", strings_of(russian_suffixes), "direct");
+        add_direct(rules, "domain_suffix", strings_of(russian_suffixes), except_ru);
     for (const char *const *path = target->rule_sets; *path; path++) {
         JsonObject *rs = json_object_new();
         g_autofree char *tag = g_strdup_printf("list-%u", ++n);
@@ -260,7 +277,10 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
         json_array_add_string_element(tags, tag);
     }
     json_object_set_array_member(route, "rule_set", rule_set);
-    add_rule(rules, "rule_set", tags, except_ru ? "direct" : "proxy");
+    if (except_ru)
+        add_direct(rules, "rule_set", tags, TRUE);
+    else
+        add_rule(rules, "rule_set", tags, "proxy");
     json_object_set_string_member(route, "final", except_ru ? "proxy" : "direct");
 }
 

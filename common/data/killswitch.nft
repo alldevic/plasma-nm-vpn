@@ -34,6 +34,8 @@ add rule inet plasma_nm_vpn ks-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 tcp dport { 53, 853 } counter reject with tcp reset comment "pnv-direct-1"
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ meta mark and 0xff000000 == 0x50000000 return comment "pnv-direct-1"
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ oifname "pnv-*" return
+# What came back through the tunnel to a container or a VM, with allow-lan=no too (0.6.3).
+add rule inet plasma_nm_vpn ks-fwd-@UUID@ iifname "pnv-*" ct state established,related return
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ udp dport { 53, 853 } counter reject
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ tcp dport { 53, 853 } counter reject with tcp reset
 add rule inet plasma_nm_vpn ks-fwd-@UUID@ icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } return

@@ -131,6 +131,28 @@ gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **err
     return pnv_nft_run(script, error);
 }
 
+/* The proxy cores keep a UDP flow by its source address and port alone, routed once; xray also answers DNS and QUIC
+ * from the flow's first server (0.6.3). So each server's DNS and QUIC enter the TUN from a source address of the
+ * server's own, before other NAT (a container's masquerading); xray's forced traffic keeps its own source. */
+gboolean pnv_udp_sources_install(const char *uuid, const char *tun, GError **error)
+{
+    g_autofree char *script = NULL;
+
+    g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
+    script = g_strdup_printf("add table inet plasma_nm_vpn\n"
+                             "add chain inet plasma_nm_vpn src-%1$s { type nat hook postrouting priority srcnat - 10; "
+                             "policy accept; }\n"
+                             "flush chain inet plasma_nm_vpn src-%1$s\n"
+                             "add rule inet plasma_nm_vpn src-%1$s oifname != \"%2$s\" return\n"
+                             "add rule inet plasma_nm_vpn src-%1$s meta mark and 0xff000000 == 0x52000000 return\n"
+                             "add rule inet plasma_nm_vpn src-%1$s meta nfproto ipv4 udp dport { 53, 443, 853 } "
+                             "snat ip to jhash ip daddr mod 65536 offset 3323133952\n"
+                             "add rule inet plasma_nm_vpn src-%1$s meta nfproto ipv6 udp dport { 53, 443, 853 } "
+                             "snat ip6 to ip6 daddr & ::ffff:ffff:ffff:ffff:ffff:ffff | fd70:6e76::\n",
+                             uuid, tun);
+    return pnv_nft_run(script, error);
+}
+
 /* Idempotent: destroy, unlike delete, does not fail on a chain that is not there. */
 void pnv_guard_remove(const char *uuid)
 {
@@ -139,9 +161,10 @@ void pnv_guard_remove(const char *uuid)
 
     g_return_if_fail(pnv_uuid_valid(uuid));
     script = g_strdup_printf("add table inet plasma_nm_vpn\n"
-                             "destroy chain inet plasma_nm_vpn guard-out-%s\n"
-                             "destroy chain inet plasma_nm_vpn guard-fwd-%s\n",
-                             uuid, uuid);
+                             "destroy chain inet plasma_nm_vpn guard-out-%1$s\n"
+                             "destroy chain inet plasma_nm_vpn guard-fwd-%1$s\n"
+                             "destroy chain inet plasma_nm_vpn src-%1$s\n",
+                             uuid);
     if (!pnv_nft_run(script, &error))
         g_warning("[%s] cannot remove the DNS and IPv6 guard: %s", uuid, error->message);
     own_set_remove(uuid);

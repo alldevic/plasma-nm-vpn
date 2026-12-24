@@ -208,7 +208,7 @@ static void test_routing_invariants(void)
             JsonObject *r = json_array_get_object_element(rules, i);
             const char *out = json_object_get_string_member(r, "outboundTag");
             g_autofree char *text = json_to_string(json_array_get_element(rules, i), FALSE);
-            gboolean guard = json_object_has_member(r, "port") || strstr(text, "\"domain:dns.google\"") ||
+            gboolean guard = g_strcmp0(json_object_get_string_member_with_default(r, "port", NULL), "53,853") == 0 || strstr(text, "\"domain:dns.google\"") ||
                              strstr(text, "\"8.8.8.8/32\"");
 
             if (guard) {
@@ -221,6 +221,16 @@ static void test_routing_invariants(void)
             }
             if (g_str_equal(out, "direct") && first_direct < 0)
                 first_direct = i;
+            /* No UDP goes direct in "all except Russian sites", its HTTP/3 refused by the rule before (0.6.3). */
+            if (g_str_equal(out, "direct") && except_ru) {
+                JsonObject *quic = json_array_get_object_element(rules, i - 1);
+                g_assert_cmpstr(json_object_get_string_member(r, "network"), ==, "tcp");
+                g_assert_cmpstr(json_object_get_string_member(quic, "network"), ==, "udp");
+                g_assert_cmpstr(json_object_get_string_member(quic, "port"), ==, "443");
+                g_assert_cmpstr(json_object_get_string_member(quic, "outboundTag"), ==, "block");
+            } else if (g_str_equal(out, "direct")) {
+                g_assert_false(json_object_has_member(r, "network"));
+            }
         }
         g_assert_cmpint(last_guard, >, 0);
         g_assert_true(first_direct < 0 || first_direct > last_guard);

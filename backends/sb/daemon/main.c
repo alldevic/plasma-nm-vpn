@@ -127,6 +127,7 @@ static const PnvProtocol hysteria2 = {
     .probe_config = hysteria2_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 
@@ -142,6 +143,7 @@ static const PnvProtocol tuic = {
     .probe_config = tuic_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 
@@ -156,6 +158,7 @@ static const PnvProtocol trojan = {
     .probe_config = trojan_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 
@@ -170,6 +173,7 @@ static const PnvProtocol vmess = {
     .probe_config = vmess_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 
@@ -184,6 +188,7 @@ static const PnvProtocol shadowsocks = {
     .probe_config = shadowsocks_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 
@@ -198,6 +203,7 @@ static const PnvProtocol anytls = {
     .probe_config = anytls_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 
@@ -213,6 +219,7 @@ static const PnvProtocol shadowtls = {
     .probe_config = shadowtls_probe,
     .probe_core = "sing-box",
     .forced = TRUE,
+    .udp_sources = TRUE,
     .fetch_udp = TRUE,
 };
 

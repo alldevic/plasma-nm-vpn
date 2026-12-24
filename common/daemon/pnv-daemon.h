@@ -52,6 +52,8 @@ typedef struct {
     gboolean forced, forced_source;
     /* AmneziaWG (11.11): the tunnel is the forced path; the forced traffic is only left unmarked. */
     gboolean forced_unmarked;
+    /* The core tells UDP flows apart by their source alone (sing-box, xray): pnv_udp_sources_install(). */
+    gboolean udp_sources;
     /* The fetch inbound relays UDP per association, so a QUIC probe may go through it (11.18). */
     gboolean fetch_udp;
     /* Latency on demand (10.22): the core's config with the server, at server_ip, as its only outbound and a SOCKS
@@ -99,7 +101,9 @@ typedef struct {
 } PnvOwnCore;
 
 gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **error);
-void pnv_guard_remove(const char *uuid);
+void pnv_guard_remove(const char *uuid); /* with the UDP sources */
+/* A source address per server for DNS and QUIC entering a proxy core's TUN (0.6.3). */
+gboolean pnv_udp_sources_install(const char *uuid, const char *tun, GError **error);
 gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
 void pnv_killswitch_remove(const char *uuid);
 /* The forced applications' block (11.12): the owner's whole traffic tagged and dropped off the tunnel while the kill

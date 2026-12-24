@@ -2,6 +2,9 @@
 # the Russian sites (5.255.255.77) may appear; in "only blocked sites" never a blocked one (203.0.113.0/24); never DNS.
 # The lists come from the bench's mirror through the session's own tunnel. The Russian sites answer with the client
 # address they see: 192.0.2.2 is direct, anything else came through the server.
+import random
+import socket
+import struct
 import subprocess
 import time
 
@@ -147,6 +150,65 @@ def test_failed_sniff_routes_by_address(names):
     raw("5.255.255.77", 80)
     far, lines = cap.stop()
     assert far == {"5.255.255.77"}, lines
+
+
+RU, FOREIGN, RESOLVER = "5.255.255.77", "203.0.113.1", "1.1.1.1"
+
+
+def udp(port=0):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("0.0.0.0", port))
+    s.settimeout(3)
+    return s
+
+
+def answered(s, server):
+    """A query for stand.test on the socket: whether the server itself answered it."""
+    query = random.randrange(65536)
+    s.sendto(struct.pack(">6H", query, 0x100, 1, 0, 0, 0) + b"\x05stand\x04test\0\0\1\0\1", (server, 53))
+    try:
+        data, sender = s.recvfrom(2048)
+    except TimeoutError:
+        return False
+    return sender[0] == server and data[:2] == struct.pack(">H", query)
+
+
+def udp_after(first, then):
+    """A datagram to one address and port, then from the same socket to another."""
+    with udp() as s:
+        s.sendto(b"first", first)
+        time.sleep(0.1)
+        s.sendto(b"then", then)
+
+
+def check_reused_ports(mode):
+    """0.6.3: the cores tell UDP flows apart by their source alone, so a port used before must change nothing."""
+    with udp() as s:
+        assert all([answered(s, server) for server in (RESOLVER, FOREIGN) * 3])
+    for port in (443, 9999):
+        with udp() as s:
+            s.sendto(b"direct", (RU, port))
+            number = s.getsockname()[1]
+        time.sleep(0.1)
+        with udp(number) as s:
+            assert answered(s, RESOLVER), port
+    cap = Uplink()
+    for port in (443, 9999):
+        udp_after((RU, port), (FOREIGN, 443))
+        if mode == "except-ru":
+            udp_after((RU, port), (FOREIGN, 9998))
+    far, lines = cap.stop()
+    # In "only blocked sites" UDP still goes direct to the rest.
+    assert far == (set() if mode == "except-ru" else {RU}), lines
+
+
+@pytest.mark.parametrize("mode", ["except-ru", "blocked"])
+def test_reused_udp_ports(names, mode):
+    names.append("pnv-r-udp")
+    uuid = routed("pnv-r-udp", mode, kill_switch="yes")
+    routing_up("pnv-r-udp", uuid, mode)
+    check_reused_ports(mode)
 
 
 def test_doh_and_dot_go_through_the_server(names):

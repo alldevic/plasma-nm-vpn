@@ -152,11 +152,32 @@
       },
       {
         "type" : "field",
+        "outboundTag" : "block",
+        "domain" : [
+          "domain:gosuslugi.example",
+          "domain:bank.example"
+        ],
+        "network" : "udp",
+        "port" : "443"
+      },
+      {
+        "type" : "field",
         "outboundTag" : "direct",
         "domain" : [
           "domain:gosuslugi.example",
           "domain:bank.example"
-        ]
+        ],
+        "network" : "tcp"
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "block",
+        "ip" : [
+          "5.255.255.0/24",
+          "2a02:6b8::/32"
+        ],
+        "network" : "udp",
+        "port" : "443"
       },
       {
         "type" : "field",
@@ -164,7 +185,19 @@
         "ip" : [
           "5.255.255.0/24",
           "2a02:6b8::/32"
-        ]
+        ],
+        "network" : "tcp"
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "block",
+        "domain" : [
+          "domain:ru",
+          "domain:su",
+          "domain:xn--p1ai"
+        ],
+        "network" : "udp",
+        "port" : "443"
       },
       {
         "type" : "field",
@@ -173,14 +206,25 @@
           "domain:ru",
           "domain:su",
           "domain:xn--p1ai"
-        ]
+        ],
+        "network" : "tcp"
+      },
+      {
+        "type" : "field",
+        "outboundTag" : "block",
+        "ip" : [
+          "ext:ru-ip.dat:pnv"
+        ],
+        "network" : "udp",
+        "port" : "443"
       },
       {
         "type" : "field",
         "outboundTag" : "direct",
         "ip" : [
           "ext:ru-ip.dat:pnv"
-        ]
+        ],
+        "network" : "tcp"
       },
       {
         "type" : "field",

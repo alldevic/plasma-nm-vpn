@@ -1026,6 +1026,8 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
     pnv_session_add_cleanup(s, "TUN", delete_tun);
     if (!pnv_tun_create(s->tun, pnv_session_mtu(s), error) || !pnv_session_forced_start(s, error))
         return FALSE;
+    if (s->protocol->udp_sources && !pnv_udp_sources_install(s->uuid, s->tun, error))
+        return FALSE;
     if (!pnv_session_default_route(s)) {
         pnv_message(s, "never-default: no DNS and IPv6 guard%s",
                     s->profile->kill_switch ? ", and kill-switch=yes is ignored (only for default-route tunnels)" : "");

@@ -94,10 +94,10 @@ choice stops: “(auto)” stays a plain connection to its last server. Do not e
 subscription. **From 0.4.x or older**, disconnect every plasma-nm-vpn connection first. Profiles of 0.5.x and 0.6.0 work
 unchanged. Going back to 0.5.x refuses the profiles with a Flatpak application, Opera or Signal through the VPN; going
 back from 0.6.1 to 0.6.0 refuses VLESS over TCP with TLS, and the VPN chosen for **At system start** keeps coming up
-with your networks until you clear each network's “Automatically connect to VPN”. **To 0.6.2**, disconnect your
-VLESS connections first: its Xray no longer reads the configuration a VLESS connection of an older release runs with,
-so while one is up the upgrade stops with “Disconnect it, then upgrade again”, and once it is down
-`sudo apt --fix-broken install` finishes it; the other connections may stay up.
+with your networks until you clear each network's “Automatically connect to VPN”. **From a release before 0.6.2**, disconnect
+your VLESS connections first: Xray no longer reads the configuration a VLESS connection of an older release runs with,
+so while one is up the upgrade stops with “Disconnect it, then upgrade again”. Once it is down, upgrade again; the
+other connections may stay up. (If 0.6.2's upgrade stopped so, `sudo apt --fix-broken install` finishes it.)
 Going back from 0.6.2 to 0.6.1 refuses a VLESS profile whose additional parameters set `settings.multiplex`.
 
 ## Creating a profile
@@ -203,7 +203,9 @@ The **Routing** page of each editor picks what goes through the VPN:
 
 - **All traffic through the VPN**: as before; your provider sees only the connection to the VPN server.
 - **All except Russian sites**: `.ru`, `.su` and `.рф` sites and Russian addresses go directly, everything else
-  through the VPN. Your provider sees which Russian sites you open.
+  through the VPN. Your provider sees which Russian sites you open. With the sing-box and Xray connections only TCP
+  goes directly: browsers open Russian sites over it instead of HTTP/3, and other UDP to Russian addresses, and to the
+  direct sites and subnets of your lists (a game, a call), goes through the VPN.
 - **Only blocked sites**: sites blocked in Russia go through the VPN, everything else directly. Services that block
   Russian users themselves (OpenAI, Claude, Spotify, Netflix and others) are part of it while the list carries them;
   for a service the list lacks, add it to a list of your own.
@@ -450,6 +452,9 @@ cannot be restored, the block stays until you clear it.
 - **Allow the local network while blocked** (on by default) keeps your LAN (192.168.x.x, 10.x.x.x, IPv6 link-local
   and unique local addresses and so on) reachable during a block. DNS to LAN addresses is blocked anyway, so a blocked machine does not ask the router for
   names.
+- Containers and virtual machines reach the internet only through the VPN too. With the local network not allowed,
+  the computer and their networks (Docker's 172.17.0.0/16, for instance) do not reach each other, published ports
+  included, for as long as the VPN is connected or blocked.
 - Disconnecting yourself, or deleting the profile, always removes the block.
 - It does not protect against other users of this computer: anyone allowed to change the network (an administrator,
   or a user that polkit lets edit connections) can change routes or connections and so send traffic around the

@@ -77,6 +77,7 @@ static const PnvProtocol vless = {
     .probe_core = "xray",
     .forced = TRUE,
     .forced_source = TRUE,
+    .udp_sources = TRUE,
 };
 
 static const PnvProtocol *const protocols[] = {&vless, NULL};

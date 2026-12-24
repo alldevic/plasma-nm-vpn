@@ -1,3 +1,18 @@
+plasma-nm-vpn (0.6.3~dev) UNRELEASED; urgency=medium
+
+  * Development of 0.6.3.
+  * Routing in the proxy cores: "All except Russian sites" sends only TCP
+    directly, HTTP/3 to Russian sites going on over TCP; before, a source
+    port reused after direct UDP took DNS and other datagrams past the
+    tunnel, the kill switch on or not.
+  * DNS and QUIC enter the proxy cores with a source address per server:
+    a reused port no longer gets another server's answer, or none.
+  * The kill switch without the local network lets what comes back through
+    the tunnel reach containers.
+  * The meta package and the keyring refuse an upgrade like the others.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Fri, 25 Dec 2026 02:15:00 +0700
+
 plasma-nm-vpn (0.6.2) unstable; urgency=medium
 
   * Cores: sing-box 1.14.11, xray 26.12.22 (the flat VLESS outbound),

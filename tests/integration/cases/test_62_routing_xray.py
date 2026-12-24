@@ -9,7 +9,7 @@ from helpers import cursor, fetch, journal, lists_mirror, no_traces, serve_lists
 from test_50_xray import vless
 from test_51_vision import vision
 from test_60_killswitch import daemon_of, kill_switch, names  # noqa: F401
-from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, raw, routing_up, up
+from test_61_routing import BANNER, DIRECT, SERVER, Uplink, banner, check_reused_ports, raw, routing_up, up
 
 pytestmark = pytest.mark.routing
 
@@ -70,6 +70,14 @@ def test_blocked_by_the_oracle_over_vision(names):
     far, lines = cap.stop()
     assert not any(a.startswith("203.0.113.") for a in far), lines
     assert far <= {"5.255.255.77"}, lines
+
+
+@pytest.mark.parametrize("mode", ["except-ru", "blocked"])
+def test_reused_udp_ports(names, mode):
+    names.append("pnv-x-udp")
+    uuid = routed("pnv-x-udp", mode, kill_switch="yes")
+    routing_up("pnv-x-udp", uuid, mode)
+    check_reused_ports(mode)
 
 
 def test_user_entries_win(names):

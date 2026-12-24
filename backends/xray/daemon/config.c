@@ -76,18 +76,34 @@ static JsonObject *field_rule(const char *outbound)
     return rule;
 }
 
-/* A rule matching any of the values; none: no rule. */
-static void add_rule(JsonArray *rules, const char *match, JsonArray *values, const char *outbound)
+/* A rule matching any of the values; none: no rule, NULL. */
+static JsonObject *add_rule(JsonArray *rules, const char *match, JsonArray *values, const char *outbound)
 {
     JsonObject *rule;
 
     if (!json_array_get_length(values)) {
         json_array_unref(values);
-        return;
+        return NULL;
     }
     rule = field_rule(outbound);
     json_object_set_array_member(rule, match, values);
     json_array_add_object_element(rules, rule);
+    return rule;
+}
+
+/* What the mode sends direct. xray keeps a UDP flow by its source port and routes it once, so in "all except Russian
+ * sites" a port reused after a direct flow would take DNS and foreign datagrams past the tunnel: only TCP goes direct
+ * there, HTTP/3 is refused so that the client goes on over TCP, and other UDP falls through to the proxy (0.6.3). */
+static void add_direct(JsonArray *rules, const char *match, JsonArray *values, gboolean except_ru)
+{
+    JsonObject *quic = except_ru ? add_rule(rules, match, json_array_ref(values), "block") : NULL;
+    JsonObject *direct = add_rule(rules, match, values, "direct");
+
+    if (quic) {
+        json_object_set_string_member(quic, "network", "udp");
+        json_object_set_string_member(quic, "port", "443");
+        json_object_set_string_member(direct, "network", "tcp");
+    }
 }
 
 static void take(JsonArray *array, char *value)
@@ -164,7 +180,6 @@ static void add_forced(JsonObject *config, const PnvXrayTarget *target)
 static void add_routing(JsonObject *config, const PnvProfile *profile, const PnvXrayTarget *target)
 {
     gboolean except_ru = g_str_equal(profile->routing, "except-ru");
-    const char *list_out = except_ru ? "direct" : "proxy";
     JsonObject *tun = json_array_get_object_element(json_object_get_array_member(config, "inbounds"), 0);
     JsonObject *sniffing = json_object_new(), *direct = json_object_new(), *block = json_object_new();
     JsonObject *stream = json_object_new(), *sockopt = json_object_new(), *routing = json_object_new(), *final;
@@ -202,15 +217,19 @@ static void add_routing(JsonObject *config, const PnvProfile *profile, const Pnv
     }
     add_rule(rules, "domain", domains(NULL, profile->proxied_domains), "proxy");
     add_rule(rules, "ip", cidrs(profile->proxied4, profile->proxied6), "proxy");
-    add_rule(rules, "domain", domains(NULL, profile->direct_domains), "direct");
-    add_rule(rules, "ip", cidrs(profile->direct4, profile->direct6), "direct");
+    add_direct(rules, "domain", domains(NULL, profile->direct_domains), except_ru);
+    add_direct(rules, "ip", cidrs(profile->direct4, profile->direct6), except_ru);
     if (except_ru)
-        add_rule(rules, "domain", domains(russian_suffixes, NULL), "direct");
+        add_direct(rules, "domain", domains(russian_suffixes, NULL), except_ru);
     for (const char *const *path = target->lists; *path; path++) {
         g_autofree char *file = g_path_get_basename(*path);
+        const char *match = g_str_has_suffix(file, "-site.dat") ? "domain" : "ip";
         JsonArray *ext = json_array_new();
         take(ext, g_strdup_printf("ext:%s:pnv", file));
-        add_rule(rules, g_str_has_suffix(file, "-site.dat") ? "domain" : "ip", ext, list_out);
+        if (except_ru)
+            add_direct(rules, match, ext, TRUE);
+        else
+            add_rule(rules, match, ext, "proxy");
     }
     final = field_rule(except_ru ? "proxy" : "direct");
     json_array_add_string_element(tun_tag, "tun");
