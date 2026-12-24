@@ -1123,6 +1123,34 @@ The owner's plan of 2026-12-24: the cores' updates, straight to the latest (the 
   its default route (a TUN without a gateway) the guest got no IPv4. The domain uses QEMU's own slirp instead
   (`proto/vm/slirp`, run again by `vm-reset` after a revert), and the helper scripts for the VM live in `proto/vm`.
 
+## Planned for 0.6.3
+
+- **The meta package refuses too.** 0.6.2's refusal of an upgrade while a VLESS connection of an older release is up
+  sits in the preinst of the packages with a daemon; apt unpacks the meta package `plasma-nm-vpn` and the keyring
+  first, leaves them unconfigured, and the next `apt upgrade` reports unmet dependencies until
+  `apt --fix-broken install` (found in 0.6.2's acceptance, said in the README and the release text). The same check in
+  the meta package's preinst stops the upgrade before anything is unpacked; test_99 checks that every package stays
+  configured at the old version after the refusal and that a plain `apt upgrade` finishes after the disconnect.
+- **UDP of a reused port** (the owner's report of 2026-12-25: about 20% of the queries to 1.1.1.1 and 8.8.8.8 lost on a
+  host where containers start and stop often). Both proxy cores tell the UDP flows of their TUN apart by the source
+  address and port alone, route a flow once, by its first datagram, and keep it up to 300 s. In the split modes a port
+  used for a direct site takes the next program's datagrams on it past the tunnel, kill switch or not; its DNS is then
+  rejected by the split of our own chains. Xray besides answers ports 53 and 443 from the flow's first server, in every
+  mode, so a client gets the answer from the wrong address. Reproduced in the VM with 0.6.1's and 0.6.2's cores: 8 of 8
+  queries lost after a direct datagram from the port, 8 of 8 datagrams for a foreign site on the uplink, and 21% of the
+  queries to 1.1.1.1 failed after 6000 to another server. Xray's issue #7533 is closed, its fix (#7581) not merged. The
+  fix, in our rules, as the cores are the upstream's binaries:
+  - “All except Russian sites” (the owner, 2026-12-25): only TCP goes direct. HTTP/3 to direct sites is refused, so
+    browsers go on over TCP, directly; other UDP to them goes through the VPN.
+  - “Only blocked sites” (the owner): UDP stays direct. Left open: UDP other than DNS and HTTP/3 to a blocked address
+    from a port just used for direct UDP goes past the tunnel.
+  - In every mode, each server's DNS and QUIC (UDP 53, 443, 853) enter a proxy core's TUN from a source address of
+    the server's own (`src-<uuid>`, a NAT chain before a container manager's masquerading), so that no two servers
+    share a flow; xray's forced applications keep their source.
+- **Containers with “Allow the local network” off** (the owner, 2026-12-25): the kill switch rejects what comes back
+  through the tunnel to a container, as `ks-fwd` knows only the way out. Established flows from a `pnv-*` interface
+  pass; the host and its containers' networks stay apart, as the setting says. The README describes containers.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.
