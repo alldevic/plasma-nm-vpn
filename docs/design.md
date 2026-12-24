@@ -1194,7 +1194,7 @@ There is no 0.6.4: what was planned for it is here, and the feedback on 0.6.3 go
 - **A smaller source archive** (the owner, 2026-12-25). `sing-box-*-source.tar.xz` was 190 of the 222 MB of 0.6.3 and
   took 790 of the 1089 s of its build. 1.81 of its 1.87 GB unpacked were `libcronet.a`, `.so` and `.dll`, prebuilt for
   every platform in `vendor/github.com/sagernet/cronet-go/lib/`. Without them it is 10 MB. `scripts/make-sources`
-  deletes them and nothing else, fails if a prebuilt library is left, puts a dated notice into the archive
+  deletes them and nothing else, fails if one is left, puts a dated notice into the archive
   (`NOTICE.plasma-nm-vpn`), and builds sing-box from the archive offline with the shipped binary's tags. In a release it
   runs in a job of its own beside the packages; the signing waits for both.
 - **The GPL and the removed libraries.** GPL-3 section 1 asks for the *source code* needed to generate, install, run

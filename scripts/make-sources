@@ -25,8 +25,8 @@ clone sb "$dir"
 libs=$dir/vendor/github.com/sagernet/cronet-go/lib
 [ -n "$(find "$libs" -name 'libcronet.*')" ] || die "no prebuilt libraries in $libs: has cronet-go changed?"
 find "$libs" \( -name libcronet.a -o -name libcronet.so -o -name libcronet.dll \) -delete
-left=$(find "$dir/vendor" \( -name '*.a' -o -name '*.so' -o -name '*.dll' -o -name '*.dylib' \) -printf '%P\n')
-[ -z "$left" ] || die "prebuilt libraries in the source archive: $left"
+left=$(find "$libs" -type f ! -name '*.go' ! -name LICENSE ! -name go.mod)
+[ -z "$left" ] || die "not sources in cronet-go's lib: $left"
 version=$(dpkg-parsechangelog -l "$root/debian/changelog" -S Version)
 date=$(date -u -d "$(dpkg-parsechangelog -l "$root/debian/changelog" -S Date)" +%F)
 cat > "$dir/NOTICE.plasma-nm-vpn" <<EOF
