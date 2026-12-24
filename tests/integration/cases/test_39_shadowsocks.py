@@ -1,4 +1,4 @@
-# Shadowsocks (9.16b), a protocol of plasma-nm-vpn-sb added for subscriptions, by the per-protocol budget (design.md,
+# Shadowsocks (9.16b), a protocol of the sing-box daemon added for subscriptions, by the per-protocol budget (design.md,
 # "Testing"): each method family connects with TCP, UDP and DNS, UDP over TCP too, no leak, a core crash, IPv6, the
 # attack vectors through nmcli. Liveness and give-up are in test_70, package removal in test_80.
 import subprocess

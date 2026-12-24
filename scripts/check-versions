@@ -1,0 +1,14 @@
+#!/bin/bash
+# check-versions: the documents that name the shipped cores name the versions pinned in cores/*.env.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/cores.sh"
+
+failed=0
+for core in sb xray amneziawg-go amneziawg-tools; do
+  version=$(pin "$core" VERSION)
+  for f in README.md README.ru.md debian/copyright; do
+    grep -qF "$version" "$root/$f" || { echo "$f does not name $core $version" >&2; failed=1; }
+  done
+done
+[ $failed = 0 ] && echo "the documents name the pinned cores"
+exit $failed

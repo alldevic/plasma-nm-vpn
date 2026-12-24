@@ -17,7 +17,7 @@ ND_MLD = "((icmp6 and ip6[40] >= 133 and ip6[40] <= 137) or (ip6[6] == 0 and ip6
 
 def data_dir():
     """The data of the installed release series (/usr/share/plasma-nm-vpn/<major>.<minor>)."""
-    version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "plasma-nm-vpn-common"], capture_output=True,
+    version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "plasma-nm-vpn"], capture_output=True,
                              text=True, check=True).stdout
     return "/usr/share/plasma-nm-vpn/" + ".".join(version.split(".")[:2])
 
@@ -124,7 +124,7 @@ def gone(uuid):
 
 # The newest schema each published release reads (8.5): its daemon refuses a newer one. A release adds itself here
 # in its release commit.
-RELEASE_SCHEMA = {"0.1.0": 1, "0.2.0": 2, "0.3.0": 3, "0.4.0": 4, "0.4.1": 4, "0.5.0": 5, "0.5.1": 5, "0.6.0": 6, "0.6.1": 7, "0.6.2": 8, "0.6.3": 8}
+RELEASE_SCHEMA = {"0.1.0": 1, "0.2.0": 2, "0.3.0": 3, "0.4.0": 4, "0.4.1": 4, "0.5.0": 5, "0.5.1": 5, "0.6.0": 6, "0.6.1": 7, "0.6.2": 8, "0.6.3": 8, "0.7.0": 8}
 
 
 # Service types added in schema 2: their profiles never have less (8.13).

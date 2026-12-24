@@ -75,6 +75,8 @@ jobs:
           # Read-only token for the GitHub API (sing-box asset digest); anonymous requests are rate-limited.
           GITHUB_TOKEN: ${{ github.token }}
         run: scripts/fetch-cores cores-staging
+      - name: The documents name the pinned cores
+        run: scripts/check-versions
       - name: Golden configs pass the pinned core's check
         run: |
           scripts/check-golden sb cores-staging/bin/sing-box

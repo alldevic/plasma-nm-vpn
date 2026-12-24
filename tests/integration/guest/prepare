@@ -28,8 +28,7 @@ systemctl --user -M pnv@ -q is-active pnv-app-slice.service
 install -d -o root -g plasma-nm-vpn -m 1770 /run/amneziawg
 install -D -m 0755 -t /opt/pnv-proto/bin "$cores"/bin/*
 if [ -n "${2:-}" ]; then
-  apt-get install -y -q "$(readlink -f "$2")"/plasma-nm-vpn-common_*.deb \
-    "$(readlink -f "$2")"/plasma-nm-vpn-sb_*.deb "$(readlink -f "$2")"/plasma-nm-vpn-amneziawg_*.deb \
-    "$(readlink -f "$2")"/plasma-nm-vpn-xray_*.deb
+  # From 0.7.0 one package, the others are empty; an older release (the upgrade job) has one per core.
+  apt-get install -y -q "$(readlink -f "$2")"/plasma-nm-vpn*_amd64.deb
 fi
 "$here/../stand/stand-up" all

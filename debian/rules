@@ -4,17 +4,14 @@ include /usr/share/dpkg/pkg-info.mk
 
 # The cores come from scripts/fetch-cores, run before the build (the build itself needs no network).
 CORES ?= $(CURDIR)/cores-staging
-pin = $(shell . cores/$(1).env && echo $$VERSION)
-# The core packages carry the core version; dpkg compares Qt by the upstream part.
-SB_VERSION := $(DEB_VERSION)+sb$(call pin,sb)
-XRAY_VERSION := $(DEB_VERSION)+xray$(call pin,xray)
-AWG_VERSION := $(DEB_VERSION)+awg$(call pin,amneziawg-go)
+# dpkg compares Qt by the upstream part.
 QT_VERSION := $(shell dpkg-query -W -f='$${Version}' libqt6core6t64 | sed -E 's/^[0-9]+://; s/[+~-].*//')
 REPOSITORY ?= $(or $(GITHUB_REPOSITORY),alldevic/plasma-nm-vpn)
 KEYRING := plasma-nm-vpn-archive-keyring.gpg
 # The key of the repository the release is built for: the test repository has its own test key.
 KEYRING_SOURCE := data/keyring/$(notdir $(REPOSITORY)).gpg
 BIN := usr/lib/plasma-nm-vpn/bin
+DOC := usr/share/doc/plasma-nm-vpn
 
 %:
 	dh $@ --buildsystem=cmake
@@ -24,14 +21,12 @@ override_dh_auto_configure:
 
 execute_after_dh_auto_install:
 	test -x $(CORES)/bin/sing-box || { echo "no cores in $(CORES): run scripts/fetch-cores $(CORES)" >&2; exit 1; }
-	install -D -m 0755 $(CORES)/bin/sing-box debian/plasma-nm-vpn-sb/$(BIN)/sing-box
-	install -D -m 0755 $(CORES)/bin/xray debian/plasma-nm-vpn-xray/$(BIN)/xray
-	install -D -m 0755 $(CORES)/bin/amneziawg-go debian/plasma-nm-vpn-amneziawg/$(BIN)/amneziawg-go
-	install -D -m 0755 $(CORES)/bin/awg debian/plasma-nm-vpn-amneziawg/$(BIN)/awg
-	install -D -m 0644 $(CORES)/licenses/sing-box debian/plasma-nm-vpn-sb/usr/share/doc/plasma-nm-vpn-sb/LICENSE.sing-box
-	install -D -m 0644 $(CORES)/licenses/xray debian/plasma-nm-vpn-xray/usr/share/doc/plasma-nm-vpn-xray/LICENSE.xray
-	install -D -m 0644 $(CORES)/licenses/amneziawg-go debian/plasma-nm-vpn-amneziawg/usr/share/doc/plasma-nm-vpn-amneziawg/LICENSE.amneziawg-go
-	install -D -m 0644 $(CORES)/licenses/awg debian/plasma-nm-vpn-amneziawg/usr/share/doc/plasma-nm-vpn-amneziawg/COPYING.awg
+	install -D -m 0755 -t debian/plasma-nm-vpn/$(BIN) $(CORES)/bin/sing-box $(CORES)/bin/xray $(CORES)/bin/amneziawg-go \
+		$(CORES)/bin/awg
+	install -D -m 0644 $(CORES)/licenses/sing-box debian/plasma-nm-vpn/$(DOC)/LICENSE.sing-box
+	install -D -m 0644 $(CORES)/licenses/xray debian/plasma-nm-vpn/$(DOC)/LICENSE.xray
+	install -D -m 0644 $(CORES)/licenses/amneziawg-go debian/plasma-nm-vpn/$(DOC)/LICENSE.amneziawg-go
+	install -D -m 0644 $(CORES)/licenses/awg debian/plasma-nm-vpn/$(DOC)/COPYING.awg
 	install -D -m 0644 $(KEYRING_SOURCE) debian/plasma-nm-vpn-archive-keyring/usr/share/keyrings/$(KEYRING)
 	install -d debian/plasma-nm-vpn-archive-keyring/etc/apt/sources.list.d
 	sed -e 's|@REPOSITORY@|$(REPOSITORY)|' -e 's|@KEYRING@|$(KEYRING)|' debian/plasma-nm-vpn.sources.in \
@@ -39,10 +34,14 @@ execute_after_dh_auto_install:
 
 # The lists' services run from their timer and the fetch service from its socket, never at installation.
 override_dh_installsystemd:
-	dh_installsystemd -pplasma-nm-vpn-common --no-start plasma-nm-vpn-lists.service \
+	dh_installsystemd -pplasma-nm-vpn --no-start plasma-nm-vpn-lists.service \
 		plasma-nm-vpn-lists-fetch.service plasma-nm-vpn-lists-check.service
-	dh_installsystemd -pplasma-nm-vpn-common plasma-nm-vpn-lists.timer plasma-nm-vpn-fetch.socket
-	dh_installsystemd --remaining-packages
+	dh_installsystemd -pplasma-nm-vpn plasma-nm-vpn-lists.timer plasma-nm-vpn-fetch.socket \
+		plasma-nm-vpn-probe-sb.socket plasma-nm-vpn-probe-xray.socket
+
+# One preinst for every package.
+execute_after_dh_installdeb:
+	for p in $$(dh_listpackages); do install -m 0755 debian/refuse-with-sessions debian/$$p/DEBIAN/preinst || exit 1; done
 
 # The upstream release binaries are shipped as published; the cores built here are stripped.
 override_dh_strip:
@@ -51,13 +50,10 @@ override_dh_strip:
 override_dh_dwz:
 	dh_dwz -X$(BIN)/
 
-# plasma-nm ships no shlibs file for libplasmanm_editor.so; its dependency is set by hand. The editors find the
-# widget library of plasma-nm-vpn-common there, which they depend on at the exact version.
+# plasma-nm ships no shlibs file for libplasmanm_editor.so; its dependency is set by hand. The editors find our widget
+# library in its private directory.
 override_dh_shlibdeps:
-	dh_shlibdeps -l$(CURDIR)/debian/plasma-nm-vpn-common/usr/lib/$(DEB_HOST_MULTIARCH)/plasma-nm-vpn -- --ignore-missing-info
+	dh_shlibdeps -l$(CURDIR)/debian/plasma-nm-vpn/usr/lib/$(DEB_HOST_MULTIARCH)/plasma-nm-vpn -- --ignore-missing-info
 
 override_dh_gencontrol:
-	dh_gencontrol -pplasma-nm-vpn-sb -- -v$(SB_VERSION) -Vpnv:Version=$(DEB_VERSION) -Vqt:BuildVersion=$(QT_VERSION)
-	dh_gencontrol -pplasma-nm-vpn-xray -- -v$(XRAY_VERSION) -Vpnv:Version=$(DEB_VERSION) -Vqt:BuildVersion=$(QT_VERSION)
-	dh_gencontrol -pplasma-nm-vpn-amneziawg -- -v$(AWG_VERSION) -Vpnv:Version=$(DEB_VERSION) -Vqt:BuildVersion=$(QT_VERSION)
-	dh_gencontrol --remaining-packages -- -Vpnv:Version=$(DEB_VERSION)
+	dh_gencontrol -- -Vqt:BuildVersion=$(QT_VERSION)

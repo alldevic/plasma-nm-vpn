@@ -1,4 +1,4 @@
-# VMess (10.10, 10.11), a protocol of plasma-nm-vpn-sb added for subscriptions, by the per-protocol budget (design.md,
+# VMess (10.10, 10.11), a protocol of the sing-box daemon added for subscriptions, by the per-protocol budget (design.md,
 # "Testing"): each transport connects with TCP, UDP and DNS, TLS by the bench's CA, which sing-box takes from the
 # system, and none; a self-signed certificate refused unless tls-insecure; no leak, a core crash, IPv6, the attack
 # vectors through nmcli. Liveness and give-up are in test_70, the block in test_60, package removal in test_80.

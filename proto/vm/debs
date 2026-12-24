@@ -1,7 +1,7 @@
 #!/bin/bash
 # debs [--no-install]: the working tree's packages in pnv-forky, as CI builds them, the cores fetched once per
-# cores/*.env into ~/bt/cores-<hash>; then installed with dpkg (apt trips on the
-# meta package's dependencies).
+# cores/*.env into ~/bt/cores-<hash>; then installed with dpkg, from a release
+# before 0.7.0 with its connections down.
 # The build is ~/bt/deb, its log /tmp/deb.log. The fetch needs the guest's own DNS: the bench's stand-up takes it (stand-down first).
 here=$(dirname "$(readlink -f "$0")")
 install=1
@@ -18,5 +18,5 @@ key=$(cat "$here"/../../cores/*.env "$here"/../../scripts/fetch-cores "$here"/..
   CORES=\$cores dpkg-buildpackage -b -us -uc >/tmp/deb.log 2>&1 || { grep -E 'error|Error' /tmp/deb.log | head -30; exit 1; }
   ls ~/bt/deb/*.deb" || exit 1
 [ -n "$install" ] || exit 0
-"$here/ssh" "cd ~/bt/deb && sudo dpkg -i plasma-nm-vpn*_amd64.deb 2>&1 | grep -vE '^(\(Reading|Selecting|Preparing|Unpacking|Setting up|Processing)' | tail -15;
+"$here/ssh" "cd ~/bt/deb && sudo dpkg -i plasma-nm-vpn*.deb 2>&1 | grep -vE '^(\(Reading|Selecting|Preparing|Unpacking|Setting up|Processing)' | tail -15;
   dpkg-query -W 'plasma-nm-vpn*'"

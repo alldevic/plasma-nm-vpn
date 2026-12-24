@@ -16,3 +16,6 @@ above when an upgrade takes its series directory.
 
 0.6.0 supports upgrades with connections up from 0.5.x only (decided by the owner, 2026-12-09, 12.1); from an older
 release every package's `preinst` waits until its connections are down.
+
+0.7.0 merges the packages and supports upgrades only with the connections down, from every older release (decided by
+the owner, 2026-12-25).

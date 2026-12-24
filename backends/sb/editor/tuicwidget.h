@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The TUIC editor (8.16): the shared blocks and its own "TUIC" group, whose choices come from the value lists of
-// plasma-nm-vpn-sb (8.13).
+// its core's data (8.13).
 #pragma once
 
 #include "pnv-editor.h"

@@ -4,6 +4,7 @@
 # item "Removal and upgrades"). No test build: the real timers of both releases apply.
 import glob
 import os
+import shutil
 import subprocess
 import time
 
@@ -29,20 +30,14 @@ MARK = "pnv-cores-2"
 DIRECT_MARK = "pnv-direct-1"
 
 
+TRANSITIONAL = [f"plasma-nm-vpn-{p}" for p in ("amneziawg", "common", "sb", "xray")]
+REPO = "/var/tmp/pnv-repo"
+
+
 def dpkg_install(debs):
-    files = [glob.glob(f"{debs}/plasma-nm-vpn-{p}_*.deb")[0] for p in ("common", "sb", "amneziawg", "xray")]
     # dpkg, not apt: the files themselves, never a package of the same version from a configured repository.
-    return subprocess.run(["dpkg", "-i", *files], capture_output=True, text=True, timeout=300)
-
-
-def dpkg_install_all(debs):
-    """With the meta package and the keyring, which apt unpacks first (0.6.3)."""
     return subprocess.run(["dpkg", "-i", *sorted(glob.glob(f"{debs}/plasma-nm-vpn*_*.deb"))], capture_output=True,
                           text=True, timeout=300)
-
-
-def states():
-    return sh("dpkg-query -W -f='${Package} ${db:Status-Abbrev} ${Version}\\n' 'plasma-nm-vpn*'").splitlines()
 
 
 def install(debs):
@@ -50,13 +45,47 @@ def install(debs):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def apt(*args):
+    """apt with the packages under test as its only source, as a user of the repository upgrades."""
+    if not os.path.isdir(REPO):
+        os.makedirs(REPO)
+        with open(f"{REPO}/Packages", "w") as index:
+            for deb in sorted(glob.glob(f"{NEW_DEBS}/plasma-nm-vpn*_*.deb")):
+                name = os.path.basename(deb)
+                shutil.copy(deb, REPO)
+                index.write(sh(f"dpkg-deb -f {deb}").rstrip() + f"\nFilename: ./{name}\n"
+                            f"Size: {os.path.getsize(deb)}\nSHA256: {sh(f'sha256sum {deb}').split()[0]}\n\n")
+        with open(f"{REPO}/source.list", "w") as source:
+            source.write(f"deb [trusted=yes] file:{REPO} ./\n")
+    options = [f"Dir::Etc::sourcelist={REPO}/source.list", "Dir::Etc::sourceparts=-", "APT::Get::List-Cleanup=0",
+               "DPkg::Lock::Timeout=300"]
+    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+    for command in (["update"], ["-y", *args]):
+        r = subprocess.run(["apt", *sum((["-o", o] for o in options), []), *command], capture_output=True, text=True,
+                           timeout=300, env=env)
+    return r
+
+
+def states():
+    """Our packages known to dpkg, configuration files left by a removal included: {name: (state, version)}."""
+    lines = sh("dpkg-query -W -f='${Package} ${db:Status-Abbrev} ${Version}\\n' 'plasma-nm-vpn*' 2>/dev/null || true")
+    return {l.split()[0]: tuple(l.split()[1:]) for l in lines.splitlines() if l.split()[1] != "un"}
+
+
+def install_old():
+    """The published release alone: from another layout of the packages dpkg cannot go back over the new ones."""
+    if before_merge() and states():
+        sh(f"dpkg -P {' '.join(states())}")
+    install(OLD_DEBS)
+
+
 def version():
-    return sh("dpkg-query -W -f='${Version}' plasma-nm-vpn-common")
+    return sh("dpkg-query -W -f='${Version}' plasma-nm-vpn")
 
 
 def version_of_old():
     """The published release's version, from its package file."""
-    deb = glob.glob(f"{OLD_DEBS}/plasma-nm-vpn-common_*.deb")[0]
+    deb = glob.glob(f"{OLD_DEBS}/plasma-nm-vpn_*.deb")[0]
     return sh(f"dpkg-deb -f {deb} Version").strip()
 
 
@@ -65,24 +94,18 @@ def same_series():
     return version_of_old().split(".")[:2] == version().split(".")[:2]
 
 
-def before_050():
-    """A release before the previous series: upgrades from it only with its connections down (12.1)."""
-    return version_of_old().startswith(("0.1.", "0.2.", "0.3.", "0.4."))
-
-
-def before_062():
-    """A release whose xray daemon writes the nested VLESS outbound, which Xray 26.12 refuses (0.6.2)."""
-    return ok(f"dpkg --compare-versions {version_of_old()} lt 0.6.2~")
+def before_merge():
+    """A release before 0.7.0, which merged the packages: upgrades from it only with its connections down."""
+    return ok(f"dpkg --compare-versions {version_of_old()} lt 0.7~")
 
 
 @pytest.fixture
 def release(request):
-    """The published release installed; returns the upgrade to the build under test. From a release before 0.5.0
-    the upgrade is refused while one of its sessions is up (12.1), so the cases that upgrade under one run from 0.5.x
-    only."""
-    if before_050() and "session_up" in request.keywords:
-        pytest.skip("releases before 0.5.0 upgrade only with their connections down (12.1)")
-    install(OLD_DEBS)
+    """The published release installed; returns the upgrade to the build under test. From a release before 0.7.0 the
+    upgrade is refused while one of its sessions is up, so the cases that upgrade under one run from 0.7.x only."""
+    if before_merge() and "session_up" in request.keywords:
+        pytest.skip("releases before 0.7.0 upgrade only with their connections down")
+    install_old()
     old = version()
 
     def upgrade():
@@ -111,8 +134,6 @@ def working():
 @session_up
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_old_session_survives_a_core_crash(names, release, protocol):
-    if protocol == "vless" and before_062():
-        pytest.skip("an upgrade from before 0.6.2 waits for its VLESS sessions (Xray 26.12)")
     names.append("pnv-u-crash")
     uuid, daemon = connected_old("pnv-u-crash", protocol)
     release()
@@ -190,6 +211,7 @@ def test_block_of_the_old_release_is_taken_over(names, release):
     sh(f"kill -9 {daemon}")
     assert wait_for(lambda: not units(uuid), timeout=30) and kill_switch(uuid) and entry(uuid)
     release()
+    assert kill_switch(uuid) and entry(uuid) and not direct(), "the block did not outlive the upgrade"
     since = cursor()
     assert connect("pnv-u-block").returncode == 0 and succeeded(since, uuid)
     assert wait_for(lambda: not entry(uuid), timeout=10) and working()
@@ -359,55 +381,60 @@ def test_old_session_beside_an_awg_routing_session(names, release):
     assert no_traces(new, server_ips=SERVERS) == []
 
 
-def test_upgrade_from_an_older_series_waits_for_its_sessions(names):
-    """12.1: upgrades with connections up are supported from 0.5.x only, so every package's preinst refuses while a
-    daemon of an older release runs; with its connections down the upgrade goes through."""
-    if not before_050():
-        pytest.skip("from a release before 0.5.0 only")
-    install(OLD_DEBS)
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_upgrade_to_the_merged_package(names, protocol):
+    """0.7.0: `apt upgrade` from a release with a package per core. It changes nothing while a connection is up, not
+    even when an earlier upgrade replaced the packages under the daemon; with the connection down it leaves one
+    package and four empty ones, whose purge takes nothing away, and the profile connects again."""
+    if not before_merge():
+        pytest.skip("from a release before 0.7.0 only")
+    install_old()
     old = version()
     names.append("pnv-u-old")
-    uuid, daemon = connected_old("pnv-u-old", server="198.51.100.1")
-    r = dpkg_install(NEW_DEBS)
-    assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
-    assert version() == old and daemon_of(uuid) == daemon and working()
+    uuid, daemon = connected_old("pnv-u-old", protocol)
+    before = states()
+    for again in (False, True):
+        if again:
+            install(OLD_DEBS)
+        r = apt("upgrade")
+        assert r.returncode and "Disconnect it, then upgrade again." in r.stdout + r.stderr, r.stdout + r.stderr
+        assert states() == before
+    assert daemon_of(uuid) == daemon and working()
     sh("nmcli connection down pnv-u-old")
     assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-'"), timeout=30)
-    install(NEW_DEBS)
-    assert version() != old
+    sh("touch /var/lib/plasma-nm-vpn/pnvtest-kept")
+    r = apt("upgrade")
+    assert r.returncode == 0, r.stdout + r.stderr
+    new = version()
+    assert new != old
+    assert states() == {name: ("ii", new) for name in before}, states()
+    sh(f"dpkg -P {' '.join(TRANSITIONAL)}")
+    assert sorted(states()) == ["plasma-nm-vpn", "plasma-nm-vpn-archive-keyring"], states()
+    assert sh("dpkg -V plasma-nm-vpn").strip() == ""
+    assert sh("dpkg -S /etc/xdg/autostart/plasma-nm-vpn-updater.desktop").startswith("plasma-nm-vpn:")
+    for unit in ("lists.timer", "fetch.socket", "probe-sb.socket", "probe-xray.socket"):
+        assert ok(f"systemctl is-enabled plasma-nm-vpn-{unit} && systemctl is-active plasma-nm-vpn-{unit}"), unit
+    assert ok("test -e /var/lib/plasma-nm-vpn/pnvtest-kept") and len(series()) == 1
     since = cursor()
     assert connect("pnv-u-old").returncode == 0 and succeeded(since, uuid)
+    assert f"{new} on " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn")
     assert isolated(uuid, core_pid(uuid)) and working()
 
 
-def test_upgrade_waits_for_an_older_vless_session(names):
-    """0.6.2: Xray 26.12 refuses the nested VLESS outbound an older daemon writes, so every package's preinst refuses
-    while that daemon runs; with its connection down the upgrade goes through and the profile connects again."""
-    if before_050() or not before_062():
-        pytest.skip("from 0.5.0 to before 0.6.2 only")
-    install(OLD_DEBS)
-    old = version()
-    names.append("pnv-u-vless")
-    assert dpkg_install_all(OLD_DEBS).returncode == 0
-    uuid, daemon = connected_old("pnv-u-vless", "vless")
-    before = states()
-    for again in (False, True):
-        # Again: the packages replaced under the daemon, as an earlier upgrade with the connection up leaves it.
-        assert not again or dpkg_install_all(OLD_DEBS).returncode == 0
-        r = dpkg_install_all(NEW_DEBS)
-        assert r.returncode and "Disconnect it, then upgrade again." in r.stderr, r.stderr
-        assert states() == before
-    assert version() == old and daemon_of(uuid) == daemon and working()
-    sh("nmcli connection down pnv-u-vless")
-    assert wait_for(lambda: not ok("pgrep -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-service-xray'"), timeout=30)
-    r = dpkg_install_all(NEW_DEBS)
-    assert r.returncode == 0, r.stderr
-    # The other cases install and downgrade the packages with a daemon alone.
-    sh("dpkg -P plasma-nm-vpn plasma-nm-vpn-archive-keyring")
-    assert version() != old
+def test_upgrade_of_a_single_core(names):
+    """0.7.0: a machine with the package of one core gets the merged package by a plain `apt upgrade`."""
+    if not before_merge():
+        pytest.skip("from a release before 0.7.0 only")
+    if states():
+        sh(f"dpkg -P {' '.join(states())}")
+    sh(f"dpkg -i {OLD_DEBS}/plasma-nm-vpn-common_*.deb {OLD_DEBS}/plasma-nm-vpn-sb_*.deb")
+    r = apt("upgrade")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert sorted(states()) == ["plasma-nm-vpn", "plasma-nm-vpn-common", "plasma-nm-vpn-sb"], states()
+    names.append("pnv-u-one")
     since = cursor()
-    assert connect("pnv-u-vless").returncode == 0 and succeeded(since, uuid)
-    assert working()
+    uuid = make("vless", "pnv-u-one")
+    assert connect("pnv-u-one").returncode == 0 and succeeded(since, uuid) and working()
 
 
 @session_up
@@ -472,55 +499,20 @@ def series():
     return sorted(d for d in os.listdir("/usr/share/plasma-nm-vpn") if d[0].isdigit())
 
 
-def test_downgrade_to_the_published_release(names):
-    """12.1, design.md, "Downgrade to 0.5.0": a profile of this release that uses nothing new connects with the
-    published release's daemon after a downgrade, and nothing of this release outlives it. The milestones that add
-    keys add their rows' checks here."""
-    if not version_of_old().startswith("0.5."):
-        pytest.skip("downgrades are checked to 0.5.x")
+def test_back_to_the_published_release(names):
+    """The README's way back: the packages removed, the published release installed. A profile of this release that
+    uses nothing new connects with its daemon, and nothing of this release outlives it."""
+    if states():
+        sh(f"dpkg -P {' '.join(states())}")
     install(NEW_DEBS)
-    names += ["pnv-u-down", "pnv-u-down6", "pnv-u-downfp"]
+    names.append("pnv-u-down")
     uuid = make("hysteria2", "pnv-u-down")
-    # A forced entry only 0.6.0 follows (by the move or a new alias) takes schema 6 (12.11).
-    make("hysteria2", "pnv-u-down6", kill_switch="no", schema="6", routing="blocked", proxied_apps="opera")
-    # A Flatpak entry, direct here, takes schema 6 too (12.12).
-    make("hysteria2", "pnv-u-downfp", kill_switch="no", schema="6", direct_apps="flatpak:org.chromium.Chromium")
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
-    sh("nmcli connection down pnv-u-down")
+    sh(f"dpkg -r {' '.join(states())}")
     install(OLD_DEBS)
     assert version() == version_of_old()
     assert series() == [".".join(version().split(".")[:2])], series()
     since = cursor()
     assert connect("pnv-u-down").returncode == 0 and succeeded(since, uuid)
     assert f"{version()} on " in journal(since, "GLIB_DOMAIN=plasma-nm-vpn") and working()
-    sh("nmcli connection down pnv-u-down")
-    for name in ("pnv-u-down6", "pnv-u-downfp"):
-        since = cursor()
-        assert connect(name).returncode != 0
-        assert "schema is newer than this version knows" in journal(since, "GLIB_DOMAIN=plasma-nm-vpn"), name
-
-
-def test_downgrade_takes_the_forced_path_down(names):
-    """11.19: 0.4.x has no forced path and could not remove one. A downgrade disconnects a connection that sends
-    applications through the VPN, as its user would, and takes away the forced block a dead daemon left; that
-    session's kill switch block stays."""
-    if not version_of_old().startswith("0.4."):
-        pytest.skip("the forced path taken down on a downgrade to 0.4.x only")
-    from test_66_forced_life import blocked, up_forced
-    install(NEW_DEBS)
-    names += ["pnv-u-forced", "pnv-u-left"]
-    up = up_forced("pnv-u-forced")
-    left = up_forced("pnv-u-left", **{"kill-switch": "yes"})
-    sh(f"kill -9 {daemon_of(left)}")
-    assert wait_for(lambda: blocked(left), timeout=40)
-    r = dpkg_install(OLD_DEBS)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert f"disconnecting {up}" in r.stderr, r.stderr
-    assert sh("nmcli -g GENERAL.STATE connection show pnv-u-forced", check=False).strip() == ""
-    chains = sh("nft list chains inet plasma_nm_vpn")
-    assert not [c for c in ("fx-all", f"fx-{up}", f"fxd-{up}", f"fbt-{left}", f"fbd-{left}") if f"chain {c} " in chains]
-    assert "forced_ifs" not in sh("nft list sets inet plasma_nm_vpn")
-    assert not ok(f"ip link show pnv-{up[:8]}f") and "0x52" not in sh("ip rule; ip -6 rule")
-    assert f"chain ks-out-{left} " in chains
-    sh(f"plasma-nm-vpn-guard --clear {left}")

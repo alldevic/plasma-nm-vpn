@@ -6,20 +6,20 @@ VPN-плагины NetworkManager и редакторы KDE Plasma для дев
 IPv6 через туннель, маршрутизацией, которая пускает российские или все незаблокированные сайты, а также выбранные вами
 приложения мимо VPN, и подписками провайдеров:
 
-| Протокол | Пакет | Ядро |
-|----------|-------|------|
-| Hysteria2 (обфускация Salamander, смена портов) | `plasma-nm-vpn-sb` | sing-box |
-| TUIC v5 | `plasma-nm-vpn-sb` | sing-box |
-| AnyTLS | `plasma-nm-vpn-sb` | sing-box |
-| ShadowTLS v3 с Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
-| Trojan поверх TCP, WebSocket или gRPC, с TLS или Reality | `plasma-nm-vpn-sb` | sing-box |
-| Shadowsocks (методы 2022 и AEAD) | `plasma-nm-vpn-sb` | sing-box |
-| VMess поверх TCP, WebSocket, gRPC или HTTPUpgrade, с TLS или без | `plasma-nm-vpn-sb` | sing-box |
-| VLESS с Reality поверх XHTTP (с VLESS Encryption), TCP с Vision или gRPC; с TLS поверх XHTTP, WebSocket, gRPC, HTTPUpgrade или TCP (с 0.6.1, также с Vision) | `plasma-nm-vpn-xray` | Xray |
-| AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go и awg |
+| Протокол | Ядро |
+|----------|------|
+| Hysteria2 (обфускация Salamander, смена портов) | sing-box |
+| TUIC v5 | sing-box |
+| AnyTLS | sing-box |
+| ShadowTLS v3 с Shadowsocks | sing-box |
+| Trojan поверх TCP, WebSocket или gRPC, с TLS или Reality | sing-box |
+| Shadowsocks (методы 2022 и AEAD) | sing-box |
+| VMess поверх TCP, WebSocket, gRPC или HTTPUpgrade, с TLS или без | sing-box |
+| VLESS с Reality поверх XHTTP (с VLESS Encryption), TCP с Vision или gRPC; с TLS поверх XHTTP, WebSocket, gRPC, HTTPUpgrade или TCP (с 0.6.1, также с Vision) | Xray |
+| AmneziaWG 3.1 | amneziawg-go и awg |
 
-`plasma-nm-vpn` ставит все три пакета; в `plasma-nm-vpn-common` лежит общее. Профили создаются и подключаются из сетевых
-настроек и апплета Plasma, как любой другой VPN.
+Всё это в одном пакете `plasma-nm-vpn`. Профили создаются и подключаются из сетевых настроек и апплета Plasma, как любой
+другой VPN.
 
 **Платформа:** Debian forky (testing) с KDE Plasma 6, amd64. Debian sid тоже работает. Другие дистрибутивы и
 архитектуры не поддерживаются.
@@ -35,9 +35,6 @@ sudo apt install ./plasma-nm-vpn-archive-keyring_*_all.deb
 sudo apt update
 sudo apt install plasma-nm-vpn
 ```
-
-Чтобы поставить только некоторые протоколы, ставьте их пакеты вместо `plasma-nm-vpn`, например
-`sudo apt install plasma-nm-vpn-sb`.
 
 После установки выйдите из сеанса и войдите снова (или перезагрузитесь). Настройки Plasma и её агент секретов
 загружают редакторы при запуске.
@@ -55,7 +52,16 @@ sudo rm /var/lib/apt/lists/partial/*plasma-nm-vpn*
 `sudo apt update && sudo apt upgrade` обновляет пакеты вместе с ядрами. **После обновления выйдите из сеанса и
 войдите снова.** Системные настройки и агент секретов Plasma (kded6) держат загруженные редакторы. Пока они не
 перезапущены, тип VPN может пропасть из настроек, а запрос пароля — не появиться. Активные подключения при
-обновлении продолжают работать.
+обновлении продолжают работать, кроме обновления с выпуска до 0.7.0.
+
+**На 0.7.0** с любого прежнего выпуска: сначала отключите все подключения plasma-nm-vpn, затем запустите ту же команду.
+Пока хоть одно поднято, обновление останавливается с «Disconnect it, then upgrade again» и ничего не меняет. Профили,
+списки и подписки остаются как были. Пока вы отключены, kill switch не блокирует трафик. 0.7.0 — это один пакет:
+`plasma-nm-vpn-common`, `-sb`, `-xray` и `-amneziawg` теперь пустые, и `sudo apt autoremove` удалит те, что пришли вместе с
+`plasma-nm-vpn`. Чтобы вернуться на 0.6.x, сначала выполните `sudo apt remove 'plasma-nm-vpn*'`, затем поставьте пакеты со
+страницы того релиза.
+
+Ниже — о прежних выпусках.
 
 **С 0.1.0 на 0.2.0** выйдите из сеанса и войдите снова *до того, как править профили*: редактор 0.1.0, который ещё
 загружен, не знает новых настроек и теряет их при сохранении. Профили 0.1.0 работают без изменений. Если вернуться
@@ -317,7 +323,7 @@ VPN.
 
 - **Выбор серверов**: отметьте нужные серверы и нажмите **Использовать отмеченные серверы**; фильтр находит их по имени
   или протоколу. Серверы, которые провайдер добавит позже, помечаются как новые и сами в подключения не превращаются.
-  Сервер с неподдерживаемым протоколом или без установленного пакета показан с причиной. Сервер, сертификат которого
+  Сервер с неподдерживаемым протоколом или без файлов протокола показан с причиной. Сервер, сертификат которого
   провайдер задал не проверять, помечен «Сертификат не проверяется»; если так задано для всех серверов, модуль
   говорит об этом один раз над списком.
 - **Форматы** (с 0.6.1): каждое обновление запрашивает у провайдера ссылки, конфигурацию sing-box и конфигурацию
@@ -387,7 +393,7 @@ VPN.
   настройки — объект JSON с ключами вкладки **Новые подключения** (`routing`, `lists`, `kill-switch`, `allow-lan`,
   `ipv6`, `dns`), пустые — как у нового профиля. Ответ — одна строка JSON, `{"uuid", "name", "service", "exists",
   "warnings"}` или `{"error", "detail"}`, без секретов. Подключение к тому же серверу и порту того же протокола заново
-  не делается: возвращается уже существующее с `"exists": true`. Протокол, чей пакет не установлен, отвергается
+  не делается: возвращается уже существующее с `"exists": true`. Протокол, чьих файлов нет, отвергается
   (`not-installed`).
 - Адрес подписки работает как пароль. Он хранится в `~/.local/state/plasma-nm-vpn/subscriptions.json`, доступном
   только вам, и никогда не пишется в журнал или в подключения.
@@ -526,8 +532,8 @@ DNS-запросы системы и спрашивает **DNS-серверы**
 
 ## Удаление
 
-`sudo apt remove plasma-nm-vpn-sb` (или другого пакета ядра) сначала отключает подключения этого протокола. Удаление
-`plasma-nm-vpn-common` также удаляет правила файрвола kill switch и оставшиеся блокировки. Системный пользователь
+`sudo apt remove plasma-nm-vpn` сначала отключает его подключения, затем удаляет правила файрвола kill switch и
+оставшиеся блокировки. Системный пользователь
 `plasma-nm-vpn` (от него работали ядра 0.1.0; его группу разделяют ядра AmneziaWG) остаётся после `purge`. Профили остаются в NetworkManager, пока вы
 их не удалите.
 Удаление также останавливает таймер списков и обновление подписок в сеансах всех пользователей; `purge` удаляет
@@ -559,17 +565,17 @@ DNS-запросы системы и спрашивает **DNS-серверы**
 plasma-nm под GPL, поэтому собранный редактор вместе с ней образует совместное произведение под GPL. Исходные тексты
 здесь остаются под MIT.
 
-Пакеты поставляют эти ядра без изменений:
+Пакет поставляет эти ядра без изменений:
 
 | Ядро | Лицензия | Исходники |
 |------|----------|-----------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later с дополнительным условием: «In addition, no derivative work may use the name or imply association with this application without prior consent» | `sing-box-*-source.tar.xz` (с зависимостями Go) в файлах каждого релиза |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later с дополнительным условием: «In addition, no derivative work may use the name or imply association with this application without prior consent» | `sing-box-*-source.tar.xz` в файлах каждого релиза: с зависимостями Go, без готовых библиотек cronet-go, которых нет и в бинарнике |
 | [Xray](https://github.com/XTLS/Xray-core) 26.12.22 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.12.22) |
 | [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261221 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg из [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` в файлах каждого релиза |
 
-Проект не связан с sing-box. Поэтому его пакет называется `plasma-nm-vpn-sb` и ни один его идентификатор не содержит
-этого имени. Каждый пакет содержит лицензию своего ядра в `/usr/share/doc/<пакет>/`. Указанные версии закреплены в
+Проект не связан с sing-box. Поэтому ни один его идентификатор не содержит этого имени. Лицензии ядер лежат в
+`/usr/share/doc/plasma-nm-vpn/`. Указанные версии закреплены в
 [`cores/`](cores/); заметки к каждому релизу перечисляют их.
 
 Заголовки plasma-nm в [`third_party/plasma-nm/`](third_party/plasma-nm/) распространяются под `LGPL-2.1-only OR

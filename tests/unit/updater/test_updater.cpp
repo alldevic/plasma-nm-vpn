@@ -222,7 +222,7 @@ private Q_SLOTS:
         QVERIFY(QFile::link(QDir(share).absoluteFilePath(QStringLiteral("sb")), onlySb.filePath(QStringLiteral("sb"))));
         const PnvImportedLink missing = pnvImportLink(fixture("bench-vless.txt"), {}, {}, onlySb.path());
         QCOMPARE(missing.error, QStringLiteral("not-installed"));
-        QVERIFY(missing.detail.contains(QLatin1String("plasma-nm-vpn-xray")));
+        QVERIFY(missing.detail.contains(QLatin1String("plasma-nm-vpn")));
         QVERIFY(pnvImportLink(fixture("bench-hysteria2.txt"), {}, {}, onlySb.path()).error.isEmpty());
     }
 

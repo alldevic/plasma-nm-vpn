@@ -1,5 +1,5 @@
 # The shared form blocks of the editors (6.1). No plasma-nm API, so not tied to a plasma-nm version; a private
-# library of plasma-nm-vpn-common, which the core packages depend on at the exact version.
+# library, with a new soname each release.
 ki18n_wrap_ui(PNV_WIDGETS_UI serverblock.ui tlsblock.ui protectionblock.ui advancedblock.ui)
 add_library(pnv-widgets SHARED
     block.cpp messages.cpp serverblock.cpp tlsblock.cpp authblock.cpp protectionblock.cpp advancedblock.cpp

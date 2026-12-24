@@ -1,4 +1,4 @@
-# AnyTLS (8.14), the third protocol of plasma-nm-vpn-sb, by the per-protocol budget (design.md, "Testing"): connect
+# AnyTLS (8.14), the third protocol of the sing-box daemon, by the per-protocol budget (design.md, "Testing"): connect
 # with TCP, UDP and DNS, no leak, a core crash, IPv6, the attack vectors through nmcli. Liveness and give-up are in
 # test_70, package removal in test_80 (over the package's services).
 import subprocess

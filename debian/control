@@ -27,60 +27,58 @@ Homepage: https://github.com/alldevic/plasma-nm-vpn
 Rules-Requires-Root: no
 
 Package: plasma-nm-vpn
-Section: metapackages
 Architecture: amd64
-Depends: plasma-nm-vpn-sb (>= ${pnv:Version}),
-         plasma-nm-vpn-xray (>= ${pnv:Version}),
-         plasma-nm-vpn-amneziawg (>= ${pnv:Version}),
-         ${misc:Depends}
-Description: modern VPN protocols for NetworkManager and KDE Plasma (all cores)
- Installs the plugins for all supported cores: Hysteria2, TUIC v5, AnyTLS,
- ShadowTLS, Trojan and Shadowsocks (sing-box), VLESS (Xray) and AmneziaWG,
- configured from the Plasma network settings.
+Depends: network-manager, nftables, iproute2, pkexec,
+         plasma-nm (>= 4:6.0), plasma-nm (<< 4:7),
+         libqt6core6t64 (>= ${qt:BuildVersion}),
+         ${shlibs:Depends}, ${misc:Depends}
+Breaks: plasma-nm-vpn-common (<< 0.7~),
+        plasma-nm-vpn-sb (<< 0.7~),
+        plasma-nm-vpn-xray (<< 0.7~),
+        plasma-nm-vpn-amneziawg (<< 0.7~)
+Replaces: plasma-nm-vpn-common (<< 0.7~),
+          plasma-nm-vpn-sb (<< 0.7~),
+          plasma-nm-vpn-xray (<< 0.7~),
+          plasma-nm-vpn-amneziawg (<< 0.7~)
+Description: modern VPN protocols for NetworkManager and KDE Plasma
+ NetworkManager VPN plugins and Plasma editors for Hysteria2, TUIC v5, AnyTLS,
+ ShadowTLS, Trojan, Shadowsocks and VMess (core: sing-box, GPL-3.0-or-later),
+ VLESS (core: Xray, MPL-2.0) and AmneziaWG (amneziawg-go, MIT, and awg,
+ GPL-2.0), with a kill switch, routing by site or application, and VPN
+ subscriptions. sing-box and Xray are shipped unchanged from their upstream
+ releases. Each core runs as its own dynamic user.
 
 Package: plasma-nm-vpn-common
-Architecture: amd64
-Depends: network-manager, nftables, iproute2, pkexec, ${shlibs:Depends}, ${misc:Depends}
-Description: modern VPN protocols for NetworkManager and KDE Plasma (shared files)
- Shared parts of the plasma-nm-vpn plugins: the system group of the AmneziaWG
- cores and the helpers used by the core packages, the rule lists for routing
- and their update, and VPN subscriptions: the System Settings module and the
- updater in the Plasma session, which also reports degraded connections. Each
- core runs as its own dynamic user.
+Section: oldlibs
+Architecture: all
+Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
+Description: transitional package for plasma-nm-vpn (shared files)
+ From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
+ and can be removed.
 
 Package: plasma-nm-vpn-sb
-Architecture: amd64
-Depends: plasma-nm-vpn-common (= ${pnv:Version}),
-         plasma-nm (>= 4:6.0), plasma-nm (<< 4:7),
-         libqt6core6t64 (>= ${qt:BuildVersion}),
-         ${shlibs:Depends}, ${misc:Depends}
-Description: sing-box VPN protocols for NetworkManager and KDE Plasma
- NetworkManager VPN plugins and Plasma editors for the protocols of the
- sing-box core (GPL-3.0-or-later; the core is shipped unchanged from its
- upstream release). Supported protocols: Hysteria2, TUIC v5, AnyTLS, ShadowTLS
- (over Shadowsocks), Trojan, Shadowsocks.
+Section: oldlibs
+Architecture: all
+Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
+Description: transitional package for plasma-nm-vpn (sing-box protocols)
+ From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
+ and can be removed.
 
 Package: plasma-nm-vpn-xray
-Architecture: amd64
-Depends: plasma-nm-vpn-common (= ${pnv:Version}),
-         plasma-nm (>= 4:6.0), plasma-nm (<< 4:7),
-         libqt6core6t64 (>= ${qt:BuildVersion}),
-         ${shlibs:Depends}, ${misc:Depends}
-Description: VLESS Reality VPN for NetworkManager and KDE Plasma
- NetworkManager VPN plugin and Plasma editor for VLESS with Reality, using
- the Xray core (MPL-2.0; shipped unchanged from its upstream release).
- Supported protocols: VLESS XHTTP Reality, VLESS Vision (TCP) Reality.
+Section: oldlibs
+Architecture: all
+Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
+Description: transitional package for plasma-nm-vpn (VLESS)
+ From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
+ and can be removed.
 
 Package: plasma-nm-vpn-amneziawg
-Architecture: amd64
-Depends: plasma-nm-vpn-common (= ${pnv:Version}),
-         plasma-nm (>= 4:6.0), plasma-nm (<< 4:7),
-         libqt6core6t64 (>= ${qt:BuildVersion}),
-         ${shlibs:Depends}, ${misc:Depends}
-Description: AmneziaWG VPN for NetworkManager and KDE Plasma
- NetworkManager VPN plugin and Plasma editor for AmneziaWG 3.1, using the
- userspace amneziawg-go (MIT) and awg from amneziawg-tools (GPL-2.0).
- Supported protocols: AmneziaWG.
+Section: oldlibs
+Architecture: all
+Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
+Description: transitional package for plasma-nm-vpn (AmneziaWG)
+ From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
+ and can be removed.
 
 Package: plasma-nm-vpn-archive-keyring
 Architecture: all

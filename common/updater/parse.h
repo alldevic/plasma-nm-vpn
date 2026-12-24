@@ -25,8 +25,6 @@ void pnvCombine(PnvSubscriptionState &s, const QList<PnvSubscriptionState> &pars
 // A service's list files as its daemon loads them, merged under their prefixes (for PNV_IMPORT_AMNEZIA those of both
 // services a vpn:// key may become); null when its package is not installed. The caller frees it.
 PnvList *pnvServiceLists(const char *service, const QString &shareDir = QStringLiteral(PNV_SHARE_DIR));
-// The package of a service, plasma-nm-vpn-<core>.
-QString pnvServicePackage(const QString &service);
 // A connection's keys and secrets through the validators the editors and the daemon use, as one set.
 bool pnvCheckSet(const QString &service, const NMStringMap &data, const NMStringMap &secrets, QString *error,
                  const QString &shareDir = QStringLiteral(PNV_SHARE_DIR));

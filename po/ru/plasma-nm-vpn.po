@@ -1561,8 +1561,8 @@ msgstr ""
 #: common/updater/importlink.cpp:75
 #, kde-format
 msgctxt "@info"
-msgid "%1 is not installed: its connections need the package %2."
-msgstr "%1 не установлен: для его подключений нужен пакет %2."
+msgid "The files of %1 are missing: reinstall the package plasma-nm-vpn."
+msgstr "Нет файлов протокола %1: переустановите пакет plasma-nm-vpn."
 
 #: common/updater/importlink.cpp:120
 #, kde-format

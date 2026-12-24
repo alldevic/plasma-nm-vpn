@@ -1,3 +1,15 @@
+plasma-nm-vpn (0.7.0) unstable; urgency=medium
+
+  * One package, plasma-nm-vpn, instead of one per core with a shared one;
+    the old names stay as empty transitional packages. From a release
+    before 0.7.0 the upgrade waits until every connection is down.
+  * The packages carry the project's version; the cores' versions are in
+    the README and the release notes.
+  * sing-box's source archive goes without cronet-go's prebuilt libraries,
+    which the shipped binary does not contain: 10 MB instead of 190.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Fri, 25 Dec 2026 04:34:52 +0700
+
 plasma-nm-vpn (0.6.3) unstable; urgency=medium
 
   * Routing in the proxy cores: "All except Russian sites" sends only TCP

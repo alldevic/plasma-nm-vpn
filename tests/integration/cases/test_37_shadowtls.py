@@ -1,4 +1,4 @@
-# ShadowTLS v3 over Shadowsocks (8.15), the fourth protocol of plasma-nm-vpn-sb and the first chain of two outbounds,
+# ShadowTLS v3 over Shadowsocks (8.15), the fourth protocol of the sing-box daemon and the first chain of two outbounds,
 # by the per-protocol budget (design.md, "Testing"): TCP, UDP and DNS through UDP over TCP with the liveness check
 # reaching success, no leak, a core crash, IPv6, the attack vectors through nmcli. Liveness and give-up are in
 # test_70, package removal in test_80 (over the package's services).

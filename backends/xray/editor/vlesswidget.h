@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The VLESS editor (6.4, 9.10, 10.9): the 6.1 blocks without "TLS", the encryption field, and its own "Security"
 // (Reality or TLS) and "Transport" blocks (XHTTP, TCP with Vision, WebSocket, gRPC, HTTPUpgrade), whose choices come
-// from the value lists of plasma-nm-vpn-xray.
+// from Xray's value lists.
 #pragma once
 
 #include "pnv-editor.h"

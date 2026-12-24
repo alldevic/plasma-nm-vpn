@@ -22,10 +22,10 @@ struct Lists {
     }
 };
 
-// Each service's list files under the package's data directory, by prefix; a service whose package directory is
-// missing counts as not installed.
+// Each service's list files under its core's data directory, by prefix; a service whose directory is missing
+// counts as not installed.
 const struct {
-    const char *service, *package, *prefix, *file;
+    const char *service, *core, *prefix, *file;
 } files[] = {
     {PNV_SERVICE_HYSTERIA2, "sb", "extra/", "hysteria2-extra.list"},
     {PNV_SERVICE_TUIC, "sb", "extra/", "tuic-extra.list"},
@@ -69,7 +69,7 @@ PnvList *pnvServiceLists(const char *service, const QString &shareDir)
     for (const auto &f : files) {
         const bool wanted = amnezia ? (g_str_equal(f.service, PNV_SERVICE_AMNEZIAWG) || g_str_equal(f.service, PNV_SERVICE_VLESS))
                                     : g_str_equal(f.service, service);
-        const QString dir = shareDir + QLatin1Char('/') + QLatin1String(f.package);
+        const QString dir = shareDir + QLatin1Char('/') + QLatin1String(f.core);
         if (!wanted || !QDir(dir).exists())
             continue;
         const QByteArray path = (dir + QLatin1Char('/') + QLatin1String(f.file)).toUtf8();
@@ -80,14 +80,6 @@ PnvList *pnvServiceLists(const char *service, const QString &shareDir)
         return nullptr;
     }
     return all;
-}
-
-QString pnvServicePackage(const QString &service)
-{
-    for (const auto &f : files)
-        if (service == QLatin1String(f.service))
-            return QStringLiteral("plasma-nm-vpn-") + QLatin1String(f.package);
-    return {};
 }
 
 namespace

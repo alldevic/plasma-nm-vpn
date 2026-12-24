@@ -11,7 +11,7 @@
 #include <QLocale>
 #include <QProcess>
 
-// The paths of plasma-nm-vpn-common (common/daemon/pnv-daemon.h).
+// The daemons' paths (common/daemon/pnv-daemon.h).
 static const QString StatusPath = QStringLiteral("/run/plasma-nm-vpn/guard-status");
 static const QString GuardProgram = QStringLiteral("/usr/bin/plasma-nm-vpn-guard");
 

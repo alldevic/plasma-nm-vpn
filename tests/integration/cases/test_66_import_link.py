@@ -84,6 +84,6 @@ def test_refusals_make_nothing(merge_env):
         missing = imported(merge_env, vless_link())
     finally:
         os.rename(XRAY_SHARE + ".away", XRAY_SHARE)
-    assert missing["error"] == "not-installed" and "plasma-nm-vpn-xray" in missing["detail"], missing
+    assert missing["error"] == "not-installed" and "reinstall the package plasma-nm-vpn" in missing["detail"], missing
     assert not re.search(bench_secrets()["VLESS_UUID"], json.dumps(missing))
     assert sh("nmcli -g UUID connection show") == before

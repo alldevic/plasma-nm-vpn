@@ -1,0 +1,7 @@
+# The sing-box release binary is shipped as published upstream.
+hardening-no-pie [usr/lib/plasma-nm-vpn/bin/sing-box]
+hardening-no-relro [usr/lib/plasma-nm-vpn/bin/sing-box]
+# The Xray release binary is a static Go binary, shipped as published upstream.
+statically-linked-binary [usr/lib/plasma-nm-vpn/bin/xray]
+# amneziawg-go is a pure Go binary (CGO_ENABLED=0).
+statically-linked-binary [usr/lib/plasma-nm-vpn/bin/amneziawg-go]

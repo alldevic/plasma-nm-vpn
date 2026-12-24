@@ -154,7 +154,7 @@ def test_session_keeps_the_data_it_started_with(names, broken_data):
 
 def test_editors_need_this_releases_widget_library():
     """A new soname each release (design.md, "Packages"): no editor can load another release's library."""
-    version = sh("dpkg-query -W -f='${Version}' plasma-nm-vpn-common").split("~")[0]
+    version = sh("dpkg-query -W -f='${Version}' plasma-nm-vpn").split("~")[0]
     lib = sh("ls /usr/lib/*/plasma-nm-vpn/").split()
     assert lib == [f"libpnv-widgets.so.{version}"], lib
     for editor in sh("ls /usr/lib/*/qt6/plugins/plasma/network/vpn/plasmanetworkmanagement_pnv_*.so").split():

@@ -12,6 +12,6 @@ target_compile_definitions(pnv-daemon PRIVATE PNV_VERSION="${PNV_VERSION}" PUBLI
 target_link_libraries(pnv-daemon PUBLIC pnv-profile pnv-lists pnv-resrules PkgConfig::LIBNFTABLES PkgConfig::LIBNM PkgConfig::GLIB PkgConfig::JSONGLIB)
 install(FILES ${PROJECT_SOURCE_DIR}/common/data/guard.nft ${PROJECT_SOURCE_DIR}/common/data/killswitch.nft
         DESTINATION share/plasma-nm-vpn)
-# The version of plasma-nm-vpn-common, which each daemon checks against its own (data.c).
+# The version of the installed data, which each daemon checks against its own (data.c).
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/version "${PNV_VERSION}\n")
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/version DESTINATION ${PNV_SHARE})

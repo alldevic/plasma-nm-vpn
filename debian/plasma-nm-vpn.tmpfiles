@@ -1,3 +1,4 @@
 d /run/plasma-nm-vpn 0755 root root -
+d /run/amneziawg 1770 root plasma-nm-vpn -
 # Cached server IPs: aged by modification time only, which each successful session refreshes.
 d /var/lib/plasma-nm-vpn 0700 root root m:90d

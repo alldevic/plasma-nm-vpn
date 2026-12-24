@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The AmneziaWG editor (6.5): "Interface", "Peer" and a key–value table of the AmneziaWG parameters, whose keys come
-// only from the allowlist of plasma-nm-vpn-amneziawg (3.1).
+// only from the daemon's allowlist (3.1).
 #pragma once
 
 #include "pnv-editor.h"

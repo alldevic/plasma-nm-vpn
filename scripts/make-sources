@@ -1,6 +1,9 @@
 #!/bin/bash
 # make-sources <outdir>: source archives of the GPL cores in the packages, published with each release:
-# sing-box with its Go dependencies vendored, and amneziawg-tools. The same pins give the same archives.
+# sing-box with its Go dependencies vendored, and amneziawg-tools. A tag always gives the same archives.
+# sing-box's goes without cronet-go's prebuilt libraries (1.8 GB of object code that the shipped binary has none of;
+# design.md, "Decided for 0.7.0") and is built once from the archive, offline, with the shipped binary's tags.
+# Needs git, Go, xz and dpkg-dev.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/cores.sh"
 
@@ -13,13 +16,45 @@ cd "$work"
 archive() { # archive DIR: DIR.tar.xz in <outdir>, reproducibly
   tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --exclude=.git -cf - "$1" |
     xz -9 -T1 > "$out/$1.tar.xz"
-  echo "$1.tar.xz"
+  echo "$1.tar.xz: $(du -h "$out/$1.tar.xz" | cut -f1)"
 }
 
 dir=sing-box-$(pin sb VERSION)-source
 clone sb "$dir"
 (cd "$dir" && go mod vendor)
+libs=$dir/vendor/github.com/sagernet/cronet-go/lib
+[ -n "$(find "$libs" -name 'libcronet.*')" ] || die "no prebuilt libraries in $libs: has cronet-go changed?"
+find "$libs" \( -name libcronet.a -o -name libcronet.so -o -name libcronet.dll \) -delete
+left=$(find "$dir/vendor" \( -name '*.a' -o -name '*.so' -o -name '*.dll' -o -name '*.dylib' \) -printf '%P\n')
+[ -z "$left" ] || die "prebuilt libraries in the source archive: $left"
+version=$(dpkg-parsechangelog -l "$root/debian/changelog" -S Version)
+date=$(date -u -d "$(dpkg-parsechangelog -l "$root/debian/changelog" -S Date)" +%F)
+cat > "$dir/NOTICE.plasma-nm-vpn" <<EOF
+This is the source of sing-box $(pin sb VERSION) (https://github.com/$(pin sb REPO), commit $(pin sb COMMIT))
+with its Go dependencies in vendor/, as published with plasma-nm-vpn $version.
+
+Modified by plasma-nm-vpn on $date: the prebuilt libraries libcronet.a, libcronet.so and libcronet.dll were removed from
+vendor/github.com/sagernet/cronet-go/lib/*/. Nothing else was changed, apart from this file and vendor/, which
+"go mod vendor" made.
+
+The sing-box binary in the plasma-nm-vpn packages has nothing of these libraries: it is built without cgo and with the
+tag with_purego, and would load libcronet.so at run time, for the NaiveProxy outbound alone. The packages do not contain
+that library. Its sources and builds are at https://github.com/SagerNet/cronet-go and
+https://github.com/klzgrad/naiveproxy.
+
+To build the binary:
+  CGO_ENABLED=0 go build -mod=vendor -trimpath -tags "\$(cat release/DEFAULT_BUILD_TAGS),with_purego" \\
+    -ldflags "\$(cat release/LDFLAGS) -s -w -buildid=" ./cmd/sing-box
+EOF
 archive "$dir"
+
+mkdir check
+tar -xJf "$out/$dir.tar.xz" -C check
+(cd "check/$dir" && CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local go build -mod=vendor -trimpath \
+  -tags "$(cat release/DEFAULT_BUILD_TAGS),with_purego" -ldflags "$(cat release/LDFLAGS) -s -w -buildid=" \
+  -o "$work/sing-box" ./cmd/sing-box)
+"$work/sing-box" version | grep '^Tags:' | grep -q with_purego || die "the binary built from the archive does not run"
+echo "sing-box builds from its archive"
 
 dir=amneziawg-tools-$(pin amneziawg-tools VERSION)-source
 clone amneziawg-tools "$dir"

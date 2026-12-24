@@ -37,7 +37,7 @@ gboolean pnv_data_load(const char *const *paths, GError **error)
     return TRUE;
 }
 
-/* While dpkg unpacks an upgrade, this daemon may already be new and plasma-nm-vpn-common still old (its nft
+/* While dpkg unpacks an upgrade, this daemon may already be new and the rest still old (the nft
  * templates, helpers and guard): a connection then fails rather than running with the old rules. */
 gboolean pnv_data_check_version(GError **error)
 {
@@ -46,7 +46,7 @@ gboolean pnv_data_check_version(GError **error)
     if (g_file_get_contents(PNV_SHARE_DIR "/version", &text, NULL, NULL) && g_strcmp0(g_strstrip(text), PNV_VERSION) == 0)
         return TRUE;
     g_set_error(error, NM_VPN_PLUGIN_ERROR, NM_VPN_PLUGIN_ERROR_LAUNCH_FAILED,
-                "plasma-nm-vpn is being upgraded (plasma-nm-vpn-common is not at %s yet); connect again when it is done",
+                "plasma-nm-vpn is being upgraded (its files are not at %s yet); connect again when it is done",
                 PNV_VERSION);
     return FALSE;
 }

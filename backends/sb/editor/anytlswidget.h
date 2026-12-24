@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The AnyTLS editor (8.16): the shared blocks, TLS with the sing-box fingerprint list of plasma-nm-vpn-sb (8.12).
+// The AnyTLS editor (8.16): the shared blocks, TLS with the sing-box fingerprint list (8.12).
 #pragma once
 
 #include "pnv-editor.h"

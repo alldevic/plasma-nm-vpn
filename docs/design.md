@@ -142,14 +142,15 @@ From 0.3.0 four parts stand beside the daemons, all in `plasma-nm-vpn-common` (s
 
 | Package | Contents | Dependencies |
 |-------|------------|-------------|
-| `plasma-nm-vpn` | metapackage: installs all core packages, and in phase 2 the new ones too | all core packages (`plasma-nm-vpn-common` comes in through them) |
+| `plasma-nm-vpn` | the daemons, the cores in `/usr/lib/plasma-nm-vpn/bin/`, the `.name` files, the editors (`VpnUiPlugin`) and their private widget library, config templates and key allowlists for the shipped core versions; the `plasma-nm-vpn` user and group (the group of the AmneziaWG cores for `/run/amneziawg`); nftables templates; `plasma-nm-vpn-guard` and its polkit action; the helper that hands a core its TUN as a file descriptor; the rule lists' units and timer, the fetch service, the subscriptions updater (also the notifier of degraded states) and the System Settings module | `plasma-nm (>= 4:6.0), plasma-nm (<< 4:7)`, NetworkManager, nftables |
 | `plasma-nm-vpn-archive-keyring` | repository signing key and the source file `/etc/apt/sources.list.d/plasma-nm-vpn.sources` with `Signed-By` | — |
-| `plasma-nm-vpn-common` | shared daemon library; shared editor widgets (Qt/KF6, without plasma-nm's internal API); the `plasma-nm-vpn` user and group (the group of the AmneziaWG cores for `/run/amneziawg`; the user of 0.1.0's cores, which the templates still exempt); nftables templates; `plasma-nm-vpn-guard` and its polkit action; the helper that hands a core its TUN as a file descriptor; from 0.3.0 the rule lists' units and timer, the fetch service, the subscriptions updater (also the notifier of degraded states) and the System Settings module (decided 2026-12-03, 9.21: the notifier and the lists need them with any core package) | `network-manager`, `nftables`, `iproute2`, `pkexec` |
-| `plasma-nm-vpn-sb`, `plasma-nm-vpn-xray`, `plasma-nm-vpn-amneziawg` | core binary in `/usr/lib/plasma-nm-vpn/bin/`, daemon, `.name`, editors (`VpnUiPlugin`), config templates and key allowlists for this core version | `plasma-nm-vpn-common (= <project version>)` (the shared library is private); `plasma-nm (>= 4:6.0), plasma-nm (<< 4:7)` |
+| `plasma-nm-vpn-common`, `-sb`, `-xray`, `-amneziawg` | empty, transitional from 0.6.x (“Decided for 0.7.0”) | `plasma-nm-vpn` |
+
+Until 0.7.0 `plasma-nm-vpn` was a metapackage over a shared package and one package per core; the notes of earlier releases in this document speak of those.
 
 The new packages add almost no system dependencies. nftables has priority `important` and is present in any Debian installation, and json-glib (for JSON generation in the daemons) is pulled in by `xdg-desktop-portal`, which is mandatory for KDE (verified on forky). `pkexec` is a small separate package split out of polkit, and a stock forky KDE install (`task-kde-desktop`) does not have it (checked on 2026-11-27, milestone 0.2), so it is the one new system dependency. From 0.3.0 the common package also names `iproute2` (priority `important`, present everywhere) for AmneziaWG's routing rules (9.14), and libcurl and libpsl for the lists (9.11). Checked against a stock forky KDE install on 2026-12-03 (9.21): libcurl and libpsl (through libsystemd-shared, gphoto2 and LibreOffice), KCMUtils, KNotifications and NetworkManagerQt are there. libyaml (`libyaml-0-2`, for Clash and Mihomo subscriptions, 9.17) is not: only cloud-init or python3-yaml pull it in, and Discover's AppStream uses libfyaml. The owner accepted it as the second new system dependency (2026-12-03): a small library from `main`.
 
-**Removal and upgrades.** On `remove` (not on `upgrade`), the `prerm` of a core package deactivates that package's active VPN connections and waits up to 20 s for their daemon scopes to go away (then warns and continues, so removal is never blocked), and the `prerm` of `plasma-nm-vpn-common` also removes all of our nftables chains and `guard-status`, so that removing the packages never leaves a block without a tool to clear it. From 0.3.0 (9.21) it also ends the subscriptions updater in every user's session (`pkill` by its path; D-Bus would start it again only from the module, which is gone with it); debhelper stops the lists' timer, the fetch socket (`RemoveOnStop=yes`, so no socket file stays) and their services. The timer and the socket are enabled and started at installation; the lists' services and the fetch service only run from them. `purge` deletes the lists' store (`/var/cache/plasma-nm-vpn`, the dynamic user's `/var/lib/private/plasma-nm-vpn-lists`) and the cached server addresses. Users' files stay (README, “Removing”). An upgrade does not touch running connections: the run-directory markers and the `guard-status` format carry a version, and the new code reads the previous one. A running daemon of the previous version also reads our data files under `/usr/share/plasma-nm-vpn/` after the upgrade: in 0.1.0 it loads the core template on every reconnect and the nft templates when it steps aside or keeps a block. It also runs the new binaries: the cores with its own templates, `plasma-nm-vpn-tun-fd`, `awg`, and, through its guard unit's `ExecStop`, the new `plasma-nm-vpn-guard`. So every release keeps what a running session of the previous release uses readable and safe for it (8.1):
+**Removal and upgrades.** On `remove` (not on `upgrade`), the package's `prerm` deactivates the active VPN connections and waits up to 20 s for their daemon scopes to go away (then warns and continues, so removal is never blocked), and then removes all of our nftables chains and `guard-status`, so that removing the packages never leaves a block without a tool to clear it. From 0.3.0 (9.21) it also ends the subscriptions updater in every user's session (`pkill` by its path; D-Bus would start it again only from the module, which is gone with it); debhelper stops the lists' timer, the fetch socket (`RemoveOnStop=yes`, so no socket file stays) and their services. The timer and the socket are enabled and started at installation; the lists' services and the fetch service only run from them. `purge` deletes the lists' store (`/var/cache/plasma-nm-vpn`, the dynamic user's `/var/lib/private/plasma-nm-vpn-lists`) and the cached server addresses. Users' files stay (README, “Removing”). An upgrade does not touch running connections: the run-directory markers and the `guard-status` format carry a version, and the new code reads the previous one. A running daemon of the previous version also reads our data files under `/usr/share/plasma-nm-vpn/` after the upgrade: in 0.1.0 it loads the core template on every reconnect and the nft templates when it steps aside or keeps a block. It also runs the new binaries: the cores with its own templates, `plasma-nm-vpn-tun-fd`, `awg`, and, through its guard unit's `ExecStop`, the new `plasma-nm-vpn-guard`. So every release keeps what a running session of the previous release uses readable and safe for it (8.1):
 - data files change only in ways the previous daemon handles (it substitutes only `@UUID@` and `@LAN@`), or get a new name while the old file ships for one more release. From 0.2.0 the core templates and list files live in a directory of the release series, `/usr/share/plasma-nm-vpn/<major>.<minor>/`; 0.1.0's files shipped frozen at their old paths (`compat/0.1.0/`, pinned by `SHA256SUMS`) through 0.3.0. The nft templates stay at `/usr/share/plasma-nm-vpn/` and change only by lines the previous daemon loads as they are: they only grow, and a directive for a newer daemon is an nft comment (`# @OWN@ <chain>`, 9.25), which an older daemon passes to nft as it is;
 - the previous release's templates pass the new cores' checks (`scripts/check-golden` also checks `tests/golden/release-<previous>/`); where a core drops a format the previous daemon writes, the upgrade waits until that daemon's sessions are down instead (Xray 26.12 in 0.6.2, see “Decided for 0.6.2”);
 - the helpers keep their arguments and environment;
@@ -157,7 +158,7 @@ The new packages add almost no system dependencies. nftables has priority `impor
 - the chains of both releases exempt the cores of both while sessions of the previous one run. The exemption rule carries a comment naming its generation (`pnv-cores-1`: `skuid "plasma-nm-vpn"` in 0.1.0; `pnv-cores-2`: `socket cgroupv2 level 2 @cores` from 0.2.0, the templates keeping the generation-1 rule after it for a 0.1.0 session's cores); before a core starts, the daemon gives every `guard-out-`, `ks-out-` and `tb-out-` chain without it the rule as its first one, in one transaction (`pnv_nft_exempt_cores`);
 - the private widget library gets a new soname each release, so an editor loaded in a running System Settings or kded6 never mixes with a library of another release.
 
-From 0.2.0, the daemon loads every data file it needs at Connect and does not read them again (`pnv_data_file`); at Connect it also checks that `plasma-nm-vpn-common` is at its own version (`/usr/share/plasma-nm-vpn/<series>/version`), so a connection made while dpkg is halfway through an upgrade fails with “being upgraded” instead of running with the old rules. That closes the channel through which 0.2.0 reaches a running 0.1.0 session, with one exception from 0.3.0: a routing session reads its series' `lists.conf` again when it reconnects, and AmneziaWG's when a newer list arrives. So the exemption of 0.2.0 is a permanent contract: the `cores` set (created by the templates themselves, with a frozen definition) and its rule stay, and later releases only fill the set. Before a core starts, the daemon adds the current exemption to every chain that lacks it, of running sessions and of blocks of an older release. An editor of the previous release still loaded in a running session does not check the schema and drops keys it does not know when it saves, so the README asks to restart the session before editing profiles.
+From 0.2.0, the daemon loads every data file it needs at Connect and does not read them again (`pnv_data_file`); at Connect it also checks that the installed files are at its own version (`/usr/share/plasma-nm-vpn/<series>/version`), so a connection made while dpkg is halfway through an upgrade fails with “being upgraded” instead of running with the old rules. That closes the channel through which 0.2.0 reaches a running 0.1.0 session, with one exception from 0.3.0: a routing session reads its series' `lists.conf` again when it reconnects, and AmneziaWG's when a newer list arrives. So the exemption of 0.2.0 is a permanent contract: the `cores` set (created by the templates themselves, with a frozen definition) and its rule stay, and later releases only fill the set. Before a core starts, the daemon adds the current exemption to every chain that lacks it, of running sessions and of blocks of an older release. An editor of the previous release still loaded in a running session does not check the schema and drops keys it does not know when it saves, so the README asks to restart the session before editing profiles.
 
 **Upgrades to 0.4.0** (decided 2026-12-04, 10.1) are supported from 0.3.0 and 0.2.0, and from 0.1.0 with its connections down. The apt source follows the latest release, so 0.1.0 installations go straight to 0.4.0, and 0.1.0's files are gone: every package's `preinst` refuses an upgrade from 0.1.x while a daemon of ours runs, and says to disconnect first. Nothing of 0.3.0 is frozen, as its sessions fail safe without their series directory (test_99): a sing-box or xray routing session takes newer lists as its core reloads them, checked by the new fetcher; an AmneziaWG session, whose daemon applies them, keeps the one it applied; after a reconnect any of them goes entirely through the tunnel, its `lists.conf` gone; a 0.3.0 updater still running skips every server as not installed, which leaves the connections as they are, until the user logs in again. From 0.4.0:
 - new behaviour comes only in new keys, never as new values of keys an older release accepts loosely (`routing-lists`, `extra`), and a daemon that cannot honor a key refuses the profile (`PNV_E_UNKNOWN_KEY`, `PNV_E_SCHEMA_TOO_NEW`);
@@ -254,11 +255,11 @@ One package, one core: the user installs `plasma-nm-vpn-sb` and gets the core, t
   The key is rotated by updating the `plasma-nm-vpn-archive-keyring` package. The project key (ed25519, fingerprint `A3E769061D67827D850B39031816D0F3C97A11CD`, expires 2029-11-26) was created outside CI in 1.3; its private part exists only as the secret `SIGNING_KEY` of the Environment `release` (required reviewer, deployments only from `v*` tags) and in the maintainer's offline backup. The keyring package takes the key of the repository it is built for (`data/keyring/<repository name>.gpg`), so the test repository's releases carry the test key.
 - **CI on GitHub Actions:** third-party actions are pinned by commit SHA, and `GITHUB_TOKEN` has minimal permissions. Builds from pull requests get no secrets. Signing is done by a separate job in a GitHub Environment with manual approval; only that job has access to the key. Build provenance attestations are published for the .deb files (GitHub artifact attestations).
 - **Cores:** the sha256 of each upstream archive is recorded in the project repository, and any change to it goes through review like ordinary code. In addition, the archive is checked against what upstream publishes: for xray these are the `.dgst` files (SHA2-256 and SHA2-512). sing-box publishes no separate checksums, so the asset `digest` from the GitHub API is used. Cores built from source are pinned by the tag's commit hash. The pins live in `cores/*.env` (one file per core: version and asset sha256, or tag and commit); `scripts/fetch-cores` downloads or builds the cores before the package build, which then runs offline (1.2).
-- **Core licenses** (checked against the LICENSE files in the upstream repositories): each core is distributed under its own license. For GPL cores, the sources of the same version together with their Go dependencies (`go mod vendor`) are published next to the binary, so that the archive is the complete corresponding source code. The additional sing-box term, verbatim: “In addition, no derivative work may use the name or imply association with this application without prior consent”.
+- **Core licenses** (checked against the LICENSE files in the upstream repositories): each core is distributed under its own license. For GPL cores, the sources of the same version together with their Go dependencies (`go mod vendor`) are published next to the binary, so that the archive is the complete corresponding source code; cronet-go's prebuilt libraries are left out from 0.7.0 (“Decided for 0.7.0”). The additional sing-box term, verbatim: “In addition, no derivative work may use the name or imply association with this application without prior consent”.
 
   | Core | License | What to do |
   |------|----------|-------------|
-  | sing-box | GPL-3.0-or-later with an additional term on use of the name | publish the sources; our package is named `plasma-nm-vpn-sb` and none of our identifiers contains “sing-box”; the core is named only in the package description and the license information (attribution the GPL requires, not a claim of association); the core binary and the GPL source archive keep their upstream names |
+  | sing-box | GPL-3.0-or-later with an additional term on use of the name | publish the sources; none of our identifiers contains “sing-box”; the core is named only in the package description and the license information (attribution the GPL requires, not a claim of association); the core binary and the GPL source archive keep their upstream names |
   | xray | MPL-2.0 | state the license and link to the sources |
   | amneziawg-go | MIT | state the license |
   | awg (amneziawg-tools) | GPL-2.0 | publish the sources |
@@ -1167,22 +1168,35 @@ active); from the published 0.6.1 with a VLESS connection up, apt refuses with e
 dependencies and the connection carrying on, and after the disconnect the same command upgrades all six and VLESS
 connects; the reused-port measurements on the published packages without a loss or a leak. Not checked: a real browser going on from HTTP/3 to TCP.
 
-## Planned for 0.6.4
+## Decided for 0.7.0
 
-The owner's fixes, as they come, and:
+There is no 0.6.4: what was planned for it is here, and the feedback on 0.6.3 goes into 0.7.1 (the owner, 2026-12-25).
 
-- **A smaller source archive** (the owner, 2026-12-25). `sing-box-*-source.tar.xz` is 190 of the 222 MB of a release and
-  takes 790 of the 1089 s of its build. 1.81 of its 1.87 GB unpacked are `libcronet.a`, `.so` and `.dll`, prebuilt for
-  every platform in `vendor/github.com/sagernet/cronet-go/lib/`. Without them it is 10 MB, packed in 20 s (measured
-  locally, not in CI), and sing-box builds from it offline with the tags of the shipped binary.
-  - `scripts/make-sources` deletes the `libcronet.*` files, and only them, after `go mod vendor`, and fails if a
-    library is left. The Go files and every license stay.
-  - A notice at the top of the archive says what was removed, the date, and where cronet-go's and naiveproxy's sources
-    and the libraries are. The date is our release's, from `debian/changelog`, so that a tag always gives the same
-    archive.
-  - The archive is made in a job of its own beside the upgrade checks; the signing waits for both. That job also
-    builds sing-box from the archive offline, so that a release never carries sources that do not build.
-  - The README, the release text and `debian/copyright` say that the archive is without the prebuilt libraries.
+- **One package instead of five** (the owner, 2026-12-25): `plasma-nm-vpn` with everything, beside
+  `plasma-nm-vpn-archive-keyring`, which has to be installable alone. The reason is simplicity: one set of maintainer
+  scripts, no versions to keep in step, no half-installed sets. It saves neither time nor size: the packages are 31.4 MB
+  now and 30.9 MB merged, and building the debs takes 27 s of the 180 s package build. Whoever wants a single protocol
+  downloads 31 MB instead of 2 to 19.
+  - The four old names stay as empty transitional packages for as long as upgrades from 0.6.x are supported. Without
+    them `apt upgrade`, which never removes a package, would leave the users on 0.6.3, and `apt full-upgrade` would run
+    0.6.3's removal scripts, which disconnect the VPN and clear the kill switch (simulated with apt 3.3.9, 2026-12-25).
+    `plasma-nm-vpn` has `Breaks` and `Replaces` on their versions before 0.7.
+  - **An upgrade from before 0.7.0 waits until every connection is down** (the owner, 2026-12-25), so no session of the
+    old layout runs on the new one. The refusal is one script, `debian/refuse-with-sessions`, which `debian/rules` makes
+    the preinst of every package, as apt may unpack any of them first. Between 0.7.x releases connections stay up again.
+  - Going back to 0.6.x: remove the packages, then install that release's; dpkg cannot unpack them over 0.7.0's.
+  - The package version no longer carries the core's version; the release notes, the README and `debian/copyright` name
+    the cores, and `scripts/check-versions` compares the last two with `cores/*.env`: `debian/copyright` had fallen
+    behind by several releases.
+  - The licenses: sing-box (GPL-3), Xray (MPL-2.0), awg (GPL-2) and our MIT code remain separate programs, started as
+    processes, so one package with them is an aggregate (GPL-3 section 5, GPL-2 section 2; GPL FAQ, `MereAggregation`),
+    as the release already is.
+- **A smaller source archive** (the owner, 2026-12-25). `sing-box-*-source.tar.xz` was 190 of the 222 MB of 0.6.3 and
+  took 790 of the 1089 s of its build. 1.81 of its 1.87 GB unpacked were `libcronet.a`, `.so` and `.dll`, prebuilt for
+  every platform in `vendor/github.com/sagernet/cronet-go/lib/`. Without them it is 10 MB. `scripts/make-sources`
+  deletes them and nothing else, fails if a prebuilt library is left, puts a dated notice into the archive
+  (`NOTICE.plasma-nm-vpn`), and builds sing-box from the archive offline with the shipped binary's tags. In a release it
+  runs in a job of its own beside the packages; the signing waits for both.
 - **The GPL and the removed libraries.** GPL-3 section 1 asks for the *source code* needed to generate, install, run
   and modify the shipped binary. The libraries are object code; their own source was never in the archive. The shipped
   binary has none of it: it is built with `CGO_ENABLED=0` and `with_purego`, where cronet-go's library package is one
@@ -1192,24 +1206,6 @@ The owner's fixes, as they come, and:
   and a library it loads and calls are one program (GPL FAQ, `GPLPlugins`). The archive itself stays in our releases,
   although a link to another server would do (section 6(d), `SourceAndBinaryOnDifferentSites`): we would answer for its
   staying there. This is our reading of the license and of the FSF's FAQ (2026-12-25), not a lawyer's.
-- **`debian/copyright` names old cores**: sing-box 1.14.7, Xray 26.11.9 and amneziawg-go v3.1.20261116 instead of
-  1.14.11, 26.12.22 and v3.1.20261221. Correct them, and let a check compare them with `cores/*.env`.
-
-## Planned for 0.7.0
-
-- **Two packages instead of six** (the owner, 2026-12-25): `plasma-nm-vpn` with everything, and
-  `plasma-nm-vpn-archive-keyring`, which has to be installable alone. The reason is simplicity: one preinst instead of
-  six copies, no versions to keep in step, no half-installed sets. It saves neither time nor size: the packages are
-  31.4 MB now and 30.9 MB merged, and building the debs takes 27 s of the 180 s package build. Whoever wants a single
-  protocol downloads 31 MB instead of 2 to 19.
-  - `apt upgrade` never removes a package, so the four old names stay as empty transitional packages for as long as
-    upgrades from 0.6.x are supported. The new package has `Breaks` and `Replaces` on their 0.6.x versions.
-  - The files move between packages while connections may be up: the old packages' `prerm` and `postrm` must not take
-    down sessions or chains. Tested from 0.6.x with a connection of each core up.
-  - The package version no longer carries the core's version; the release notes and the README name the cores.
-  - The licenses: sing-box (GPL-3), Xray (MPL-2.0), awg (GPL-2) and our MIT code remain separate programs, started as
-    processes, so one package with them is an aggregate (GPL-3 section 5, GPL-2 section 2; GPL FAQ,
-    `MereAggregation`), as the release already is. Every core's license file and the source archives stay.
 
 ## Work plan
 

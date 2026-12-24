@@ -6,20 +6,20 @@ NetworkManager VPN plugins and KDE Plasma editors for nine censorship-resistant 
 through the tunnel, routing that sends Russian or only blocked sites, or applications you choose, around the VPN, and
 provider subscriptions:
 
-| Protocol | Package | Core |
-|----------|---------|------|
-| Hysteria2 (Salamander obfuscation, port hopping) | `plasma-nm-vpn-sb` | sing-box |
-| TUIC v5 | `plasma-nm-vpn-sb` | sing-box |
-| AnyTLS | `plasma-nm-vpn-sb` | sing-box |
-| ShadowTLS v3 with Shadowsocks | `plasma-nm-vpn-sb` | sing-box |
-| Trojan over TCP, WebSocket or gRPC, with TLS or Reality | `plasma-nm-vpn-sb` | sing-box |
-| Shadowsocks (2022 and AEAD methods) | `plasma-nm-vpn-sb` | sing-box |
-| VMess over TCP, WebSocket, gRPC or HTTPUpgrade, with TLS or without | `plasma-nm-vpn-sb` | sing-box |
-| VLESS with Reality over XHTTP (with VLESS Encryption), TCP with Vision or gRPC; with TLS over XHTTP, WebSocket, gRPC, HTTPUpgrade or TCP (from 0.6.1, Vision too) | `plasma-nm-vpn-xray` | Xray |
-| AmneziaWG 3.1 | `plasma-nm-vpn-amneziawg` | amneziawg-go and awg |
+| Protocol | Core |
+|----------|------|
+| Hysteria2 (Salamander obfuscation, port hopping) | sing-box |
+| TUIC v5 | sing-box |
+| AnyTLS | sing-box |
+| ShadowTLS v3 with Shadowsocks | sing-box |
+| Trojan over TCP, WebSocket or gRPC, with TLS or Reality | sing-box |
+| Shadowsocks (2022 and AEAD methods) | sing-box |
+| VMess over TCP, WebSocket, gRPC or HTTPUpgrade, with TLS or without | sing-box |
+| VLESS with Reality over XHTTP (with VLESS Encryption), TCP with Vision or gRPC; with TLS over XHTTP, WebSocket, gRPC, HTTPUpgrade or TCP (from 0.6.1, Vision too) | Xray |
+| AmneziaWG 3.1 | amneziawg-go and awg |
 
-`plasma-nm-vpn` installs all three packages; `plasma-nm-vpn-common` holds what they share. Profiles are created and connected
-from Plasma's network settings and applet, like any other VPN.
+The package `plasma-nm-vpn` has them all. Profiles are created and connected from Plasma's network settings and applet,
+like any other VPN.
 
 **Platform:** Debian forky (testing) with KDE Plasma 6, amd64. Debian sid works too. Other distributions and
 architectures are not supported.
@@ -35,9 +35,6 @@ sudo apt install ./plasma-nm-vpn-archive-keyring_*_all.deb
 sudo apt update
 sudo apt install plasma-nm-vpn
 ```
-
-To install only some protocols, install their packages instead of `plasma-nm-vpn`, for example
-`sudo apt install plasma-nm-vpn-sb`.
 
 Log out and back in (or reboot) after installing. Plasma's settings and its secret agent load the editors when they
 start.
@@ -55,7 +52,15 @@ sudo rm /var/lib/apt/lists/partial/*plasma-nm-vpn*
 `sudo apt update && sudo apt upgrade` updates the packages, cores included. **Log out and back in after an update.**
 System Settings and Plasma's secret agent (kded6) keep the editors they loaded. Until they restart, a VPN entry may be
 missing from the settings and the password prompt may not appear. Connections that are up keep running through an
-update.
+update, except one from a release before 0.7.0.
+
+**To 0.7.0** from any older release, disconnect every plasma-nm-vpn connection first, then run the same command. While one
+is up, the upgrade stops with “Disconnect it, then upgrade again” and changes nothing. Profiles, lists and subscriptions
+stay as they are. The kill switch does not block while you are disconnected. 0.7.0 is one package: `plasma-nm-vpn-common`,
+`-sb`, `-xray` and `-amneziawg` are empty now, and `sudo apt autoremove` removes those that came with `plasma-nm-vpn`. To go
+back to 0.6.x, first run `sudo apt remove 'plasma-nm-vpn*'`, then install the packages from that release's page.
+
+The notes below are for older releases.
 
 **From 0.1.0 to 0.2.0**, log out and back in *before you edit a profile*: an editor of 0.1.0 that is still loaded does
 not know the new settings and drops them when it saves. Profiles of 0.1.0 work unchanged. If you go back to 0.1.0, it
@@ -311,7 +316,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 
 - **Choosing servers**: check the servers you want and press **Use the Checked Servers**; the filter finds them by name
   or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
-  server whose protocol is not supported, or whose package is not installed, is listed with the reason. A server
+  server whose protocol is not supported, or whose files are missing, is listed with the reason. A server
   whose certificate the provider set not to be checked is marked “Certificate not checked”; when the provider set it
   so for all its servers, the module says it once above the list.
 - **Formats** (from 0.6.1): each update asks the provider for share links, a sing-box configuration and a Mihomo
@@ -376,7 +381,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   defaults are a JSON object with the keys of **New connections** (`routing`, `lists`, `kill-switch`, `allow-lan`,
   `ipv6`, `dns`), empty for a new profile's. It answers with one JSON line, `{"uuid", "name", "service", "exists",
   "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
-  protocol is not made again: its own comes back with `"exists": true`. A protocol whose package is not installed is
+  protocol is not made again: its own comes back with `"exists": true`. A protocol whose files are missing is
   refused (`not-installed`).
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
@@ -514,8 +519,8 @@ No telemetry, no update checks.
 
 ## Removing
 
-`sudo apt remove plasma-nm-vpn-sb` (or another core package) first disconnects that protocol's connections.
-Removing `plasma-nm-vpn-common` also removes the kill switch firewall rules and any block left. The system user
+`sudo apt remove plasma-nm-vpn` first disconnects its connections, then removes the kill switch firewall rules and any
+block left. The system user
 `plasma-nm-vpn` (0.1.0's cores ran as it; AmneziaWG cores share its group) stays after `purge`. Profiles stay in NetworkManager until you delete them.
 Removing it also stops the lists' timer and the subscriptions updater in every user's session; `purge` deletes the
 downloaded rule lists. AmneziaWG's resolver, the applications' watcher and the latency probes live only as long as a
@@ -545,17 +550,17 @@ Deferred to later versions (the [plan](docs/plan.md)'s stage 13), and why:
 The project is MIT (see [`LICENSE`](LICENSE)). The built editors link against plasma-nm's internal library, which is
 GPL, so a built editor together with it forms a combined work under the GPL. The sources here remain MIT.
 
-The packages ship these cores unchanged:
+The package ships these cores unchanged:
 
 | Core | License | Sources |
 |------|---------|---------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` (with the Go dependencies) in each release's assets |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` in each release's assets: with the Go dependencies, without cronet-go's prebuilt libraries, which the binary does not contain |
 | [Xray](https://github.com/XTLS/Xray-core) 26.12.22 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.12.22) |
 | [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261221 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg from [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` in each release's assets |
 
-This project is not associated with sing-box. That is why its package is named `plasma-nm-vpn-sb` and none of its
-identifiers contains the name. Each package carries its core's license in `/usr/share/doc/<package>/`. The versions
+This project is not associated with sing-box. That is why none of its identifiers contains the name. The cores' licenses
+are in `/usr/share/doc/plasma-nm-vpn/`. The versions
 above are those pinned in [`cores/`](cores/); the release notes list them for each release.
 
 The plasma-nm headers in [`third_party/plasma-nm/`](third_party/plasma-nm/) are `LGPL-2.1-only OR LGPL-3.0-only OR

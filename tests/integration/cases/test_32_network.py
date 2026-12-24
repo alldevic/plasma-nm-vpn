@@ -193,7 +193,7 @@ def test_ip_literal_needs_no_dns(names, quiet_ntp):
 def test_cache_ages_by_modification_time():
     sh("touch /var/lib/plasma-nm-vpn/pnvtest-old /var/lib/plasma-nm-vpn/pnvtest-new")
     sh("touch -m -d '-91 days' /var/lib/plasma-nm-vpn/pnvtest-old")
-    sh("systemd-tmpfiles --clean plasma-nm-vpn-common.conf")
+    sh("systemd-tmpfiles --clean plasma-nm-vpn.conf")
     assert not ok("test -e /var/lib/plasma-nm-vpn/pnvtest-old")
     assert ok("test -e /var/lib/plasma-nm-vpn/pnvtest-new")
     sh("rm -f /var/lib/plasma-nm-vpn/pnvtest-new")

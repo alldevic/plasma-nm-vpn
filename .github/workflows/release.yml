@@ -44,11 +44,30 @@ jobs:
           mkdir out && mv ../*.deb out/
       - name: No test hooks in the packages
         run: scripts/check-no-test-hooks out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build
+          path: out/
+
+  # The source archives of the GPL cores, beside the packages (0.7.0).
+  sources:
+    runs-on: ubuntu-24.04
+    container: debian:forky
+    permissions:
+      contents: read
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git golang-go xz-utils dpkg-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: GPL core sources
         run: scripts/make-sources out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build
+          name: sources
           path: out/
 
   attest:
@@ -67,8 +86,8 @@ jobs:
         with:
           subject-path: out/*.deb
 
-  # The upgrade from the previous release, and from each older one an upgrade is supported from (9.2, 10.1), on
-  # exactly these packages; nothing is signed if one fails.
+  # The upgrade from the previous release, and from older ones (9.2, 10.1), on exactly these packages; nothing is
+  # signed if one fails.
   upgrade:
     needs: build
     permissions:
@@ -77,14 +96,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['', v0.5.0, v0.4.1, v0.3.0]
+        from: ['', v0.5.0, v0.3.0]
     uses: ./.github/workflows/upgrade.yml
     with:
       debs-artifact: build
       from: ${{ matrix.from }}
 
   sign:
-    needs: [attest, upgrade]
+    needs: [attest, sources, upgrade]
     runs-on: ubuntu-24.04
     container: debian:forky
     environment: release
@@ -101,6 +120,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources
           path: out
       - name: Index and sign
         env:

@@ -72,8 +72,7 @@ static PnvImportedLink notInstalled(const QString &service)
 {
     PnvImportedLink r;
     r.error = QStringLiteral("not-installed");
-    r.detail = i18nc("@info", "%1 is not installed: its connections need the package %2.", protocolName(service),
-                     pnvServicePackage(service));
+    r.detail = i18nc("@info", "The files of %1 are missing: reinstall the package plasma-nm-vpn.", protocolName(service));
     return r;
 }
 

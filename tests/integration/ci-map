@@ -17,6 +17,7 @@ tests/integration/ci-map                NONE
 scripts/ci-*                            NONE
 scripts/check-golden                    NONE
 scripts/check-tag                       NONE
+scripts/check-versions                  NONE
 scripts/extract-messages                NONE
 scripts/fetch-release                   NONE
 scripts/make-index                      NONE

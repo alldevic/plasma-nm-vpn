@@ -1,4 +1,4 @@
-# TUIC v5 (8.13), the second protocol of plasma-nm-vpn-sb, by the per-protocol budget (design.md, "Testing"):
+# TUIC v5 (8.13), the second protocol of the sing-box daemon, by the per-protocol budget (design.md, "Testing"):
 # connect with TCP, UDP and DNS in each UDP relay mode, no leak, a core crash, IPv6, the attack vectors through nmcli.
 # Liveness and give-up are in test_70, package removal in test_80 (over the package's services).
 import subprocess

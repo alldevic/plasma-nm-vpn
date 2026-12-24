@@ -1,4 +1,4 @@
-# Trojan (9.16a), a protocol of plasma-nm-vpn-sb added for subscriptions, by the per-protocol budget (design.md,
+# Trojan (9.16a), a protocol of the sing-box daemon added for subscriptions, by the per-protocol budget (design.md,
 # "Testing"): each transport connects with TCP, UDP and DNS, no leak, a core crash, IPv6, the attack vectors through
 # nmcli. Liveness and give-up are in test_70, package removal in test_80 (over the package's services).
 import subprocess

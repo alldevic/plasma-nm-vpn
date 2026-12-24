@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+# On remove (not on upgrade) bring the connections down, so that their daemons clean up, and leave no block behind
+# without the tool that clears it.
+if [ "$1" = remove ]; then
+    if [ -x /usr/lib/plasma-nm-vpn/deactivate-connections ]; then
+        /usr/lib/plasma-nm-vpn/deactivate-connections $(cat /usr/share/plasma-nm-vpn/0.*/*/services 2>/dev/null | grep -v '^#')
+    fi
+    if command -v nft >/dev/null 2>&1; then
+        nft delete table inet plasma_nm_vpn 2>/dev/null || true
+    fi
+    rm -f /run/plasma-nm-vpn/guard-status
+    # The subscriptions updater of every user's session; it is never restarted, as its files are gone.
+    pkill -f '^/usr/lib/plasma-nm-vpn/plasma-nm-vpn-updater' 2>/dev/null || true
+fi
+
+#DEBHELPER#
