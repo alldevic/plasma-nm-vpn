@@ -1304,6 +1304,9 @@ void pnv_session_configure(PnvSession *s)
     g_clear_error(&error);
     if (!pnv_session_lan_answers(s, &error))
         pnv_warning(s, "%s; only this computer's own subnet reaches it", error->message);
+    g_clear_error(&error);
+    if (!pnv_session_private_direct(s, &error))
+        pnv_warning(s, "%s; private networks follow the mode", error->message);
     if (!s->ipv6_wanted || s->ipv6_off) {
         pnv_session_send_config(s);
         return;

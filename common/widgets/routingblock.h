@@ -4,6 +4,7 @@
 #include "block.h"
 #include "routinglists.h"
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QListWidget;
@@ -39,6 +40,8 @@ private:
     QComboBox *m_mode;
     QLabel *m_modeHint, *m_listState, *m_own;
     QListWidget *m_lists;
+    QCheckBox *m_proxiedUdp;
+    QWidget *m_udpRow;
     QPushButton *m_edit;
     QList<PnvRoutingList> m_user;
     QStringList m_unknown;

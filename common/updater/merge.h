@@ -45,9 +45,10 @@ void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first);
 // rewritten (its own name and user's keys kept) for the server: the server-bound keys and secrets as one validated
 // set, never while it is activating, active or blocked, never weaker than it is (a relaxed certificate check, a
 // changed key of its server: a notice instead), with the user's choice of where secrets are kept; a new one only
-// with a label. False: not written.
+// with a label. underBlock: its own kill switch's block may stand (the switch after a failure, 0.8.0). False: not
+// written.
 bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
-                  const QString &label);
+                  const QString &label, bool underBlock = false);
 // "(auto)"'s marker in its VPN setting's user-name (12.14): display only, for the editor, never matched on.
 QString pnvAutoMarker(const PnvSubscriptionState &s);
 // A kill switch block stands for the profile (guard-status names it).

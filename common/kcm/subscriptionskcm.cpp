@@ -330,6 +330,14 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     serversLayout->addWidget(pnvRow({apply, measure, measureHelp}, servers));
     serversLayout->addWidget(pnvRow({m_auto, m_autoHelp}, servers));
     serversLayout->addWidget(m_autoNote);
+    m_switch = new QCheckBox(i18nc("@option:check", "After a failure, connect to the next checked server"), servers);
+    m_switch->setObjectName(QStringLiteral("switch"));
+    serversLayout->addWidget(pnvRow({m_switch, pnvHelpButton(QStringLiteral("switchHelp"),
+                                                             i18nc("@info", "Without asking, and a notification says so. Only to a server of the same protocol "
+                                                                   "with the same settings and protection no weaker, each tried once in ten minutes. The kill "
+                                                                   "switch keeps blocking meanwhile: where a server can be reached only after Clear, you are "
+                                                                   "asked. Off: the next server is only offered."),
+                                                             servers)}, servers));
     // The VPN at system start (0.6.1): plasma-nm offers it only in each network's own settings.
     m_start = new QComboBox(servers);
     m_start->setObjectName(QStringLiteral("start"));
@@ -372,13 +380,18 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_allowLan->setObjectName(QStringLiteral("allowLan"));
     m_lanDiscovery = new QCheckBox(i18nc("@option:check", "Find computers and devices by name (mDNS)"), defaults);
     m_lanDiscovery->setObjectName(QStringLiteral("lanDiscovery"));
-    const auto discoveryUsable = [this] {
+    m_privateDirect = new QCheckBox(i18nc("@option:check", "Reach private networks past the VPN"), defaults);
+    m_privateDirect->setObjectName(QStringLiteral("privateDirect"));
+    m_proxiedUdp = new QCheckBox(i18nc("@option:check", "Send all UDP through the VPN (calls, games)"), defaults);
+    m_proxiedUdp->setObjectName(QStringLiteral("proxiedUdp"));
+    const auto lanUsable = [this] {
         m_allowLan->setEnabled(m_killSwitch->isChecked());
         m_lanDiscovery->setEnabled(m_killSwitch->isChecked() && m_allowLan->isChecked());
+        m_privateDirect->setEnabled(!m_killSwitch->isChecked() || m_allowLan->isChecked());
     };
-    connect(m_killSwitch, &QCheckBox::toggled, this, discoveryUsable);
-    connect(m_allowLan, &QCheckBox::toggled, this, discoveryUsable);
-    discoveryUsable();
+    connect(m_killSwitch, &QCheckBox::toggled, this, lanUsable);
+    connect(m_allowLan, &QCheckBox::toggled, this, lanUsable);
+    lanUsable();
     m_ipv6 = new QCheckBox(i18nc("@option:check", "Send IPv6 through the VPN"), defaults);
     m_ipv6->setObjectName(QStringLiteral("ipv6"));
     m_dns = new QLineEdit(defaults);
@@ -387,6 +400,16 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *saveDefaults = new QPushButton(i18nc("@action:button", "Apply to the Connections"), defaults);
     saveDefaults->setObjectName(QStringLiteral("saveDefaults"));
     defaultsForm->addRow(i18nc("@label:listbox", "Mode:"), m_routing);
+    QWidget *udpRow = pnvRow({m_proxiedUdp, pnvHelpButton(QStringLiteral("proxiedUdpHelp"),
+                                    i18nc("@info", "Calls and games then do not show your address to the other side, and no UDP goes past the VPN by mistake. Sites that are "
+                                        "not blocked still open directly, over TCP: HTTP/3 to them is refused."),
+                                    defaults)}, defaults);
+    defaultsForm->addRow(QString(), udpRow);
+    const auto udpUsable = [this, udpRow] {
+        udpRow->setVisible(m_routing->currentData().toString() == QLatin1String("blocked"));
+    };
+    connect(m_routing, &QComboBox::currentIndexChanged, udpRow, udpUsable);
+    udpUsable();
     defaultsForm->addRow(i18nc("@label:listbox", "Your lists:"), m_lists);
     defaultsForm->addRow(QString(), m_killSwitch);
     defaultsForm->addRow(QString(), pnvIndented(m_allowLan));
@@ -395,6 +418,11 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
                                               "the same network see its name. Without it the kill switch blocks these requests."),
                                         defaults);
     defaultsForm->addRow(QString(), pnvIndented(pnvIndented(pnvRow({m_lanDiscovery, discoveryHelp}, defaults))));
+    defaultsForm->addRow(QString(), pnvRow({m_privateDirect, pnvHelpButton(QStringLiteral("privateDirectHelp"),
+                                      i18nc("@info", "This computer itself connects past the VPN to addresses such as 10.x.x.x and 192.168.x.x behind your router; without it only "
+                                            "answers to them go that way. Private networks behind the VPN server are then out of reach, except this connection's "
+                                            "DNS servers and, in the modes with lists, your subnets through the VPN."),
+                                      defaults)}, defaults));
     defaultsForm->addRow(QString(), m_ipv6);
     defaultsForm->addRow(i18nc("@label:textbox", "DNS servers:"), m_dns);
     defaultsForm->addRow(QString(), pnvRow({saveDefaults, pnvHelpButton(QStringLiteral("defaultsHelp"),
@@ -455,6 +483,10 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         call(QStringLiteral("SetAuto"), {current(), on}, &error);
         m_problem->setText(error);
         refresh();
+    });
+    connect(m_switch, &QCheckBox::toggled, this, [this](bool on) {
+        if (!m_filling)
+            call(QStringLiteral("SetSwitch"), {current(), on});
     });
     connect(resetHwid, &QPushButton::clicked, this, [this] {
         call(QStringLiteral("ResetHwid"), {current()});
@@ -563,6 +595,7 @@ void PnvSubscriptionsKcm::showDetails()
     m_hwid->setChecked(s.value(QStringLiteral("hwid")).toBool());
     const QJsonObject choice = s.value(QStringLiteral("auto")).toObject();
     m_auto->setChecked(choice.value(QStringLiteral("on")).toBool());
+    m_switch->setChecked(s.value(QStringLiteral("switch")).toBool());
     m_autoNote->setText(choice.value(QStringLiteral("paused")).toBool()
                             ? i18nc("@info", "The automatic choice waits for a connection of yours: it measures only "
                                              "through one.")
@@ -592,6 +625,8 @@ void PnvSubscriptionsKcm::showDetails()
     m_killSwitch->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
     m_allowLan->setChecked(d.value(QStringLiteral("allow-lan")).toBool(true));
     m_lanDiscovery->setChecked(d.value(QStringLiteral("lan-discovery")).toBool());
+    m_privateDirect->setChecked(d.value(QStringLiteral("private-direct")).toBool());
+    m_proxiedUdp->setChecked(d.value(QStringLiteral("proxied-udp")).toBool());
     m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
     m_dns->setText(d.value(QStringLiteral("dns")).toString());
 
@@ -719,6 +754,8 @@ void PnvSubscriptionsKcm::saveDefaults()
                         {QStringLiteral("kill-switch"), m_killSwitch->isChecked()},
                         {QStringLiteral("allow-lan"), m_allowLan->isChecked()},
                         {QStringLiteral("lan-discovery"), m_lanDiscovery->isChecked()},
+                        {QStringLiteral("private-direct"), m_privateDirect->isChecked()},
+                        {QStringLiteral("proxied-udp"), m_proxiedUdp->isChecked()},
                         {QStringLiteral("ipv6"), m_ipv6->isChecked()},
                         {QStringLiteral("dns"), m_dns->text().trimmed()}};
     QString error;

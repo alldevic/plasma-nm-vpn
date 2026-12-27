@@ -7,6 +7,12 @@ plasma-nm-vpn (0.8.0~dev) unstable; urgency=medium
     subscriptions' updates and the lists' timer.
   * "Find computers and devices by name (mDNS)": a setting that lets the
     requests out to the local network under the kill switch. Off by default.
+  * "Reach private networks past the VPN": a setting for what this computer
+    itself opens to private networks behind the router. Off by default.
+  * "Send all UDP through the VPN" for "Only blocked sites". Off by default.
+  * "After a failure, connect to the next checked server": a subscription's
+    setting that does without asking what the notification offers. Off by
+    default.
   * A subscription's update waits when the fetch service is busy instead of
     failing.
 

@@ -1,6 +1,7 @@
 # Shared by the daemon cases: profiles, the journal, the units and resources of a profile.
 import contextlib
 import os
+import re
 import subprocess
 import time
 
@@ -184,6 +185,9 @@ def no_traces(uuid, server_ips=("198.51.100.1", "2001:db8:100::1"), timeout=20):
         # AmneziaWG's direct marking (9.14): its rules lead to the session's table.
         if "fwmark 0x5" in sh("ip rule; ip -6 rule"):
             problems.append("direct rules")
+        # Private networks past the tunnel (0.8.0), without a mark.
+        if re.search(r"^7\d\d:", sh("ip rule; ip -6 rule"), re.M):
+            problems.append("private networks' rules")
         for ip in server_ips:
             if any(l.startswith(f"{ip} ") for l in routes.splitlines()):
                 problems.append(f"host route to {ip}")

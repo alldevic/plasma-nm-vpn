@@ -9,7 +9,7 @@ from helpers import cursor, fetch, journal, lists_mirror, no_traces, serve_lists
 from test_50_xray import vless
 from test_51_vision import vision
 from test_60_killswitch import daemon_of, kill_switch, names  # noqa: F401
-from test_61_routing import (BANNER, DIRECT, SERVER, Uplink, banner, check_reused_ports, check_sources, raw, routing_up,
+from test_61_routing import (BANNER, DIRECT, SERVER, UDP_PROXIED, Uplink, banner, check_reused_ports, check_sources, raw, routing_up,
                              up)
 
 pytestmark = pytest.mark.routing
@@ -73,12 +73,13 @@ def test_blocked_by_the_oracle_over_vision(names):
     assert far <= {"5.255.255.77"}, lines
 
 
-@pytest.mark.parametrize("mode", ["except-ru", "blocked"])
-def test_reused_udp_ports(names, mode):
+@pytest.mark.parametrize("mode,fields", [("except-ru", {}), ("blocked", {}), ("blocked", UDP_PROXIED)],
+                         ids=["except-ru", "blocked", "blocked-proxied-udp"])
+def test_reused_udp_ports(names, mode, fields):
     names.append("pnv-x-udp")
-    uuid = routed("pnv-x-udp", mode, kill_switch="yes")
+    uuid = routed("pnv-x-udp", mode, kill_switch="yes", **fields)
     routing_up("pnv-x-udp", uuid, mode)
-    check_reused_ports(udp_direct=mode == "blocked", other_ports=mode == "except-ru")
+    check_reused_ports(udp_direct=mode == "blocked" and not fields, other_ports=mode == "except-ru" or bool(fields))
     check_sources(uuid)
 
 

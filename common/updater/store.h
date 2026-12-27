@@ -27,7 +27,7 @@ struct PnvSubscriptionState {
     bool routingIgnored = false;
     // The last servers ([{identity, remark, service, data, secrets}]) and the skipped ones ([{reason, what, remark}]).
     QJsonArray servers, skipped;
-    // The merge (9.19): the defaults of new connections ({routing, lists, kill-switch, allow-lan, ipv6, dns}); the
+    // The merge (9.19): the defaults of new connections (the keys of the module's saveDefaults()); the
     // servers the user chose; per chosen server its connection ({uuid, written, missing, remark, service}); the ones
     // the user deleted or detached, kept so; those new since the user last chose; every one seen; what an update held
     // back ([{uuid, key}]).
@@ -42,6 +42,8 @@ struct PnvSubscriptionState {
     bool autoChoice = false;
     QString autoUuid, autoIdentity, autoService;
     qint64 autoAt = 0;
+    // After a failure the next chosen server is connected to without asking (0.8.0).
+    bool switchServer = false;
     // The VPN at system start (0.6.1): a server's identity or "auto", and the connection last placed into the base
     // connections' secondaries, which the updater alone takes out again.
     QString start, startUuid;

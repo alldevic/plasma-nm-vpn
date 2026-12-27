@@ -116,3 +116,86 @@ def test_a_failed_auto_brings_the_offer(notes):
     offers = [n for n in shown(path) if n["summary"] == "Connection failed"]
     assert len(offers) == 1 and "“good”" in offers[0]["body"], shown(path)
     assert automatic()["data"]["ports"] == "4999"
+
+
+@pytest.fixture
+def control():
+    """The user's right to activate connections, which a desktop session has."""
+    from test_67_auto import CONTROL
+    with open(CONTROL, "w") as f:
+        f.write('polkit.addRule(function(action, subject) {\n'
+                '  if (subject.user == "pnv" && action.id == "org.freedesktop.NetworkManager.network-control")\n'
+                '    return polkit.Result.YES;\n});\n')
+    time.sleep(1)
+    yield
+    os.remove(CONTROL)
+
+
+def state_of(uuid):
+    return sh(f"nmcli -g GENERAL.STATE connection show {uuid}", check=False).strip()
+
+
+@pytest.mark.test_build
+def test_a_failed_server_is_switched(notes, control):
+    """0.8.0: with the switch on, the chosen servers are tried one after another without asking, each once."""
+    from helpers import daemon_timers
+    from test_67_subscription_merge import URL, connections, link, serve
+    state, sink, path = notes
+    serve([link(4999, "dead"), link(4998, "dead too"), link(443, "good")])
+    sid = session(state, [["Add", URL, "false"], ["wait", 4]])[0]["out"]
+    r = session(state, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1", "kill-switch": True})], ["wait", 2],
+                        ["SetSwitch", sid, "true"], ["List"]])
+    assert json.loads(r[-1]["out"])[0]["switch"] is True, r
+    conns = connections()
+    dead, good = conns["Стенд – dead"]["uuid"], conns["Стенд – good"]["uuid"]
+
+    def up():
+        time.sleep(4)
+        subprocess.run(["nmcli", "--wait", "30", "connection", "up", dead], capture_output=True)
+    t = threading.Thread(target=up)
+    t.start()
+    with daemon_timers(liveness_timeout=5, cycle_timeout=10):
+        session(state, [["wait", 75]], sink=sink)
+    t.join()
+    assert state_of(good) == "activated", shown(path)
+    switched = [n["body"] for n in shown(path) if n["summary"] == "Another server"]
+    assert len(switched) == 2 and "“dead too”" in switched[0] and "“good”" in switched[1], shown(path)
+    assert not [n for n in shown(path) if n["summary"] == "Connection failed"], shown(path)
+
+
+@pytest.mark.test_build
+def test_a_failed_auto_is_switched_under_the_block(notes, control):
+    """0.8.0: "(auto)" goes to its next server while its own kill switch still blocks, and nothing is cleared; with no
+    server left the user is told."""
+    from helpers import daemon_timers
+    from test_60_killswitch import daemon_of, kill_switch
+    from test_67_auto import automatic, second
+    from test_67_subscription_merge import URL, link, serve
+    state, sink, path = notes
+    serve([link(443, "one"), second(443, "two")])
+    sid = session(state, [["Add", URL, "false"], ["wait", 4]])[0]["out"]
+    session(state, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1", "kill-switch": True})], ["wait", 2],
+                    ["SetAuto", sid, "true"], ["wait", 1], ["SetSwitch", sid, "true"]])
+    uuid = automatic()["uuid"]
+    assert automatic()["data"]["server"] == "198.51.100.1"
+    seen = []
+
+    def fail():
+        time.sleep(4)
+        subprocess.run(["nmcli", "--wait", "30", "connection", "up", uuid], capture_output=True)
+        for _ in range(2):
+            time.sleep(4)
+            sh(f"kill -9 {daemon_of(uuid)}")
+            for _ in range(24):
+                seen.append(kill_switch(uuid))
+                time.sleep(0.5)
+    t = threading.Thread(target=fail)
+    t.start()
+    with daemon_timers(liveness_timeout=5, cycle_timeout=10):
+        session(state, [["wait", 50]], sink=sink)
+    t.join()
+    assert automatic()["data"]["server"] == "198.51.100.2", shown(path)
+    assert seen and all(seen)
+    assert ["“two”" in n["body"] for n in shown(path) if n["summary"] == "Another server"] == [True], shown(path)
+    assert len([n for n in shown(path) if n["summary"] == "Connection failed"]) == 1, shown(path)
+    assert state_of(uuid) != "activated"

@@ -180,6 +180,22 @@ private Q_SLOTS:
         QVERIFY(!box->isEnabled() && !box->isChecked());
     }
 
+    // On its own without the kill switch; with it, only as far as the local network is allowed (0.8.0).
+    void privateDirect()
+    {
+        const NMStringMap data = map({{"kill-switch", "no"}, {"allow-lan", "yes"}, {"private-direct", "yes"}});
+        PnvProtectionBlock block(Hy2);
+        block.load(data);
+        QCOMPARE(written(block), data);
+        QVERIFY(block.isValid());
+        auto *box = block.findChild<QCheckBox *>(QStringLiteral("privateDirect"));
+        QVERIFY(box->isEnabled());
+        block.findChild<QCheckBox *>(QStringLiteral("killSwitch"))->setChecked(true);
+        QVERIFY(box->isEnabled());
+        block.findChild<QCheckBox *>(QStringLiteral("allowLan"))->setChecked(false);
+        QVERIFY(!box->isEnabled());
+    }
+
     void dnsRoundTrip()
     {
         const NMStringMap data = map({{"dns", "1.1.1.1, 9.9.9.9"}});

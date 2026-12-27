@@ -16,7 +16,8 @@ public:
 Q_SIGNALS:
     // A VPN connection of ours came up, or failed without the user's own disconnect (11.16).
     void connectionUp(const QString &uuid);
-    void connectionFailed(const QString &uuid, const QString &name);
+    // serverSide: another server may do better; not so when the network, the password or the connection itself went.
+    void connectionFailed(const QString &uuid, const QString &name, bool serverSide);
 
 private:
     void watch(const NetworkManager::ActiveConnection::Ptr &connection);

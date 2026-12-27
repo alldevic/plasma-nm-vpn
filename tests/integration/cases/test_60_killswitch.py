@@ -230,6 +230,32 @@ def test_private_network_behind_the_router_is_answered(names, behind_the_router,
         server.terminate()
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_private_networks_past_the_vpn(names, behind_the_router, protocol):
+    """0.8.0: private-direct sends what this computer starts itself to private networks past the tunnel, with its own
+    address there; not to the connection's DNS servers, and not with the local network shut out."""
+    names.append("pnv-k-private")
+    dns = "10.20.0.9"
+    uuid = make(protocol, "pnv-k-private", schema="9", private_direct="yes", dns=f"203.0.113.1, {dns}")
+    since = cursor()
+    assert connect("pnv-k-private").returncode == 0 and succeeded(since, uuid)
+    assert ok(f"ping -c 1 -W 2 {behind_the_router}")
+    assert sh(f"ip -4 route get {behind_the_router}").split(" src ")[1].split()[0] == "192.168.77.2"
+    assert answered(behind_the_router) == (True, True)
+    assert "pnv stand: internet" in fetch("http://203.0.113.1/")
+    cap = capture(f"host {dns} or port 53")
+    time.sleep(1)
+    sh(f"ping -c 1 -W 1 {dns}; dig +tries=1 +time=1 @{behind_the_router} stand.test", check=False)
+    assert captured(cap) == []
+    sh("nmcli connection down pnv-k-private")
+    assert no_traces(uuid) == []
+    names.append("pnv-k-privnone")
+    uuid = make(protocol, "pnv-k-privnone", schema="9", private_direct="yes", allow_lan="no")
+    since = cursor()
+    assert connect("pnv-k-privnone").returncode == 0 and succeeded(since, uuid)
+    assert not ok(f"ping -c 1 -W 2 {behind_the_router}")
+
+
 DISCOVERY = """
 import socket
 def sent(family, to, setup):

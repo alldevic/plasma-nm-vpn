@@ -64,6 +64,8 @@ static const Field common_fields[] = {
     {"allow-lan", T_BOOL, AT(allow_lan)},
     /* Multicast and broadcast on the local link under the kill switch (0.8.0). */
     {"lan-discovery", T_BOOL, AT(lan_discovery), .since = 9},
+    /* Private networks behind the router past the tunnel, both ways (0.8.0). */
+    {"private-direct", T_BOOL, AT(private_direct), .since = 9},
     {"mtu", T_UINT, AT(mtu), FALSE, 1280, 9000},
     {"extra", T_EXTRA, AT(extra), .list = "extra/"},
     /* Routing (schema 3, 9.12): the mode, the user's subnets, the names of the lists they came from. */
@@ -71,6 +73,8 @@ static const Field common_fields[] = {
     {"direct-subnets", T_SUBNET_LIST, AT(direct4), FALSE, 0, ROUTING_MAX, .offset6 = AT(direct6), .since = 3},
     {"proxied-subnets", T_SUBNET_LIST, AT(proxied4), FALSE, 0, ROUTING_MAX, .offset6 = AT(proxied6), .since = 3},
     {"routing-lists", T_NAME_LIST, AT(routing_lists), FALSE, 0, 32, .since = 3},
+    /* "Only blocked sites" with only TCP direct (0.8.0); the other modes ignore it. */
+    {"proxied-udp", T_BOOL, AT(proxied_udp), .since = 9},
     /* Applications that go directly (10.19): only on a connection for one user, which the daemon checks. */
     {"direct-apps", T_APP_LIST, AT(direct_apps), FALSE, 0, 256, .since = 4},
     /* Applications forced through the tunnel in a split mode (11.9): never one that also goes directly. */

@@ -623,6 +623,8 @@ static void test_schema_needed(void)
         {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32", "allowed-ips=0.0.0.0/0, ::/0"}, 2},
         {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32, fd00::2/128", "allowed-ips=0.0.0.0/0"}, 2},
         {PNV_SERVICE_HYSTERIA2, {"server=198.51.100.1", "ports=443", "lan-discovery=yes"}, 9},
+        {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32", "allowed-ips=0.0.0.0/0", "private-direct=yes"}, 9},
+        {PNV_SERVICE_VLESS, {"server=198.51.100.1", "routing=blocked", "proxied-udp=yes"}, 9},
         {"org.example.other", {"server=x"}, PNV_SCHEMA_VERSION},
     };
     for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {

@@ -43,7 +43,10 @@ void PnvNotifier::watch(const NetworkManager::ActiveConnection::Ptr &ac)
                 else if (state == NetworkManager::VpnConnection::Failed
                          || (state == NetworkManager::VpnConnection::Disconnected
                              && reason != NetworkManager::VpnConnection::UserDisconnectedReason)) {
-                    Q_EMIT connectionFailed(uuid, name);
+                    Q_EMIT connectionFailed(uuid, name,
+                                            reason != NetworkManager::VpnConnection::DeviceDisconnectedReason
+                                                && reason != NetworkManager::VpnConnection::NoSecretsReason
+                                                && reason != NetworkManager::VpnConnection::ConnectionRemovedReason);
                     // The forced applications held with the kill switch's block (11.20): once the daemon has listed it.
                     QTimer::singleShot(3000, this, [uuid, name] {
                         for (const PnvGuardEntry &e : pnvReadGuardStatus(QStringLiteral("/run/plasma-nm-vpn/guard-status")))

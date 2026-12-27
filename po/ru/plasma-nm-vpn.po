@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-27 22:46+0000\n"
+"POT-Creation-Date: 2026-12-27 23:09+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -580,7 +580,7 @@ msgid "Vision, UDP 443 too (xtls-rprx-vision-udp443)"
 msgstr "Vision, и UDP 443 тоже (xtls-rprx-vision-udp443)"
 
 #: backends/xray/editor/vlesswidget.cpp:218
-#: backends/xray/editor/vlesswidget.cpp:320 common/widgets/*.ui:28
+#: backends/xray/editor/vlesswidget.cpp:320 common/widgets/-.ui:28
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server address"
@@ -604,8 +604,8 @@ msgctxt "@info:placeholder"
 msgid "XHTTP settings, for example {\"xPaddingBytes\": \"100-1000\"}"
 msgstr "Настройки XHTTP, например {\"xPaddingBytes\": \"100-1000\"}"
 
-#: backends/xray/editor/vlesswidget.cpp:323 common/kcm/subscriptionskcm.cpp:389
-#: common/widgets/routingblock.cpp:76
+#: backends/xray/editor/vlesswidget.cpp:323 common/kcm/subscriptionskcm.cpp:402
+#: common/widgets/routingblock.cpp:78
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Mode:"
@@ -916,13 +916,35 @@ msgctxt "@option:check"
 msgid "Choose the server automatically"
 msgstr "Выбирать сервер автоматически"
 
-#: common/kcm/subscriptionskcm.cpp:337
+#: common/kcm/subscriptionskcm.cpp:333
+#, kde-format
+msgctxt "@option:check"
+msgid "After a failure, connect to the next checked server"
+msgstr "После сбоя подключаться к следующему отмеченному серверу"
+
+#: common/kcm/subscriptionskcm.cpp:336
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Without asking, and a notification says so. Only to a server of the same "
+"protocol with the same settings and protection no weaker, each tried once in "
+"ten minutes. The kill switch keeps blocking meanwhile: where a server can be "
+"reached only after Clear, you are asked. Off: the next server is only "
+"offered."
+msgstr ""
+"Без вопроса, с уведомлением. Только к серверу того же протокола, с теми же "
+"настройками и защитой не слабее, каждый пробуется один раз за десять минут. "
+"Kill switch всё это время блокирует: если до сервера можно добраться только "
+"после «Снять», вас спросят. Когда выключено, следующий сервер только "
+"предлагается."
+
+#: common/kcm/subscriptionskcm.cpp:345
 #, kde-format
 msgctxt "@label:listbox"
 msgid "At system start:"
 msgstr "При старте системы:"
 
-#: common/kcm/subscriptionskcm.cpp:342
+#: common/kcm/subscriptionskcm.cpp:350
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -939,79 +961,103 @@ msgstr ""
 "Собственный флажок сети «Автоматически подключаться к VPN» в её общих "
 "настройках делает то же для одной этой сети."
 
-#: common/kcm/subscriptionskcm.cpp:354
+#: common/kcm/subscriptionskcm.cpp:362
 #, kde-format
 msgctxt "@title:group"
 msgid "Servers"
 msgstr "Серверы"
 
-#: common/kcm/subscriptionskcm.cpp:362 common/widgets/routingblock.cpp:55
+#: common/kcm/subscriptionskcm.cpp:370 common/widgets/routingblock.cpp:57
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All traffic through the VPN"
 msgstr "Весь трафик через VPN"
 
-#: common/kcm/subscriptionskcm.cpp:363 common/widgets/routingblock.cpp:56
+#: common/kcm/subscriptionskcm.cpp:371 common/widgets/routingblock.cpp:58
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All except Russian sites"
 msgstr "Всё, кроме российских сайтов"
 
-#: common/kcm/subscriptionskcm.cpp:364 common/widgets/routingblock.cpp:57
+#: common/kcm/subscriptionskcm.cpp:372 common/widgets/routingblock.cpp:59
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "Only blocked sites"
 msgstr "Только заблокированное"
 
-#: common/kcm/subscriptionskcm.cpp:367
+#: common/kcm/subscriptionskcm.cpp:375
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Your lists for new connections"
 msgstr "Ваши списки для новых подключений"
 
-#: common/kcm/subscriptionskcm.cpp:369 common/widgets/*.ui:10
+#: common/kcm/subscriptionskcm.cpp:377 common/widgets/*.ui:10
 #, kde-format
 msgctxt "@option:check"
 msgid "Block traffic outside the VPN (kill switch)"
 msgstr "Блокировать трафик в обход VPN (kill switch)"
 
-#: common/kcm/subscriptionskcm.cpp:371 common/widgets/*.ui:14
+#: common/kcm/subscriptionskcm.cpp:379 common/widgets/*.ui:14
 #, kde-format
 msgctxt "@option:check"
 msgid "Allow the local network while blocked"
 msgstr "Разрешить локальную сеть во время блокировки"
 
-#: common/kcm/subscriptionskcm.cpp:373 common/widgets/protectionblock.cpp:36
+#: common/kcm/subscriptionskcm.cpp:381 common/widgets/protectionblock.cpp:37
 #, kde-format
 msgctxt "@option:check"
 msgid "Find computers and devices by name (mDNS)"
 msgstr "Находить компьютеры и устройства по имени (mDNS)"
 
-#: common/kcm/subscriptionskcm.cpp:382 common/widgets/*.ui:16
+#: common/kcm/subscriptionskcm.cpp:383 common/widgets/protectionblock.cpp:45
+#, kde-format
+msgctxt "@option:check"
+msgid "Reach private networks past the VPN"
+msgstr "Подключаться к частным сетям мимо VPN"
+
+#: common/kcm/subscriptionskcm.cpp:385 common/widgets/routingblock.cpp:83
+#, kde-format
+msgctxt "@option:check"
+msgid "Send all UDP through the VPN (calls, games)"
+msgstr "Пропускать весь UDP через VPN (звонки, игры)"
+
+#: common/kcm/subscriptionskcm.cpp:395 common/widgets/*.ui:16
 #, kde-format
 msgctxt "@option:check"
 msgid "Send IPv6 through the VPN"
 msgstr "Пропускать IPv6 через VPN"
 
-#: common/kcm/subscriptionskcm.cpp:386 common/widgets/protectionblock.cpp:119
+#: common/kcm/subscriptionskcm.cpp:399 common/widgets/protectionblock.cpp:130
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"
 msgstr "1.1.1.1, 9.9.9.9, когда весь трафик идёт через VPN"
 
-#: common/kcm/subscriptionskcm.cpp:387
+#: common/kcm/subscriptionskcm.cpp:400
 #, kde-format
 msgctxt "@action:button"
 msgid "Apply to the Connections"
 msgstr "Применить к подключениям"
 
-#: common/kcm/subscriptionskcm.cpp:390 common/widgets/routingblock.cpp:80
+#: common/kcm/subscriptionskcm.cpp:404 common/widgets/routingblock.cpp:86
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Calls and games then do not show your address to the other side, and no UDP "
+"goes past the VPN by mistake. Sites that are not blocked still open "
+"directly, over TCP: HTTP/3 to them is refused."
+msgstr ""
+"Звонки и игры не покажут собеседникам ваш адрес, и никакой UDP не уйдёт мимо "
+"VPN по ошибке. Незаблокированные сайты по-прежнему открываются напрямую, но "
+"по TCP: HTTP/3 к ним отклоняется."
+
+#: common/kcm/subscriptionskcm.cpp:413 common/widgets/routingblock.cpp:90
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Your lists:"
 msgstr "Ваши списки:"
 
-#: common/kcm/subscriptionskcm.cpp:394 common/widgets/protectionblock.cpp:39
+#: common/kcm/subscriptionskcm.cpp:417 common/widgets/protectionblock.cpp:40
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1023,79 +1069,94 @@ msgstr ""
 "телевизоры; соседи по сети видят его имя. Без этого kill switch блокирует "
 "такие запросы."
 
-#: common/kcm/subscriptionskcm.cpp:399 common/widgets/protectionblock.cpp:120
+#: common/kcm/subscriptionskcm.cpp:422 common/widgets/protectionblock.cpp:48
+#, kde-format
+msgctxt "@info"
+msgid ""
+"This computer itself connects past the VPN to addresses such as 10.x.x.x and "
+"192.168.x.x behind your router; without it only answers to them go that way. "
+"Private networks behind the VPN server are then out of reach, except this "
+"connection's DNS servers and, in the modes with lists, your subnets through "
+"the VPN."
+msgstr ""
+"Этот компьютер сам подключается мимо VPN к адресам вроде 10.x.x.x и "
+"192.168.x.x за вашим роутером; без этого так идут только ответы. "
+"Частные сети за VPN-сервером станут недоступны, кроме DNS-серверов этого "
+"подключения и, в режимах со списками, ваших подсетей через VPN."
+
+#: common/kcm/subscriptionskcm.cpp:427 common/widgets/protectionblock.cpp:131
 #, kde-format
 msgctxt "@label:textbox"
 msgid "DNS servers:"
 msgstr "DNS-серверы:"
 
-#: common/kcm/subscriptionskcm.cpp:401
+#: common/kcm/subscriptionskcm.cpp:429
 #, kde-format
 msgctxt "@info"
 msgid "Applied to new connections and to those you have not changed."
 msgstr "Применяется к новым подключениям и к тем, которые вы не меняли."
 
-#: common/kcm/subscriptionskcm.cpp:406
+#: common/kcm/subscriptionskcm.cpp:434
 #, kde-format
 msgctxt "@title:group"
 msgid "New connections"
 msgstr "Новые подключения"
 
-#: common/kcm/subscriptionskcm.cpp:416
+#: common/kcm/subscriptionskcm.cpp:444
 #, kde-format
 msgctxt "@info"
 msgid "Remove the subscription “%1”?"
 msgstr "Удалить подписку «%1»?"
 
-#: common/kcm/subscriptionskcm.cpp:417
+#: common/kcm/subscriptionskcm.cpp:445
 #, kde-format
 msgctxt "@title:window"
 msgid "Remove Subscription"
 msgstr "Удаление подписки"
 
-#: common/kcm/subscriptionskcm.cpp:418
+#: common/kcm/subscriptionskcm.cpp:446
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove With Its Connections"
 msgstr "Удалить вместе с подключениями"
 
-#: common/kcm/subscriptionskcm.cpp:419
+#: common/kcm/subscriptionskcm.cpp:447
 #, kde-format
 msgctxt "@action:button"
 msgid "Keep the Connections"
 msgstr "Оставить подключения"
 
-#: common/kcm/subscriptionskcm.cpp:428
+#: common/kcm/subscriptionskcm.cpp:456
 #, kde-format
 msgctxt "@title:window"
 msgid "Saved Response"
 msgstr "Сохранённый ответ"
 
-#: common/kcm/subscriptionskcm.cpp:429
+#: common/kcm/subscriptionskcm.cpp:457
 #, kde-format
 msgctxt "@label"
 msgid "The subscription's response as you saved it:"
 msgstr "Ответ подписки, как вы его сохранили:"
 
-#: common/kcm/subscriptionskcm.cpp:446
+#: common/kcm/subscriptionskcm.cpp:474
 #, kde-format
 msgctxt "@info"
 msgid "Remove the connection “%1 (auto)”? The automatic choice made it."
 msgstr "Удалить подключение «%1 (авто)»? Его создал автоматический выбор."
 
-#: common/kcm/subscriptionskcm.cpp:447
+#: common/kcm/subscriptionskcm.cpp:475
 #, kde-format
 msgctxt "@title:window"
 msgid "Automatic Choice"
 msgstr "Автоматический выбор"
 
-#: common/kcm/subscriptionskcm.cpp:448
+#: common/kcm/subscriptionskcm.cpp:476
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove the Connection"
 msgstr "Удалить подключение"
 
-#: common/kcm/subscriptionskcm.cpp:489
+#: common/kcm/subscriptionskcm.cpp:521
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1105,55 +1166,55 @@ msgstr ""
 "plasma-nm-vpn обновлён. Выйдите из сеанса и войдите снова, прежде чем менять "
 "подписки."
 
-#: common/kcm/subscriptionskcm.cpp:507
+#: common/kcm/subscriptionskcm.cpp:539
 #, kde-format
 msgctxt "@info"
 msgid "The subscription service does not answer: %1"
 msgstr "Служба подписок не отвечает: %1"
 
-#: common/kcm/subscriptionskcm.cpp:526
+#: common/kcm/subscriptionskcm.cpp:558
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 of %2 used"
 msgstr "использовано %1 из %2"
 
-#: common/kcm/subscriptionskcm.cpp:528
+#: common/kcm/subscriptionskcm.cpp:560
 #, kde-format
 msgctxt "@info traffic"
 msgid "%1 used"
 msgstr "использовано %1"
 
-#: common/kcm/subscriptionskcm.cpp:530
+#: common/kcm/subscriptionskcm.cpp:562
 #, kde-format
 msgctxt "@info expiry"
 msgid "until %1"
 msgstr "до %1"
 
-#: common/kcm/subscriptionskcm.cpp:532
+#: common/kcm/subscriptionskcm.cpp:564
 #, kde-format
 msgctxt "@info"
 msgid "updated %1"
 msgstr "обновлено %1"
 
-#: common/kcm/subscriptionskcm.cpp:533
+#: common/kcm/subscriptionskcm.cpp:565
 #, kde-format
 msgctxt "@info"
 msgid "not updated yet"
 msgstr "ещё не обновлялась"
 
-#: common/kcm/subscriptionskcm.cpp:545
+#: common/kcm/subscriptionskcm.cpp:577
 #, kde-format
 msgctxt "@info"
 msgid "Support"
 msgstr "Поддержка"
 
-#: common/kcm/subscriptionskcm.cpp:546
+#: common/kcm/subscriptionskcm.cpp:578
 #, kde-format
 msgctxt "@info"
 msgid "Web page"
 msgstr "Сайт"
 
-#: common/kcm/subscriptionskcm.cpp:555
+#: common/kcm/subscriptionskcm.cpp:587
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1163,7 +1224,7 @@ msgstr ""
 "Провайдер указывает другой адрес этой подписки, по нему загрузки нет: %1. "
 "Добавьте его сами, если доверяете."
 
-#: common/kcm/subscriptionskcm.cpp:560
+#: common/kcm/subscriptionskcm.cpp:592
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1173,7 +1234,7 @@ msgstr ""
 "Правила маршрутизации провайдера не используются: выберите режим в группе "
 "«Новые подключения»."
 
-#: common/kcm/subscriptionskcm.cpp:567
+#: common/kcm/subscriptionskcm.cpp:600
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1182,7 +1243,7 @@ msgid ""
 msgstr ""
 "Автоматический выбор ждёт вашего подключения: он измеряет только через него."
 
-#: common/kcm/subscriptionskcm.cpp:571
+#: common/kcm/subscriptionskcm.cpp:604
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1196,7 +1257,7 @@ msgstr ""
 "никогда напрямую, а сервер подключения меняется, только пока оно не "
 "используется. Другие ваши подключения не меняются."
 
-#: common/kcm/subscriptionskcm.cpp:591
+#: common/kcm/subscriptionskcm.cpp:624
 #, kde-format
 msgctxt "@item"
 msgid ""
@@ -1205,7 +1266,7 @@ msgstr ""
 "Списков пока нет: создайте их кнопкой «Изменить списки…» в настройках VPN-"
 "подключения."
 
-#: common/kcm/subscriptionskcm.cpp:608
+#: common/kcm/subscriptionskcm.cpp:643
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1215,7 +1276,7 @@ msgstr ""
 "Сертификат сервера не проверяется, так задал провайдер: любой на пути может "
 "выдать себя за сервер."
 
-#: common/kcm/subscriptionskcm.cpp:610
+#: common/kcm/subscriptionskcm.cpp:645
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1225,103 +1286,103 @@ msgstr ""
 "Провайдер отключил проверку сертификата у всех своих серверов: любой на пути "
 "может выдать себя за них."
 
-#: common/kcm/subscriptionskcm.cpp:620
+#: common/kcm/subscriptionskcm.cpp:655
 #, kde-format
 msgctxt "@item server state"
 msgid "In use"
 msgstr "Используется"
 
-#: common/kcm/subscriptionskcm.cpp:621
+#: common/kcm/subscriptionskcm.cpp:656
 #, kde-format
 msgctxt "@item server state"
 msgid "Automatic choice"
 msgstr "Автоматический выбор"
 
-#: common/kcm/subscriptionskcm.cpp:622
+#: common/kcm/subscriptionskcm.cpp:657
 #, kde-format
 msgctxt "@item server state"
 msgid "New"
 msgstr "Новый"
 
-#: common/kcm/subscriptionskcm.cpp:623
+#: common/kcm/subscriptionskcm.cpp:658
 #, kde-format
 msgctxt "@item server state"
 msgid "Connection"
 msgstr "Подключение"
 
-#: common/kcm/subscriptionskcm.cpp:632
+#: common/kcm/subscriptionskcm.cpp:667
 #, kde-format
 msgctxt "@item server state"
 msgid "Certificate not checked"
 msgstr "Сертификат не проверяется"
 
-#: common/kcm/subscriptionskcm.cpp:633
+#: common/kcm/subscriptionskcm.cpp:668
 #, kde-format
 msgctxt "@item server state, then a warning"
 msgid "%1, certificate not checked"
 msgstr "%1, сертификат не проверяется"
 
-#: common/kcm/subscriptionskcm.cpp:640
+#: common/kcm/subscriptionskcm.cpp:675
 #, kde-format
 msgctxt "@item skipped server"
 msgid "protocol not supported"
 msgstr "протокол не поддерживается"
 
-#: common/kcm/subscriptionskcm.cpp:641
+#: common/kcm/subscriptionskcm.cpp:676
 #, kde-format
 msgctxt "@item skipped server"
 msgid "not supported"
 msgstr "не поддерживается"
 
-#: common/kcm/subscriptionskcm.cpp:642
+#: common/kcm/subscriptionskcm.cpp:677
 #, kde-format
 msgctxt "@item skipped server"
 msgid "its package is not installed"
 msgstr "его пакет не установлен"
 
-#: common/kcm/subscriptionskcm.cpp:643
+#: common/kcm/subscriptionskcm.cpp:678
 #, kde-format
 msgctxt "@item skipped server"
 msgid "carries only some subnets"
 msgstr "ведёт только в некоторые подсети"
 
-#: common/kcm/subscriptionskcm.cpp:644
+#: common/kcm/subscriptionskcm.cpp:679
 #, kde-format
 msgctxt "@item skipped server"
 msgid "Happ's own encrypted link"
 msgstr "зашифрованная ссылка Happ"
 
-#: common/kcm/subscriptionskcm.cpp:645
+#: common/kcm/subscriptionskcm.cpp:680
 #, kde-format
 msgctxt "@item skipped server"
 msgid "over the limit of 500 servers"
 msgstr "сверх предела в 500 серверов"
 
-#: common/kcm/subscriptionskcm.cpp:650
+#: common/kcm/subscriptionskcm.cpp:685
 #, kde-format
 msgctxt "@item skipped server and why"
 msgid "Skipped: %1"
 msgstr "Пропущен: %1"
 
-#: common/kcm/subscriptionskcm.cpp:655
+#: common/kcm/subscriptionskcm.cpp:690
 #, kde-format
 msgctxt "@info"
 msgid "%1 of %2 servers usable"
 msgstr "Пригодно серверов: %1 из %2"
 
-#: common/kcm/subscriptionskcm.cpp:657
+#: common/kcm/subscriptionskcm.cpp:692
 #, kde-format
 msgctxt "@item:inlistbox VPN at system start"
 msgid "Do not connect"
 msgstr "Не подключать"
 
-#: common/kcm/subscriptionskcm.cpp:659
+#: common/kcm/subscriptionskcm.cpp:694
 #, kde-format
 msgctxt "@item:inlistbox VPN at system start"
 msgid "The automatic choice"
 msgstr "Автоматический выбор"
 
-#: common/kcm/subscriptionskcm.cpp:668
+#: common/kcm/subscriptionskcm.cpp:703
 #, kde-format
 msgctxt "@info %1 networks' names"
 msgid ""
@@ -1331,7 +1392,7 @@ msgstr ""
 "Не задано для сетей, которые вы не можете менять: %1. Администратор может "
 "добавить вас в группу netdev."
 
-#: common/kcm/subscriptionskcm.cpp:675
+#: common/kcm/subscriptionskcm.cpp:710
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1618,7 +1679,7 @@ msgctxt "@info"
 msgid "%1 expires on %2."
 msgstr "%1 заканчивается %2."
 
-#: common/updater/updater.cpp:487
+#: common/updater/updater.cpp:488
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1629,31 +1690,51 @@ msgstr ""
 "VPN. Чтобы измерить, выберите для него «Весь трафик через VPN» или отключите "
 "его."
 
-#: common/updater/updater.cpp:848
+#: common/updater/updater.cpp:849
 #, kde-format
 msgctxt "@item a connection's name"
 msgid "%1 (auto)"
 msgstr "%1 (авто)"
 
-#: common/updater/updater.cpp:851
+#: common/updater/updater.cpp:852
 #, kde-format
 msgctxt "@info"
 msgid "Check at least one server of the subscription first."
 msgstr "Сначала отметьте хотя бы один сервер подписки."
 
-#: common/updater/updater.cpp:852
+#: common/updater/updater.cpp:853
 #, kde-format
 msgctxt "@info"
 msgid "The automatic connection could not be made."
 msgstr "Не удалось создать автоматическое подключение."
 
-#: common/updater/updater.cpp:1046
+#: common/updater/updater.cpp:1118 common/updater/updater.cpp:1140
 #, kde-format
 msgctxt "@title"
 msgid "Connection failed"
 msgstr "Подключение не удалось"
 
-#: common/updater/updater.cpp:1047
+#: common/updater/updater.cpp:1119
+#, kde-format
+msgctxt "@info"
+msgid "“%1” failed, and there is no other checked server to try now."
+msgstr ""
+"«%1» не подключается, и других отмеченных серверов, которые можно "
+"попробовать сейчас, нет."
+
+#: common/updater/updater.cpp:1123
+#, kde-format
+msgctxt "@title"
+msgid "Another server"
+msgstr "Другой сервер"
+
+#: common/updater/updater.cpp:1124
+#, kde-format
+msgctxt "@info"
+msgid "“%1” failed. Connecting to “%2”."
+msgstr "«%1» не подключается. Подключаемся к «%2»."
+
+#: common/updater/updater.cpp:1141
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1663,19 +1744,19 @@ msgstr ""
 "«%1» не подключается. Подключиться к «%2»? «Снять» освобождает и приложения, "
 "которые идут через VPN: до подключения они пойдут напрямую."
 
-#: common/updater/updater.cpp:1050
+#: common/updater/updater.cpp:1144
 #, kde-format
 msgctxt "@info"
 msgid "“%1” failed. Connect to “%2” instead?"
 msgstr "«%1» не подключается. Подключиться к «%2»?"
 
-#: common/updater/updater.cpp:1052
+#: common/updater/updater.cpp:1146
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear and Connect"
 msgstr "Снять и подключиться"
 
-#: common/updater/updater.cpp:1053
+#: common/updater/updater.cpp:1147
 #, kde-format
 msgctxt "@action:button"
 msgid "Connect"
@@ -2465,19 +2546,19 @@ msgstr ""
 "Правила маршрутизации провайдера не импортированы: выберите режим и свои "
 "списки в группе «Маршрутизация»"
 
-#: common/widgets/routingblock.cpp:52
+#: common/widgets/routingblock.cpp:54
 #, kde-format
 msgctxt "@action:button"
 msgid "Edit Lists…"
 msgstr "Изменить списки…"
 
-#: common/widgets/routingblock.cpp:60
+#: common/widgets/routingblock.cpp:62
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Your lists used by this connection"
 msgstr "Ваши списки, которые использует это подключение"
 
-#: common/widgets/routingblock.cpp:64
+#: common/widgets/routingblock.cpp:66
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2488,7 +2569,7 @@ msgstr ""
 "флажком «Использовать только для ресурсов этого соединения» на вкладке IPv4 "
 "он не применяется."
 
-#: common/widgets/routingblock.cpp:69
+#: common/widgets/routingblock.cpp:71
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2498,7 +2579,7 @@ msgstr ""
 "AmneziaWG узнаёт адреса домена из системного DNS: браузер с собственным DNS "
 "через HTTPS попадает на сайты только по их адресам."
 
-#: common/widgets/routingblock.cpp:71
+#: common/widgets/routingblock.cpp:73
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2512,7 +2593,7 @@ msgstr ""
 "Подключение для всех пользователей пропускает прямые и отклоняет те, что "
 "идут через VPN, как и подключение, используемое только для ресурсов в нём."
 
-#: common/widgets/routingblock.cpp:85
+#: common/widgets/routingblock.cpp:95
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2522,7 +2603,7 @@ msgstr ""
 "Если подключение доступно всем пользователям, они могут прочитать записи "
 "ваших списков, которые в нём хранятся."
 
-#: common/widgets/routingblock.cpp:111
+#: common/widgets/routingblock.cpp:122
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2532,13 +2613,13 @@ msgstr ""
 "Всё идёт через VPN: провайдер видит только соединение с VPN-сервером. В этом "
 "режиме ваши списки не используются."
 
-#: common/widgets/routingblock.cpp:124
+#: common/widgets/routingblock.cpp:135
 #, kde-format
 msgctxt "@info source and license of a list"
 msgid "Source: %1, license %2."
 msgstr "Источник: %1, лицензия %2."
 
-#: common/widgets/routingblock.cpp:127
+#: common/widgets/routingblock.cpp:138
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2548,7 +2629,7 @@ msgstr ""
 "Список ещё не загружен: первое подключение идёт целиком через VPN, загружает "
 "его через туннель и затем применяет."
 
-#: common/widgets/routingblock.cpp:134
+#: common/widgets/routingblock.cpp:145
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2558,7 +2639,7 @@ msgstr ""
 "Список от %1 старше %2 дней: подключения идут целиком через VPN, пока не "
 "загрузится более новый."
 
-#: common/widgets/routingblock.cpp:139
+#: common/widgets/routingblock.cpp:150
 #, kde-format
 msgctxt "@info list size"
 msgid "%1 domain"
@@ -2567,7 +2648,7 @@ msgstr[0] "%1 домен"
 msgstr[1] "%1 домена"
 msgstr[2] "%1 доменов"
 
-#: common/widgets/routingblock.cpp:140 common/widgets/routingblock.cpp:141
+#: common/widgets/routingblock.cpp:151 common/widgets/routingblock.cpp:152
 #, kde-format
 msgctxt "@info list size"
 msgid "%1 address range"
@@ -2576,13 +2657,13 @@ msgstr[0] "%1 диапазон адресов"
 msgstr[1] "%1 диапазона адресов"
 msgstr[2] "%1 диапазонов адресов"
 
-#: common/widgets/routingblock.cpp:142
+#: common/widgets/routingblock.cpp:153
 #, kde-format
 msgctxt "@info list date and size"
 msgid "List of %1: %2."
 msgstr "Список от %1: %2."
 
-#: common/widgets/routingblock.cpp:159
+#: common/widgets/routingblock.cpp:170
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2592,7 +2673,7 @@ msgstr ""
 "Российские сайты и ваши списки «напрямую» идут напрямую, всё остальное — "
 "через VPN. Провайдер видит, какие российские сайты вы открываете."
 
-#: common/widgets/routingblock.cpp:162
+#: common/widgets/routingblock.cpp:173
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2604,7 +2685,7 @@ msgstr ""
 "остальное — напрямую. Провайдер видит открываемые сайты, кроме "
 "заблокированных."
 
-#: common/widgets/routingblock.cpp:166
+#: common/widgets/routingblock.cpp:177
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2614,31 +2695,31 @@ msgstr ""
 "В этом режиме через VPN и так идёт всё: приложения из списков «через VPN» "
 "ничего не меняют."
 
-#: common/widgets/routingblock.cpp:179
+#: common/widgets/routingblock.cpp:191
 #, kde-format
 msgctxt "@item list name and purpose"
 msgid "%1 (directly)"
 msgstr "%1 (напрямую)"
 
-#: common/widgets/routingblock.cpp:180
+#: common/widgets/routingblock.cpp:192
 #, kde-format
 msgctxt "@item list name and purpose"
 msgid "%1 (through the VPN)"
 msgstr "%1 (через VPN)"
 
-#: common/widgets/routingblock.cpp:188
+#: common/widgets/routingblock.cpp:200
 #, kde-format
 msgctxt "@item list name"
 msgid "%1 (not in your lists)"
 msgstr "%1 (нет в ваших списках)"
 
-#: common/widgets/routingblock.cpp:194
+#: common/widgets/routingblock.cpp:206
 #, kde-format
 msgctxt "@item"
 msgid "No lists yet: add them with Edit Lists…"
 msgstr "Списков пока нет: добавьте их кнопкой «Изменить списки…»"
 
-#: common/widgets/routingblock.cpp:240
+#: common/widgets/routingblock.cpp:253
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2657,49 +2738,49 @@ msgstr[2] ""
 "В подключении есть ещё %1 собственных записей (из подписки, заданных вручную "
 "или из списков, которых у вас нет); они сохраняются."
 
-#: common/widgets/routingblock.cpp:271
+#: common/widgets/routingblock.cpp:287
 #, kde-format
 msgctxt "@label routing field"
 msgid "Mode"
 msgstr "Режим"
 
-#: common/widgets/routingblock.cpp:272
+#: common/widgets/routingblock.cpp:288
 #, kde-format
 msgctxt "@label routing field"
 msgid "Direct subnets of your lists"
 msgstr "Подсети ваших списков «напрямую»"
 
-#: common/widgets/routingblock.cpp:273
+#: common/widgets/routingblock.cpp:289
 #, kde-format
 msgctxt "@label routing field"
 msgid "VPN subnets of your lists"
 msgstr "Подсети ваших списков «через VPN»"
 
-#: common/widgets/routingblock.cpp:274
+#: common/widgets/routingblock.cpp:290
 #, kde-format
 msgctxt "@label routing field"
 msgid "Your lists"
 msgstr "Ваши списки"
 
-#: common/widgets/routingblock.cpp:275
+#: common/widgets/routingblock.cpp:292
 #, kde-format
 msgctxt "@label routing field"
 msgid "Direct domains of your lists"
 msgstr "Домены ваших списков «напрямую»"
 
-#: common/widgets/routingblock.cpp:276
+#: common/widgets/routingblock.cpp:293
 #, kde-format
 msgctxt "@label routing field"
 msgid "VPN domains of your lists"
 msgstr "Домены ваших списков «через VPN»"
 
-#: common/widgets/routingblock.cpp:277
+#: common/widgets/routingblock.cpp:294
 #, kde-format
 msgctxt "@label routing field"
 msgid "Direct applications of your lists"
 msgstr "Приложения ваших списков, идущие напрямую"
 
-#: common/widgets/routingblock.cpp:278
+#: common/widgets/routingblock.cpp:295
 #, kde-format
 msgctxt "@label routing field"
 msgid "VPN applications of your lists"

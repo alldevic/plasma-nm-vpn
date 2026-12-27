@@ -337,6 +337,8 @@ typedef struct {
     gboolean kill_switch;
     gboolean allow_lan;
     gboolean lan_discovery; /* with allow_lan: names and devices found by multicast (schema 9) */
+    gboolean private_direct; /* private networks behind the router past the tunnel (schema 9) */
+    gboolean proxied_udp; /* with routing=blocked: only TCP goes direct (schema 9) */
     guint mtu; /* 0: not set */
     JsonObject *extra; /* NULL: not set */
     PnvHysteria2 hysteria2;

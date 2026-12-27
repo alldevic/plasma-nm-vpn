@@ -21,7 +21,7 @@ public:
 
     // A connection came up or failed (the notifier, 11.16): the server's last success, the offer of the next one.
     void connectionUp(const QString &uuid);
-    void connectionFailed(const QString &uuid, const QString &name);
+    void connectionFailed(const QString &uuid, const QString &name, bool serverSide);
 
 public Q_SLOTS:
     // The package's version: the module talks only to an updater of its own release (10.1).
@@ -54,6 +54,8 @@ public Q_SLOTS:
     // The automatic choice (11.17): on makes the subscription's "(auto)" connection from its best checked server,
     // whose server the updater then rewrites; off removes that connection (the module asks first).
     Q_SCRIPTABLE void SetAuto(const QString &id, bool on);
+    // After a failure (0.8.0): on connects to the next chosen server without asking, off only offers it.
+    Q_SCRIPTABLE void SetSwitch(const QString &id, bool on);
     // The VPN at system start (0.6.1): server, a chosen server's identity or "auto", empty for none; one subscription
     // at a time has it. List() gives "start" and the base connections NM refused to change, "start-refused".
     Q_SCRIPTABLE void SetStart(const QString &id, const QString &server);
@@ -102,7 +104,17 @@ private:
     void autoRound(PnvSubscriptionState &s);
     void autoChoose(const QString &id);
     bool autoWeaker(const PnvSubscriptionState &s);
-    void autoFailed(PnvSubscriptionState &s, const QString &name);
+    bool autoFailed(PnvSubscriptionState &s, const QString &name);
+    QHash<QString, qint64> m_failed; // subscription id + identity → when it last failed, with the switch on
+    QSet<QString> m_switching; // the failed connections whose next server is about to be connected to
+    bool failedLately(const PnvSubscriptionState &s, const QString &identity) const;
+    // The subscription and server whose connection this is, "(auto)" included.
+    PnvSubscriptionState *ownerOf(const QString &uuid, QString *identity);
+    // The connection of another chosen server that may stand in for this one; switching: without asking.
+    QString nextConnection(const PnvSubscriptionState &s, const QString &identity, const QString &uuid, bool switching,
+                           QString *remark, QString *server);
+    bool offerNext(const QString &uuid, const QString &name);
+    void switchServer(const QString &uuid, const QString &name);
     void probeDone(const Probe &p, const QJsonObject &out);
     QTimer m_startTimer; // after any change, the secondaries in step with the start choice
     QStringList m_startRefused;

@@ -2,6 +2,7 @@
 // The routing group (9.15): the user's lists file, their expansion into a profile, the entries the lists do not
 // explain kept, the list state shown, and the list dialog's checks; the lists' export and import (10.13);
 // applications in direct lists (10.21).
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDir>
@@ -89,6 +90,19 @@ private Q_SLOTS:
         QCOMPARE(data.value(QStringLiteral("proxied-domains")), QStringLiteral("work.example"));
         QVERIFY(!data.contains(QStringLiteral("direct-subnets")));
         QVERIFY2(block.isValid(), qPrintable(block.problems().join(QLatin1Char('\n'))));
+    }
+
+    // Shown and written in "only blocked sites" alone (0.8.0).
+    void udpThroughTheVpn()
+    {
+        PnvRoutingBlock block(Hy2);
+        block.load({{QStringLiteral("routing"), QStringLiteral("blocked")}, {QStringLiteral("proxied-udp"), QStringLiteral("yes")}});
+        auto *box = block.findChild<QCheckBox *>(QStringLiteral("proxiedUdp"));
+        QVERIFY(box->isVisibleTo(&block) && box->isChecked());
+        QCOMPARE(written(block).value(QStringLiteral("proxied-udp")), QStringLiteral("yes"));
+        QVERIFY2(block.isValid(), qPrintable(block.problems().join(QLatin1Char('\n'))));
+        block.findChild<QComboBox *>(QStringLiteral("routing"))->setCurrentIndex(1);
+        QVERIFY(!box->isVisibleTo(&block) && !written(block).contains(QStringLiteral("proxied-udp")));
     }
 
     void knownListsAreWrittenAgainFromTheFile()

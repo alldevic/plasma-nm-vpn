@@ -160,6 +160,14 @@ private Q_SLOTS:
         pnvMerge(s, nm, false);
         QVERIFY(!nm.all[a].data.contains(QStringLiteral("lan-discovery")));
         QCOMPARE(nm.all[a].data.value(QStringLiteral("schema")), QStringLiteral("3"));
+        s.defaults.insert(QStringLiteral("private-direct"), true);
+        s.defaults.insert(QStringLiteral("proxied-udp"), true);
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("private-direct")), QStringLiteral("yes"));
+        QVERIFY(!nm.all[a].data.contains(QStringLiteral("proxied-udp")));
+        s.defaults.insert(QStringLiteral("routing"), QStringLiteral("blocked"));
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("proxied-udp")), QStringLiteral("yes"));
     }
 
     void missingDeletedAndNew()

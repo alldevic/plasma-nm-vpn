@@ -15,6 +15,7 @@
 static const QString KillSwitch = QStringLiteral("kill-switch");
 static const QString AllowLan = QStringLiteral("allow-lan");
 static const QString LanDiscovery = QStringLiteral("lan-discovery");
+static const QString PrivateDirect = QStringLiteral("private-direct");
 static const QString Dns = QStringLiteral("dns");
 static const QString Ipv6 = QStringLiteral("ipv6");
 
@@ -41,6 +42,14 @@ PnvProtectionBlock::PnvProtectionBlock(const QString &service, QWidget *parent)
                                         this);
     ui->form->insertRow(row + 1, static_cast<QWidget *>(nullptr),
                         pnvIndented(pnvIndented(pnvRow({m_lanDiscovery, discoveryHelp}, this))));
+    m_privateDirect = new QCheckBox(i18nc("@option:check", "Reach private networks past the VPN"), this);
+    m_privateDirect->setObjectName(QStringLiteral("privateDirect"));
+    auto *privateHelp = pnvHelpButton(QStringLiteral("privateDirectHelp"),
+                                      i18nc("@info", "This computer itself connects past the VPN to addresses such as 10.x.x.x and 192.168.x.x behind your router; without it only "
+                                            "answers to them go that way. Private networks behind the VPN server are then out of reach, except this connection's "
+                                            "DNS servers and, in the modes with lists, your subnets through the VPN."),
+                                      this);
+    ui->form->insertRow(row + 2, static_cast<QWidget *>(nullptr), pnvRow({m_privateDirect, privateHelp}, this));
     // The proxies opt in (8.5); AmneziaWG carries IPv6 when its own fields have IPv6 entries.
     m_ipv6 = service != QLatin1String(PNV_SERVICE_AMNEZIAWG);
     // The kill switch's limit is a warning, so shown; the IPv6 advice behind a help button (12.16, 12.18).
@@ -56,6 +65,7 @@ PnvProtectionBlock::PnvProtectionBlock(const QString &service, QWidget *parent)
         fieldChanged();
     });
     connect(m_lanDiscovery, &QCheckBox::toggled, this, &PnvProtectionBlock::fieldChanged);
+    connect(m_privateDirect, &QCheckBox::toggled, this, &PnvProtectionBlock::fieldChanged);
     connect(ui->ipv6, &QCheckBox::toggled, this, &PnvProtectionBlock::fieldChanged);
     updateAllowLan();
     setProblemLabel(ui->problems);
@@ -68,6 +78,7 @@ void PnvProtectionBlock::load(const NMStringMap &data)
     ui->killSwitch->setChecked(data.value(KillSwitch) == QLatin1String("yes"));
     ui->allowLan->setChecked(data.value(AllowLan) != QLatin1String("no"));
     m_lanDiscovery->setChecked(data.value(LanDiscovery) == QLatin1String("yes"));
+    m_privateDirect->setChecked(data.value(PrivateDirect) == QLatin1String("yes"));
     ui->ipv6->setChecked(data.value(Ipv6) == QLatin1String("yes"));
 }
 
@@ -76,10 +87,8 @@ void PnvProtectionBlock::write(NMStringMap &data) const
     pnvSetBool(data, KillSwitch, ui->killSwitch->isChecked());
     pnvSetBool(data, AllowLan, ui->allowLan->isChecked());
     // Left out when off: the profile then needs no schema 9.
-    if (m_lanDiscovery->isChecked())
-        data.insert(LanDiscovery, QStringLiteral("yes"));
-    else
-        data.remove(LanDiscovery);
+    pnvSet(data, LanDiscovery, m_lanDiscovery->isChecked() ? QStringLiteral("yes") : QString());
+    pnvSet(data, PrivateDirect, m_privateDirect->isChecked() ? QStringLiteral("yes") : QString());
     // Left out when off: the profile then needs no schema 2 and stays readable by the 0.1.0 daemon (8.5).
     if (m_ipv6 && ui->ipv6->isChecked())
         data.insert(Ipv6, QStringLiteral("yes"));
@@ -99,13 +108,15 @@ void PnvProtectionBlock::updateAllowLan()
 {
     ui->allowLan->setEnabled(ui->killSwitch->isEnabled() && ui->killSwitch->isChecked());
     m_lanDiscovery->setEnabled(ui->allowLan->isEnabled() && ui->allowLan->isChecked());
+    m_privateDirect->setEnabled(ui->killSwitch->isEnabled() && (!ui->killSwitch->isChecked() || ui->allowLan->isChecked()));
 }
 
 QList<PnvBlock::Field> PnvProtectionBlock::fields() const
 {
     QList<Field> fields{{KillSwitch, ui->killSwitch->text().remove(QLatin1Char('&'))},
                         {AllowLan, ui->allowLan->text().remove(QLatin1Char('&'))},
-                        {LanDiscovery, m_lanDiscovery->text().remove(QLatin1Char('&'))}};
+                        {LanDiscovery, m_lanDiscovery->text().remove(QLatin1Char('&'))},
+                        {PrivateDirect, m_privateDirect->text().remove(QLatin1Char('&'))}};
     if (m_ipv6)
         fields.append({Ipv6, ui->ipv6->text().remove(QLatin1Char('&'))});
     return fields;

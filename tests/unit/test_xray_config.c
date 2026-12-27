@@ -159,7 +159,7 @@ static void test_routing_invariants(void)
         JsonArray *rules, *outbounds;
         gint first_direct = -1, last_guard = -1, v6_block = -1;
         gboolean except_ru = strstr(name, "except-ru") != NULL, ipv6 = strstr(name, "ipv6") != NULL;
-        gboolean forced = strstr(name, "forced") != NULL;
+        gboolean forced = strstr(name, "forced") != NULL, tcp_only = except_ru || strstr(name, "proxied-udp");
 
         if (!g_str_has_suffix(name, ".profile") || (!except_ru && !strstr(name, "blocked")))
             continue;
@@ -221,8 +221,9 @@ static void test_routing_invariants(void)
             }
             if (g_str_equal(out, "direct") && first_direct < 0)
                 first_direct = i;
-            /* No UDP goes direct in "all except Russian sites", its HTTP/3 refused by the rule before (0.6.3). */
-            if (g_str_equal(out, "direct") && except_ru) {
+            /* No UDP goes direct in "all except Russian sites" (0.6.3) and with proxied-udp (0.8.0), HTTP/3 refused by the
+             * rule before. */
+            if (g_str_equal(out, "direct") && tcp_only && i + 1 < json_array_get_length(rules)) {
                 JsonObject *quic = json_array_get_object_element(rules, i - 1);
                 g_assert_cmpstr(json_object_get_string_member(r, "network"), ==, "tcp");
                 g_assert_cmpstr(json_object_get_string_member(quic, "network"), ==, "udp");

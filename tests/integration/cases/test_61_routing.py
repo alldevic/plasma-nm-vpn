@@ -2,6 +2,7 @@
 # the Russian sites (5.255.255.77) may appear; in "only blocked sites" never a blocked one (203.0.113.0/24); never DNS.
 # The lists come from the bench's mirror through the session's own tunnel. The Russian sites answer with the client
 # address they see: 192.0.2.2 is direct, anything else came through the server.
+import contextlib
 import random
 import socket
 import struct
@@ -153,6 +154,7 @@ def test_failed_sniff_routes_by_address(names):
     assert far == {"5.255.255.77"}, lines
 
 
+UDP_PROXIED = {"schema": "9", "proxied_udp": "yes"}  # only TCP goes direct (0.8.0)
 RU, FOREIGN, RESOLVER = "5.255.255.77", "203.0.113.1", "1.1.1.1"
 
 
@@ -175,10 +177,16 @@ def answered(s, server):
     return sender[0] == server and data[:2] == struct.pack(">H", query)
 
 
+def first_sent(s, to):
+    # HTTP/3 to a direct site may be refused on this computer already.
+    with contextlib.suppress(OSError):
+        s.sendto(b"direct", to)
+
+
 def udp_after(first, then):
     """A datagram to one address and port, then from the same socket to another."""
     with udp() as s:
-        s.sendto(b"first", first)
+        first_sent(s, first)
         time.sleep(0.1)
         s.sendto(b"then", then)
 
@@ -190,7 +198,7 @@ def check_reused_ports(udp_direct, other_ports=True):
         assert all([answered(s, server) for server in (RESOLVER, FOREIGN) * 3])
     for port in (443, 9999):
         with udp() as s:
-            s.sendto(b"direct", (RU, port))
+            first_sent(s, (RU, port))
             number = s.getsockname()[1]
         time.sleep(0.1)
         with udp(number) as s:
@@ -218,13 +226,14 @@ def check_sources(uuid):
     assert all(a.startswith("198.19.") for a in sources) and len(sources) > 15, sources
 
 
-@pytest.mark.parametrize("mode", ["except-ru", "blocked"])
-def test_reused_udp_ports(names, mode):
+@pytest.mark.parametrize("mode,fields", [("except-ru", {}), ("blocked", {}), ("blocked", UDP_PROXIED)],
+                         ids=["except-ru", "blocked", "blocked-proxied-udp"])
+def test_reused_udp_ports(names, mode, fields):
     names.append("pnv-r-udp")
-    uuid = routed("pnv-r-udp", mode, kill_switch="yes")
+    uuid = routed("pnv-r-udp", mode, kill_switch="yes", **fields)
     routing_up("pnv-r-udp", uuid, mode)
     # "Only blocked sites" leaves UDP direct, and with it the ports other than DNS's and QUIC's (0.6.3).
-    check_reused_ports(udp_direct=mode == "blocked", other_ports=mode == "except-ru")
+    check_reused_ports(udp_direct=mode == "blocked" and not fields, other_ports=mode == "except-ru" or bool(fields))
     check_sources(uuid)
 
 

@@ -2,6 +2,7 @@
 #include "routingblock.h"
 
 #include <KLocalizedString>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QFile>
@@ -23,6 +24,7 @@
 
 static const QString Routing = QStringLiteral("routing");
 static const QString Lists = QStringLiteral("routing-lists");
+static const QString ProxiedUdp = QStringLiteral("proxied-udp");
 static const char Manifest[] = "/var/cache/plasma-nm-vpn/lists/manifest.json";
 
 static QLabel *buddy(const QString &text, QWidget *field)
@@ -77,6 +79,14 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
                  pnvRow({m_mode, pnvHelpButton(QStringLiteral("routingModeHelp"), modeHelp, this)}, this));
     form->addRow(QString(), m_modeHint);
     form->addRow(QString(), m_listState);
+    // Only blocked sites (0.8.0).
+    m_proxiedUdp = new QCheckBox(i18nc("@option:check", "Send all UDP through the VPN (calls, games)"), this);
+    m_proxiedUdp->setObjectName(QStringLiteral("proxiedUdp"));
+    m_udpRow = pnvRow({m_proxiedUdp, pnvHelpButton(QStringLiteral("proxiedUdpHelp"),
+                                    i18nc("@info", "Calls and games then do not show your address to the other side, and no UDP goes past the VPN by mistake. Sites that are "
+                                        "not blocked still open directly, over TCP: HTTP/3 to them is refused."),
+                                    this)}, this);
+    form->addRow(QString(), m_udpRow);
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
     form->addRow(QString(), pnvRow({m_edit, pnvHelpButton(QStringLiteral("routingListsHelp"), listsHelp, this)}, this));
     form->addRow(QString(), m_own);
@@ -92,6 +102,7 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
         updateMode();
         fieldChanged();
     });
+    connect(m_proxiedUdp, &QCheckBox::toggled, this, &PnvRoutingBlock::fieldChanged);
     connect(m_lists, &QListWidget::itemChanged, this, [this] {
         updateMode();
         fieldChanged();
@@ -167,6 +178,7 @@ void PnvRoutingBlock::updateMode()
                                                              "applications in lists through the VPN change nothing.")
                                             : QString());
     m_modeHint->setVisible(!m_modeHint->text().isEmpty());
+    m_udpRow->setVisible(mode == QLatin1String("blocked"));
     m_listState->setText(listState(mode, QLatin1String(Manifest), QStringLiteral(PNV_SHARE_DIR "/lists.conf"),
                                    QDateTime::currentSecsSinceEpoch()));
 }
@@ -211,6 +223,7 @@ void PnvRoutingBlock::load(const NMStringMap &data)
         index = m_mode->count() - 1;
     }
     m_mode->setCurrentIndex(index);
+    m_proxiedUdp->setChecked(data.value(ProxiedUdp) == QLatin1String("yes"));
 
     const QStringList names = PnvRoutingLists::names(data);
     QStringList known;
@@ -254,6 +267,9 @@ void PnvRoutingBlock::write(NMStringMap &data) const
     NMStringMap entries = PnvRoutingLists::expand(m_user, names, true);
 
     pnvSet(data, Routing, m_mode->currentData().toString());
+    // Left out when it does nothing: the profile then needs no schema 9.
+    const bool udp = m_proxiedUdp->isChecked() && m_mode->currentData().toString() == QLatin1String("blocked");
+    pnvSet(data, ProxiedUdp, udp ? QStringLiteral("yes") : QString());
     for (auto it = m_residual.cbegin(); it != m_residual.cend(); ++it) {
         QStringList all = PnvRoutingLists::split(entries.value(it.key()));
         for (const QString &e : PnvRoutingLists::split(it.value()))
@@ -271,7 +287,8 @@ QList<PnvBlock::Field> PnvRoutingBlock::fields() const
     QList<Field> fields{{Routing, i18nc("@label routing field", "Mode")},
                         {QStringLiteral("direct-subnets"), i18nc("@label routing field", "Direct subnets of your lists")},
                         {QStringLiteral("proxied-subnets"), i18nc("@label routing field", "VPN subnets of your lists")},
-                        {Lists, i18nc("@label routing field", "Your lists")}};
+                        {Lists, i18nc("@label routing field", "Your lists")},
+                        {ProxiedUdp, m_proxiedUdp->text()}};
     fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
            << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")}
            << Field{QStringLiteral("direct-apps"), i18nc("@label routing field", "Direct applications of your lists")}

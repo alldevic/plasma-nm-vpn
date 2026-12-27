@@ -30,3 +30,10 @@ Name[ru]=Предложен другой сервер
 Comment=A subscription's connection failed, and another of its servers is offered
 Comment[ru]=Подключение подписки не удалось, и предложен другой её сервер
 Action=Popup
+
+[Event/switched]
+Name=Connecting to another server
+Name[ru]=Подключение к другому серверу
+Comment=A subscription's connection failed, and the next of its servers is being connected to
+Comment[ru]=Подключение подписки не удалось, и выполняется подключение к следующему её серверу
+Action=Popup

@@ -44,12 +44,17 @@ static void lists_remove(const char *uuid, guint slot);
 #define LAN_MARK(slot) (0x53000000u | (guint32)(slot) << 16)
 #define LAN_TABLE(slot) (0x5300u + (slot))
 #define LAN_PRIORITY(slot) (500u + 2u * (slot))
+/* Private networks past the tunnel (private-direct, 0.8.0): by destination, unmarked. */
+#define PRIVATE_TABLE(slot) (0x5400u + (slot))
+#define PRIVATE_PRIORITY(slot) (700u + 2u * (slot))
 /* A local network's rules share the first priority: deleted one at a time. */
 #define LOCAL_RULES_MAX 16
 /* The forced tag (11.11): a bit of the mark's low 16, which the direct marking keeps and every ip rule of ours masks
  * off, and the same bit of the flow's ct mark, for the packets the kernel sends on its own socket. */
 #define FORCED_TAG 0x100u
 #define PRIORITY(slot) (100u + 2u * (slot))
+#define PRIVATE4 "{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }"
+#define PRIVATE6 "fc00::/7"
 #define CAPS PNV_SHARE_DIR "/lists.conf"
 #define CHUNK 2000
 
@@ -317,6 +322,24 @@ static void apps_marking(GString *script, PnvSession *s, const char *chain, cons
                                chain, apps, set);
 }
 
+/* proxied-udp in "only blocked sites" (0.8.0): UDP outside private networks stays in the tunnel; HTTP/3 to a site that
+ * is not proxied is refused, so that the client goes on over TCP, directly, as with the proxy cores. */
+static void udp_proxied(GString *script, PnvSession *s, const char *chain, guint family, guint32 tunnel_mark)
+{
+    g_autofree char *dp = g_strdup_printf("dp%u", family), *p = g_strdup_printf("proxied%u", family);
+    g_autofree char *filled = set_name(dp, s->uuid), *proxied = set_name(p, s->uuid);
+    g_autofree char *udp = g_strdup_printf("add rule inet plasma_nm_vpn %s meta l4proto udp %s daddr", chain,
+                                           family == 4 ? "ip" : "ip6");
+    const char *local = family == 4 ? PRIVATE4 : PRIVATE6;
+
+    g_string_append_printf(script,
+                           "%1$s @%2$s ct mark set ct mark and 0x0000ffff or 0x%3$08x return\n"
+                           "%1$s @%4$s return\n"
+                           "%1$s != %5$s udp dport 443 reject\n"
+                           "%1$s != %5$s return\n",
+                           udp, filled, tunnel_mark, proxied, local);
+}
+
 static void marking(GString *script, PnvSession *s, const char *chain, guint32 mark, guint32 tunnel_mark,
                     gboolean output)
 {
@@ -338,6 +361,8 @@ static void marking(GString *script, PnvSession *s, const char *chain, guint32 m
                            chain, set, mark, tunnel_mark);
     if (output)
         apps_marking(script, s, chain, set);
+    if (blocked && s->profile->proxied_udp)
+        udp_proxied(script, s, chain, 4, tunnel_mark);
     dns_filled(script, s, chain, 4, mark, tunnel_mark, set);
     g_string_append_printf(script,
                            "add rule inet plasma_nm_vpn %1$s ip daddr @%2$s return\n"
@@ -349,6 +374,8 @@ static void marking(GString *script, PnvSession *s, const char *chain, guint32 m
         return;
     g_string_append_printf(script, "add rule inet plasma_nm_vpn %s ip6 daddr { ::1, fe80::/10, ff00::/8 } return\n",
                            chain);
+    if (blocked && s->profile->proxied_udp)
+        udp_proxied(script, s, chain, 6, tunnel_mark);
     dns_filled(script, s, chain, 6, mark, tunnel_mark, set);
     g_string_append_printf(script,
                            "add rule inet plasma_nm_vpn %1$s ip6 daddr @%2$s return\n"
@@ -404,6 +431,14 @@ static void lan_rules_remove(GString *batch, guint slot)
 {
     g_string_append_printf(batch, "rule del priority %u\nrule del priority %u\nroute flush table %u\n",
                            LAN_PRIORITY(slot), LAN_PRIORITY(slot) + 1, LAN_TABLE(slot));
+}
+
+static void private_rules_remove(GString *batch, guint slot)
+{
+    for (guint i = 0; i < LOCAL_RULES_MAX; i++)
+        g_string_append_printf(batch, "rule del priority %u\n", PRIVATE_PRIORITY(slot));
+    g_string_append_printf(batch, "rule del priority %u\nroute flush table %u\n", PRIVATE_PRIORITY(slot) + 1,
+                           PRIVATE_TABLE(slot));
 }
 
 /* The parent's own links of the family: its connected prefixes. */
@@ -709,16 +744,82 @@ gboolean pnv_session_lan_answers(PnvSession *s, GError **error)
     for (const char *const *c = (const char *const[]){"lan", "lanp", NULL}; *c; c++) {
         g_string_append_printf(script,
                                "add rule inet plasma_nm_vpn %1$s-%2$s ct original ip daddr != %3$s ip daddr "
-                               "{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } meta mark set meta mark and 0x0000ffff or "
+                               PRIVATE4 " meta mark set meta mark and 0x0000ffff or "
                                "0x%4$08x\n",
                                *c, s->uuid, tun4, LAN_MARK(slot));
         if (s->has_ip6)
             g_string_append_printf(script,
                                    "add rule inet plasma_nm_vpn %1$s-%2$s ct original ip6 daddr != %3$s ip6 daddr "
-                                   "fc00::/7 meta mark set meta mark and 0x0000ffff or 0x%4$08x\n",
+                                   PRIVATE6 " meta mark set meta mark and 0x0000ffff or 0x%4$08x\n",
                                    *c, s->uuid, tun6, LAN_MARK(slot));
     }
     return pnv_nft_run(script->str, error);
+}
+
+/* What a private range's routes leave to the tunnel: a route that sends the lookup on to the next rule. */
+static void throw_routes(GString *batch, guint table, const GPtrArray *hosts, const char *prefix)
+{
+    for (guint i = 0; hosts && i < hosts->len; i++)
+        g_string_append_printf(batch, "route replace throw %s/%s table %u\n", (char *)hosts->pdata[i], prefix, table);
+}
+
+/* private-direct (0.8.0): the private ranges leave on the parent, what this computer starts too, so the private
+ * networks behind the VPN server are out of reach. Rules by destination, so a socket gets the parent's address by itself.
+ * Kept in the tunnel: the connection's DNS servers, the user's subnets through the VPN in a mode with lists, and
+ * answers from the TUN's own address. Applications forced through the tunnel keep their own path. */
+gboolean pnv_session_private_direct(PnvSession *s, GError **error)
+{
+    static const char *const ranges4[] = {"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", NULL};
+    static const char *const ranges6[] = {PRIVATE6, NULL};
+    char tun[INET6_ADDRSTRLEN], text[INET6_ADDRSTRLEN];
+    guint slot;
+
+    if (!s->profile->private_direct || (s->profile->kill_switch && !s->profile->allow_lan) || !s->parent ||
+        !pnv_session_default_route(s))
+        return TRUE;
+    if (!(slot = take_slot(s, error)))
+        return FALSE;
+    for (const char *const *f = families; *f; f++) {
+        gboolean v4 = g_str_equal(*f, "-4"), found = FALSE;
+        g_autoptr(GString) old = g_string_new(NULL), batch = g_string_new(NULL);
+        g_autofree char *via = NULL;
+        guint32 a4 = htonl(s->tun_address);
+
+        private_rules_remove(old, slot);
+        run_ip(*f, old->str, NULL);
+        if (!v4 && !s->has_ip6)
+            continue;
+        via = gateway(*f, s->parent, &found);
+        if (!found)
+            continue;
+        inet_ntop(v4 ? AF_INET : AF_INET6, v4 ? (const void *)&a4 : s->tun6.address, tun, sizeof tun);
+        g_string_append_printf(batch, "rule add from %s lookup main priority %u\n", tun, PRIVATE_PRIORITY(slot));
+        for (const char *const *r = v4 ? ranges4 : ranges6; *r; r++)
+            g_string_append_printf(batch,
+                                   "rule add to %1$s lookup main suppress_prefixlength 0 priority %2$u\n"
+                                   "route replace %1$s %3$s%4$s dev %5$s table %6$u\n",
+                                   *r, PRIVATE_PRIORITY(slot), via ? "via " : "", via ? via : "", s->parent,
+                                   PRIVATE_TABLE(slot));
+        throw_routes(batch, PRIVATE_TABLE(slot), v4 ? s->profile->dns : s->profile->dns6, v4 ? "32" : "128");
+        for (guint i = 0; v4 && s->profile->routing && s->profile->proxied4 && i < s->profile->proxied4->len; i++) {
+            const PnvCidr4 *c = &g_array_index(s->profile->proxied4, PnvCidr4, i);
+            guint32 a = htonl(c->address);
+            g_string_append_printf(batch, "route replace throw %s/%u table %u\n",
+                                   inet_ntop(AF_INET, &a, text, sizeof text), c->prefix, PRIVATE_TABLE(slot));
+        }
+        for (guint i = 0; !v4 && s->profile->routing && s->profile->proxied6 && i < s->profile->proxied6->len; i++) {
+            const PnvCidr6 *c = &g_array_index(s->profile->proxied6, PnvCidr6, i);
+            g_string_append_printf(batch, "route replace throw %s/%u table %u\n",
+                                   inet_ntop(AF_INET6, c->address, text, sizeof text), c->prefix, PRIVATE_TABLE(slot));
+        }
+        /* Last: until its routes are whole, the table is not asked. */
+        g_string_append_printf(batch, "rule add lookup %u priority %u\n", PRIVATE_TABLE(slot),
+                               PRIVATE_PRIORITY(slot) + 1);
+        if (!run_ip(*f, batch->str, error))
+            return FALSE;
+    }
+    pnv_message(s, "private networks go directly, on %s", s->parent);
+    return TRUE;
 }
 
 void pnv_session_direct_remove(PnvSession *s)
@@ -835,6 +936,7 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     conntrack_flush_masked(FORCED_TAG_OF(slot), 0x1ffu);
     forced_rules_remove(batch, slot);
     lan_rules_remove(batch, slot);
+    private_rules_remove(batch, slot);
     for (const char *const *f = families; *f; f++)
         run_ip(*f, batch->str, NULL);
 }

@@ -16,7 +16,9 @@ static const QStringList DefaultKeys{QStringLiteral("routing"),        QStringLi
                                      QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"),
                                      QStringLiteral("kill-switch"),    QStringLiteral("allow-lan"),
                                      QStringLiteral("ipv6"),           QStringLiteral("dns"),
-                                     QStringLiteral("lan-discovery")};
+                                     QStringLiteral("lan-discovery"),  QStringLiteral("private-direct"),
+                                     QStringLiteral("proxied-udp")};
+
 bool pnvBlocked(const QString &uuid, const QString &status)
 {
     QFile f(status);
@@ -68,6 +70,10 @@ NMStringMap pnvDefaultsData(const QJsonObject &d, const QString &service)
         data.insert(QStringLiteral("allow-lan"), QStringLiteral("no"));
     if (d.value(QStringLiteral("lan-discovery")).toBool())
         data.insert(QStringLiteral("lan-discovery"), QStringLiteral("yes"));
+    if (d.value(QStringLiteral("private-direct")).toBool())
+        data.insert(QStringLiteral("private-direct"), QStringLiteral("yes"));
+    if (d.value(QStringLiteral("proxied-udp")).toBool() && data.value(QStringLiteral("routing")) == QLatin1String("blocked"))
+        data.insert(QStringLiteral("proxied-udp"), QStringLiteral("yes"));
     if (d.value(QStringLiteral("ipv6")).toBool() && !awg)
         data.insert(QStringLiteral("ipv6"), QStringLiteral("yes"));
     set(QStringLiteral("dns"), d.value(QStringLiteral("dns")).toString());
@@ -292,7 +298,7 @@ QString pnvAutoMarker(const PnvSubscriptionState &s)
 }
 
 bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
-                  const QString &label)
+                  const QString &label, bool underBlock)
 {
     const QString service = server.value(QStringLiteral("service")).toString();
     NMStringMap data = toMap(server.value(QStringLiteral("data")).toObject());
@@ -303,7 +309,7 @@ bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &id
     NMStringMap stored;
     QString error;
 
-    if (found ? found->active || pnvBlocked(s.autoUuid) : label.isEmpty())
+    if (found ? found->active || (!underBlock && pnvBlocked(s.autoUuid)) : label.isEmpty())
         return false;
     data.remove(QStringLiteral("dns"));
     data.remove(QStringLiteral("schema"));

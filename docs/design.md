@@ -32,7 +32,7 @@ The project is installed by third-party users on their own machines, so the assu
 - **Applications** (0.4.0) are identified by the cgroup Plasma puts them in, a scope under the user's own `app.slice`. The user's processes can create any scope there, so an application entry is a convenience for that user, not a boundary: it may send that user's traffic direct, never another user's. The root watcher of that tree reads names a user controls and must not follow links, trust paths or grow without bound.
 - **Latency probes** (0.4.0) are seen by the ISP, and a probe to a server's address announces that server to DPI, which may also answer for it. Probes go through the tunnel unless the user asked for direct ones, are authenticated where they measure, and a provider's server list may name private addresses, which are never probed.
 - **Applications forced through the VPN** (0.5.0). The user lists them so that a censor never sees their traffic, so a failure here is a leak of exactly what the user cared about: wherever the daemon is unsure which unit is the application (the watcher's cap or error, an inotify overflow, the owner's `app.slice` not there yet, the daemon gone with the kill switch on), the owner's whole `app.slice` goes through the tunnel, and a reject passes nothing of the listed applications but the forced path. A proxy core's own direct outbound is the other way out: the forced traffic must reach a path inside the core whose only route is the proxy. The identity is 0.4.0's (a unit under the owner's `app.slice`), so a listed application is one started by Plasma; a program from a terminal, a D-Bus service, an instance started before the first Connect after login follow the mode. It is a routing rule for the user's own convenience, not a sandbox: a process of the user can always start something outside the listed units.
-- **The automatic choice and the offer** (0.5.0). Switching servers by measurement can be steered by whoever answers the probes, and a probe sent directly announces the servers to DPI. Probes go only through a session's proxy outbound; candidates are only the user's chosen servers of the same subscription with protection no weaker; a connection is never rewritten while it is activating, active or blocked; the offer shows provider text escaped and capped and never connects by itself.
+- **The automatic choice and the offer** (0.5.0). Switching servers by measurement can be steered by whoever answers the probes, and a probe sent directly announces the servers to DPI. Probes go only through a session's proxy outbound; candidates are only the user's chosen servers of the same subscription with protection no weaker; a connection is never rewritten while it is activating, active or blocked; the offer shows provider text escaped and capped and never connects by itself (from 0.8.0 the user may turn on a switch without asking, by the same rules and without clearing a block: “Decided for 0.8.0”).
 - **Out of scope:** root on the machine, server compromise, application-level leaks, local inspection of the machine (presence of the package, interface and unit names).
 
 ## Scope
@@ -289,6 +289,8 @@ Common `vpn.data` keys:
 | `kill-switch` | `yes`/`no`, default `no` |
 | `allow-lan` | `yes`/`no`, default `yes`: with the kill switch, local networks (RFC 1918, link-local) remain reachable |
 | `lan-discovery` | `yes`/`no`, default `no`, schema 9 (0.8.0): with `allow-lan`, multicast on the local link and broadcast pass the kill switch |
+| `private-direct` | `yes`/`no`, default `no`, schema 9 (0.8.0): private networks behind the router past the tunnel, both ways; with the kill switch only together with `allow-lan` |
+| `proxied-udp` | `yes`/`no`, default `no`, schema 9 (0.8.0): with `routing=blocked`, only TCP goes direct; the other modes ignore it |
 | `mtu` | optional |
 | `extra` | JSON, sing-box and xray only: merged only into the outbound object; keys are checked against an allowlist |
 | `routing` | schema 3 (0.3.0, 9.12): `except-ru` (all except Russian sites) or `blocked` (only blocked sites); absent means all through the VPN, which ignores the lists and the keys below. Applies to default-route tunnels only: with never-default it is ignored, with a line in the journal |
@@ -1265,6 +1267,32 @@ and 0.6.x; the empty transitional packages stay, until 0.9.0.
   - Off by default, and written only when on: it tells the network this computer's name, and an upgrade changes no
     connection. In the editors and in “New connections”, under “Allow the local network”.
   - A downgrade refuses a connection that has it (`schema-too-new`).
+- **Three earlier decisions become settings** (the owner, 2026-12-28), off by default, each decision staying the default:
+  - **“Reach private networks past the VPN”**, `private-direct`, schema 9. Rules by destination, not marks, so that a
+    socket gets the parent's address by itself: per slot, priority 700 + 2 ss, `from` the TUN's address `main` (answers
+    through the tunnel), `to` each private range `main` with `suppress_prefixlength 0`, then the table `0x5400 + ss`
+    with the ranges by the parent's gateway. `throw` routes in it leave to the tunnel the connection's DNS servers
+    and, in a mode with lists, `proxied-subnets`: no device in them, so they outlive the TUN. With the kill switch it
+    needs `allow-lan`; the guard rejects DNS to these addresses as before. A UDP server that does not choose its
+    address is then answered from the right one too. Domains through the VPN that resolve to private addresses go
+    direct: the route is chosen before any core sees a name.
+  - **“Send all UDP through the VPN (calls, games)”**, `proxied-udp`, schema 9, in “Only blocked sites” alone: 0.6.3's
+    rules of “All except Russian sites” applied to it, which closes the leak on a reused port left open there. HTTP/3
+    to what goes direct is refused, other UDP goes to the proxy. AmneziaWG has no such leak and does the same by its
+    marking, private networks excepted, so that the setting means one thing.
+  - **“After a failure, connect to the next checked server”**, per subscription, `switch` in the updater's state
+    (0.7.x drops it at its next save), `SetSwitch` on the bus. The candidates and their order are the offer's. Three
+    seconds after the failure, only with a network up and no connection of the subscription up; not after the loss of
+    the device, a password not given or a deleted connection. A server that failed is left out for ten minutes, so a
+    chain ends, with a notification. Nothing is ever cleared: under the block a server is tried by address, or by
+    name when it has connected before (the daemon then has its address), otherwise the usual offer comes. “(auto)” is
+    rewritten under its own block here, by address only: the block exempts the session's core, not a server, and the
+    next session takes it over in one transaction.
+  - Not made settings: direct UDP in “All except Russian sites” (brings 0.6.3's leak back), AmneziaWG's domain rules
+    off, keeping the open connections of forced applications at Connect.
+- **A locked wallet holds the updater** (found, not changed): NM asks the desktop's agent for a VPN's secrets even when
+  they are stored with the profile, and Plasma's agent then opens KWallet; until its dialog is answered, a
+  subscription's changes wait.
 
 ## Work plan
 

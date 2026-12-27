@@ -373,6 +373,7 @@ QString PnvUpdater::List()
                                 {QStringLiteral("title"), s.title},
                                 {QStringLiteral("hwid"), s.hwid},
                                 {QStringLiteral("start"), s.start},
+                                {QStringLiteral("switch"), s.switchServer},
                                 {QStringLiteral("start-refused"), QJsonArray::fromStringList(s.start.isEmpty() ? QStringList() : m_startRefused)},
                                 {QStringLiteral("last-fetch"), s.lastFetch},
                                 {QStringLiteral("last-success"), s.lastSuccess},
@@ -860,6 +861,16 @@ void PnvUpdater::SetAuto(const QString &id, bool on)
     autoRound(*s);
 }
 
+void PnvUpdater::SetSwitch(const QString &id, bool on)
+{
+    PnvSubscriptionState *s = subscription(id);
+    if (!s || on == s->switchServer)
+        return;
+    s->switchServer = on;
+    save();
+    Q_EMIT Changed(id);
+}
+
 // A round: the candidates probed through a session of the user's, never directly; AmneziaWG's ranked by their last
 // success alone. Paused while no such session is up or a block stands.
 void PnvUpdater::autoRound(PnvSubscriptionState &s)
@@ -909,18 +920,19 @@ void PnvUpdater::autoChoose(const QString &id)
 }
 
 // "(auto)" itself failed: the offer names the next candidate, and its action rewrites the connection to it first.
-void PnvUpdater::autoFailed(PnvSubscriptionState &s, const QString &name)
+bool PnvUpdater::autoFailed(PnvSubscriptionState &s, const QString &name)
 {
     QStringList among = candidates(s, s.autoService, autoWeaker(s));
     among.removeAll(s.autoIdentity);
     const QString next = best(s, among);
     if (next.isEmpty())
-        return;
+        return false;
     const QJsonObject server = serverOf(s, next);
     m_offered.insert(s.autoUuid, now());
     // Rewritten only once the block is gone: Clear first under one.
     offer(s.autoUuid, name, s.autoUuid, server.value(QStringLiteral("remark")).toString(), blockedProfile(s.autoUuid),
           s.id, next);
+    return true;
 }
 
 /* The offer (11.16, design.md, "The offer"). */
@@ -939,25 +951,30 @@ static bool managedBy(PnvSubscriptionStore &store, const QString &uuid, PnvSubsc
     return false;
 }
 
-void PnvUpdater::connectionUp(const QString &uuid)
+PnvSubscriptionState *PnvUpdater::ownerOf(const QString &uuid, QString *identity)
 {
     PnvSubscriptionState *s = nullptr;
-    QString identity;
     for (PnvSubscriptionState &a : m_store.all())
         if (a.autoChoice && a.autoUuid == uuid) {
-            s = &a;
-            identity = a.autoIdentity;
+            *identity = a.autoIdentity;
+            return &a;
         }
-    if (!s && !managedBy(m_store, uuid, &s, &identity))
+    return managedBy(m_store, uuid, &s, identity) ? s : nullptr;
+}
+
+void PnvUpdater::connectionUp(const QString &uuid)
+{
+    QString identity;
+    PnvSubscriptionState *s = ownerOf(uuid, &identity);
+    if (!s)
         return;
-    s->successes.insert(identity, QDateTime::currentSecsSinceEpoch());
+    s->successes.insert(identity, now());
     save();
 }
 
-
 // The user's own keys a candidate must share with the connection that failed (11.4).
-static const char *const OwnKeys[] = {"routing", "routing-lists", "kill-switch", "allow-lan", "lan-discovery", "ipv6",
-                                      "direct-apps", "proxied-apps"};
+static const char *const OwnKeys[] = {"routing", "routing-lists", "kill-switch", "allow-lan", "lan-discovery",
+                                      "private-direct", "proxied-udp", "ipv6", "direct-apps", "proxied-apps"};
 
 static NMStringMap dataOf(const QString &uuid)
 {
@@ -981,61 +998,138 @@ static bool blockedProfile(const QString &uuid)
     return pnvBlocked(uuid);
 }
 
-void PnvUpdater::connectionFailed(const QString &uuid, const QString &name)
+void PnvUpdater::connectionFailed(const QString &uuid, const QString &name, bool serverSide)
 {
-    PnvSubscriptionState *s = nullptr;
     QString identity;
-    const qint64 now = QDateTime::currentSecsSinceEpoch();
-    if (now - m_offered.value(uuid) < OfferS)
+    PnvSubscriptionState *s = ownerOf(uuid, &identity);
+    if (!s)
         return;
-    for (PnvSubscriptionState &a : m_store.all())
-        if (a.autoChoice && a.autoUuid == uuid) {
-            autoFailed(a, name);
-            return;
-        }
-    if (!managedBy(m_store, uuid, &s, &identity))
+    if (!s->switchServer || !serverSide) {
+        offerNext(uuid, name);
         return;
+    }
+    m_failed.insert(s->id + identity, now());
+    if (m_switching.contains(uuid))
+        return;
+    m_switching.insert(uuid);
+    // NM's state and the block's record settle first.
+    QTimer::singleShot(3000, this, [this, uuid, name] {
+        m_switching.remove(uuid);
+        switchServer(uuid, name);
+    });
+}
+
+QString PnvUpdater::nextConnection(const PnvSubscriptionState &s, const QString &identity, const QString &uuid,
+                                   bool switching, QString *remark, QString *server)
+{
     const NMStringMap failed = dataOf(uuid);
-    QString best, bestRemark, bestServer;
+    const bool blocked = blockedProfile(uuid);
+    QString best;
     qint64 bestSuccess = -1, bestMs = 0;
-    for (const QString &other : std::as_const(s->chosen)) {
-        const QString candidate = s->managed.value(other).toObject().value(QStringLiteral("uuid")).toString();
+    for (const QString &other : s.chosen) {
+        const QJsonObject managed = s.managed.value(other).toObject();
+        const QString candidate = managed.value(QStringLiteral("uuid")).toString();
         // The same protocol: the text names the server only.
-        if (other == identity || candidate.isEmpty() || active(candidate)
-            || s->managed.value(other).toObject().value(QStringLiteral("service"))
-                   != s->managed.value(identity).toObject().value(QStringLiteral("service")))
+        if (other == identity || candidate.isEmpty() || active(candidate) || (switching && failedLately(s, other))
+            || managed.value(QStringLiteral("service"))
+                   != s.managed.value(identity).toObject().value(QStringLiteral("service")))
             continue;
         const NMStringMap data = dataOf(candidate);
+        const qint64 success = s.successes.value(other).toInteger(-1);
         bool same = !data.isEmpty();
         for (const char *key : OwnKeys)
             same = same && data.value(QLatin1String(key)) == failed.value(QLatin1String(key));
         // Protection no weaker: a server whose certificate is not checked never stands in for one whose is.
         same = same && !(data.value(QStringLiteral("tls-insecure")) == QLatin1String("yes")
                          && failed.value(QStringLiteral("tls-insecure")) != QLatin1String("yes"));
-        for (const QJsonValue &n : std::as_const(s->notices))
+        for (const QJsonValue &n : s.notices)
             same = same && n.toObject().value(QStringLiteral("uuid")).toString() != candidate;
-        if (!same)
+        // Without asking nothing is cleared: under the block a name is found only from an earlier success's address.
+        if (!same || (switching && blocked && success < 0 && QHostAddress(data.value(QStringLiteral("server"))).isNull()))
             continue;
-        const qint64 success = s->successes.value(other).toInteger(-1);
-        const QJsonObject m = s->measured.value(other).toObject();
+        const QJsonObject m = s.measured.value(other).toObject();
         const qint64 ms = m.contains(QStringLiteral("ms")) ? m.value(QStringLiteral("ms")).toInteger() : 1 << 30;
         if (best.isEmpty() || success > bestSuccess || (success == bestSuccess && ms < bestMs)) {
             best = candidate;
             bestSuccess = success;
             bestMs = ms;
-            bestServer = data.value(QStringLiteral("server"));
-            for (const QJsonValue &v : std::as_const(s->servers))
-                if (v.toObject().value(QStringLiteral("identity")).toString() == other)
-                    bestRemark = v.toObject().value(QStringLiteral("remark")).toString();
+            *server = data.value(QStringLiteral("server"));
+            *remark = serverOf(s, other).value(QStringLiteral("remark")).toString();
         }
     }
-    if (best.isEmpty())
-        return;
-    m_offered.insert(uuid, now);
+    return best;
+}
+
+bool PnvUpdater::offerNext(const QString &uuid, const QString &name)
+{
+    QString identity, remark, server;
+    PnvSubscriptionState *s = ownerOf(uuid, &identity);
+    if (!s || now() - m_offered.value(uuid) < OfferS)
+        return false;
+    if (s->autoChoice && s->autoUuid == uuid)
+        return autoFailed(*s, name);
+    const QString next = nextConnection(*s, identity, uuid, false, &remark, &server);
+    if (next.isEmpty())
+        return false;
+    m_offered.insert(uuid, now());
     // Under its kill switch's block a core still reaches its server by address; a name needs DNS, which the block
     // stops, so the block is cleared first then (design.md, "The offer under a block").
-    offer(uuid, name, best, bestRemark, blockedProfile(uuid) && !QHostAddress(bestServer).isNull() ? false
-                                                                                                  : blockedProfile(uuid));
+    offer(uuid, name, next, remark, blockedProfile(uuid) && QHostAddress(server).isNull());
+    return true;
+}
+
+/* The switch without asking (0.8.0, design.md, "Decided for 0.8.0"): each server once in OfferS, so a chain of failures
+ * ends; nothing is cleared, and nothing happens without a network or once the user has connected by themselves. */
+bool PnvUpdater::failedLately(const PnvSubscriptionState &s, const QString &identity) const
+{
+    return now() - m_failed.value(s.id + identity) < OfferS;
+}
+
+void PnvUpdater::switchServer(const QString &uuid, const QString &name)
+{
+    QString identity, remark, server, next;
+    PnvSubscriptionState *s = ownerOf(uuid, &identity);
+    if (!s || !s->switchServer || active(s->autoUuid) || NetworkManager::status() < NetworkManager::ConnectedLinkLocal)
+        return;
+    for (const QJsonValue &m : std::as_const(s->managed))
+        if (active(m.toObject().value(QStringLiteral("uuid")).toString()))
+            return;
+    if (s->autoChoice && s->autoUuid == uuid) {
+        const bool blocked = blockedProfile(uuid);
+        QStringList among = candidates(*s, s->autoService, autoWeaker(*s));
+        among.removeIf([&](const QString &c) {
+            const QString host = serverOf(*s, c).value(QStringLiteral("data")).toObject().value(QStringLiteral("server")).toString();
+            return failedLately(*s, c) || (blocked && QHostAddress(host).isNull());
+        });
+        const QString to = best(*s, among);
+        if (!to.isEmpty() && pnvAutoWrite(*s, m_nm, to, serverOf(*s, to), {}, true)) {
+            next = uuid;
+            remark = serverOf(*s, to).value(QStringLiteral("remark")).toString();
+            save();
+            Q_EMIT Changed(s->id);
+        }
+    } else {
+        next = nextConnection(*s, identity, uuid, true, &remark, &server);
+    }
+    const NetworkManager::Connection::Ptr c = next.isEmpty() ? nullptr : NetworkManager::findConnectionByUuid(next);
+    if (!c) {
+        // Under the block the offer can still clear it; else the user learns that this was the last one.
+        if (!blockedProfile(uuid) || !offerNext(uuid, name))
+            KNotification::event(QStringLiteral("offer"), i18nc("@title", "Connection failed"),
+                                 i18nc("@info", "“%1” failed, and there is no other checked server to try now.", clean(name)),
+                                 QStringLiteral("network-vpn"));
+        return;
+    }
+    KNotification::event(QStringLiteral("switched"), i18nc("@title", "Another server"),
+                         i18nc("@info", "“%1” failed. Connecting to “%2”.", clean(name), clean(remark)),
+                         QStringLiteral("network-vpn"));
+    auto *call = new QDBusPendingCallWatcher(NetworkManager::activateConnection(c->path(), QString(), QString()), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, next, id = c->name()] {
+        call->deleteLater();
+        // Refused before it became active: no state change will tell.
+        if (call->isError())
+            connectionFailed(next, id, true);
+    });
 }
 
 void PnvUpdater::offer(const QString &failed, const QString &name, const QString &candidate, const QString &remark,

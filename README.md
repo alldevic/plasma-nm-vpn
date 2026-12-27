@@ -217,6 +217,10 @@ The **Routing** page of each editor picks what goes through the VPN:
 - **Only blocked sites**: sites blocked in Russia go through the VPN, everything else directly. Services that block
   Russian users themselves (OpenAI, Claude, Spotify, Netflix and others) are part of it while the list carries them;
   for a service the list lacks, add it to a list of your own.
+  - **Send all UDP through the VPN (calls, games)** (from 0.8.0, off by default): the other side of a call or a game
+    does not see your address. Sites that are not blocked still open directly, over TCP: HTTP/3 to them is refused.
+    With it off, the sing-box and Xray connections may now and then send UDP other than DNS and HTTP/3 to a blocked
+    address directly, when a program reuses a port just used for a direct one.
 
 The modes use [runetfreedom](https://github.com/runetfreedom)'s lists (GPL-3.0), downloaded every six hours through
 the VPN itself, never directly, and checked before use; the page shows the list's date and size. Until a list is
@@ -361,6 +365,11 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   per connection and expires with them. Under the failed connection's kill switch block the offer connects at once
   when the server has an address, or asks to **Clear and Connect** when it has a name, as a blocked computer cannot
   look one up; Clear also lets applications you send through the VPN go directly until the new connection is up.
+- **After a failure, connect to the next checked server** (from 0.8.0, off by default) does it without asking, and a
+  notification says so. It chooses as the offer does, tries each server once in ten minutes and tells you when none is
+  left; it works for “(auto)” too. The kill switch keeps blocking meanwhile and is never cleared for it: under a block
+  a server with a name is tried only if it has connected before (“(auto)” needs an address), otherwise you get the
+  offer. Nothing is switched when the network is gone, a password was not given or you disconnect yourself.
 - **The automatic choice** (from 0.5.0, off by default): **Choose the server automatically** makes one connection,
   “<subscription> (auto)”, from the best of the servers you checked, and from then on the updater rewrites its server
   to the best of those of the same protocol. Every three hours they are measured, only through a connection of yours
@@ -370,7 +379,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   subscription or was unchecked. Its mode, lists, applications, kill switch, local-network and IPv6 settings and its
   name stay yours; the server, its keys and credentials are the updater's, and your edits of them are overwritten.
   It is never rewritten while it is connecting, connected or blocked, and your other connections are never changed.
-  When “(auto)” itself fails, the offer names the next server and its **Connect** rewrites it first. Turning the
+  When “(auto)” itself fails, the offer (or the switch without asking) names the next server and its **Connect** rewrites it first. Turning the
   choice off asks before it removes the connection; deleting the connection turns the choice off. AmneziaWG servers
   are ranked by their last successful connection only. “(auto)”'s editor says it is the subscription's automatic
   choice, without **Detach** (from 0.6.0; in 0.5.x it looked like the connection made from the same server, and its
@@ -382,8 +391,8 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   `busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions
   ImportLink sss '<link>' '<name>' '<defaults>'`. An empty name takes the link's own, else “<protocol> <server>”; the
   defaults are a JSON object with the keys of **New connections** (`routing`, `lists`, `kill-switch`, `allow-lan`,
-  `lan-discovery`, `ipv6`, `dns`), empty for a new profile's. It answers with one JSON line, `{"uuid", "name", "service", "exists",
-  "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
+  `lan-discovery`, `private-direct`, `proxied-udp`, `ipv6`, `dns`), empty for a new profile's. It answers with one JSON
+  line, `{"uuid", "name", "service", "exists", "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
   protocol is not made again: its own comes back with `"exists": true`. A protocol whose files are missing is
   refused (`not-installed`).
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
@@ -466,6 +475,12 @@ cannot be restored, the block stays until you clear it.
 - **Find computers and devices by name (mDNS)** (off by default, only with the local network allowed) lets the requests
   that find `computer.local`, printers and TVs out to your own network, broadcast included. Others on that network then
   see this computer's name, in a public Wi-Fi too. A connection with it on needs 0.8.0 or later.
+- **Reach private networks past the VPN** (from 0.8.0, off by default, without the kill switch too): what this computer
+  opens to 10.x.x.x, 172.16–31.x.x, 192.168.x.x and unique local IPv6 addresses goes to your router, not into the VPN,
+  so the networks behind the router's VPN open from here. Private networks behind the VPN server are then out of
+  reach, except the connection's own DNS servers and, in the modes with lists, your subnets through the VPN;
+  applications you send through the VPN stay in it. DNS to such addresses is blocked as before. A connection with it
+  on needs 0.8.0 or later.
 - Containers and virtual machines reach the internet only through the VPN too. With the local network not allowed,
   the computer and their networks (Docker's 172.17.0.0/16, for instance) do not reach each other, published ports
   included, for as long as the VPN is connected or blocked.

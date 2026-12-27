@@ -11,7 +11,8 @@ namespace Ui
 class ProtectionBlock;
 }
 
-// "Protection": kill-switch (default no), allow-lan (default yes), lan-discovery (default no), and for the proxies ipv6 (default no, 8.8).
+// "Protection": kill-switch (default no), allow-lan (default yes), lan-discovery and private-direct (default no), and
+// for the proxies ipv6 (default no, 8.8).
 // The editor cannot see never-default, so the hint next to the kill switch is always shown (design.md, "Leak
 // protection").
 class PNV_WIDGETS_EXPORT PnvProtectionBlock : public PnvBlock
@@ -35,7 +36,7 @@ private:
     void updateAllowLan();
 
     std::unique_ptr<Ui::ProtectionBlock> ui;
-    QCheckBox *m_lanDiscovery;
+    QCheckBox *m_lanDiscovery, *m_privateDirect;
     bool m_ipv6 = false;
 };
 
