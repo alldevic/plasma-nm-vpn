@@ -60,7 +60,8 @@ def test_purge_of_the_old_names(reinstall):
     start at the next boot all the same."""
     sockets = [f"plasma-nm-vpn-{s}.socket" for s in ("fetch", "probe-sb", "probe-xray")]
     try:
-        sh(f"deb-systemd-helper purge {' '.join(sockets)} plasma-nm-vpn-lists.timer && systemctl daemon-reload")
+        sh(f"DPKG_MAINTSCRIPT_PACKAGE=plasma-nm-vpn-common deb-systemd-helper purge {' '.join(sockets)} "
+           "plasma-nm-vpn-lists.timer && systemctl daemon-reload")
         assert not glob.glob("/etc/systemd/system/*.wants/plasma-nm-vpn-*")
         wanted = sh("systemctl show -p Wants --value sockets.target timers.target").split()
         assert set(sockets + ["plasma-nm-vpn-lists.timer"]) <= set(wanted), wanted
