@@ -39,6 +39,16 @@ static char *lan_rules(const char *chain)
                            chain, chain);
 }
 
+/* lan-discovery=yes: names and devices on the local link: multicast that no router forwards (mDNS, LLMNR), SSDP and
+ * WS-Discovery's address, broadcast. Only sent, so only for an output chain; port 53 is already rejected above. */
+static char *discovery_rules(const char *chain)
+{
+    return g_strdup_printf("add rule inet plasma_nm_vpn %1$s ip daddr { 224.0.0.0/24, 255.255.255.255 } return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip daddr 239.255.255.250 udp dport { 1900, 3702 } return\n"
+                           "add rule inet plasma_nm_vpn %1$s ip6 daddr ff02::/16 return",
+                           chain);
+}
+
 /* The exemption split (9.5, 9.12): the session's own core, in the set cores_<uuid> (systemd allows no '-' in a set
  * name), may reach its server and nothing else past the tunnel but what its routing sends direct: DNS is rejected,
  * and IPv6 in a session without it; other cores keep the blanket "pnv-cores-2" return, which stays the chain's last
@@ -72,7 +82,7 @@ static char *own_rules(const char *chain, const char *uuid, const PnvOwnCore *ow
 #define OWN "# @OWN@ "
 
 /* The template with @UUID@ and the session's lines: "# @OWN@ <chain>" (the split) and, in blocks, "@LAN@<chain>". */
-static char *expand(const char *template, const char *uuid, const PnvOwnCore *own, const char *prefix, gboolean allow_lan)
+static char *expand(const char *template, const char *uuid, const PnvOwnCore *own, const char *prefix, PnvLan lan)
 {
     g_auto(GStrv) lines = g_strsplit(template, "\n", -1);
     g_autofree char *set = own_set(uuid);
@@ -95,9 +105,14 @@ static char *expand(const char *template, const char *uuid, const PnvOwnCore *ow
             line = g_steal_pointer(&joined);
         }
         if (g_str_has_prefix(line, "@LAN@")) {
-            g_autofree char *rules = allow_lan ? lan_rules(line + strlen("@LAN@")) : NULL;
+            const char *chain = line + strlen("@LAN@");
+            g_autofree char *rules = lan != PNV_LAN_NO ? lan_rules(chain) : NULL;
+            g_autofree char *discovery =
+                lan == PNV_LAN_DISCOVERY && strstr(chain, "-out-") ? discovery_rules(chain) : NULL;
             if (rules)
                 g_string_append_printf(script, "%s\n", rules);
+            if (discovery)
+                g_string_append_printf(script, "%s\n", discovery);
             continue;
         }
         if (g_str_has_prefix(line, OWN)) {
@@ -127,7 +142,7 @@ gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **err
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
     if (!(template = pnv_data_file(PNV_DATA_DIR "/guard.nft", error)))
         return FALSE;
-    script = expand(template, uuid, own, NULL, FALSE);
+    script = expand(template, uuid, own, NULL, PNV_LAN_NO);
     return pnv_nft_run(script, error);
 }
 
@@ -176,19 +191,19 @@ void pnv_guard_remove(const char *uuid)
     own_set_remove(uuid);
 }
 
-static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, const PnvOwnCore *own,
+static gboolean block_install(const char *prefix, const char *uuid, PnvLan lan, const PnvOwnCore *own,
                               GError **error);
 
-gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error)
+gboolean pnv_killswitch_install(const char *uuid, PnvLan lan, const PnvOwnCore *own, GError **error)
 {
-    return block_install("ks-", uuid, allow_lan, own, error);
+    return block_install("ks-", uuid, lan, own, error);
 }
 
 /* The same rules under other names, for the moment the VPN steps aside (5.5); removed by the daemon, orphan
  * cleanup and --daemon-gone whatever the markers say. */
-gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error)
+gboolean pnv_temp_block_install(const char *uuid, PnvLan lan, const PnvOwnCore *own, GError **error)
 {
-    return block_install("tb-", uuid, allow_lan, own, error);
+    return block_install("tb-", uuid, lan, own, error);
 }
 
 void pnv_temp_block_remove(const char *uuid)
@@ -201,7 +216,7 @@ void pnv_temp_block_remove(const char *uuid)
     own_set_remove(uuid);
 }
 
-static gboolean block_install(const char *prefix, const char *uuid, gboolean allow_lan, const PnvOwnCore *own,
+static gboolean block_install(const char *prefix, const char *uuid, PnvLan lan, const PnvOwnCore *own,
                               GError **error)
 {
     const char *template;
@@ -210,7 +225,7 @@ static gboolean block_install(const char *prefix, const char *uuid, gboolean all
     g_return_val_if_fail(pnv_uuid_valid(uuid), FALSE);
     if (!(template = pnv_data_file(PNV_DATA_DIR "/killswitch.nft", error)))
         return FALSE;
-    script = expand(template, uuid, own, prefix, allow_lan);
+    script = expand(template, uuid, own, prefix, lan);
     return pnv_nft_run(script, error);
 }
 

@@ -104,7 +104,9 @@ gboolean pnv_guard_install(const char *uuid, const PnvOwnCore *own, GError **err
 void pnv_guard_remove(const char *uuid); /* with the UDP sources */
 /* A source address per server for DNS and QUIC entering a proxy core's TUN (0.6.3). */
 gboolean pnv_udp_sources_install(const char *uuid, const char *tun, GError **error);
-gboolean pnv_killswitch_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
+/* What a block lets through to the local network; discovery: mDNS, LLMNR, SSDP and broadcast too (0.8.0). */
+typedef enum { PNV_LAN_NO, PNV_LAN_YES, PNV_LAN_DISCOVERY } PnvLan;
+gboolean pnv_killswitch_install(const char *uuid, PnvLan lan, const PnvOwnCore *own, GError **error);
 void pnv_killswitch_remove(const char *uuid);
 /* The forced applications' block (11.12): the owner's whole traffic tagged and dropped off the tunnel while the kill
  * switch's block stands after a session that forced them. */
@@ -112,7 +114,7 @@ gboolean pnv_forced_block_install(const char *uuid, guint uid, gboolean allow_la
 void pnv_forced_block_remove(const char *uuid);
 gboolean pnv_forced_block_present(const char *uuid);
 gboolean pnv_killswitch_present(const char *uuid);
-gboolean pnv_temp_block_install(const char *uuid, gboolean allow_lan, const PnvOwnCore *own, GError **error);
+gboolean pnv_temp_block_install(const char *uuid, PnvLan lan, const PnvOwnCore *own, GError **error);
 void pnv_temp_block_remove(const char *uuid);
 GStrv pnv_killswitch_list(void); /* the UUIDs that have kill switch chains */
 /* Creates the cores set if it is missing, and gives every chain of ours that lacks this release's core exemption
@@ -132,7 +134,7 @@ gboolean pnv_session_direct_reload(PnvSession *session, const char *list, GError
 void pnv_session_direct_remove(PnvSession *session); /* the full tunnel for this core start */
 /* The applications' direct path where no lists' marking holds it (10.20). */
 gboolean pnv_session_direct_apps(PnvSession *session, GError **error);
-/* Answers to private networks behind the router leave on the parent device (allow-lan, 0.7.1); at each core start. */
+/* Answers to private networks behind the router leave on the parent device (allow-lan, 0.8.0); at each core start. */
 gboolean pnv_session_lan_answers(PnvSession *session, GError **error);
 void pnv_direct_remove(const char *uuid, const char *run_dir);
 gboolean pnv_nft_exempt_direct(GError **error);

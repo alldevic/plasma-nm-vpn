@@ -164,6 +164,22 @@ private Q_SLOTS:
         QCOMPARE(written(defaults), map({{"kill-switch", "no"}, {"allow-lan", "yes"}}));
     }
 
+    // Written only when on (schema 9), usable only with the kill switch and the local network (0.8.0).
+    void lanDiscovery()
+    {
+        const NMStringMap data = map({{"kill-switch", "yes"}, {"allow-lan", "yes"}, {"lan-discovery", "yes"}});
+        PnvProtectionBlock block(Hy2);
+        block.load(data);
+        QCOMPARE(written(block), data);
+        QVERIFY(block.isValid());
+        auto *box = block.findChild<QCheckBox *>(QStringLiteral("lanDiscovery"));
+        QVERIFY(box->isEnabled());
+        block.findChild<QCheckBox *>(QStringLiteral("allowLan"))->setChecked(false);
+        QVERIFY(!box->isEnabled());
+        block.load(map({{"kill-switch", "no"}}));
+        QVERIFY(!box->isEnabled() && !box->isChecked());
+    }
+
     void dnsRoundTrip()
     {
         const NMStringMap data = map({{"dns", "1.1.1.1, 9.9.9.9"}});

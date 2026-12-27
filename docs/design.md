@@ -288,6 +288,7 @@ Common `vpn.data` keys:
 | `dns` | tunnel DNS servers; IPv6 ones from schema 2, and a proxy profile with DNS servers needs an IPv4 one (see “IPv6 inside the tunnel”). If the field is empty and the tunnel is a default-route tunnel, the daemon uses `1.1.1.1` (Cloudflare) and `9.9.9.9` (Quad9) for every protocol; with never-default, no defaults are passed (see “DNS”). For AmneziaWG the importer fills the field from the `.conf` |
 | `kill-switch` | `yes`/`no`, default `no` |
 | `allow-lan` | `yes`/`no`, default `yes`: with the kill switch, local networks (RFC 1918, link-local) remain reachable |
+| `lan-discovery` | `yes`/`no`, default `no`, schema 9 (0.8.0): with `allow-lan`, multicast on the local link and broadcast pass the kill switch |
 | `mtu` | optional |
 | `extra` | JSON, sing-box and xray only: merged only into the outbound object; keys are checked against an allowlist |
 | `routing` | schema 3 (0.3.0, 9.12): `except-ru` (all except Russian sites) or `blocked` (only blocked sites); absent means all through the VPN, which ignores the lists and the keys below. Applies to default-route tunnels only: with never-default it is ignored, with a line in the journal |
@@ -1177,7 +1178,7 @@ connects; the reused-port measurements on the published packages without a loss 
 
 ## Decided for 0.7.0
 
-There is no 0.6.4: what was planned for it is here, and the feedback on 0.6.3 goes into 0.7.1 (the owner, 2026-12-25).
+There is no 0.6.4: what was planned for it is here, and the feedback on 0.6.3 goes into the next release (the owner, 2026-12-25).
 
 - **One package instead of five** (the owner, 2026-12-25): `plasma-nm-vpn` with everything, beside
   `plasma-nm-vpn-archive-keyring`, which has to be installable alone. The reason is simplicity: one set of maintainer
@@ -1229,9 +1230,11 @@ show it: the test repository's latest release was 0.6.0, with another sing-box. 
 (9.9 MB, the same bytes as the rehearsal's) took its place; the signed index does not cover it and did not change. The
 script now always takes the build's own archives. A rehearsal has to start from the main repository's latest release.
 
-## Decided for 0.7.1
+## Decided for 0.8.0
 
-The owner's feedback of 2026-12-28 on 0.7.0, both reproduced in the VM.
+There is no 0.7.1 (the owner, 2026-12-28): its fixes, two of them from the owner's feedback on 0.7.0 and reproduced in
+the VM, are here, with settings for what the owner had decided one way for everyone. Upgrades are supported from 0.7.x
+and 0.6.x; the empty transitional packages stay, until 0.9.0.
 
 - **Subscriptions not updated, “The fetch service did not answer”**: apt went from 0.6.1 to 0.7.0 by removing the four
   old packages, which were then purged. Their `postrm purge` runs `deb-systemd-helper purge` for the units that are now
@@ -1255,6 +1258,13 @@ The owner's feedback of 2026-12-28 on 0.7.0, both reproduced in the VM.
     No conntrack mark is kept, so a connection from before the VPN came up goes on.
   - Not covered: a UDP server that answers from an unbound socket, as the kernel has already given the answer the TUN's
     address; applications forced through the tunnel; addresses outside the private ranges.
+- **“Find computers and devices by name (mDNS)”**, `lan-discovery`, schema 9: under the kill switch, with “Allow the
+  local network”, the output chain also lets out 224.0.0.0/24 (mDNS, LLMNR; no router forwards it), 239.255.255.250 on
+  ports 1900 and 3702 (SSDP, WS-Discovery), 255.255.255.255 and `ff02::/16`. Port 53 stays rejected. Before it, these
+  were rejected with the local network allowed too, so `name.local` was not found.
+  - Off by default, and written only when on: it tells the network this computer's name, and an upgrade changes no
+    connection. In the editors and in “New connections”, under “Allow the local network”.
+  - A downgrade refuses a connection that has it (`schema-too-new`).
 
 ## Work plan
 

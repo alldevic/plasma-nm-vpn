@@ -56,7 +56,7 @@ def test_remove(reinstall):
 
 
 def test_purge_of_the_old_names(reinstall):
-    """0.7.1: purging a package of a release before 0.7.0 runs this for the units that are now this package's; they
+    """0.8.0: purging a package of a release before 0.7.0 runs this for the units that are now this package's; they
     start at the next boot all the same."""
     sockets = [f"plasma-nm-vpn-{s}.socket" for s in ("fetch", "probe-sb", "probe-xray")]
     try:

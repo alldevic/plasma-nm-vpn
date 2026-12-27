@@ -15,7 +15,8 @@ static const QStringList DefaultKeys{QStringLiteral("routing"),        QStringLi
                                      QStringLiteral("direct-domains"), QStringLiteral("proxied-domains"),
                                      QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets"),
                                      QStringLiteral("kill-switch"),    QStringLiteral("allow-lan"),
-                                     QStringLiteral("ipv6"),           QStringLiteral("dns")};
+                                     QStringLiteral("ipv6"),           QStringLiteral("dns"),
+                                     QStringLiteral("lan-discovery")};
 bool pnvBlocked(const QString &uuid, const QString &status)
 {
     QFile f(status);
@@ -65,6 +66,8 @@ NMStringMap pnvDefaultsData(const QJsonObject &d, const QString &service)
         data.insert(QStringLiteral("kill-switch"), QStringLiteral("yes"));
     if (!d.value(QStringLiteral("allow-lan")).toBool(true))
         data.insert(QStringLiteral("allow-lan"), QStringLiteral("no"));
+    if (d.value(QStringLiteral("lan-discovery")).toBool())
+        data.insert(QStringLiteral("lan-discovery"), QStringLiteral("yes"));
     if (d.value(QStringLiteral("ipv6")).toBool() && !awg)
         data.insert(QStringLiteral("ipv6"), QStringLiteral("yes"));
     set(QStringLiteral("dns"), d.value(QStringLiteral("dns")).toString());

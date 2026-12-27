@@ -153,6 +153,11 @@ static void decide_kill_switch(PnvSession *s)
     pnv_message(s, "kill switch removed (%s)", succeeded ? "explicit disconnect" : "the session never succeeded");
 }
 
+static PnvLan lan_of(PnvSession *s)
+{
+    return !s->profile->allow_lan ? PNV_LAN_NO : s->profile->lan_discovery ? PNV_LAN_DISCOVERY : PNV_LAN_YES;
+}
+
 /* plasma-nm has no IPv6 tab for our VPNs: the IPv4 never-default stands for both families. */
 static gboolean never_default_setting(PnvSession *s)
 {
@@ -397,7 +402,7 @@ void pnv_session_succeeded(PnvSession *s)
         /* The inherited chains become this session's in one transaction, or go if the profile no longer
          * qualifies; there is no moment without either. */
         if (s->profile->kill_switch && pnv_session_default_route(s)) {
-            if (pnv_killswitch_install(s->uuid, s->profile->allow_lan, own_core(s), &swap))
+            if (pnv_killswitch_install(s->uuid, lan_of(s), own_core(s), &swap))
                 s->kill_switch = TRUE;
             else
                 pnv_warning(s, "cannot take over the inherited kill switch: %s", swap->message);
@@ -762,7 +767,7 @@ static gboolean reparent(gpointer data)
     pnv_message(s, "NM left the VPN without a parent device: stepping aside so that it assigns one");
     if (pnv_session_default_route(s)) {
         pnv_session_add_cleanup(s, "temporary block", remove_temp_block);
-        if (pnv_temp_block_install(s->uuid, s->profile->allow_lan, own_core(s), &error))
+        if (pnv_temp_block_install(s->uuid, lan_of(s), own_core(s), &error))
             s->temp_block = TRUE;
         else
             pnv_warning(s, "cannot install the temporary block: %s", error->message);
@@ -1038,10 +1043,11 @@ gboolean pnv_session_prepare(PnvSession *s, GError **error)
     pnv_message(s, "DNS and IPv6 guard installed");
     if (!s->profile->kill_switch || s->inherited)
         return TRUE;
-    if (!pnv_killswitch_install(s->uuid, s->profile->allow_lan, own_core(s), error))
+    if (!pnv_killswitch_install(s->uuid, lan_of(s), own_core(s), error))
         return FALSE;
     s->kill_switch = TRUE;
-    pnv_message(s, "kill switch installed (allow-lan=%s)", s->profile->allow_lan ? "yes" : "no");
+    pnv_message(s, "kill switch installed (allow-lan=%s%s)", s->profile->allow_lan ? "yes" : "no",
+                lan_of(s) == PNV_LAN_DISCOVERY ? ", discovery" : "");
     return TRUE;
 }
 

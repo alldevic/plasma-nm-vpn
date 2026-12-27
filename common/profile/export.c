@@ -30,6 +30,7 @@ static void report_lost(GHashTable *data, const char *const *carried, GArray *wa
             continue;
         if ((g_str_equal(key, "kill-switch") && g_str_equal(value, "no")) ||
             (g_str_equal(key, "allow-lan") && g_str_equal(value, "yes")) ||
+            (g_str_equal(key, "lan-discovery") && g_str_equal(value, "no")) ||
             (g_str_equal(key, "ipv6") && g_str_equal(value, "no")))
             continue;
         warn(warnings, PNV_W_EXPORT_LOST, key);

@@ -39,7 +39,7 @@ static void lists_remove(const char *uuid, guint slot);
 #define FORCED_MARK(slot) (0x52000000u | (guint32)(slot) << 16)
 #define FORCED_TABLE(slot) (0x5200u + (slot))
 #define FORCED_PRIORITY(slot) (300u + 2u * (slot))
-/* Answers to the local network (0.7.1): outside 0x50000000 too, as the guard and the block let them through by their
+/* Answers to the local network (0.8.0): outside 0x50000000 too, as the guard and the block let them through by their
  * destination; the table holds the parent's default route. */
 #define LAN_MARK(slot) (0x53000000u | (guint32)(slot) << 16)
 #define LAN_TABLE(slot) (0x5300u + (slot))
@@ -656,7 +656,7 @@ gboolean pnv_session_direct_apps(PnvSession *s, GError **error)
 }
 
 /* With "Allow the local network", what came in from a private network behind the router (a VPN of the router's, another
- * subnet) is answered the way it came (0.7.1): the tunnel's default route would take the answers. Only answers: what this
+ * subnet) is answered the way it came (0.8.0): the tunnel's default route would take the answers. Only answers: what this
  * computer starts itself follows the routes as before. A flow that came through the tunnel was sent to the TUN's
  * address and stays there; forwarded answers are those of published ports. Forced applications keep their own path. */
 gboolean pnv_session_lan_answers(PnvSession *s, GError **error)

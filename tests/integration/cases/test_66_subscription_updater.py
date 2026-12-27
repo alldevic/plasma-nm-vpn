@@ -126,7 +126,7 @@ def test_every_format_taken(state):
 
 
 def test_waits_for_a_busy_fetch_service(state):
-    """0.7.1: past the socket's limit per user systemd drops a connection; the update tries again."""
+    """0.8.0: past the socket's limit per user systemd drops a connection; the update tries again."""
     hold = subprocess.Popen(["sudo", "-u", "pnv", "python3", "-I", "-c", """
 import socket, time
 held = [socket.socket(socket.AF_UNIX) for _ in range(4)]

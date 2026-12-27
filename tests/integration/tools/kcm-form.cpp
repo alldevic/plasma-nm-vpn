@@ -106,6 +106,7 @@ int main(int argc, char **argv)
             QComboBox *routing = child((QComboBox *)nullptr, "routing");
             routing->setCurrentIndex(routing->findData(d.value(QStringLiteral("routing")).toString()));
             child((QCheckBox *)nullptr, "killSwitch")->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
+            child((QCheckBox *)nullptr, "lanDiscovery")->setChecked(d.value(QStringLiteral("lan-discovery")).toBool());
             child((QLineEdit *)nullptr, "dns")->setText(d.value(QStringLiteral("dns")).toString());
             child((QPushButton *)nullptr, "saveDefaults")->click();
         } else if (what == QLatin1String("import")) {

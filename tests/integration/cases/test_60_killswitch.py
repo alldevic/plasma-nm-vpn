@@ -201,7 +201,7 @@ def answered(src, port=22):
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_private_network_behind_the_router_is_answered(names, behind_the_router, container, protocol):
-    """0.7.1: answers go back the way the connection came, those of a published port too; what this computer starts
+    """0.8.0: answers go back the way the connection came, those of a published port too; what this computer starts
     itself stays in the tunnel, and without the local network allowed nothing is answered."""
     sh("systemctl start ssh")
     sh("""nft add chain ip pnvct pre '{ type nat hook prerouting priority dstnat; }'
@@ -228,6 +228,44 @@ def test_private_network_behind_the_router_is_answered(names, behind_the_router,
         assert answered(behind_the_router) == (False, False)
     finally:
         server.terminate()
+
+
+DISCOVERY = """
+import socket
+def sent(family, to, setup):
+    s = socket.socket(family, socket.SOCK_DGRAM)
+    setup(s)
+    try:
+        s.sendto(b"x", to)
+        return True
+    except OSError:
+        return False
+link = socket.if_nametoindex("stand-cli")
+v4 = lambda s: s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("192.168.77.2"))
+v6 = lambda s: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_MULTICAST_IF, link)
+def all_hosts(s):
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"stand-cli")
+print(*[int(x) for x in (
+    sent(socket.AF_INET, ("224.0.0.251", 5353), v4), sent(socket.AF_INET, ("224.0.0.252", 5355), v4),
+    sent(socket.AF_INET, ("239.255.255.250", 1900), v4), sent(socket.AF_INET, ("255.255.255.255", 9), all_hosts),
+    sent(socket.AF_INET6, ("ff02::fb", 5353), v6),
+    # Never: DNS by multicast, a group a router may forward.
+    sent(socket.AF_INET, ("224.0.0.251", 53), v4), sent(socket.AF_INET, ("239.1.2.3", 5000), v4))])
+"""
+
+
+@pytest.mark.parametrize("lan,discovery,want", [("yes", "yes", "1 1 1 1 1 0 0"), ("yes", None, "0 0 0 0 0 0 0"),
+                                                ("no", "yes", "0 0 0 0 0 0 0")])
+def test_discovery_in_the_local_network(names, lan, discovery, want):
+    """0.8.0: lan-discovery lets mDNS, LLMNR, SSDP and broadcast out to the local link, only with allow-lan."""
+    names.append("pnv-k-disc")
+    fields = {"schema": "9", "lan_discovery": discovery} if discovery else {}
+    uuid = make("hysteria2", "pnv-k-disc", allow_lan=lan, **fields)
+    since = cursor()
+    assert connect("pnv-k-disc").returncode == 0 and succeeded(since, uuid)
+    r = subprocess.run(["python3", "-I", "-c", DISCOVERY], capture_output=True, text=True)
+    assert r.stdout.strip() == want, r.stderr
 
 
 def test_lan_dns_is_rejected_while_blocked(names):

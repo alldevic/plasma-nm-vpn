@@ -62,6 +62,8 @@ static const Field common_fields[] = {
     {"dns", T_IP_LIST, AT(dns), FALSE, 0, 8, .offset6 = AT(dns6)},
     {"kill-switch", T_BOOL, AT(kill_switch)},
     {"allow-lan", T_BOOL, AT(allow_lan)},
+    /* Multicast and broadcast on the local link under the kill switch (0.8.0). */
+    {"lan-discovery", T_BOOL, AT(lan_discovery), .since = 9},
     {"mtu", T_UINT, AT(mtu), FALSE, 1280, 9000},
     {"extra", T_EXTRA, AT(extra), .list = "extra/"},
     /* Routing (schema 3, 9.12): the mode, the user's subnets, the names of the lists they came from. */

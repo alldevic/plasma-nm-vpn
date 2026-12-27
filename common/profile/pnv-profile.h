@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-#define PNV_SCHEMA_VERSION 8
+#define PNV_SCHEMA_VERSION 9
 
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
@@ -336,6 +336,7 @@ typedef struct {
     GPtrArray *proxied_apps; /* desktop ids forced through the tunnel (schema 5, 11.9); NULL: none */
     gboolean kill_switch;
     gboolean allow_lan;
+    gboolean lan_discovery; /* with allow_lan: names and devices found by multicast (schema 9) */
     guint mtu; /* 0: not set */
     JsonObject *extra; /* NULL: not set */
     PnvHysteria2 hysteria2;

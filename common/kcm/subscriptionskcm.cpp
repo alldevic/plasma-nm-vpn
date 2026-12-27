@@ -370,6 +370,15 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_killSwitch->setObjectName(QStringLiteral("killSwitch"));
     m_allowLan = new QCheckBox(i18nc("@option:check", "Allow the local network while blocked"), defaults);
     m_allowLan->setObjectName(QStringLiteral("allowLan"));
+    m_lanDiscovery = new QCheckBox(i18nc("@option:check", "Find computers and devices by name (mDNS)"), defaults);
+    m_lanDiscovery->setObjectName(QStringLiteral("lanDiscovery"));
+    const auto discoveryUsable = [this] {
+        m_allowLan->setEnabled(m_killSwitch->isChecked());
+        m_lanDiscovery->setEnabled(m_killSwitch->isChecked() && m_allowLan->isChecked());
+    };
+    connect(m_killSwitch, &QCheckBox::toggled, this, discoveryUsable);
+    connect(m_allowLan, &QCheckBox::toggled, this, discoveryUsable);
+    discoveryUsable();
     m_ipv6 = new QCheckBox(i18nc("@option:check", "Send IPv6 through the VPN"), defaults);
     m_ipv6->setObjectName(QStringLiteral("ipv6"));
     m_dns = new QLineEdit(defaults);
@@ -381,6 +390,11 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     defaultsForm->addRow(i18nc("@label:listbox", "Your lists:"), m_lists);
     defaultsForm->addRow(QString(), m_killSwitch);
     defaultsForm->addRow(QString(), pnvIndented(m_allowLan));
+    auto *discoveryHelp = pnvHelpButton(QStringLiteral("lanDiscoveryHelp"),
+                                        i18nc("@info", "This computer finds others by names such as computer.local, and printers and TVs; others on "
+                                              "the same network see its name. Without it the kill switch blocks these requests."),
+                                        defaults);
+    defaultsForm->addRow(QString(), pnvIndented(pnvIndented(pnvRow({m_lanDiscovery, discoveryHelp}, defaults))));
     defaultsForm->addRow(QString(), m_ipv6);
     defaultsForm->addRow(i18nc("@label:textbox", "DNS servers:"), m_dns);
     defaultsForm->addRow(QString(), pnvRow({saveDefaults, pnvHelpButton(QStringLiteral("defaultsHelp"),
@@ -577,6 +591,7 @@ void PnvSubscriptionsKcm::showDetails()
         new QListWidgetItem(i18nc("@item", "No lists yet: make them with Edit Lists… in a connection's VPN settings."), m_lists);
     m_killSwitch->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
     m_allowLan->setChecked(d.value(QStringLiteral("allow-lan")).toBool(true));
+    m_lanDiscovery->setChecked(d.value(QStringLiteral("lan-discovery")).toBool());
     m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
     m_dns->setText(d.value(QStringLiteral("dns")).toString());
 
@@ -703,6 +718,7 @@ void PnvSubscriptionsKcm::saveDefaults()
                         {QStringLiteral("lists"), lists},
                         {QStringLiteral("kill-switch"), m_killSwitch->isChecked()},
                         {QStringLiteral("allow-lan"), m_allowLan->isChecked()},
+                        {QStringLiteral("lan-discovery"), m_lanDiscovery->isChecked()},
                         {QStringLiteral("ipv6"), m_ipv6->isChecked()},
                         {QStringLiteral("dns"), m_dns->text().trimmed()}};
     QString error;

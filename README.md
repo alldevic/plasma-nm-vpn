@@ -382,7 +382,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   `busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions
   ImportLink sss '<link>' '<name>' '<defaults>'`. An empty name takes the link's own, else “<protocol> <server>”; the
   defaults are a JSON object with the keys of **New connections** (`routing`, `lists`, `kill-switch`, `allow-lan`,
-  `ipv6`, `dns`), empty for a new profile's. It answers with one JSON line, `{"uuid", "name", "service", "exists",
+  `lan-discovery`, `ipv6`, `dns`), empty for a new profile's. It answers with one JSON line, `{"uuid", "name", "service", "exists",
   "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
   protocol is not made again: its own comes back with `"exists": true`. A protocol whose files are missing is
   refused (`not-installed`).
@@ -463,6 +463,9 @@ cannot be restored, the block stays until you clear it.
   Connections from private networks behind your router, such as a VPN of the router's, are answered too; what this
   computer opens to such an address itself goes through the VPN. A program that answers over UDP without choosing its
   address, as some servers do, is reached from its own subnet only.
+- **Find computers and devices by name (mDNS)** (off by default, only with the local network allowed) lets the requests
+  that find `computer.local`, printers and TVs out to your own network, broadcast included. Others on that network then
+  see this computer's name, in a public Wi-Fi too. A connection with it on needs 0.8.0 or later.
 - Containers and virtual machines reach the internet only through the VPN too. With the local network not allowed,
   the computer and their networks (Docker's 172.17.0.0/16, for instance) do not reach each other, published ports
   included, for as long as the VPN is connected or blocked.

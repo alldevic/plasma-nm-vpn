@@ -1,10 +1,12 @@
-plasma-nm-vpn (0.7.1~dev) unstable; urgency=medium
+plasma-nm-vpn (0.8.0~dev) unstable; urgency=medium
 
   * With the local network allowed, this computer answers connections from
     private networks behind the router, such as a VPN of the router's; the
     answers went into the tunnel.
   * Purging the packages of a release before 0.7.0 no longer turns off the
     subscriptions' updates and the lists' timer.
+  * "Find computers and devices by name (mDNS)": a setting that lets the
+    requests out to the local network under the kill switch. Off by default.
   * A subscription's update waits when the fetch service is busy instead of
     failing.
 

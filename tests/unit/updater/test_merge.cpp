@@ -152,6 +152,14 @@ private Q_SLOTS:
         QCOMPARE(nm.all[a].data.value(QStringLiteral("routing")), QStringLiteral("except-ru"));
         QCOMPARE(nm.all[a].data.value(QStringLiteral("schema")), QStringLiteral("3"));
         QCOMPARE(nm.all[b].data.value(QStringLiteral("routing")), QStringLiteral("blocked"));
+        s.defaults.insert(QStringLiteral("lan-discovery"), true);
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("lan-discovery")), QStringLiteral("yes"));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("schema")), QStringLiteral("9"));
+        s.defaults.insert(QStringLiteral("lan-discovery"), false);
+        pnvMerge(s, nm, false);
+        QVERIFY(!nm.all[a].data.contains(QStringLiteral("lan-discovery")));
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("schema")), QStringLiteral("3"));
     }
 
     void missingDeletedAndNew()
