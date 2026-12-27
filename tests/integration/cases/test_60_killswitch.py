@@ -253,7 +253,11 @@ def test_private_networks_past_the_vpn(names, behind_the_router, protocol):
     uuid = make(protocol, "pnv-k-privnone", schema="9", private_direct="yes", allow_lan="no")
     since = cursor()
     assert connect("pnv-k-privnone").returncode == 0 and succeeded(since, uuid)
-    assert not ok(f"ping -c 1 -W 2 {behind_the_router}")
+    # In the tunnel, whose server answers for that address too.
+    cap = capture(f"dst host {behind_the_router}")
+    time.sleep(1)
+    sh(f"ping -c 1 -W 1 {behind_the_router}", check=False)
+    assert captured(cap) == []
 
 
 DISCOVERY = """

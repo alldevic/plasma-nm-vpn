@@ -129,6 +129,7 @@ def control():
     time.sleep(1)
     yield
     os.remove(CONTROL)
+    sh("plasma-nm-vpn-guard --clear", check=False)
 
 
 def state_of(uuid):
