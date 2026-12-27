@@ -1295,6 +1295,9 @@ void pnv_session_configure(PnvSession *s)
     /* The proxy cores' applications path; AmneziaWG's comes with its marking at connect. */
     if (!pnv_session_direct_apps(s, &error))
         pnv_warning(s, "%s; applications follow the mode", error->message);
+    g_clear_error(&error);
+    if (!pnv_session_lan_answers(s, &error))
+        pnv_warning(s, "%s; only this computer's own subnet reaches it", error->message);
     if (!s->ipv6_wanted || s->ipv6_off) {
         pnv_session_send_config(s);
         return;

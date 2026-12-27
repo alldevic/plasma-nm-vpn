@@ -184,6 +184,52 @@ def test_container_through_the_tunnel_without_the_lan(names, container, protocol
     assert not ok("ping -c 1 -W 1 10.77.0.2")
 
 
+@pytest.fixture
+def behind_the_router():
+    """A client of a VPN of the router's: a private address that this computer reaches by its default route only."""
+    sh("ip netns exec stand ip addr replace 10.20.0.5/32 dev inet0")
+    yield "10.20.0.5"
+    sh("ip netns exec stand ip addr del 10.20.0.5/32 dev inet0", check=False)
+
+
+def answered(src, port=22):
+    ping = ok(f"ip netns exec stand ping -c 1 -W 2 -I {src} 192.168.77.2")
+    tcp = ok(f"ip netns exec stand curl -s -m 3 --interface {src} telnet://192.168.77.2:{port} </dev/null -o /dev/null "
+             f"-w '%{{time_connect}}' | grep -qv '^0.000000'")
+    return ping, tcp
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_private_network_behind_the_router_is_answered(names, behind_the_router, container, protocol):
+    """0.7.1: answers go back the way the connection came, those of a published port too; what this computer starts
+    itself stays in the tunnel, and without the local network allowed nothing is answered."""
+    sh("systemctl start ssh")
+    sh("""nft add chain ip pnvct pre '{ type nat hook prerouting priority dstnat; }'
+          nft add rule ip pnvct pre iifname stand-cli tcp dport 8099 dnat to 10.77.0.2:8099""")
+    server = subprocess.Popen(["ip", "netns", "exec", "pnv-ct", "python3", "-m", "http.server", "8099"],
+                              cwd="/usr/share/plasma-nm-vpn", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        names.append("pnv-k-lanans")
+        uuid = make(protocol, "pnv-k-lanans", allow_lan="yes")
+        since = cursor()
+        assert connect("pnv-k-lanans").returncode == 0 and succeeded(since, uuid)
+        assert answered(behind_the_router) == (True, True)
+        assert answered(behind_the_router, 8099)[1]
+        cap = capture(f"dst host {behind_the_router}")
+        time.sleep(1)
+        sh(f"ping -c 2 -W 1 {behind_the_router}; curl -s -m 2 http://{behind_the_router}/", check=False)
+        assert captured(cap) == []
+        sh("nmcli connection down pnv-k-lanans")
+        assert no_traces(uuid) == []
+        names.append("pnv-k-lannone")
+        uuid = make(protocol, "pnv-k-lannone", allow_lan="no")
+        since = cursor()
+        assert connect("pnv-k-lannone").returncode == 0 and succeeded(since, uuid)
+        assert answered(behind_the_router) == (False, False)
+    finally:
+        server.terminate()
+
+
 def test_lan_dns_is_rejected_while_blocked(names):
     names.append("pnv-k-landns")
     uuid = make("hysteria2", "pnv-k-landns", allow_lan="yes")

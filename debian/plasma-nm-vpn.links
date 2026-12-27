@@ -1,0 +1,5 @@
+# Enabled by the package itself, not in /etc alone: purging a package from before 0.7.0 disables the units of its names.
+usr/lib/systemd/system/plasma-nm-vpn-fetch.socket usr/lib/systemd/system/sockets.target.wants/plasma-nm-vpn-fetch.socket
+usr/lib/systemd/system/plasma-nm-vpn-probe-sb.socket usr/lib/systemd/system/sockets.target.wants/plasma-nm-vpn-probe-sb.socket
+usr/lib/systemd/system/plasma-nm-vpn-probe-xray.socket usr/lib/systemd/system/sockets.target.wants/plasma-nm-vpn-probe-xray.socket
+usr/lib/systemd/system/plasma-nm-vpn-lists.timer usr/lib/systemd/system/timers.target.wants/plasma-nm-vpn-lists.timer

@@ -1229,6 +1229,33 @@ show it: the test repository's latest release was 0.6.0, with another sing-box. 
 (9.9 MB, the same bytes as the rehearsal's) took its place; the signed index does not cover it and did not change. The
 script now always takes the build's own archives. A rehearsal has to start from the main repository's latest release.
 
+## Decided for 0.7.1
+
+The owner's feedback of 2026-12-28 on 0.7.0, both reproduced in the VM.
+
+- **Subscriptions not updated, “The fetch service did not answer”**: apt went from 0.6.1 to 0.7.0 by removing the four
+  old packages, which were then purged. Their `postrm purge` runs `deb-systemd-helper purge` for the units that are now
+  `plasma-nm-vpn`'s, which takes their links in `/etc`; from the next boot the fetch and probe sockets and the lists'
+  timer are not started. The package now carries the links itself (`/usr/lib/systemd/system/*.wants`,
+  `debian/plasma-nm-vpn.links`), which no purge takes, and the upgrade enables the units again. Turning one off is
+  `systemctl mask`, no longer `disable`. The same purge removes `/run/plasma-nm-vpn` and the rule lists, which we
+  cannot prevent: the lists are downloaded again.
+- **The same message for a busy service**: systemd drops a user's fifth connection to the fetch socket, and one update
+  takes three. The client tries again each second for 30 s; the limit stays.
+- **This computer not reachable through the router's VPN** with “Allow the local network” on: the kill switch let the
+  answers through, but their destination, a private network behind the router, had only the tunnel's default route.
+  - The owner's choice: answers only. Sending every private address past the tunnel would also open what this computer
+    starts itself, and take the private networks behind the VPN server away.
+  - Two chains per session, `lan-<uuid>` (output) and `lanp-<uuid>` (prerouting, published ports of containers: only
+    connections with DNAT), mark packets in the reply direction to RFC 1918 and unique local addresses with
+    `0x53ss0000`, unless the connection was made to the TUN's own address. The mark's rules (priority 500 + 2 ss) look
+    up `main` with `suppress_prefixlength 0`, then the table `0x5300 + ss` with the parent's default route. It is set
+    again at each core start, so it follows the parent.
+  - The mark is outside `0x50000000`: the guard and the block judge these packets by their destination, as before.
+    No conntrack mark is kept, so a connection from before the VPN came up goes on.
+  - Not covered: a UDP server that answers from an unbound socket, as the kernel has already given the answer the TUN's
+    address; applications forced through the tunnel; addresses outside the private ranges.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.

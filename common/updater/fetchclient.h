@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QList>
 #include <QMap>
 #include <QObject>
@@ -37,10 +38,12 @@ Q_SIGNALS:
     void done(const PnvFetchAnswer &answer);
 
 private:
+    void start();
     void finish();
 
     QLocalSocket *m_socket;
     QTimer *m_timeout;
-    QByteArray m_data;
-    bool m_finished = false;
+    QByteArray m_request, m_data;
+    QElapsedTimer m_since;
+    bool m_connected = false, m_retrying = false, m_finished = false;
 };

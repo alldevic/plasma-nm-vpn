@@ -9,6 +9,9 @@
 
 // The service's own limit is 5 MB and two minutes.
 static constexpr qsizetype MaxAnswer = 6 * 1024 * 1024;
+// systemd drops a user's connections past the socket's limit (MaxConnectionsPerSource) without a word: tried again
+// each second for this long.
+static constexpr qint64 RetryForMs = 30 * 1000;
 
 PnvFetchClient::PnvFetchClient(QObject *parent)
     : QObject(parent)
@@ -72,24 +75,41 @@ void PnvFetchClient::fetch(const QString &url, const QList<QPair<QString, QStrin
     QJsonArray list;
     for (const auto &[name, value] : headers)
         list.append(QJsonArray{name, value});
-    const QByteArray request = QJsonDocument(QJsonObject{{QStringLiteral("url"), url}, {QStringLiteral("headers"), list}})
-                                   .toJson(QJsonDocument::Compact)
+    m_request = QJsonDocument(QJsonObject{{QStringLiteral("url"), url}, {QStringLiteral("headers"), list}})
+                    .toJson(QJsonDocument::Compact)
         + '\n';
     m_timeout->start();
+    m_since.start();
+    start();
+}
+
+void PnvFetchClient::start()
+{
+    m_retrying = false;
+    m_connected = false;
     m_socket->connectToServer(socketPath());
+    if (m_retrying || m_finished)
+        return;
     if (!m_socket->waitForConnected(5000)) {
         finish();
         return;
     }
-    m_socket->write(request);
+    m_connected = true;
+    m_socket->write(m_request);
 }
 
 void PnvFetchClient::finish()
 {
-    if (m_finished)
+    if (m_finished || m_retrying)
         return;
+    m_data += m_socket->readAll();
+    if (m_connected && m_data.isEmpty() && m_since.elapsed() < RetryForMs) {
+        m_retrying = true;
+        m_socket->abort();
+        QTimer::singleShot(1000, this, &PnvFetchClient::start);
+        return;
+    }
     m_finished = true;
     m_timeout->stop();
-    m_data += m_socket->readAll();
     Q_EMIT done(parse(m_data));
 }

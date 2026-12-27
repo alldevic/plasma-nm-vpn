@@ -39,6 +39,11 @@ static void lists_remove(const char *uuid, guint slot);
 #define FORCED_MARK(slot) (0x52000000u | (guint32)(slot) << 16)
 #define FORCED_TABLE(slot) (0x5200u + (slot))
 #define FORCED_PRIORITY(slot) (300u + 2u * (slot))
+/* Answers to the local network (0.7.1): outside 0x50000000 too, as the guard and the block let them through by their
+ * destination; the table holds the parent's default route. */
+#define LAN_MARK(slot) (0x53000000u | (guint32)(slot) << 16)
+#define LAN_TABLE(slot) (0x5300u + (slot))
+#define LAN_PRIORITY(slot) (500u + 2u * (slot))
 /* A local network's rules share the first priority: deleted one at a time. */
 #define LOCAL_RULES_MAX 16
 /* The forced tag (11.11): a bit of the mark's low 16, which the direct marking keeps and every ip rule of ours masks
@@ -395,6 +400,12 @@ static void forced_rules_remove(GString *batch, guint slot)
                            FORCED_TABLE(slot));
 }
 
+static void lan_rules_remove(GString *batch, guint slot)
+{
+    g_string_append_printf(batch, "rule del priority %u\nrule del priority %u\nroute flush table %u\n",
+                           LAN_PRIORITY(slot), LAN_PRIORITY(slot) + 1, LAN_TABLE(slot));
+}
+
 /* The parent's own links of the family: its connected prefixes. */
 static GPtrArray *local_prefixes(const char *family, const char *parent)
 {
@@ -644,6 +655,72 @@ gboolean pnv_session_direct_apps(PnvSession *s, GError **error)
     return TRUE;
 }
 
+/* With "Allow the local network", what came in from a private network behind the router (a VPN of the router's, another
+ * subnet) is answered the way it came (0.7.1): the tunnel's default route would take the answers. Only answers: what this
+ * computer starts itself follows the routes as before. A flow that came through the tunnel was sent to the TUN's
+ * address and stays there; forwarded answers are those of published ports. Forced applications keep their own path. */
+gboolean pnv_session_lan_answers(PnvSession *s, GError **error)
+{
+    g_autoptr(GString) script = g_string_new("add table inet plasma_nm_vpn\n");
+    char tun4[INET_ADDRSTRLEN], tun6[INET6_ADDRSTRLEN];
+    guint32 a4 = htonl(s->tun_address);
+    guint slot;
+
+    if (!s->profile->allow_lan || !s->parent || !pnv_session_default_route(s))
+        return TRUE;
+    if (!(slot = take_slot(s, error)))
+        return FALSE;
+    for (const char *const *f = families; *f; f++) {
+        g_autoptr(GString) old = g_string_new(NULL), batch = g_string_new(NULL);
+        g_autofree char *via = NULL;
+        gboolean found = FALSE;
+
+        lan_rules_remove(old, slot);
+        run_ip(*f, old->str, NULL);
+        if (g_str_equal(*f, "-6") && !s->has_ip6)
+            continue;
+        via = gateway(*f, s->parent, &found);
+        if (!found)
+            continue;
+        g_string_append_printf(batch,
+                               "rule add fwmark 0x%1$08x/0xffff0000 lookup main suppress_prefixlength 0 priority %2$u\n"
+                               "rule add fwmark 0x%1$08x/0xffff0000 lookup %3$u priority %4$u\n"
+                               "route replace default %5$s%6$s dev %7$s table %3$u\n",
+                               LAN_MARK(slot), LAN_PRIORITY(slot), LAN_TABLE(slot), LAN_PRIORITY(slot) + 1,
+                               via ? "via " : "", via ? via : "", s->parent);
+        if (!run_ip(*f, batch->str, error))
+            return FALSE;
+    }
+    g_string_append_printf(script,
+                           "add chain inet plasma_nm_vpn lan-%1$s { type route hook output priority mangle + 1; "
+                           "policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn lan-%1$s\n"
+                           "add rule inet plasma_nm_vpn lan-%1$s ct direction original return\n"
+                           "add rule inet plasma_nm_vpn lan-%1$s meta mark and 0x%2$08x != 0x0 return\n"
+                           "add chain inet plasma_nm_vpn lanp-%1$s { type filter hook prerouting priority mangle + 1; "
+                           "policy accept; }\n"
+                           "flush chain inet plasma_nm_vpn lanp-%1$s\n"
+                           "add rule inet plasma_nm_vpn lanp-%1$s ct direction original return\n"
+                           "add rule inet plasma_nm_vpn lanp-%1$s iifname \"pnv-*\" return\n"
+                           "add rule inet plasma_nm_vpn lanp-%1$s ct status and dnat == 0x0 return\n",
+                           s->uuid, FORCED_TAG);
+    inet_ntop(AF_INET, &a4, tun4, sizeof tun4);
+    inet_ntop(AF_INET6, s->tun6.address, tun6, sizeof tun6);
+    for (const char *const *c = (const char *const[]){"lan", "lanp", NULL}; *c; c++) {
+        g_string_append_printf(script,
+                               "add rule inet plasma_nm_vpn %1$s-%2$s ct original ip daddr != %3$s ip daddr "
+                               "{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } meta mark set meta mark and 0x0000ffff or "
+                               "0x%4$08x\n",
+                               *c, s->uuid, tun4, LAN_MARK(slot));
+        if (s->has_ip6)
+            g_string_append_printf(script,
+                                   "add rule inet plasma_nm_vpn %1$s-%2$s ct original ip6 daddr != %3$s ip6 daddr "
+                                   "fc00::/7 meta mark set meta mark and 0x0000ffff or 0x%4$08x\n",
+                                   *c, s->uuid, tun6, LAN_MARK(slot));
+    }
+    return pnv_nft_run(script->str, error);
+}
+
 void pnv_session_direct_remove(PnvSession *s)
 {
     g_autoptr(GError) error = NULL;
@@ -748,6 +825,7 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
     g_string_append_printf(script,
                            "destroy chain inet plasma_nm_vpn fx-%1$s\ndestroy chain inet plasma_nm_vpn fxd-%1$s\n"
                            "destroy chain inet plasma_nm_vpn fxs-%1$s\ndestroy chain inet plasma_nm_vpn fxt-%1$s\n"
+                           "destroy chain inet plasma_nm_vpn lan-%1$s\ndestroy chain inet plasma_nm_vpn lanp-%1$s\n"
                            "add set inet plasma_nm_vpn forced_ifs { type ifname; }\n"
                            "destroy element inet plasma_nm_vpn forced_ifs { \"%2$s\", \"%3$s\" }\n",
                            uuid, tun, forced);
@@ -756,6 +834,7 @@ void pnv_direct_remove(const char *uuid, const char *run_dir)
         return;
     conntrack_flush_masked(FORCED_TAG_OF(slot), 0x1ffu);
     forced_rules_remove(batch, slot);
+    lan_rules_remove(batch, slot);
     for (const char *const *f = families; *f; f++)
         run_ip(*f, batch->str, NULL);
 }

@@ -132,6 +132,8 @@ gboolean pnv_session_direct_reload(PnvSession *session, const char *list, GError
 void pnv_session_direct_remove(PnvSession *session); /* the full tunnel for this core start */
 /* The applications' direct path where no lists' marking holds it (10.20). */
 gboolean pnv_session_direct_apps(PnvSession *session, GError **error);
+/* Answers to private networks behind the router leave on the parent device (allow-lan, 0.7.1); at each core start. */
+gboolean pnv_session_lan_answers(PnvSession *session, GError **error);
 void pnv_direct_remove(const char *uuid, const char *run_dir);
 gboolean pnv_nft_exempt_direct(GError **error);
 

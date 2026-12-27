@@ -55,6 +55,19 @@ def test_remove(reinstall):
     assert not wait_for(lambda: sh("test -e /run/plasma-nm-vpn/guard-status && echo yes || true").strip(), timeout=1)
 
 
+def test_purge_of_the_old_names(reinstall):
+    """0.7.1: purging a package of a release before 0.7.0 runs this for the units that are now this package's; they
+    start at the next boot all the same."""
+    sockets = [f"plasma-nm-vpn-{s}.socket" for s in ("fetch", "probe-sb", "probe-xray")]
+    try:
+        sh(f"deb-systemd-helper purge {' '.join(sockets)} plasma-nm-vpn-lists.timer && systemctl daemon-reload")
+        assert not glob.glob("/etc/systemd/system/*.wants/plasma-nm-vpn-*")
+        wanted = sh("systemctl show -p Wants --value sockets.target timers.target").split()
+        assert set(sockets + ["plasma-nm-vpn-lists.timer"]) <= set(wanted), wanted
+    finally:
+        sh(f"systemctl enable {' '.join(sockets)} plasma-nm-vpn-lists.timer")
+
+
 def test_purge_with_the_resolver_up(reinstall):
     """10.23: an AmneziaWG routing session runs its resolver; purging the package brings it down and leaves no unit,
     set or address of the resolver, and none of its mount points in /run."""

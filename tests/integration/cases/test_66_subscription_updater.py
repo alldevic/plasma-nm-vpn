@@ -125,6 +125,23 @@ def test_every_format_taken(state):
     assert subs[-1]["servers"] == 4 and subs[-1]["skipped"] == 1 and not subs[-1]["routing-ignored"], subs
 
 
+def test_waits_for_a_busy_fetch_service(state):
+    """0.7.1: past the socket's limit per user systemd drops a connection; the update tries again."""
+    hold = subprocess.Popen(["sudo", "-u", "pnv", "python3", "-I", "-c", """
+import socket, time
+held = [socket.socket(socket.AF_UNIX) for _ in range(4)]
+for s in held: s.connect("/run/plasma-nm-vpn-fetch.sock")
+print("held", flush=True)
+time.sleep(5)
+"""], stdout=subprocess.PIPE, text=True)
+    assert hold.stdout.readline().strip() == "held"
+    since = cursor()
+    _, subs = listing(state, [["Add", "https://panel.stand.test/sub/good", "false"]], wait=10)
+    assert hold.wait() == 0
+    assert "Too many incoming connections" in journal(since)
+    assert subs[0]["servers"] == 4 and subs[0]["last-error"] == "", subs
+
+
 def test_unreachable_first_add_then_a_saved_response(state):
     """No VPN up and the panel blocked directly: the message says so; a saved response fills the subscription."""
     results, subs = listing(state, [["Add", "https://blocked-panel.stand.test/sub/x", "false"]])

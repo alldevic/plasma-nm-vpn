@@ -1,3 +1,15 @@
+plasma-nm-vpn (0.7.1~dev) unstable; urgency=medium
+
+  * With the local network allowed, this computer answers connections from
+    private networks behind the router, such as a VPN of the router's; the
+    answers went into the tunnel.
+  * Purging the packages of a release before 0.7.0 no longer turns off the
+    subscriptions' updates and the lists' timer.
+  * A subscription's update waits when the fetch service is busy instead of
+    failing.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Mon, 28 Dec 2026 06:00:00 +0700
+
 plasma-nm-vpn (0.7.0) unstable; urgency=medium
 
   * One package, plasma-nm-vpn, instead of one per core with a shared one;

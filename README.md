@@ -460,6 +460,9 @@ cannot be restored, the block stays until you clear it.
 - **Allow the local network while blocked** (on by default) keeps your LAN (192.168.x.x, 10.x.x.x, IPv6 link-local
   and unique local addresses and so on) reachable during a block. DNS to LAN addresses is blocked anyway, so a blocked machine does not ask the router for
   names.
+  Connections from private networks behind your router, such as a VPN of the router's, are answered too; what this
+  computer opens to such an address itself goes through the VPN. A program that answers over UDP without choosing its
+  address, as some servers do, is reached from its own subnet only.
 - Containers and virtual machines reach the internet only through the VPN too. With the local network not allowed,
   the computer and their networks (Docker's 172.17.0.0/16, for instance) do not reach each other, published ports
   included, for as long as the VPN is connected or blocked.
