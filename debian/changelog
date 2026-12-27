@@ -13,6 +13,9 @@ plasma-nm-vpn (0.8.0~dev) unstable; urgency=medium
   * "After a failure, connect to the next checked server": a subscription's
     setting that does without asking what the notification offers. Off by
     default.
+  * A subscription's changes no longer wait for a locked KWallet, and a
+    password you changed in its connection stays until the provider's
+    changes.
   * A subscription's update waits when the fetch service is busy instead of
     failing.
 

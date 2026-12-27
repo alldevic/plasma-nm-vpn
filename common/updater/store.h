@@ -40,7 +40,7 @@ struct PnvSubscriptionState {
     QJsonObject successes;
     // The automatic choice (11.17): on, its "(auto)" connection and the server it holds, the last round.
     bool autoChoice = false;
-    QString autoUuid, autoIdentity, autoService;
+    QString autoUuid, autoIdentity, autoService, autoSecrets; // autoSecrets: the fingerprint of those last written
     qint64 autoAt = 0;
     // After a failure the next chosen server is connected to without asking (0.8.0).
     bool switchServer = false;

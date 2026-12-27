@@ -11,9 +11,12 @@
 class FakeConnections : public PnvConnections
 {
 public:
-    QMap<QString, Connection> all;
+    struct Stored : Connection {
+        NMStringMap secrets;
+    };
+    QMap<QString, Stored> all;
     QMap<QString, QString> services;
-    int next = 0;
+    int next = 0, updates = 0;
 
     std::optional<Connection> find(const QString &uuid) override
     {
@@ -23,7 +26,7 @@ public:
                    QString *, const QString &userName) override
     {
         const QString uuid = QStringLiteral("uuid-%1").arg(next++);
-        all.insert(uuid, {name, data, secrets, false, userName});
+        all.insert(uuid, {{name, data, false, userName}, secrets});
         services.insert(uuid, service);
         return uuid;
     }
@@ -34,7 +37,10 @@ public:
             all[uuid].userName = userName;
         all[uuid].name = name;
         all[uuid].data = data;
-        all[uuid].secrets = secrets;
+        // As NM: an update without secrets keeps the stored ones.
+        if (!secrets.isEmpty())
+            all[uuid].secrets = secrets;
+        updates++;
         return true;
     }
     void remove(const QString &uuid) override
@@ -243,6 +249,34 @@ private Q_SLOTS:
         pnvMerge(s, nm, false);
         QCOMPARE(uuidOf(s, QStringLiteral("id0-rotated")), a);
         QCOMPARE(nm.all[a].secrets.value(QStringLiteral("password")), QStringLiteral("pw2"));
+    }
+
+    // Never read back, so written only when the provider's change (0.8.0).
+    void secretsAreWrittenOnChange()
+    {
+        FakeConnections nm;
+        PnvSubscriptionState s = started(nm);
+        const QString id = QStringLiteral("id0"), a = uuidOf(s, id), password = QStringLiteral("password");
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.updates, 0);
+        nm.all[a].secrets.insert(password, QStringLiteral("mine"));
+        s.servers[0] = server(id, QStringLiteral("S0"), 444, QStringLiteral("pw"));
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.updates, 1);
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("ports")), QStringLiteral("444"));
+        QCOMPARE(nm.all[a].secrets.value(password), QStringLiteral("mine"));
+        s.servers[0] = server(id, QStringLiteral("S0"), 444, QStringLiteral("pw2"));
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[a].secrets.value(password), QStringLiteral("pw2"));
+        // A state of 0.7.x knows no fingerprint: written once.
+        QJsonObject m = s.managed.value(id).toObject(), written = m.value(QStringLiteral("written")).toObject();
+        written.remove(QStringLiteral("@secrets"));
+        m.insert(QStringLiteral("written"), written);
+        s.managed.insert(id, m);
+        nm.updates = 0;
+        pnvMerge(s, nm, false);
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.updates, 1);
     }
 
     void autoWrite()

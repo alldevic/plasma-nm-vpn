@@ -835,6 +835,7 @@ void PnvUpdater::SetAuto(const QString &id, bool on)
         s->autoUuid.clear();
         s->autoIdentity.clear();
         s->autoService.clear();
+        s->autoSecrets.clear();
         save();
         Q_EMIT Changed(id);
         return;

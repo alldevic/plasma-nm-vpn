@@ -240,7 +240,7 @@ def test_private_networks_past_the_vpn(names, behind_the_router, protocol):
     since = cursor()
     assert connect("pnv-k-private").returncode == 0 and succeeded(since, uuid)
     assert ok(f"ping -c 1 -W 2 {behind_the_router}")
-    assert sh(f"ip -4 route get {behind_the_router}").split(" src ")[1].split()[0] == "192.168.77.2"
+    assert sh(f"ip -4 route get {behind_the_router}").split(" src ")[1].split()[0] == "192.0.2.2"
     assert answered(behind_the_router) == (True, True)
     assert "pnv stand: internet" in fetch("http://203.0.113.1/")
     cap = capture(f"host {dns} or port 53")

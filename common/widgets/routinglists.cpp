@@ -327,18 +327,8 @@ QStringList PnvRoutingLists::updateProfiles(const QList<PnvRoutingList> &lists, 
                 data.insert(QStringLiteral("schema"), QString::number(needed));
         }
         p.vpn->setData(data);
-        NMVariantMapMap map = p.settings->toMap();
-        // Update replaces the profile whole: its secrets stored in NM come along, or they would be dropped.
-        QDBusPendingReply<NMVariantMapMap> secrets = p.connection->secrets(QStringLiteral("vpn"));
-        secrets.waitForFinished();
-        if (secrets.isValid() && secrets.value().contains(QStringLiteral("vpn"))) {
-            QVariantMap vpn = map.value(QStringLiteral("vpn"));
-            const QVariantMap stored = secrets.value().value(QStringLiteral("vpn"));
-            if (stored.contains(QStringLiteral("secrets")))
-                vpn.insert(QStringLiteral("secrets"), stored.value(QStringLiteral("secrets")));
-            map.insert(QStringLiteral("vpn"), vpn);
-        }
-        QDBusPendingReply<> reply = p.connection->update(map);
+        // Its secrets left out: NM keeps the stored ones, and reading them could wait for a locked wallet.
+        QDBusPendingReply<> reply = p.connection->update(p.settings->toMap());
         reply.waitForFinished();
         if (reply.isError()) {
             if (skipped)

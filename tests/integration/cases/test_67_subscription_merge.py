@@ -158,6 +158,30 @@ def test_connections_follow_the_panel(merge_env):
     assert len(connections()) == len(conns)
 
 
+def test_secrets_are_never_read(merge_env):
+    """0.8.0: NM asks the desktop's agent for a VPN's secrets, which waits while the wallet is locked. The updater writes
+    them when the panel's change and otherwise leaves them out, and NM keeps the stored ones."""
+    state = merge_env
+    stored = "nmcli -s -g vpn.secrets connection show"
+    monitor = subprocess.Popen(["busctl", "monitor", "--match", "type='method_call',member='GetSecrets'"],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        time.sleep(1)
+        serve([link(20000, "S0"), link(20001, "S1")])
+        sid = session(state, [["Add", URL, "false"], ["wait", 4]])[0]["out"]
+        serve([link(20010, "S0"), link(20001, "S1").replace("obfs-password=", "obfs-password=new")])
+        session(state, [["Update", sid], ["wait", 3], ["SetDefaults", sid, json.dumps({"dns": "203.0.113.1"})],
+                        ["wait", 2], ["SetAuto", sid, "true"], ["wait", 2]])
+    finally:
+        monitor.terminate()
+    assert "GetSecrets" not in monitor.communicate()[0]
+    conns, s = connections(), bench_secrets()
+    assert conns["Стенд – S0"]["data"]["ports"] == "20010" and conns["Стенд – S0"]["data"]["dns"] == "203.0.113.1", conns
+    first, second = (sh(f"{stored} {conns[f'Стенд – S{i}']['uuid']}") for i in range(2))
+    assert s["HY2_PASSWORD"] in first and s["HY2_OBFS"] in first and f"new{s['HY2_OBFS']}" not in first
+    assert f"new{s['HY2_OBFS']}" in second
+
+
 def test_managed_in_the_editor_and_detached(merge_env):
     state = merge_env
     serve([link(20000, "S0")])

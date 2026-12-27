@@ -1290,9 +1290,12 @@ and 0.6.x; the empty transitional packages stay, until 0.9.0.
     next session takes it over in one transaction.
   - Not made settings: direct UDP in “All except Russian sites” (brings 0.6.3's leak back), AmneziaWG's domain rules
     off, keeping the open connections of forced applications at Connect.
-- **A locked wallet holds the updater** (found, not changed): NM asks the desktop's agent for a VPN's secrets even when
-  they are stored with the profile, and Plasma's agent then opens KWallet; until its dialog is answered, a
-  subscription's changes wait.
+- **A locked wallet no longer holds a subscription's changes** (the owner, 2026-12-28). NM asks the desktop's agent for a
+  VPN's secrets even when they are stored with the profile, and Plasma's agent then opens KWallet; until its dialog was
+  answered, the updater waited. It no longer reads them: it keeps a SHA-256 of those it last wrote (`@secrets` in
+  `written`, `secrets` in `auto`), sends them only when the provider's change, and leaves them out otherwise, as NM
+  then keeps the stored ones. The lists' dialog does the same. A stored password the user changed by hand now stays
+  until the provider's changes. After the upgrade each connection is written once, as 0.7.x left no fingerprint.
 
 ## Work plan
 

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "merge.h"
 
+#include <QCryptographicHash>
 #include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QSet>
 
 #include "parse.h"
@@ -106,13 +108,22 @@ static void notice(PnvSubscriptionState &s, const QString &uuid, const QString &
         s.notices.append(n);
 }
 
+// What was last written of the secrets kept with a profile, to tell a change without reading them back.
+static const QString SecretsKey = QStringLiteral("@secrets");
+
+static QString fingerprint(const NMStringMap &secrets)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(toJson(secrets)).toJson(QJsonDocument::Compact),
+                                                        QCryptographicHash::Sha256).toHex());
+}
+
 // One managed connection in step with its server: the provider's keys and the defaults the user has not changed.
 static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, const QJsonObject &server)
 {
     const QString uuid = m.value(QStringLiteral("uuid")).toString(), service = server.value(QStringLiteral("service")).toString();
     auto conn = nm.find(uuid);
     QJsonObject written = m.value(QStringLiteral("written")).toObject();
-    NMStringMap data = conn->data, secrets = conn->secrets;
+    NMStringMap data = conn->data, secrets;
     NMStringMap provider = toMap(server.value(QStringLiteral("data")).toObject());
     const NMStringMap defaults = pnvDefaultsData(s.defaults, service);
 
@@ -122,7 +133,8 @@ static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, 
         provider.remove(k);
     QSet<QString> keys(provider.keyBegin(), provider.keyEnd());
     for (auto it = written.begin(); it != written.end(); ++it)
-        if (!it.key().startsWith(QLatin1Char('@')))
+        // Where a secret is kept is the user's.
+        if (!it.key().startsWith(QLatin1Char('@')) && !it.key().endsWith(QLatin1String("-flags")))
             keys.insert(it.key());
     for (const QString &k : DefaultKeys)
         keys.insert(k);
@@ -153,6 +165,8 @@ static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, 
     for (auto it = newSecrets.begin(); it != newSecrets.end(); ++it)
         if (data.value(it.key() + QStringLiteral("-flags"), QStringLiteral("0")) == QLatin1String("0"))
             secrets.insert(it.key(), it.value().toString());
+    const QString print = fingerprint(secrets);
+    const bool same = written.value(SecretsKey).toString() == print;
     // The name the subscription gave, while the user keeps it.
     QString label = conn->name;
     const QString newName = name(s, server.value(QStringLiteral("remark")).toString());
@@ -161,9 +175,11 @@ static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, 
         written.insert(QStringLiteral("@name"), newName);
     }
     schema(service, data);
-    if (data != conn->data || secrets != conn->secrets || label != conn->name) {
+    if (data != conn->data || !same || label != conn->name) {
         QString error;
-        if (!nm.update(uuid, label, data, secrets, &error))
+        if (nm.update(uuid, label, data, same ? NMStringMap() : secrets, &error))
+            written.insert(SecretsKey, print);
+        else
             qWarning("cannot update a connection of a subscription: %s", qPrintable(error));
     }
     m.insert(QStringLiteral("written"), written);
@@ -186,6 +202,7 @@ static void create(PnvSubscriptionState &s, PnvConnections &nm, const QString &i
     written = toJson(data);
     const QString label = name(s, server.value(QStringLiteral("remark")).toString());
     written.insert(QStringLiteral("@name"), label);
+    written.insert(SecretsKey, fingerprint(secrets));
     QString error;
     const QString uuid = nm.create(service, label, data, secrets, &error);
     if (uuid.isEmpty()) {
@@ -347,12 +364,14 @@ bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &id
         qWarning("the automatic connection's new set is refused: %s", qPrintable(error));
         return false;
     }
-    if (found && data == found->data && stored == found->secrets && found->userName == pnvAutoMarker(s)) {
+    const QString print = fingerprint(stored);
+    const bool same = s.autoSecrets == print;
+    if (found && data == found->data && same && found->userName == pnvAutoMarker(s)) {
         s.autoIdentity = identity;
         return true;
     }
     if (found) {
-        if (!nm.update(s.autoUuid, found->name, data, stored, &error, pnvAutoMarker(s))) {
+        if (!nm.update(s.autoUuid, found->name, data, same ? NMStringMap() : stored, &error, pnvAutoMarker(s))) {
             qWarning("cannot rewrite the automatic connection: %s", qPrintable(error));
             return false;
         }
@@ -364,6 +383,7 @@ bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &id
         }
         s.autoUuid = uuid;
     }
+    s.autoSecrets = print;
     s.autoIdentity = identity;
     return true;
 }

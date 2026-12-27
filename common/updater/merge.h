@@ -19,7 +19,7 @@ class PnvConnections
 public:
     struct Connection {
         QString name;
-        NMStringMap data, secrets;
+        NMStringMap data;
         bool active = false;
         QString userName; // the VPN setting's user-name: "(auto)"'s marker (12.14)
     };
@@ -29,6 +29,8 @@ public:
     // userName: the VPN setting's user-name, written when not empty.
     virtual QString create(const QString &service, const QString &name, const NMStringMap &data, const NMStringMap &secrets,
                            QString *error, const QString &userName = QString()) = 0;
+    // secrets empty: the stored ones stay. They are never read: NM asks the desktop's agent for them, which waits for a
+    // locked wallet (0.8.0).
     virtual bool update(const QString &uuid, const QString &name, const NMStringMap &data, const NMStringMap &secrets,
                         QString *error, const QString &userName = QString()) = 0;
     virtual void remove(const QString &uuid) = 0;

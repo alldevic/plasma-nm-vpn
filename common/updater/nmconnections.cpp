@@ -40,7 +40,9 @@ static NMVariantMapMap withSecrets(const NetworkManager::ConnectionSettings::Ptr
 {
     NMVariantMapMap map = settings->toMap();
     QVariantMap vpn = map.value(QStringLiteral("vpn"));
-    vpn.insert(QStringLiteral("secrets"), QVariant::fromValue(secrets));
+    // NM keeps the stored ones when an update brings none.
+    if (!secrets.isEmpty())
+        vpn.insert(QStringLiteral("secrets"), QVariant::fromValue(secrets));
     map.insert(QStringLiteral("vpn"), vpn);
     return map;
 }
@@ -84,10 +86,6 @@ std::optional<PnvConnections::Connection> PnvNmConnections::find(const QString &
     out.name = settings->id();
     out.data = vpn ? vpn->data() : NMStringMap();
     out.userName = vpn ? vpn->username() : QString();
-    QDBusPendingReply<NMVariantMapMap> secrets = c->secrets(QStringLiteral("vpn"));
-    secrets.waitForFinished();
-    if (secrets.isValid())
-        out.secrets = qdbus_cast<NMStringMap>(secrets.value().value(QStringLiteral("vpn")).value(QStringLiteral("secrets")));
     for (const auto &ac : NetworkManager::activeConnections())
         out.active = out.active || ac->uuid() == uuid;
     return out;

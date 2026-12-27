@@ -65,6 +65,7 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
             {QStringLiteral("auto"), QJsonObject{{QStringLiteral("on"), s.autoChoice}, {QStringLiteral("uuid"), s.autoUuid},
                                                  {QStringLiteral("identity"), s.autoIdentity},
                                                  {QStringLiteral("service"), s.autoService},
+                                                 {QStringLiteral("secrets"), s.autoSecrets},
                                                  {QStringLiteral("at"), s.autoAt}}},
             {QStringLiteral("switch"), s.switchServer},
             {QStringLiteral("start"), QJsonObject{{QStringLiteral("server"), s.start}, {QStringLiteral("uuid"), s.startUuid}}},
@@ -110,6 +111,7 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     s.autoUuid = a.value(QStringLiteral("uuid")).toString();
     s.autoIdentity = a.value(QStringLiteral("identity")).toString();
     s.autoService = a.value(QStringLiteral("service")).toString();
+    s.autoSecrets = a.value(QStringLiteral("secrets")).toString();
     s.autoAt = a.value(QStringLiteral("at")).toInteger();
     s.switchServer = o.value(QStringLiteral("switch")).toBool();
     const QJsonObject start = o.value(QStringLiteral("start")).toObject();
