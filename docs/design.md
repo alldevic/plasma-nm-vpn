@@ -1297,6 +1297,15 @@ and 0.6.x; the empty transitional packages stay, until 0.9.0.
   then keeps the stored ones. The lists' dialog does the same. A stored password the user changed by hand now stays
   until the provider's changes. After the upgrade each connection is written once, as 0.7.x left no fingerprint.
 
+**Published** 2026-12-28: `4d24bfc` on master, tag `v0.8.0`. On the test repository before: build and the full
+integration suite on `cf18aa1`, the upgrades from 0.7.0 and 0.6.3 on `e4c8bb2` (only tests changed after it), without a
+rehearsal of the release. The release run 52191511345 took 38 minutes with the owner's approval: packages 4, the source
+archives 3 beside them, the upgrade from 0.7.0 up to 27, from 0.6.3 up to 6. Checked from the public repository: the
+index's signature, every package's SHA-256 against it, every package's attestation; in a VM, the README's installation in
+a clean system, and the owner's case: 0.6.3, its packages removed for 0.7.0 and then purged, a restart that leaves the
+units off, `apt upgrade` to 0.8.0, which has them all on, and after another restart too. Units turned off with `disable`
+stay off through the upgrade and start at the next boot.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.
