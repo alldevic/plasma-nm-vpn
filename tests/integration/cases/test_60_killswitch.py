@@ -260,6 +260,64 @@ def test_private_networks_past_the_vpn(names, behind_the_router, protocol):
     assert captured(cap) == []
 
 
+REACH = """
+import socket, sys
+host = sys.argv[1]
+with socket.create_connection((host, 80), 3) as s:
+    print(s.getsockname()[0])
+u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+u.connect((host, 5000))
+print(u.getsockname()[0])
+"""
+
+
+@pytest.mark.parametrize("protocol,mode", [("vless", "except-ru"), ("vless", "blocked"), ("hysteria2", "except-ru"),
+                                           ("hysteria2", "blocked"), ("amneziawg", "except-ru"), ("amneziawg", "blocked")])
+def test_private_networks_past_the_vpn_with_lists(names, behind_the_router, protocol, mode):
+    """private-direct in the modes with lists: what this computer starts leaves on its own link."""
+    from helpers import lists_mirror
+    from test_61_routing import routing_up
+    names.append("pnv-k-privlist")
+    web = subprocess.Popen(["ip", "netns", "exec", "stand", "python3", "-m", "http.server", "-b", behind_the_router, "80"],
+                           cwd="/usr/share/plasma-nm-vpn", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        with lists_mirror():
+            uuid = make(protocol, "pnv-k-privlist", schema="9", private_direct="yes", allow_lan="yes", routing=mode)
+            routing_up("pnv-k-privlist", uuid, mode)
+            cap = capture(f"dst host {behind_the_router}")
+            time.sleep(1)
+            r = subprocess.run(["python3", "-I", "-c", REACH, behind_the_router], capture_output=True, text=True)
+            assert ok(f"ping -c 1 -W 2 {behind_the_router}")
+            assert r.stdout.split() == ["192.0.2.2", "192.0.2.2"], r.stdout + r.stderr + sh("ip rule")
+            assert captured(cap)
+            assert answered(behind_the_router) == (True, True)
+    finally:
+        web.terminate()
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_private_routes_outlive_the_link(names, behind_the_router, protocol):
+    """0.8.1: the kernel takes our routes with the link, NM puts back only its own, and the parent is the same."""
+    def way():
+        return sh(f"ip -4 route get {behind_the_router}")
+    names.append("pnv-k-flap")
+    uuid = make(protocol, "pnv-k-flap", schema="9", private_direct="yes", allow_lan="yes")
+    since = cursor()
+    assert connect("pnv-k-flap").returncode == 0 and succeeded(since, uuid)
+    assert "via 192.0.2.1 dev stand-cli" in way()
+    sh("ip link set stand-cli down; sleep 2; ip link set stand-cli up")
+    try:
+        assert wait_for(lambda: "via 192.0.2.1 dev stand-cli" in way(), timeout=20), way()
+        assert wait_for(lambda: answered(behind_the_router) == (True, True), timeout=20)
+        old = sh("ip -4 route show default dev stand-cli").strip().splitlines()[0]
+        sh(f"ip route replace {old.replace('192.0.2.1 ', '192.0.2.9 ')} dev stand-cli")
+        assert wait_for(lambda: "via 192.0.2.9 dev stand-cli" in way(), timeout=10), way()
+        sh(f"ip route replace {old} dev stand-cli")
+        assert wait_for(lambda: "via 192.0.2.1 dev stand-cli" in way(), timeout=10), way()
+    finally:
+        sh("nmcli device reapply stand-cli", check=False)
+
+
 DISCOVERY = """
 import socket
 def sent(family, to, setup):

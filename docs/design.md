@@ -1306,6 +1306,15 @@ a clean system, and the owner's case: 0.6.3, its packages removed for 0.7.0 and 
 units off, `apt upgrade` to 0.8.0, which has them all on, and after another restart too. Units turned off with `disable`
 stay off through the upgrade and start at the next boot.
 
+## Decided for 0.8.1
+
+- **Our routes outlive the link.** The kernel drops every route of a link that goes down, NM puts back only its own, and
+  with the parent the same no reconnect follows, so the tables `0x50ss`, `0x53ss` and `0x54ss` stayed empty and their
+  traffic went into the tunnel until the VPN was reconnected. The daemon now listens to rtnetlink: a second after a new
+  default route in `main` it compares each table in use with the parent's gateway and sets the stale ones again. This also
+  follows a DHCP lease that changes the gateway. Found while looking into the owner's report that “Reach private networks
+  past the VPN” does not work (2026-12-29); whether it was the cause is open.
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.

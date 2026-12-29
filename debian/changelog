@@ -1,3 +1,12 @@
+plasma-nm-vpn (0.8.1~dev) unstable; urgency=medium
+
+  * "Reach private networks past the VPN", the answers to private networks
+    behind the router and AmneziaWG's direct sites keep working when the
+    network goes away for a moment or its router changes; before, they went
+    into the tunnel until the VPN was reconnected.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Tue, 29 Dec 2026 22:55:20 +0700
+
 plasma-nm-vpn (0.8.0) unstable; urgency=medium
 
   * With the local network allowed, this computer answers connections from

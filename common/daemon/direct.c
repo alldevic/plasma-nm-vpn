@@ -10,9 +10,11 @@
  * behind would pass the shared exemption through the profile's own block. */
 #include <errno.h>
 #include <fcntl.h>
+#include <glib-unix.h>
 #include <linux/netfilter/nfnetlink.h>
 #include <linux/netfilter/nfnetlink_conntrack.h>
 #include <linux/netlink.h>
+#include <linux/rtnetlink.h>
 #include <nftables/libnftables.h>
 #include <sys/file.h>
 #include <string.h>
@@ -496,8 +498,10 @@ static gboolean forced_rules_install(PnvSession *s, guint slot, GError **error)
     return TRUE;
 }
 
-static gboolean rules_install(PnvSession *s, guint slot, GError **error)
+static gboolean routes_install(PnvSession *s, GError **error)
 {
+    guint slot = slot_of(s->run_dir);
+
     for (const char *const *f = families; *f; f++) {
         g_autoptr(GString) old = g_string_new(NULL), batch = g_string_new(NULL);
         g_autofree char *via = NULL;
@@ -524,12 +528,114 @@ static gboolean rules_install(PnvSession *s, guint slot, GError **error)
         if (found && !run_ip(*f, batch->str, error))
             return FALSE;
     }
+    s->direct_tables[0] = TRUE;
     return TRUE;
+}
+
+/* Whether the table has a route by the parent's gateway. */
+static gboolean leads_out(const char *family, guint table, const char *parent, const char *via)
+{
+    g_autofree char *id = g_strdup_printf("%u", table);
+    g_autoptr(GSubprocess) ip = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                                 NULL, IP, "-j", family, "route", "show", "table", id, "dev", parent,
+                                                 NULL);
+    g_autofree char *out = NULL;
+    g_autoptr(JsonParser) parser = json_parser_new();
+    JsonNode *root;
+    JsonArray *routes;
+
+    if (!ip || !g_subprocess_communicate_utf8(ip, NULL, NULL, &out, NULL, NULL) || !out ||
+        !json_parser_load_from_data(parser, out, -1, NULL) || !(root = json_parser_get_root(parser)) ||
+        !JSON_NODE_HOLDS_ARRAY(root))
+        return FALSE;
+    routes = json_node_get_array(root);
+    return json_array_get_length(routes) &&
+           g_strcmp0(json_object_get_string_member_with_default(json_array_get_object_element(routes, 0), "gateway",
+                                                                NULL),
+                     via) == 0;
+}
+
+/* The kernel drops the slot's routes with a link that goes down, and NM puts back only its own; a new DHCP lease may
+ * change the gateway. The parent stays the same, so no reconnect follows. */
+static gboolean routes_again(gpointer data)
+{
+    PnvSession *s = data;
+    guint slot = slot_of(s->run_dir);
+    gboolean stale[G_N_ELEMENTS(s->direct_tables)] = {FALSE};
+    gboolean (*const install[])(PnvSession *, GError **) = {routes_install, pnv_session_lan_answers,
+                                                            pnv_session_private_direct};
+
+    s->route_timer = 0;
+    if (!slot || !s->parent || s->cycle_active)
+        return G_SOURCE_REMOVE;
+    for (const char *const *f = families; *f; f++) {
+        const guint tables[] = {TABLE(slot), LAN_TABLE(slot), PRIVATE_TABLE(slot)};
+        gboolean found = FALSE;
+        g_autofree char *via = NULL;
+
+        if (g_str_equal(*f, "-6") && !s->has_ip6)
+            continue;
+        via = gateway(*f, s->parent, &found);
+        for (guint i = 0; found && i < G_N_ELEMENTS(tables); i++)
+            stale[i] |= s->direct_tables[i] && !leads_out(*f, tables[i], s->parent, via);
+    }
+    for (guint i = 0; i < G_N_ELEMENTS(install); i++) {
+        g_autoptr(GError) error = NULL;
+
+        if (!stale[i])
+            continue;
+        pnv_message(s, "the routes of table 0x%x are set again on %s",
+                    (const guint[]){TABLE(slot), LAN_TABLE(slot), PRIVATE_TABLE(slot)}[i], s->parent);
+        if (!install[i](s, &error))
+            pnv_warning(s, "%s", error->message);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+/* A default route of the main table is new: a second later, once NM is done. */
+static gboolean route_ready(gint fd, GIOCondition condition G_GNUC_UNUSED, gpointer data)
+{
+    PnvSession *s = data;
+    _Alignas(struct nlmsghdr) char buffer[16384];
+    ssize_t length;
+
+    while ((length = recv(fd, buffer, sizeof buffer, MSG_DONTWAIT)) > 0 || (length < 0 && errno == ENOBUFS)) {
+        gboolean changed = length < 0;
+
+        for (struct nlmsghdr *h = (struct nlmsghdr *)buffer; length > 0 && NLMSG_OK(h, length);
+             h = NLMSG_NEXT(h, length)) {
+            const struct rtmsg *m = NLMSG_DATA(h);
+            changed |= h->nlmsg_type == RTM_NEWROUTE && !m->rtm_dst_len && m->rtm_table == RT_TABLE_MAIN;
+        }
+        if (changed && !s->route_timer)
+            s->route_timer = g_timeout_add_seconds(1, routes_again, s);
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+static void route_watch(PnvSession *s)
+{
+    struct sockaddr_nl address = {.nl_family = AF_NETLINK, .nl_groups = RTMGRP_IPV4_ROUTE | RTMGRP_IPV6_ROUTE};
+    int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_ROUTE);
+
+    if (fd < 0 || bind(fd, (struct sockaddr *)&address, sizeof address)) {
+        pnv_warning(s, "routing: cannot watch the routes: %s", g_strerror(errno));
+        if (fd >= 0)
+            close(fd);
+        return;
+    }
+    s->route_fd = fd;
+    s->route_source = g_unix_fd_add(fd, G_IO_IN, route_ready, s);
 }
 
 static void direct_cleanup(PnvSession *s)
 {
     g_clear_handle_id(&s->direct_timer, g_source_remove);
+    g_clear_handle_id(&s->route_timer, g_source_remove);
+    if (s->route_source) {
+        g_clear_handle_id(&s->route_source, g_source_remove);
+        close(s->route_fd);
+    }
     g_clear_pointer(&s->held4, g_array_unref);
     g_clear_pointer(&s->held6, g_array_unref);
     pnv_session_forced_block_keep(s);
@@ -576,6 +682,7 @@ static guint take_slot(PnvSession *s, GError **error)
         conntrack_flush_masked(FORCED_TAG_OF(slot), 0x1ffu);
         pnv_session_add_cleanup(s, "direct routing", direct_cleanup);
         s->direct_timer = g_timeout_add_seconds(10, exempt_again, NULL);
+        route_watch(s);
     }
     return slot;
 }
@@ -596,7 +703,7 @@ static gboolean finish(PnvSession *s, GString *script, guint slot, GError **erro
                                "add rule inet plasma_nm_vpn nat-%s meta mark and 0xffff0000 == 0x%08x oifname \"%s\" "
                                "snat ip to %s\n",
                                s->uuid, FORCED_MARK(slot), s->tun, s->forced_source);
-    return rules_install(s, slot, error) && pnv_nft_run(script->str, error) && pnv_nft_exempt_direct(error);
+    return routes_install(s, error) && pnv_nft_run(script->str, error) && pnv_nft_exempt_direct(error);
 }
 
 gboolean pnv_session_direct_install(PnvSession *s, const char *list, GError **error)
@@ -753,6 +860,7 @@ gboolean pnv_session_lan_answers(PnvSession *s, GError **error)
                                    PRIVATE6 " meta mark set meta mark and 0x0000ffff or 0x%4$08x\n",
                                    *c, s->uuid, tun6, LAN_MARK(slot));
     }
+    s->direct_tables[1] = TRUE;
     return pnv_nft_run(script->str, error);
 }
 
@@ -818,6 +926,7 @@ gboolean pnv_session_private_direct(PnvSession *s, GError **error)
         if (!run_ip(*f, batch->str, error))
             return FALSE;
     }
+    s->direct_tables[2] = TRUE;
     pnv_message(s, "private networks go directly, on %s", s->parent);
     return TRUE;
 }
@@ -828,6 +937,7 @@ void pnv_session_direct_remove(PnvSession *s)
 
     lists_remove(s->uuid, slot_of(s->run_dir));
     s->direct_lists = FALSE;
+    s->direct_tables[0] = FALSE;
     /* The lists' marking goes, the applications' and the forced path stay (11.18). */
     if (!pnv_session_direct_apps(s, &error))
         pnv_warning(s, "%s", error->message);
