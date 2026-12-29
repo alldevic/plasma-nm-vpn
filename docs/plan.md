@@ -25,7 +25,7 @@ Revised 7 December 2026 (stage 11 laid out for version 0.5.0 and revised after t
 | 9 | Version 0.3.0: rule-based routing, subscriptions, VLESS over TCP with Vision, the probe of the server's IPv6 egress, sing-box 1.14.7; prototypes of the desktop checks and of the AmneziaWG kernel module | 28 | 46 (planned 41 + 3 slack; 9.16a and 9.16b added 5 days) |
 | 10 | Version 0.4.0: more protocols for subscriptions (VMess, VLESS over more transports), domain rules for AmneziaWG, direct routing by application, latency on demand, export and import of the user's lists; then 0.4.1: Measure refused during a split session, sing-box 1.14.8 | 31 | 43 (+4 slack) |
 | 11 | Version 0.5.0: applications forced through the VPN in a split mode, an automatic server choice with an offer of the next server after a failure, Measure through the session, a CI layout | 24 | 35 (+4 slack) | 46 (+4 slack; 35 before the 11.8 gate) 
-| 12 | Later: system-wide and age-encrypted subscriptions, the AmneziaWG kernel module, VLESS over TCP with TLS | — | estimated after 0.5.0 |
+| 12 | Later: system-wide and age-encrypted subscriptions, the AmneziaWG kernel module | — | estimated after 0.5.0 |
 
 ## Stage 0. Test bench and prototypes
 
