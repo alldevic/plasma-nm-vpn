@@ -1,4 +1,4 @@
-plasma-nm-vpn (0.8.1~dev) unstable; urgency=medium
+plasma-nm-vpn (0.8.1) unstable; urgency=medium
 
   * "Reach private networks past the VPN", the answers to private networks
     behind the router and AmneziaWG's direct sites keep working when the
@@ -12,7 +12,7 @@ plasma-nm-vpn (0.8.1~dev) unstable; urgency=medium
     kill switch and local network settings from the shared ones, and an update
     in the background no longer drops edits not applied yet.
 
- -- Nikolay Bely <belyynikolay@gmail.com>  Tue, 29 Dec 2026 22:55:20 +0700
+ -- Nikolay Bely <belyynikolay@gmail.com>  Wed, 30 Dec 2026 00:47:12 +0700
 
 plasma-nm-vpn (0.8.0) unstable; urgency=medium
 
