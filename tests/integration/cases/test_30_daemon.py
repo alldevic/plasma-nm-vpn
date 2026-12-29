@@ -79,6 +79,7 @@ def test_give_up_fails_the_connection_with_a_reason(since, passwd):
 
 
 def test_disconnect_is_synchronous(since, passwd):
+    assert wait_for(lambda: not daemon_pid())  # the previous case's, in its slow cleanup
     name = profile("pnv-t-down")
     nmcli = up(name, "passwd-file", str(passwd))
     assert wait_for(lambda: daemon_pid())
