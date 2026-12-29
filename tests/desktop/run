@@ -589,7 +589,7 @@ check_notifications() {
     && result "notifications: the popup in Plasma" ok || result "notifications: the popup in Plasma" "not shown"
   $vm "sudo nmcli -w 10 connection down pnv-d-degraded >/dev/null 2>&1; $G delete pnv-d-degraded" >/dev/null 2>&1
   no_subscriptions
-  id=$($vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add ssb https://panel.stand.test/none plasma-nm-vpn false" 2>/dev/null | cut -d'"' -f2)
+  id=$($vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add sb https://panel.stand.test/none false" 2>/dev/null | cut -d'"' -f2)
   for i in 1 2; do
     sleep 4
     [ "$i" = 2 ] && $vm "grep -q 'Subscription not updated' $m" 2>/dev/null && { result "notifications: failing subscription" "shown before the third failure"; break; }
@@ -890,7 +890,7 @@ check_offer() {
   no_subscriptions
   close_notifications
   $vm "$G offer-panel" >/dev/null 2>&1
-  $vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add ssb https://panel.stand.test/sub/dyn plasma-nm-vpn false" >/dev/null 2>&1
+  $vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add sb https://panel.stand.test/sub/dyn false" >/dev/null 2>&1
   sleep 5
   $vm "$E rm -f $m; (setsid timeout 400 dbus-monitor --session \"type='method_call',interface='org.freedesktop.Notifications',member='Notify'\" > $m 2>&1 &)" >/dev/null 2>&1
   sleep 1
@@ -946,7 +946,7 @@ check_offer_clear() {
   no_subscriptions
   close_notifications
   $vm "$G offer-names; echo 'polkit.addRule(function(a, s) { if (a.id == \"io.github.alldevic.plasma-nm-vpn.guard\" && s.user == \"pnv\") return polkit.Result.YES; });' | sudo tee $rule >/dev/null" >/dev/null 2>&1
-  id=$($vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add ssb https://panel.stand.test/sub/dyn plasma-nm-vpn false" 2>/dev/null | cut -d'"' -f2)
+  id=$($vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions Add sb https://panel.stand.test/sub/dyn false" 2>/dev/null | cut -d'"' -f2)
   sleep 5
   $vm "$E busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions SetDefaults ss $id '{\"kill-switch\": true, \"dns\": \"203.0.113.1\"}'" >/dev/null 2>&1
   sleep 3
