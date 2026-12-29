@@ -1313,7 +1313,7 @@ stay off through the upgrade and start at the next boot.
   traffic went into the tunnel until the VPN was reconnected. The daemon now listens to rtnetlink: a second after a new
   default route in `main` it compares each table in use with the parent's gateway and sets the stale ones again. This also
   follows a DHCP lease that changes the gateway. Found while looking into the owner's report that “Reach private networks
-  past the VPN” does not work (2026-12-29); whether it was the cause is open.
+  past the VPN” does not work (2026-12-29), but not its cause: the setting was off in the subscription's connection.
 
 ## Work plan
 
