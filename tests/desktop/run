@@ -309,11 +309,14 @@ button:Measure Latency
 button:More about this (Each server is measured with a short query through it. While a connection of yours to a server other than AmneziaWG is up, the measurement goes through it and reaches nothing else; while only another connection routes by a mode, nothing is measured, as the probes would go past it; with none up it goes directly, and your provider sees which servers you test. Nothing switches servers by itself unless you turn on the automatic choice.)
 check box:Choose the server automatically
 button:More about this (One connection, “Стенд (auto)”, follows the best of your checked servers of its protocol: every three hours they are measured through a connection of yours, never directly, and its server is rewritten only while it is not in use. Your other connections are never changed.)
+check box:After a failure, connect to the next checked server
+button:More about this (Without asking, and a notification says so. Only to a server of the same protocol with the same settings and protection no weaker, each tried once in ten minutes. The kill switch keeps blocking meanwhile: where a server can be reached only after Clear, you are asked. Off: the next server is only offered.)
 combo box:Do not connect [At system start:]
 button:More about this (The server's connection comes up with every wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as part of the network. If the connection fails to start, the network goes down with it; choose “Do not connect” to get it back. A network's own “Automatically connect to VPN” in its General settings does the same for that one network.)
-button:Close (Close the current window or document)
+button:OK
+button:Cancel
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 16)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 19)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }

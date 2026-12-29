@@ -27,6 +27,7 @@ public:
     PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData &data, const QVariantList &args);
     void load() override;
     void save() override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
     // What the buttons do, without their dialogs: for the offscreen driver.
     Q_INVOKABLE void removeSubscription(bool withConnections);
@@ -40,6 +41,8 @@ private:
     QString current() const;
     QString idAt(int row) const;
     void showDetails();
+    // The connections with a value of their own, and those up with the previous settings, from Servers().
+    void showDiffering(const QJsonObject &servers);
     void fill(const QJsonObject &defaults);
     void add();
     void filter();

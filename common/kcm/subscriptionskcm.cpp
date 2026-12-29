@@ -6,6 +6,7 @@
 #include <KMessageWidget>
 #include <KStandardGuiItem>
 #include <QAction>
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
@@ -17,6 +18,7 @@
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -458,7 +460,15 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     pnvAlignForms(m_details);
 
     connect(addButton, &QPushButton::clicked, this, &PnvSubscriptionsKcm::add);
-    connect(m_url, &QLineEdit::returnPressed, this, &PnvSubscriptionsKcm::add);
+    m_url->installEventFilter(this);
+    m_filter->installEventFilter(this);
+    // A connection may have been changed in another window.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state != Qt::ApplicationActive || current().isEmpty())
+            return;
+        showDiffering(QJsonDocument::fromJson(call(QStringLiteral("Servers"), {current()}).toString().toUtf8()).object());
+        editedChanged();
+    });
     connect(removeButton, &QPushButton::clicked, this, [this] {
         if (current().isEmpty())
             return;
@@ -666,6 +676,10 @@ QWidget *PnvSubscriptionsKcm::overrideRow(const QString &key, QWidget *parent)
         const QString answer = call(QStringLiteral("UseShared"), {current(), key}, &error).toString();
         m_problem->setText(error);
         showApplied(answer, error);
+        if (m_applied->messageType() == KMessageWidget::Positive)
+            m_applied->hide(); // the row that goes says it
+        // The button goes: the focus would move on and scroll the page.
+        m_details->setFocus();
         refresh();
     });
     auto *row = new QWidget(parent);
@@ -911,6 +925,14 @@ void PnvSubscriptionsKcm::showDetails()
                                                   "Updates were held back for %1 connections: a relaxed TLS check, a changed key or fewer routes. Check the connections' settings with the provider.",
                                                   notices.size()));
     m_notices->setVisible(!notices.isEmpty());
+    showDiffering(servers);
+    filter();
+    m_filling = false;
+    editedChanged();
+}
+
+void PnvSubscriptionsKcm::showDiffering(const QJsonObject &servers)
+{
     for (const Override &o : std::as_const(m_overrides))
         o.text->clear();
     for (const QJsonValue &v : servers.value(QStringLiteral("overrides")).toArray()) {
@@ -929,9 +951,18 @@ void PnvSubscriptionsKcm::showDetails()
     m_outdated->setText(i18nc("@info %1 a connection's name", "“%1” is connected with the previous settings. Reconnect it to use the new ones: for a few seconds your traffic then goes past the VPN.",
                               outdated.join(QStringLiteral("”, “")).toHtmlEscaped()));
     m_outdated->setVisible(!outdated.isEmpty());
-    filter();
-    m_filling = false;
-    editedChanged();
+}
+
+bool PnvSubscriptionsKcm::eventFilter(QObject *watched, QEvent *event)
+{
+    const int key = event->type() == QEvent::KeyPress ? static_cast<QKeyEvent *>(event)->key() : 0;
+    if ((watched == m_url || watched == m_filter) && (key == Qt::Key_Return || key == Qt::Key_Enter)) {
+        // Kept from kcmshell's OK.
+        if (watched == m_url)
+            add();
+        return true;
+    }
+    return KCModule::eventFilter(watched, event);
 }
 
 void PnvSubscriptionsKcm::add()
