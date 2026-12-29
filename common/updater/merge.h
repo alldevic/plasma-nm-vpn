@@ -4,6 +4,7 @@
 // of what was last written; a relaxed TLS check or a changed key is held back and shown, never applied silently.
 #pragma once
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
 
@@ -51,6 +52,15 @@ void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first);
 // written.
 bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
                   const QString &label, bool underBlock = false);
+// The shared settings (0.8.1), each named by its main key: "routing", "routing-lists", "kill-switch", "allow-lan",
+// "lan-discovery", "private-direct", "proxied-udp", "ipv6", "dns". A connection follows one while it has its value.
+// Where the subscription's connections, "(auto)" included, have another value: [{key, connections: [name]}].
+QJsonArray pnvOverrides(const PnvSubscriptionState &s, PnvConnections &nm);
+// Every connection back to the shared value of one setting.
+void pnvFollowShared(PnvSubscriptionState &s, PnvConnections &nm, const QString &key);
+// After a change of the shared settings: "(auto)" takes the new ones where it had the previous. The merge does it for
+// the others.
+void pnvAutoFollow(PnvSubscriptionState &s, PnvConnections &nm, const QJsonObject &previous);
 // "(auto)"'s marker in its VPN setting's user-name (12.14): display only, for the editor, never matched on.
 QString pnvAutoMarker(const PnvSubscriptionState &s);
 // A kill switch block stands for the profile (guard-status names it).

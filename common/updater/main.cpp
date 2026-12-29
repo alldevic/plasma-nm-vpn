@@ -21,6 +21,7 @@ int main(int argc, char **argv)
                        QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals);
     PnvNotifier notifier;
     QObject::connect(&notifier, &PnvNotifier::connectionUp, &updater, &PnvUpdater::connectionUp);
+    QObject::connect(&notifier, &PnvNotifier::connectionDown, &updater, &PnvUpdater::connectionDown);
     QObject::connect(&notifier, &PnvNotifier::connectionFailed, &updater, &PnvUpdater::connectionFailed);
     return app.exec();
 }

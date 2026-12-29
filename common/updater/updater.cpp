@@ -427,7 +427,12 @@ QString PnvUpdater::Servers(const QString &id)
             o.insert(QStringLiteral("latency"), s->measured.value(identity));
         servers.append(o);
     }
+    QJsonArray before;
+    for (const NetworkManager::ActiveConnection::Ptr &ac : outdated(*s))
+        before.append(ac->id());
     return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("servers"), servers},
+                                                       {QStringLiteral("overrides"), pnvOverrides(*s, m_nm)},
+                                                       {QStringLiteral("outdated"), before},
                                                        {QStringLiteral("skipped"), s->skipped},
                                                        {QStringLiteral("notices"), s->notices}})
                                  .toJson(QJsonDocument::Compact));
@@ -688,15 +693,114 @@ void PnvUpdater::SetChosen(const QString &id, const QString &identities)
     Q_EMIT Changed(id);
 }
 
-void PnvUpdater::SetDefaults(const QString &id, const QString &defaults)
+static bool active(const QString &uuid)
+{
+    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
+        if (ac->uuid() == uuid)
+            return true;
+    return false;
+}
+
+static QStringList connectionsOf(const PnvSubscriptionState &s)
+{
+    QStringList uuids;
+    for (const QJsonValue &m : s.managed)
+        uuids.append(m[QStringLiteral("uuid")].toString());
+    if (s.autoChoice && !s.autoUuid.isEmpty())
+        uuids.append(s.autoUuid);
+    return uuids;
+}
+
+QString PnvUpdater::share(PnvSubscriptionState &s, const std::function<void()> &change)
+{
+    const QString id = s.id;
+    QHash<QString, NMStringMap> before; // of the active ones, by their active connection's path
+    QHash<QString, QString> uuids;
+    const QStringList all = connectionsOf(s);
+    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
+        if (const auto c = all.contains(ac->uuid()) ? m_nm.find(ac->uuid()) : std::nullopt) {
+            before.insert(ac->path(), c->data);
+            uuids.insert(ac->path(), ac->uuid());
+        }
+    s.refused.clear();
+    change();
+    for (auto it = before.cbegin(); it != before.cend(); ++it)
+        if (const auto c = m_nm.find(uuids.value(it.key())); c && c->data != it.value())
+            m_outdated.insert(uuids.value(it.key()), it.key());
+    save();
+    Q_EMIT Changed(id);
+    return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("connections"), connectionsOf(s).size()},
+                                                       {QStringLiteral("refused"), QJsonArray::fromStringList(s.refused)}})
+                                 .toJson(QJsonDocument::Compact));
+}
+
+QString PnvUpdater::SetDefaults(const QString &id, const QString &defaults)
 {
     PnvSubscriptionState *s = subscription(id);
     if (!s)
+        return {};
+    return share(*s, [&] {
+        const QJsonObject previous = s->defaults;
+        s->defaults = QJsonDocument::fromJson(defaults.toUtf8()).object();
+        pnvAutoFollow(*s, m_nm, previous);
+        merge(*s, false);
+    });
+}
+
+QString PnvUpdater::UseShared(const QString &id, const QString &key)
+{
+    PnvSubscriptionState *s = subscription(id);
+    if (!s)
+        return {};
+    return share(*s, [&] {
+        pnvFollowShared(*s, m_nm, key);
+    });
+}
+
+QList<NetworkManager::ActiveConnection::Ptr> PnvUpdater::outdated(const PnvSubscriptionState &s) const
+{
+    const QStringList all = connectionsOf(s);
+    QList<NetworkManager::ActiveConnection::Ptr> out;
+    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
+        if (all.contains(ac->uuid()) && m_outdated.value(ac->uuid()) == ac->path()
+            && ac->state() <= NetworkManager::ActiveConnection::Activated)
+            out.append(ac);
+    return out;
+}
+
+void PnvUpdater::Reconnect(const QString &id)
+{
+    const PnvSubscriptionState *s = subscription(id);
+    if (!s)
         return;
-    s->defaults = QJsonDocument::fromJson(defaults.toUtf8()).object();
-    merge(*s, false);
-    save();
-    Q_EMIT Changed(id);
+    for (const NetworkManager::ActiveConnection::Ptr &ac : outdated(*s)) {
+        // NM refuses to connect a VPN that is up.
+        QDBusPendingReply<> reply = NetworkManager::deactivateConnection(ac->path());
+        reply.waitForFinished();
+        if (!reply.isError())
+            connectAgain(ac->uuid(), 80);
+        else if (calledFromDBus())
+            sendErrorReply(QStringLiteral("io.github.alldevic.PlasmaNmVpn.Error.Refused"), reply.error().message());
+    }
+}
+
+void PnvUpdater::connectAgain(const QString &uuid, int tries)
+{
+    QTimer::singleShot(250, this, [this, uuid, tries] {
+        if (active(uuid) && tries > 0) {
+            connectAgain(uuid, tries - 1);
+            return;
+        }
+        const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(uuid);
+        if (!c)
+            return;
+        auto *call = new QDBusPendingCallWatcher(NetworkManager::activateConnection(c->path(), QString(), QString()), this);
+        connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, uuid, name = c->name()] {
+            call->deleteLater();
+            if (call->isError())
+                connectionFailed(uuid, name, false);
+        });
+    });
 }
 
 bool PnvUpdater::managing(const QString &service, const QString &server, const QString &port, QString *id, QString *identity)
@@ -971,6 +1075,16 @@ void PnvUpdater::connectionUp(const QString &uuid)
         return;
     s->successes.insert(identity, now());
     save();
+    connectionDown(uuid); // the previous one, if its end was missed
+}
+
+void PnvUpdater::connectionDown(const QString &uuid)
+{
+    QString identity;
+    // The module's note on the previous settings goes.
+    if (m_outdated.remove(uuid))
+        if (const PnvSubscriptionState *s = ownerOf(uuid, &identity))
+            Q_EMIT Changed(s->id);
 }
 
 // The user's own keys a candidate must share with the connection that failed (11.4).
@@ -984,14 +1098,6 @@ static NMStringMap dataOf(const QString &uuid)
         return {};
     const auto vpn = c->settings()->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
     return vpn ? vpn->data() : NMStringMap{};
-}
-
-static bool active(const QString &uuid)
-{
-    for (const NetworkManager::ActiveConnection::Ptr &ac : NetworkManager::activeConnections())
-        if (ac->uuid() == uuid)
-            return true;
-    return false;
 }
 
 static bool blockedProfile(const QString &uuid)

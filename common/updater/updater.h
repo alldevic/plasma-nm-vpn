@@ -3,10 +3,13 @@
 // System Settings module (9.20). Fetches go through plasma-nm-vpn-fetch; the state is the user's own file.
 #pragma once
 
+#include <NetworkManagerQt/ActiveConnection>
 #include <QDBusContext>
 #include <QObject>
 #include <QSet>
 #include <QTimer>
+
+#include <functional>
 
 #include "fetchclient.h"
 #include "nmconnections.h"
@@ -21,6 +24,7 @@ public:
 
     // A connection came up or failed (the notifier, 11.16): the server's last success, the offer of the next one.
     void connectionUp(const QString &uuid);
+    void connectionDown(const QString &uuid);
     void connectionFailed(const QString &uuid, const QString &name, bool serverSide);
 
 public Q_SLOTS:
@@ -41,9 +45,14 @@ public Q_SLOTS:
     Q_SCRIPTABLE void ResetHwid(const QString &id);
     // The servers that become connections (9.19), by identity (a JSON array); applied at once from the last fetch.
     Q_SCRIPTABLE void SetChosen(const QString &id, const QString &identities);
-    // The defaults of new connections and of those the user has not changed: {routing, lists, kill-switch,
-    // allow-lan, ipv6, dns} as JSON.
-    Q_SCRIPTABLE void SetDefaults(const QString &id, const QString &defaults);
+    // The settings the subscription's connections share, new ones too: {routing, lists, kill-switch, allow-lan,
+    // lan-discovery, private-direct, proxied-udp, ipv6, dns} as JSON. A connection keeps a value set in it alone.
+    // What was done: JSON {connections: how many there are, refused: [names NM did not let change]}.
+    Q_SCRIPTABLE QString SetDefaults(const QString &id, const QString &defaults);
+    // One of them, by the key Servers() names in "overrides", back to the shared value in every connection (0.8.1).
+    Q_SCRIPTABLE QString UseShared(const QString &id, const QString &key);
+    // The connections that are up with settings from before a change ("outdated" in Servers()), connected again.
+    Q_SCRIPTABLE void Reconnect(const QString &id);
     // For the editors, which see only the vpn setting: the subscription managing a connection to this server, as
     // JSON {id, title}, or empty; and Detach, which leaves the connection as a plain one, never managed again.
     Q_SCRIPTABLE QString ManagedBy(const QString &service, const QString &server, const QString &port);
@@ -77,6 +86,13 @@ private:
     void save();
 
     void merge(PnvSubscriptionState &s, bool first);
+    // Runs a change of the shared settings; notes the active connections it changed; the calls' JSON.
+    QString share(PnvSubscriptionState &s, const std::function<void()> &change);
+    QHash<QString, QString> m_outdated; // uuid → the active connection that began before its profile changed
+    // Those of the subscription still up.
+    QList<NetworkManager::ActiveConnection::Ptr> outdated(const PnvSubscriptionState &s) const;
+    // Once NM is done with the previous one.
+    void connectAgain(const QString &uuid, int tries);
     // The subscription and identity managing a connection to this server.
     bool managing(const QString &service, const QString &server, const QString &port, QString *id, QString *identity);
 

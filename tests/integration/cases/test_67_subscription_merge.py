@@ -22,7 +22,7 @@ DYN = "/run/pnv-stand/panel-dyn"
 URL = "https://panel.stand.test/sub/dyn"
 SIGNATURES = {"Add": "sb", "Update": "s", "List": "", "Servers": "s", "SetDefaults": "ss", "SetChosen": "ss",
               "ManagedBy": "sss", "Detach": "sss", "Remove": "sb", "Measure": "s", "SetAuto": "sb",
-              "SetSwitch": "sb"}
+              "SetSwitch": "sb", "UseShared": "ss", "Reconnect": "s"}
 SESSION = r"""
 import json, os, subprocess, sys, time
 # The session's notification server first, when given (10.2).
@@ -177,7 +177,9 @@ def test_secrets_are_never_read(merge_env):
     assert "GetSecrets" not in monitor.communicate()[0]
     conns, s = connections(), bench_secrets()
     assert conns["Стенд – S0"]["data"]["ports"] == "20010" and conns["Стенд – S0"]["data"]["dns"] == "203.0.113.1", conns
-    first, second = (sh(f"{stored} {conns[f'Стенд – S{i}']['uuid']}") for i in range(2))
+    # nmcli prints nothing, without an error, once in some thousand reads.
+    first, second = (next(filter(str.strip, (sh(f"{stored} {conns[f'Стенд – S{i}']['uuid']}") for _ in range(3))), "")
+                     for i in range(2))
     assert s["HY2_PASSWORD"] in first and s["HY2_OBFS"] in first and f"new{s['HY2_OBFS']}" not in first
     assert f"new{s['HY2_OBFS']}" in second
 

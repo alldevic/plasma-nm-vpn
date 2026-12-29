@@ -17,6 +17,7 @@ public:
     QMap<QString, Stored> all;
     QMap<QString, QString> services;
     int next = 0, updates = 0;
+    bool refuse = false;
 
     std::optional<Connection> find(const QString &uuid) override
     {
@@ -33,6 +34,8 @@ public:
     bool update(const QString &uuid, const QString &name, const NMStringMap &data, const NMStringMap &secrets,
                 QString *, const QString &userName) override
     {
+        if (refuse)
+            return false;
         if (!userName.isEmpty())
             all[uuid].userName = userName;
         all[uuid].name = name;
@@ -174,6 +177,76 @@ private Q_SLOTS:
         s.defaults.insert(QStringLiteral("routing"), QStringLiteral("blocked"));
         pnvMerge(s, nm, false);
         QCOMPARE(nm.all[a].data.value(QStringLiteral("proxied-udp")), QStringLiteral("yes"));
+    }
+
+    // 0.8.1: a connection follows a shared setting while it has its value, however the editor wrote it.
+    void sharedSettings()
+    {
+        const QString kill = QStringLiteral("kill-switch"), lan = QStringLiteral("allow-lan"), direct = QStringLiteral("private-direct");
+        const QString yes = QStringLiteral("yes"), no = QStringLiteral("no");
+        FakeConnections nm;
+        PnvSubscriptionState s = started(nm);
+        const QString a = uuidOf(s, QStringLiteral("id0")), b = uuidOf(s, QStringLiteral("id1"));
+        s.defaults.insert(kill, false);
+        pnvMerge(s, nm, false);
+        // Saved in the editor with nothing changed.
+        nm.all[a].data.insert(kill, no);
+        nm.all[a].data.insert(lan, yes);
+        QVERIFY(pnvOverrides(s, nm).isEmpty());
+        s.defaults.insert(kill, true);
+        s.defaults.insert(lan, false);
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[a].data.value(kill), yes);
+        QCOMPARE(nm.all[a].data.value(lan), no);
+        // The user's own value: kept, named, and back on request, the others untouched.
+        nm.all[b].data.insert(kill, no);
+        nm.all[b].data.insert(QStringLiteral("dns"), QStringLiteral("9.9.9.9"));
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[b].data.value(kill), no);
+        const QJsonArray names{QStringLiteral("Bench – S1")};
+        QCOMPARE(pnvOverrides(s, nm),
+                 (QJsonArray{QJsonObject{{QStringLiteral("key"), kill}, {QStringLiteral("connections"), names}},
+                             QJsonObject{{QStringLiteral("key"), QStringLiteral("dns")}, {QStringLiteral("connections"), names}}}));
+        pnvFollowShared(s, nm, kill);
+        QCOMPARE(nm.all[b].data.value(kill), yes);
+        QCOMPARE(nm.all[b].data.value(QStringLiteral("dns")), QStringLiteral("9.9.9.9"));
+        s.defaults.insert(kill, false);
+        pnvMerge(s, nm, false);
+        QVERIFY(!nm.all[b].data.contains(kill));
+        // Refused by NM: named, and written the next time.
+        nm.refuse = true;
+        s.defaults.insert(direct, true);
+        pnvMerge(s, nm, false);
+        QCOMPARE(s.refused.size(), PnvFirstPick);
+        nm.refuse = false;
+        pnvMerge(s, nm, false);
+        QCOMPARE(nm.all[a].data.value(direct), yes);
+    }
+
+    void sharedSettingsOfAuto()
+    {
+        const QString direct = QStringLiteral("private-direct"), yes = QStringLiteral("yes"), dns = QStringLiteral("dns");
+        FakeConnections nm;
+        PnvSubscriptionState s = started(nm);
+        QVERIFY(pnvAutoWrite(s, nm, QStringLiteral("id0"), s.servers[0].toObject(), QStringLiteral("Bench (auto)")));
+        s.autoChoice = true;
+        s.autoService = QStringLiteral(PNV_SERVICE_HYSTERIA2);
+        const QString a = s.autoUuid;
+        nm.all[a].data.insert(dns, QStringLiteral("9.9.9.9"));
+        nm.all[a].active = true;
+        const QJsonObject previous = s.defaults;
+        s.defaults.insert(direct, true);
+        s.defaults.insert(dns, QStringLiteral("1.1.1.1"));
+        pnvAutoFollow(s, nm, previous);
+        QCOMPARE(nm.all[a].data.value(direct), yes);
+        QCOMPARE(nm.all[a].data.value(QStringLiteral("schema")), QStringLiteral("9"));
+        QCOMPARE(nm.all[a].data.value(dns), QStringLiteral("9.9.9.9"));
+        QCOMPARE(nm.all[a].userName, pnvAutoMarker(s));
+        pnvMerge(s, nm, false);
+        QCOMPARE(pnvOverrides(s, nm), (QJsonArray{QJsonObject{{QStringLiteral("key"), dns},
+                                                              {QStringLiteral("connections"), QJsonArray{QStringLiteral("Bench (auto)")}}}}));
+        pnvFollowShared(s, nm, dns);
+        QVERIFY(pnvOverrides(s, nm).isEmpty());
     }
 
     void missingDeletedAndNew()

@@ -4,6 +4,13 @@ plasma-nm-vpn (0.8.1~dev) unstable; urgency=medium
     behind the router and AmneziaWG's direct sites keep working when the
     network goes away for a moment or its router changes; before, they went
     into the tunnel until the VPN was reconnected.
+  * VPN Subscriptions: "New connections" is now "Connection settings", shared
+    by all the subscription's connections, the automatic one too, and saved
+    with Apply. The window names the connections that differ, says what Apply
+    did and offers to reconnect a VPN that runs with the old settings.
+  * Saving a subscription's connection in its editor no longer detaches its
+    kill switch and local network settings from the shared ones, and an update
+    in the background no longer drops edits not applied yet.
 
  -- Nikolay Bely <belyynikolay@gmail.com>  Tue, 29 Dec 2026 22:55:20 +0700
 

@@ -4,6 +4,8 @@
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KMessageWidget>
+#include <KStandardGuiItem>
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
@@ -25,6 +27,7 @@
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QTextDocumentFragment>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QUrl>
@@ -179,7 +182,7 @@ static QString titleOf(const QJsonObject &s)
 PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData &data, const QVariantList &args)
     : KCModule(parent, data)
 {
-    setButtons(KCModule::NoAdditionalButton);
+    setButtons(KCModule::Apply);
     QWidget *w = widget();
     auto *layout = new QHBoxLayout(w);
 
@@ -233,6 +236,15 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_status = plain(QStringLiteral("status"), m_details);
     m_result = banner(QStringLiteral("result"), KMessageWidget::Error, m_details);
     m_announce = banner(QStringLiteral("announce"), KMessageWidget::Information, m_details);
+    m_applied = banner(QStringLiteral("applied"), KMessageWidget::Positive, m_details);
+    m_outdated = banner(QStringLiteral("outdated"), KMessageWidget::Warning, m_details);
+    auto *reconnect = new QAction(QIcon::fromTheme(QStringLiteral("view-refresh")), i18nc("@action:button", "Reconnect"), m_outdated);
+    connect(reconnect, &QAction::triggered, this, [this] {
+        QString error;
+        call(QStringLiteral("Reconnect"), {current()}, &error);
+        m_problem->setText(error);
+    });
+    m_outdated->addAction(reconnect);
     m_routingNote = plain(QStringLiteral("routingNote"), m_details);
     m_update = new QToolButton(m_details);
     m_update->setObjectName(QStringLiteral("update"));
@@ -249,6 +261,8 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     statusRow->addWidget(m_update);
     details->addLayout(statusRow);
     details->addWidget(m_result);
+    details->addWidget(m_applied);
+    details->addWidget(m_outdated);
     details->addWidget(m_announce);
     details->addWidget(m_routingNote);
 
@@ -301,8 +315,6 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         m_servers->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
     m_usable = plain(QStringLiteral("usable"), servers);
     m_notices = plain(QStringLiteral("notices"), servers);
-    auto *apply = new QPushButton(i18nc("@action:button", "Use the Checked Servers"), servers);
-    apply->setObjectName(QStringLiteral("applyServers"));
     auto *measure = new QPushButton(i18nc("@action:button", "Measure Latency"), servers);
     measure->setObjectName(QStringLiteral("measure"));
     auto *measureHelp = pnvHelpButton(QStringLiteral("measureNote"),
@@ -327,7 +339,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     serversLayout->addWidget(m_servers, 1);
     serversLayout->addWidget(m_usable);
     serversLayout->addWidget(m_notices);
-    serversLayout->addWidget(pnvRow({apply, measure, measureHelp}, servers));
+    serversLayout->addWidget(pnvRow({measure, measureHelp}, servers));
     serversLayout->addWidget(pnvRow({m_auto, m_autoHelp}, servers));
     serversLayout->addWidget(m_autoNote);
     m_switch = new QCheckBox(i18nc("@option:check", "After a failure, connect to the next checked server"), servers);
@@ -364,6 +376,9 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *defaults = new QWidget(tabs);
     QBoxLayout *defaultsColumn = pnvColumn(defaults);
     defaults->layout()->setContentsMargins(serversLayout->contentsMargins());
+    auto *sharedNote = plain(QStringLiteral("sharedNote"), defaults);
+    sharedNote->setText(i18nc("@info", "For every connection of this subscription, new ones too."));
+    defaultsColumn->addWidget(sharedNote);
     auto *defaultsForm = new QFormLayout;
     m_routing = new QComboBox(defaults);
     m_routing->setObjectName(QStringLiteral("routing"));
@@ -372,8 +387,9 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_routing->addItem(i18nc("@item:inlistbox routing mode", "Only blocked sites"), QStringLiteral("blocked"));
     m_lists = new QListWidget(defaults);
     m_lists->setObjectName(QStringLiteral("lists"));
-    m_lists->setAccessibleName(i18nc("@info accessible name", "Your lists for new connections"));
+    m_lists->setAccessibleName(i18nc("@info accessible name", "Your lists for the connections"));
     m_lists->setMaximumHeight(100);
+    m_lists->setWordWrap(true);
     m_killSwitch = new QCheckBox(i18nc("@option:check", "Block traffic outside the VPN (kill switch)"), defaults);
     m_killSwitch->setObjectName(QStringLiteral("killSwitch"));
     m_allowLan = new QCheckBox(i18nc("@option:check", "Allow the local network while blocked"), defaults);
@@ -397,41 +413,47 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_dns = new QLineEdit(defaults);
     m_dns->setObjectName(QStringLiteral("dns"));
     m_dns->setPlaceholderText(i18nc("@info:placeholder", "1.1.1.1, 9.9.9.9 when all traffic goes through the VPN"));
-    auto *saveDefaults = new QPushButton(i18nc("@action:button", "Apply to the Connections"), defaults);
-    saveDefaults->setObjectName(QStringLiteral("saveDefaults"));
     defaultsForm->addRow(i18nc("@label:listbox", "Mode:"), m_routing);
+    const auto overridden = [&](const char *key) {
+        defaultsForm->addRow(QString(), overrideRow(QLatin1String(key), defaults));
+    };
+    overridden("routing");
     QWidget *udpRow = pnvRow({m_proxiedUdp, pnvHelpButton(QStringLiteral("proxiedUdpHelp"),
                                     i18nc("@info", "Calls and games then do not show your address to the other side, and no UDP goes past the VPN by mistake. Sites that are "
                                         "not blocked still open directly, over TCP: HTTP/3 to them is refused."),
                                     defaults)}, defaults);
     defaultsForm->addRow(QString(), udpRow);
+    overridden("proxied-udp");
     const auto udpUsable = [this, udpRow] {
         udpRow->setVisible(m_routing->currentData().toString() == QLatin1String("blocked"));
     };
     connect(m_routing, &QComboBox::currentIndexChanged, udpRow, udpUsable);
     udpUsable();
     defaultsForm->addRow(i18nc("@label:listbox", "Your lists:"), m_lists);
+    overridden("routing-lists");
     defaultsForm->addRow(QString(), m_killSwitch);
+    overridden("kill-switch");
     defaultsForm->addRow(QString(), pnvIndented(m_allowLan));
+    overridden("allow-lan");
     auto *discoveryHelp = pnvHelpButton(QStringLiteral("lanDiscoveryHelp"),
                                         i18nc("@info", "This computer finds others by names such as computer.local, and printers and TVs; others on "
                                               "the same network see its name. Without it the kill switch blocks these requests."),
                                         defaults);
     defaultsForm->addRow(QString(), pnvIndented(pnvIndented(pnvRow({m_lanDiscovery, discoveryHelp}, defaults))));
+    overridden("lan-discovery");
     defaultsForm->addRow(QString(), pnvRow({m_privateDirect, pnvHelpButton(QStringLiteral("privateDirectHelp"),
                                       i18nc("@info", "This computer itself connects past the VPN to addresses such as 10.x.x.x and 192.168.x.x behind your router; without it only "
                                             "answers to them go that way. Private networks behind the VPN server are then out of reach, except this connection's "
                                             "DNS servers and, in the modes with lists, your subnets through the VPN."),
                                       defaults)}, defaults));
+    overridden("private-direct");
     defaultsForm->addRow(QString(), m_ipv6);
+    overridden("ipv6");
     defaultsForm->addRow(i18nc("@label:textbox", "DNS servers:"), m_dns);
-    defaultsForm->addRow(QString(), pnvRow({saveDefaults, pnvHelpButton(QStringLiteral("defaultsHelp"),
-                                                                       i18nc("@info", "Applied to new connections and to those you have not changed."),
-                                                                       defaults)},
-                                           defaults));
+    overridden("dns");
     defaultsColumn->addLayout(defaultsForm);
     defaultsColumn->addStretch();
-    tabs->addTab(defaults, i18nc("@title:group", "New connections"));
+    tabs->addTab(defaults, i18nc("@title:group", "Connection settings"));
 
     pnvAlignForms(m_details);
 
@@ -491,22 +513,180 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     connect(resetHwid, &QPushButton::clicked, this, [this] {
         call(QStringLiteral("ResetHwid"), {current()});
     });
-    connect(saveDefaults, &QPushButton::clicked, this, &PnvSubscriptionsKcm::saveDefaults);
-    connect(apply, &QPushButton::clicked, this, &PnvSubscriptionsKcm::applyServers);
+    for (QCheckBox *box : {m_killSwitch, m_allowLan, m_lanDiscovery, m_privateDirect, m_proxiedUdp, m_ipv6})
+        connect(box, &QCheckBox::toggled, this, &PnvSubscriptionsKcm::editedChanged);
+    connect(m_routing, &QComboBox::currentIndexChanged, this, &PnvSubscriptionsKcm::editedChanged);
+    connect(m_dns, &QLineEdit::textChanged, this, &PnvSubscriptionsKcm::editedChanged);
+    connect(m_lists, &QListWidget::itemChanged, this, &PnvSubscriptionsKcm::editedChanged);
+    connect(m_servers, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *row, int column) {
+        if (m_filling || column != NameColumn || !(row->flags() & Qt::ItemIsUserCheckable))
+            return;
+        const QString identity = row->data(NameColumn, Qt::UserRole).toString();
+        const bool on = row->checkState(NameColumn) == Qt::Checked;
+        if (on == row->data(StateColumn, Qt::UserRole).toBool())
+            m_ticks.remove(identity);
+        else
+            m_ticks.insert(identity, on);
+        editedChanged();
+    });
     connect(m_filter, &QLineEdit::textChanged, this, &PnvSubscriptionsKcm::filter);
-    connect(m_list, &QListWidget::currentRowChanged, this, &PnvSubscriptionsKcm::showDetails);
+    connect(m_list, &QListWidget::currentRowChanged, this, [this](int row) {
+        const QString id = idAt(row);
+        if (id == current() || !edited()) {
+            showDetails();
+            return;
+        }
+        // Once the list is done with the click: applying fills it again.
+        QTimer::singleShot(0, this, [this, id] {
+            const QString to = settled() ? id : current();
+            const QSignalBlocker blocker(m_list);
+            for (int i = 0; i < m_list->count(); i++)
+                if (idAt(i) == to)
+                    m_list->setCurrentRow(i);
+            showDetails();
+        });
+    });
     QDBusConnection::sessionBus().connect(Service, QStringLiteral("/Subscriptions"), QStringLiteral("io.github.alldevic.PlasmaNmVpn.Subscriptions"),
                                           QStringLiteral("Changed"), this, SLOT(refresh()));
 }
 
 void PnvSubscriptionsKcm::load()
 {
+    forget();
     refresh();
+}
+
+void PnvSubscriptionsKcm::save()
+{
+    const QJsonObject d = shared();
+    QString error;
+    if (!m_ticks.isEmpty()) {
+        QJsonArray chosen;
+        for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
+            QTreeWidgetItem *row = m_servers->topLevelItem(i);
+            if ((row->flags() & Qt::ItemIsUserCheckable) && row->checkState(NameColumn) == Qt::Checked)
+                chosen.append(row->data(NameColumn, Qt::UserRole).toString());
+        }
+        call(QStringLiteral("SetChosen"), {current(), QString::fromUtf8(QJsonDocument(chosen).toJson(QJsonDocument::Compact))}, &error);
+        if (error.isEmpty())
+            m_ticks.clear();
+    }
+    if (error.isEmpty() && d != m_shared) {
+        const QString answer =
+            call(QStringLiteral("SetDefaults"), {current(), QString::fromUtf8(QJsonDocument(d).toJson(QJsonDocument::Compact))}, &error).toString();
+        if (error.isEmpty())
+            m_shared = d;
+        editedChanged();
+        showApplied(answer, error);
+    }
+    m_problem->setText(error);
+    editedChanged();
+    refresh();
+}
+
+QJsonObject PnvSubscriptionsKcm::shared() const
+{
+    QJsonArray lists;
+    for (int i = 0; i < m_lists->count(); i++)
+        if (m_lists->item(i)->checkState() == Qt::Checked)
+            lists.append(m_lists->item(i)->data(Qt::UserRole).toString());
+    return {{QStringLiteral("routing"), m_routing->currentData().toString()},
+            {QStringLiteral("lists"), lists},
+            {QStringLiteral("kill-switch"), m_killSwitch->isChecked()},
+            {QStringLiteral("allow-lan"), m_allowLan->isChecked()},
+            {QStringLiteral("lan-discovery"), m_lanDiscovery->isChecked()},
+            {QStringLiteral("private-direct"), m_privateDirect->isChecked()},
+            {QStringLiteral("proxied-udp"), m_proxiedUdp->isChecked()},
+            {QStringLiteral("ipv6"), m_ipv6->isChecked()},
+            {QStringLiteral("dns"), m_dns->text().trimmed()}};
+}
+
+bool PnvSubscriptionsKcm::edited() const
+{
+    return !m_shown.isEmpty() && (!m_ticks.isEmpty() || shared() != m_shared);
+}
+
+void PnvSubscriptionsKcm::editedChanged()
+{
+    if (m_filling)
+        return;
+    const bool on = edited();
+    if (on)
+        m_applied->hide();
+    // They compare with the saved settings, not with the form's.
+    for (const Override &o : std::as_const(m_overrides))
+        o.row->setVisible(!o.text->text().isEmpty() && shared() == m_shared);
+    setNeedsSave(on);
+}
+
+bool PnvSubscriptionsKcm::settled()
+{
+    if (!edited())
+        return true;
+    const auto answer = KMessageBox::warningTwoActionsCancel(
+        widget(), i18nc("@info", "The changes for “%1” are not applied yet.", titleOf(m_selected).toHtmlEscaped()),
+        i18nc("@title:window", "Unsaved Changes"), KStandardGuiItem::apply(), KStandardGuiItem::discard());
+    if (answer == KMessageBox::PrimaryAction)
+        save();
+    else if (answer == KMessageBox::SecondaryAction)
+        forget();
+    return answer != KMessageBox::Cancel && !edited();
+}
+
+void PnvSubscriptionsKcm::forget()
+{
+    m_ticks.clear();
+    m_shown.clear();
+    setNeedsSave(false);
+}
+
+void PnvSubscriptionsKcm::showApplied(const QString &answer, const QString &error)
+{
+    const QJsonObject o = QJsonDocument::fromJson(answer.toUtf8()).object();
+    const QJsonArray refused = o.value(QStringLiteral("refused")).toArray();
+    QStringList names;
+    for (const QJsonValue &v : refused)
+        names << v.toString();
+    const int connections = o.value(QStringLiteral("connections")).toInt();
+    m_applied->setMessageType(names.isEmpty() ? KMessageWidget::Positive : KMessageWidget::Error);
+    m_applied->setText(names.isEmpty()
+                           ? i18ncp("@info", "Applied to %1 connection.", "Applied to %1 connections.", connections)
+                           : i18nc("@info %1 connections' names", "NetworkManager did not let these connections change: %1.",
+                                   names.join(QStringLiteral(", ")).toHtmlEscaped()));
+    m_applied->setVisible(error.isEmpty() && !answer.isEmpty());
+}
+
+QWidget *PnvSubscriptionsKcm::overrideRow(const QString &key, QWidget *parent)
+{
+    auto *text = plain(QStringLiteral("override-") + key, parent);
+    auto *use = new QPushButton(i18nc("@action:button", "Use the Shared Setting"), parent);
+    use->setObjectName(QStringLiteral("follow-") + key);
+    connect(use, &QPushButton::clicked, this, [this, key] {
+        QString error;
+        const QString answer = call(QStringLiteral("UseShared"), {current(), key}, &error).toString();
+        m_problem->setText(error);
+        showApplied(answer, error);
+        refresh();
+    });
+    auto *row = new QWidget(parent);
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(text, 1);
+    layout->addWidget(use);
+    row->hide();
+    m_overrides.insert(key, {row, text});
+    return row;
 }
 
 QString PnvSubscriptionsKcm::current() const
 {
     return m_selected.value(QStringLiteral("id")).toString();
+}
+
+QString PnvSubscriptionsKcm::idAt(int row) const
+{
+    const QListWidgetItem *item = m_list->item(row);
+    return item ? QJsonDocument::fromJson(item->data(Qt::UserRole).toByteArray()).object().value(QStringLiteral("id")).toString() : QString();
 }
 
 void PnvSubscriptionsKcm::refresh()
@@ -541,14 +721,49 @@ void PnvSubscriptionsKcm::refresh()
     showDetails();
 }
 
+// The saved shared settings into the form; the user's lists to choose from.
+void PnvSubscriptionsKcm::fill(const QJsonObject &d)
+{
+    m_routing->setCurrentIndex(qMax(0, m_routing->findData(d.value(QStringLiteral("routing")).toString())));
+    QStringList checked;
+    for (const QJsonValue &v : d.value(QStringLiteral("lists")).toArray())
+        checked << v.toString();
+    m_lists->clear();
+    for (const PnvRoutingList &l : PnvRoutingLists::load()) {
+        auto *li = new QListWidgetItem(l.name, m_lists);
+        li->setData(Qt::UserRole, l.name);
+        li->setFlags(li->flags() | Qt::ItemIsUserCheckable);
+        li->setCheckState(checked.contains(l.name) ? Qt::Checked : Qt::Unchecked);
+    }
+    if (m_lists->count() == 0)
+        new QListWidgetItem(i18nc("@item", "No lists yet: make them with Edit Lists… in a connection's VPN settings."), m_lists);
+    m_killSwitch->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
+    m_allowLan->setChecked(d.value(QStringLiteral("allow-lan")).toBool(true));
+    m_lanDiscovery->setChecked(d.value(QStringLiteral("lan-discovery")).toBool());
+    m_privateDirect->setChecked(d.value(QStringLiteral("private-direct")).toBool());
+    m_proxiedUdp->setChecked(d.value(QStringLiteral("proxied-udp")).toBool());
+    m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
+    m_dns->setText(d.value(QStringLiteral("dns")).toString());
+    m_shared = shared();
+}
+
 void PnvSubscriptionsKcm::showDetails()
 {
     QListWidgetItem *item = m_list->currentItem();
     m_selected = item ? QJsonDocument::fromJson(item->data(Qt::UserRole).toByteArray()).object() : QJsonObject();
     m_pages->setCurrentIndex(item ? 1 : 0);
-    if (!item)
+    if (!item) {
+        forget();
         return;
+    }
     const QJsonObject &s = m_selected;
+    if (m_shown != current()) {
+        m_ticks.clear();
+        m_applied->hide();
+    }
+    // An update in the background leaves the user's edits.
+    const bool keep = m_shown == current() && shared() != m_shared;
+    m_shown = current();
     m_filling = true;
     // One line of state (0.6.1): the list names the subscription already.
     QStringList state;
@@ -589,7 +804,7 @@ void PnvSubscriptionsKcm::showDetails()
                                              other.join(QStringLiteral(", "))));
     m_other->setVisible(!other.isEmpty());
     m_routingNote->setText(s.value(QStringLiteral("routing-ignored")).toBool()
-                               ? i18nc("@info", "The provider's routing rules are not used: choose the mode under “New connections”.")
+                               ? i18nc("@info", "The provider's routing rules are not used: choose the mode under “Connection settings”.")
                                : QString());
     m_routingNote->setVisible(!m_routingNote->text().isEmpty());
     m_hwid->setChecked(s.value(QStringLiteral("hwid")).toBool());
@@ -607,28 +822,8 @@ void PnvSubscriptionsKcm::showDetails()
                                           "in use. Your other connections are never changed.",
                                  titleOf(s)));
 
-    // The defaults: the state keeps them; the user's lists to choose from.
-    const QJsonObject d = s.value(QStringLiteral("defaults")).toObject();
-    m_routing->setCurrentIndex(qMax(0, m_routing->findData(d.value(QStringLiteral("routing")).toString())));
-    QStringList checked;
-    for (const QJsonValue &v : d.value(QStringLiteral("lists")).toArray())
-        checked << v.toString();
-    m_lists->clear();
-    for (const PnvRoutingList &l : PnvRoutingLists::load()) {
-        auto *li = new QListWidgetItem(l.name, m_lists);
-        li->setData(Qt::UserRole, l.name);
-        li->setFlags(li->flags() | Qt::ItemIsUserCheckable);
-        li->setCheckState(checked.contains(l.name) ? Qt::Checked : Qt::Unchecked);
-    }
-    if (m_lists->count() == 0)
-        new QListWidgetItem(i18nc("@item", "No lists yet: make them with Edit Lists… in a connection's VPN settings."), m_lists);
-    m_killSwitch->setChecked(d.value(QStringLiteral("kill-switch")).toBool());
-    m_allowLan->setChecked(d.value(QStringLiteral("allow-lan")).toBool(true));
-    m_lanDiscovery->setChecked(d.value(QStringLiteral("lan-discovery")).toBool());
-    m_privateDirect->setChecked(d.value(QStringLiteral("private-direct")).toBool());
-    m_proxiedUdp->setChecked(d.value(QStringLiteral("proxied-udp")).toBool());
-    m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
-    m_dns->setText(d.value(QStringLiteral("dns")).toString());
+    if (!keep)
+        fill(s.value(QStringLiteral("defaults")).toObject());
 
     // The servers: chosen, new, and the skipped ones with why.
     const QJsonObject servers = QJsonDocument::fromJson(call(QStringLiteral("Servers"), {current()}).toString().toUtf8()).object();
@@ -669,7 +864,12 @@ void PnvSubscriptionsKcm::showDetails()
                                                   row->text(StateColumn)));
         }
         row->setToolTip(StateColumn, row->text(StateColumn));
-        row->setCheckState(NameColumn, o.value(QStringLiteral("chosen")).toBool() ? Qt::Checked : Qt::Unchecked);
+        const QString identity = o.value(QStringLiteral("identity")).toString();
+        const bool chosen = o.value(QStringLiteral("chosen")).toBool();
+        row->setData(StateColumn, Qt::UserRole, chosen);
+        if (m_ticks.value(identity, !chosen) == chosen)
+            m_ticks.remove(identity);
+        row->setCheckState(NameColumn, m_ticks.value(identity, chosen) ? Qt::Checked : Qt::Unchecked);
     }
     static const QHash<QString, QString> reasons{
         {QStringLiteral("protocol"), i18nc("@item skipped server", "protocol not supported")},
@@ -711,12 +911,33 @@ void PnvSubscriptionsKcm::showDetails()
                                                   "Updates were held back for %1 connections: a relaxed TLS check, a changed key or fewer routes. Check the connections' settings with the provider.",
                                                   notices.size()));
     m_notices->setVisible(!notices.isEmpty());
+    for (const Override &o : std::as_const(m_overrides))
+        o.text->clear();
+    for (const QJsonValue &v : servers.value(QStringLiteral("overrides")).toArray()) {
+        QStringList names;
+        for (const QJsonValue &n : v[QStringLiteral("connections")].toArray())
+            names << n.toString();
+        const int more = names.size() - 3;
+        const QString shown = names.mid(0, more > 1 ? 3 : 4).join(QStringLiteral(", "));
+        if (QLabel *text = m_overrides.value(v[QStringLiteral("key")].toString()).text)
+            text->setText(more > 1 ? i18nc("@info %1 connections' names, %2 a number", "Set differently in: %1 and %2 more", shown, more)
+                                   : i18nc("@info %1 connections' names", "Set differently in: %1", shown));
+    }
+    QStringList outdated;
+    for (const QJsonValue &v : servers.value(QStringLiteral("outdated")).toArray())
+        outdated << v.toString();
+    m_outdated->setText(i18nc("@info %1 a connection's name", "“%1” is connected with the previous settings. Reconnect it to use the new ones: for a few seconds your traffic then goes past the VPN.",
+                              outdated.join(QStringLiteral("”, “")).toHtmlEscaped()));
+    m_outdated->setVisible(!outdated.isEmpty());
     filter();
     m_filling = false;
+    editedChanged();
 }
 
 void PnvSubscriptionsKcm::add()
 {
+    if (!settled())
+        return;
     QString error;
     const QString id = call(QStringLiteral("Add"), {m_url->text().trimmed(), false}, &error).toString();
     m_problem->setText(error);
@@ -741,37 +962,6 @@ bool PnvSubscriptionsKcm::importResponse(const QString &body)
     m_problem->setText(error);
     refresh();
     return error.isEmpty();
-}
-
-void PnvSubscriptionsKcm::saveDefaults()
-{
-    QJsonArray lists;
-    for (int i = 0; i < m_lists->count(); i++)
-        if (m_lists->item(i)->checkState() == Qt::Checked)
-            lists.append(m_lists->item(i)->data(Qt::UserRole).toString());
-    const QJsonObject d{{QStringLiteral("routing"), m_routing->currentData().toString()},
-                        {QStringLiteral("lists"), lists},
-                        {QStringLiteral("kill-switch"), m_killSwitch->isChecked()},
-                        {QStringLiteral("allow-lan"), m_allowLan->isChecked()},
-                        {QStringLiteral("lan-discovery"), m_lanDiscovery->isChecked()},
-                        {QStringLiteral("private-direct"), m_privateDirect->isChecked()},
-                        {QStringLiteral("proxied-udp"), m_proxiedUdp->isChecked()},
-                        {QStringLiteral("ipv6"), m_ipv6->isChecked()},
-                        {QStringLiteral("dns"), m_dns->text().trimmed()}};
-    QString error;
-    call(QStringLiteral("SetDefaults"), {current(), QString::fromUtf8(QJsonDocument(d).toJson(QJsonDocument::Compact))}, &error);
-    m_problem->setText(error);
-}
-
-void PnvSubscriptionsKcm::applyServers()
-{
-    QJsonArray chosen;
-    for (int i = 0; i < m_servers->topLevelItemCount(); i++) {
-        QTreeWidgetItem *row = m_servers->topLevelItem(i);
-        if ((row->flags() & Qt::ItemIsUserCheckable) && row->checkState(NameColumn) == Qt::Checked)
-            chosen.append(row->data(NameColumn, Qt::UserRole).toString());
-    }
-    call(QStringLiteral("SetChosen"), {current(), QString::fromUtf8(QJsonDocument(chosen).toJson(QJsonDocument::Compact))});
 }
 
 void PnvSubscriptionsKcm::filter()
@@ -807,5 +997,7 @@ QString PnvSubscriptionsKcm::state()
     out.insert(QStringLiteral("servers"), rows);
     out.insert(QStringLiteral("subscriptions"), m_list->count());
     out.insert(QStringLiteral("auto"), m_auto->isChecked());
+    out.insert(QStringLiteral("unsaved"), needsSave());
+    out.insert(QStringLiteral("shared"), shared());
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }

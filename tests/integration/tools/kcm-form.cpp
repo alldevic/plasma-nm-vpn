@@ -3,8 +3,11 @@
 // JSON array of steps, each printing nothing but "state", which prints the module's state as a JSON line:
 //   ["add", url]               the address typed and Add pressed
 //   ["wait", seconds]          the event loop runs (the updater's Changed signals arrive)
-//   ["check", [remark, ...]]   exactly these servers checked, then "Use the Checked Servers"
-//   ["defaults", {...}]        mode by its data, kill-switch, dns; then "Apply to the Connections"
+//   ["check", [remark, ...]]   exactly these servers checked, then Apply
+//   ["defaults", {...}]        mode by its data, kill-switch, dns; then Apply
+//   ["set", name, on]          a check box, not applied
+//   ["click", name]            a button
+//   ["apply"]
 //   ["import", body]           a saved response pasted
 //   ["remove", withConnections]
 //   ["auto"]                   "Choose the server automatically" turned on
@@ -100,7 +103,7 @@ int main(int argc, char **argv)
                 if (row->flags() & Qt::ItemIsUserCheckable)
                     row->setCheckState(0, remarks.contains(row->text(0)) ? Qt::Checked : Qt::Unchecked);
             }
-            child((QPushButton *)nullptr, "applyServers")->click();
+            kcm->save();
         } else if (what == QLatin1String("defaults")) {
             const QJsonObject d = step[1].toObject();
             QComboBox *routing = child((QComboBox *)nullptr, "routing");
@@ -110,7 +113,13 @@ int main(int argc, char **argv)
             child((QCheckBox *)nullptr, "privateDirect")->setChecked(d.value(QStringLiteral("private-direct")).toBool());
             child((QCheckBox *)nullptr, "proxiedUdp")->setChecked(d.value(QStringLiteral("proxied-udp")).toBool());
             child((QLineEdit *)nullptr, "dns")->setText(d.value(QStringLiteral("dns")).toString());
-            child((QPushButton *)nullptr, "saveDefaults")->click();
+            kcm->save();
+        } else if (what == QLatin1String("set")) {
+            child((QCheckBox *)nullptr, qPrintable(step[1].toString()))->setChecked(step[2].toBool());
+        } else if (what == QLatin1String("click")) {
+            child((QPushButton *)nullptr, qPrintable(step[1].toString()))->click();
+        } else if (what == QLatin1String("apply")) {
+            kcm->save();
         } else if (what == QLatin1String("import")) {
             QMetaObject::invokeMethod(kcm, "importResponse", Q_ARG(QString, step[1].toString()));
         } else if (what == QLatin1String("auto")) {

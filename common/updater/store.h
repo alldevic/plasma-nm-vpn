@@ -33,6 +33,7 @@ struct PnvSubscriptionState {
     // back ([{uuid, key}]).
     QJsonObject defaults, managed;
     QStringList chosen, tombstones, fresh, known;
+    QStringList refused; // not saved: the connections NM did not let the current call change
     QJsonArray notices;
     // The last measurement per server (11.15): {identity: {ms | error, at, through}}; a new server list drops it.
     QJsonObject measured;

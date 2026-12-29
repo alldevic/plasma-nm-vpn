@@ -21,6 +21,46 @@ static const QStringList DefaultKeys{QStringLiteral("routing"),        QStringLi
                                      QStringLiteral("lan-discovery"),  QStringLiteral("private-direct"),
                                      QStringLiteral("proxied-udp")};
 
+// The shared settings: the main key first, then those written with it.
+static const QList<QStringList> SharedSettings{
+    {QStringLiteral("routing")},
+    {QStringLiteral("routing-lists"), QStringLiteral("direct-domains"), QStringLiteral("proxied-domains"),
+     QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets")},
+    {QStringLiteral("proxied-udp")},
+    {QStringLiteral("kill-switch")},
+    {QStringLiteral("allow-lan")},
+    {QStringLiteral("lan-discovery")},
+    {QStringLiteral("private-direct")},
+    {QStringLiteral("ipv6")},
+    {QStringLiteral("dns")}};
+
+// The same choice however it is written: the editors write a default out ("kill-switch=no"), the shared settings leave
+// it out.
+static bool sameChoice(const QString &key, const QString &a, const QString &b)
+{
+    const auto plain = [&key](QString v) {
+        if (key == QLatin1String("routing-lists")) {
+            QStringList names = v.split(QLatin1Char(','), Qt::SkipEmptyParts);
+            for (QString &n : names)
+                n = n.trimmed();
+            names.sort();
+            return names.join(QLatin1Char(','));
+        }
+        if (key == QLatin1String("dns"))
+            return v.remove(QLatin1Char(' '));
+        return v == (key == QLatin1String("allow-lan") ? QLatin1String("yes") : QLatin1String("no")) ? QString() : v;
+    };
+    return plain(a) == plain(b);
+}
+
+static void put(NMStringMap &data, const QString &key, const QString &value)
+{
+    if (value.isEmpty())
+        data.remove(key);
+    else
+        data.insert(key, value);
+}
+
 bool pnvBlocked(const QString &uuid, const QString &status)
 {
     QFile f(status);
@@ -122,7 +162,8 @@ static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, 
 {
     const QString uuid = m.value(QStringLiteral("uuid")).toString(), service = server.value(QStringLiteral("service")).toString();
     auto conn = nm.find(uuid);
-    QJsonObject written = m.value(QStringLiteral("written")).toObject();
+    const QJsonObject before = m.value(QStringLiteral("written")).toObject();
+    QJsonObject written = before;
     NMStringMap data = conn->data, secrets;
     NMStringMap provider = toMap(server.value(QStringLiteral("data")).toObject());
     const NMStringMap defaults = pnvDefaultsData(s.defaults, service);
@@ -142,7 +183,15 @@ static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, 
         const bool isDefault = DefaultKeys.contains(k);
         const QString fresh = isDefault ? defaults.value(k) : provider.value(k), cur = data.value(k);
         const QString was = written.value(k).toString();
-        if (cur != was || cur == fresh)
+        if (isDefault && sameChoice(k, cur, fresh)) {
+            // It follows the shared setting, whoever wrote the value.
+            if (cur.isEmpty())
+                written.remove(k);
+            else
+                written.insert(k, cur);
+            continue;
+        }
+        if (isDefault ? !sameChoice(k, cur, was) : cur != was || cur == fresh)
             continue; // the user's value, or nothing to do
         if (k == QLatin1String("tls-insecure") && fresh == QLatin1String("yes")) {
             notice(s, uuid, k);
@@ -177,10 +226,14 @@ static void update(PnvSubscriptionState &s, PnvConnections &nm, QJsonObject &m, 
     schema(service, data);
     if (data != conn->data || !same || label != conn->name) {
         QString error;
-        if (nm.update(uuid, label, data, same ? NMStringMap() : secrets, &error))
+        if (nm.update(uuid, label, data, same ? NMStringMap() : secrets, &error)) {
             written.insert(SecretsKey, print);
-        else
+        } else {
             qWarning("cannot update a connection of a subscription: %s", qPrintable(error));
+            // Nothing was written: tried again next time, not taken for the user's change.
+            written = before;
+            s.refused.append(conn->name);
+        }
     }
     m.insert(QStringLiteral("written"), written);
 }
@@ -307,6 +360,92 @@ void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first)
             if (!first && !s.chosen.contains(id) && !s.tombstones.contains(id))
                 s.fresh.append(id);
         }
+}
+
+QJsonArray pnvOverrides(const PnvSubscriptionState &s, PnvConnections &nm)
+{
+    QList<QPair<PnvConnections::Connection, NMStringMap>> all; // and the shared settings for its protocol
+    const auto add = [&](const QString &uuid, const QString &service) {
+        if (const auto c = uuid.isEmpty() ? std::nullopt : nm.find(uuid))
+            all.append({*c, pnvDefaultsData(s.defaults, service)});
+    };
+    for (const QJsonValue &m : s.managed)
+        add(m[QStringLiteral("uuid")].toString(), m[QStringLiteral("service")].toString());
+    if (s.autoChoice)
+        add(s.autoUuid, s.autoService);
+    QJsonArray out;
+    for (const QStringList &setting : SharedSettings) {
+        const QString key = setting.first();
+        QStringList names;
+        for (const auto &[c, shared] : std::as_const(all))
+            if (!sameChoice(key, c.data.value(key), shared.value(key)))
+                names.append(c.name);
+        names.sort();
+        if (!names.isEmpty())
+            out.append(QJsonObject{{QStringLiteral("key"), key}, {QStringLiteral("connections"), QJsonArray::fromStringList(names)}});
+    }
+    return out;
+}
+
+void pnvFollowShared(PnvSubscriptionState &s, PnvConnections &nm, const QString &key)
+{
+    QStringList keys;
+    for (const QStringList &setting : SharedSettings)
+        if (setting.first() == key)
+            keys = setting;
+    const auto follow = [&](const QString &uuid, const QString &service, const QString &marker) {
+        const auto c = keys.isEmpty() || uuid.isEmpty() ? std::nullopt : nm.find(uuid);
+        if (!c)
+            return false;
+        const NMStringMap shared = pnvDefaultsData(s.defaults, service);
+        NMStringMap data = c->data;
+        QString error;
+        for (const QString &k : std::as_const(keys))
+            put(data, k, shared.value(k));
+        schema(service, data);
+        if (data == c->data || nm.update(uuid, c->name, data, {}, &error, marker))
+            return true;
+        qWarning("cannot update a connection of a subscription: %s", qPrintable(error));
+        s.refused.append(c->name);
+        return false;
+    };
+    const QStringList ids = s.managed.keys();
+    for (const QString &id : ids) {
+        QJsonObject m = s.managed.value(id).toObject(), written = m.value(QStringLiteral("written")).toObject();
+        const QString service = m.value(QStringLiteral("service")).toString();
+        if (!follow(m.value(QStringLiteral("uuid")).toString(), service, {}))
+            continue;
+        const NMStringMap shared = pnvDefaultsData(s.defaults, service);
+        for (const QString &k : std::as_const(keys))
+            if (shared.contains(k))
+                written.insert(k, shared.value(k));
+            else
+                written.remove(k);
+        m.insert(QStringLiteral("written"), written);
+        s.managed.insert(id, m);
+    }
+    if (s.autoChoice)
+        follow(s.autoUuid, s.autoService, pnvAutoMarker(s));
+}
+
+void pnvAutoFollow(PnvSubscriptionState &s, PnvConnections &nm, const QJsonObject &previous)
+{
+    const auto c = s.autoChoice && !s.autoUuid.isEmpty() ? nm.find(s.autoUuid) : std::nullopt;
+    if (!c)
+        return;
+    const NMStringMap was = pnvDefaultsData(previous, s.autoService), shared = pnvDefaultsData(s.defaults, s.autoService);
+    NMStringMap data = c->data;
+    QString error;
+    for (const QStringList &setting : SharedSettings)
+        if (sameChoice(setting.first(), data.value(setting.first()), was.value(setting.first()))
+            && !sameChoice(setting.first(), was.value(setting.first()), shared.value(setting.first())))
+            for (const QString &k : setting)
+                put(data, k, shared.value(k));
+    schema(s.autoService, data);
+    if (data != c->data && !nm.update(s.autoUuid, c->name, data, {}, &error, pnvAutoMarker(s))) {
+        qWarning("cannot update the automatic connection: %s", qPrintable(error));
+        s.refused.append(c->name);
+    }
 }
 
 QString pnvAutoMarker(const PnvSubscriptionState &s)

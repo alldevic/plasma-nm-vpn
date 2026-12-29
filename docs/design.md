@@ -1265,7 +1265,7 @@ and 0.6.x; the empty transitional packages stay, until 0.9.0.
   ports 1900 and 3702 (SSDP, WS-Discovery), 255.255.255.255 and `ff02::/16`. Port 53 stays rejected. Before it, these
   were rejected with the local network allowed too, so `name.local` was not found.
   - Off by default, and written only when on: it tells the network this computer's name, and an upgrade changes no
-    connection. In the editors and in “New connections”, under “Allow the local network”.
+    connection. In the editors and in “New connections” (“Connection settings” from 0.8.1), under “Allow the local network”.
   - A downgrade refuses a connection that has it (`schema-too-new`).
 - **Three earlier decisions become settings** (the owner, 2026-12-28), off by default, each decision staying the default:
   - **“Reach private networks past the VPN”**, `private-direct`, schema 9. Rules by destination, not marks, so that a
@@ -1314,6 +1314,19 @@ stay off through the upgrade and start at the next boot.
   default route in `main` it compares each table in use with the parent's gateway and sets the stale ones again. This also
   follows a DHCP lease that changes the gateway. Found while looking into the owner's report that “Reach private networks
   past the VPN” does not work (2026-12-29), but not its cause: the setting was off in the subscription's connection.
+- **A subscription's connection settings are shared** (the owner, 2026-12-29: that the setting was off there unnoticed is
+  a fault of the window). The tab “New connections” becomes “Connection settings”: its values hold for every connection of
+  the subscription, “(auto)” and new ones included, and are saved with the window's Apply, as are the checked servers;
+  “Apply to the Connections” and “Use the Checked Servers” are gone. Leaving a subscription with edits asks.
+  - A connection follows a setting while its value is the shared one, compared by meaning: an editor writes the default
+    out (`kill-switch=no`), which used to pin the setting as the user's own. Another value is the user's and stays; the
+    tab names such connections under the setting, and “Use the Shared Setting” (`UseShared`) brings them back.
+  - After Apply the window says how many connections there are, or which ones NM refused to change; those are tried again
+    at the next merge, and no longer taken for the user's change.
+  - A connection that is up keeps the settings it started with. The updater remembers which ones a change concerned, and
+    the window offers Reconnect (`Reconnect`); nothing reconnects by itself. NM refuses to connect a VPN that is up, so it
+    is disconnected first, which lifts its kill switch as any disconnect of the user's does: the window says so.
+  - Before it, “(auto)” had the settings of the day it was made, and an update in the background dropped unsaved edits.
 
 ## Work plan
 

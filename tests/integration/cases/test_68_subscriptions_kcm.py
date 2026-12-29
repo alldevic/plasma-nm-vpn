@@ -7,7 +7,8 @@ import pytest
 
 from conftest import sh
 from editors import driver, form, user_driver
-from test_67_subscription_merge import URL, connections, link, merge_env, serve  # noqa: F401
+from test_67_subscription_merge import URL, connections, link, merge_env, serve, session  # noqa: F401
+from test_69_notifications import control, state_of  # noqa: F401
 
 pytestmark = pytest.mark.apps
 
@@ -54,6 +55,45 @@ def test_added_in_the_module(kcm_env):
     (gone,) = kcm(state, [["wait", 2], ["remove", True], ["wait", 2], ["state"]])
     assert gone["subscriptions"] == 0, gone
     assert connections() == {}
+
+
+def test_shared_settings(kcm_env):
+    """0.8.1: the settings hold for every connection of the subscription, "(auto)" too; edits outlive an update in the
+    background; a connection with its own value is named and can be brought back."""
+    state = kcm_env
+    serve([link(443, "S0"), link(4999, "S1")])
+    first, edited, applied = kcm(state, [
+        ["add", URL], ["wait", 6], ["auto"], ["wait", 3], ["state"],
+        ["set", "privateDirect", True], ["set", "hwid", True], ["wait", 2], ["state"],
+        ["apply"], ["wait", 2], ["state"]])
+    assert not first["unsaved"] and not first["shared"]["private-direct"], first
+    assert edited["unsaved"] and edited["shared"]["private-direct"], edited
+    assert not applied["unsaved"] and "3" in applied["applied"], applied
+    conns = connections()
+    assert len(conns) == 3 and all(c["data"].get("private-direct") == "yes" for c in conns.values()), conns
+
+    sh(f"nmcli connection modify {conns['Стенд – S1']['uuid']} -vpn.data private-direct +vpn.data kill-switch=no")
+    before, after = kcm(state, [["wait", 2], ["state"], ["click", "follow-private-direct"], ["wait", 2], ["state"]])
+    assert "S1" in before["override-private-direct"] and "override-kill-switch" not in before, before
+    assert "override-private-direct" not in after, after
+    assert all(c["data"].get("private-direct") == "yes" for c in connections().values())
+
+
+def test_outdated_connection(merge_env, control):
+    """0.8.1: a connection that is up is named after a change of its settings, until it is connected again."""
+    serve([link(443, "S0"), link(4999, "S1")])
+    sid = session(merge_env, [["Add", URL, "false"], ["wait", 4]])[0]["out"]
+    session(merge_env, [["SetDefaults", sid, json.dumps({"dns": "203.0.113.1"})], ["wait", 2]])
+    uuid = connections()["Стенд – S0"]["uuid"]
+    sh(f"nmcli --wait 60 connection up {uuid}")
+    settings = json.dumps({"dns": "203.0.113.1", "private-direct": True})
+    r = session(merge_env, [["Servers", sid], ["SetDefaults", sid, settings], ["Servers", sid],
+                            ["Reconnect", sid], ["wait", 15], ["Servers", sid]])
+    outdated = [json.loads(r[i]["out"])["outdated"] for i in (0, 2, 4)]
+    assert outdated == [[], ["Стенд – S0"], []], r
+    assert json.loads(r[1]["out"]) == {"connections": 2, "refused": []}, r
+    assert not r[3]["err"] and state_of(uuid) == "activated", r
+    assert "to 192.168.0.0/16" in sh("ip rule"), sh("ip rule")
 
 
 def test_editor_points_to_the_module(kcm_env):

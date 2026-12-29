@@ -38,6 +38,8 @@ void PnvNotifier::watch(const NetworkManager::ActiveConnection::Ptr &ac)
     });
     connect(vpn.data(), &NetworkManager::VpnConnection::stateChanged, this,
             [this, uuid, name](NetworkManager::VpnConnection::State state, NetworkManager::VpnConnection::StateChangeReason reason) {
+                if (state == NetworkManager::VpnConnection::Failed || state == NetworkManager::VpnConnection::Disconnected)
+                    Q_EMIT connectionDown(uuid);
                 if (state == NetworkManager::VpnConnection::Activated)
                     Q_EMIT connectionUp(uuid);
                 else if (state == NetworkManager::VpnConnection::Failed

@@ -305,7 +305,6 @@ button:Provider details (Collapsed)
 
 text:Filter the servers (Filter by name or protocol)
 tree:Servers of the subscription
-button:Use the Checked Servers
 button:Measure Latency
 button:More about this (Each server is measured with a short query through it. While a connection of yours to a server other than AmneziaWG is up, the measurement goes through it and reaches nothing else; while only another connection routes by a mode, nothing is measured, as the probes would go past it; with none up it goes directly, and your provider sees which servers you test. Nothing switches servers by itself unless you turn on the automatic choice.)
 check box:Choose the server automatically
@@ -314,7 +313,7 @@ combo box:Do not connect [At system start:]
 button:More about this (The server's connection comes up with every wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as part of the network. If the connection fails to start, the network goes down with it; choose “Do not connect” to get it back. A network's own “Automatically connect to VPN” in its General settings does the same for that one network.)
 button:Close (Close the current window or document)
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 17)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 16)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }
@@ -1013,7 +1012,7 @@ check_subscription() {
     pick kcmshell6 "$W" "$s" "table cell" && sleep 0.3 && virsh send-key "$domain" KEY_SPACE >/dev/null
   done
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'text:Filter the servers='" >/dev/null 2>&1
-  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:Use the Checked Servers' wait:3" >/dev/null 2>&1
+  $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' click:Apply wait:3" >/dev/null 2>&1
   n=$($vm "nmcli -g NAME,TYPE connection show | grep -c '^Стенд – .*:vpn\$'" 2>/dev/null)
   [ "$n" = 12 ] && result "subscription: servers checked by the user" ok || result "subscription: servers checked by the user" "$n connections"
   if applet_connect "Стенд – S11"; then

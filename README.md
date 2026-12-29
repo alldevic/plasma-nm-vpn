@@ -316,16 +316,20 @@ subscription again as the provider asks (daily without that), through a VPN of t
 directly only when none is. The provider's changes reach the connections; yours (name, DNS, mode, kill switch and the
 rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows a
 line of state (traffic, expiry, last update) with **Update Now**, the provider's announcement and **Provider details**
-(its links and notes, and the device ID), then two tabs: **Servers**, with each skipped server and the reason; **New
-connections**, the settings the connections get. A response saved by hand goes in from **Update Now**'s menu. The
+(its links and notes, and the device ID), then two tabs: **Servers**, with each skipped server and the reason; **Connection
+settings**, the ones all its connections share. A response saved by hand goes in from **Update Now**'s menu. The
 **?** buttons explain what is not obvious. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
 subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
 
-- **Choosing servers**: check the servers you want and press **Use the Checked Servers**; the filter finds them by name
+- **Choosing servers**: check the servers you want and press **Apply**; the filter finds them by name
   or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
   server whose protocol is not supported, or whose files are missing, is listed with the reason. A server
   whose certificate the provider set not to be checked is marked “Certificate not checked”; when the provider set it
   so for all its servers, the module says it once above the list.
+- **Connection settings** (shared from 0.8.1): the mode, the kill switch and the rest hold for every connection of the
+  subscription, the automatic one and new ones too, after **Apply**. A setting you change in one connection's own
+  settings stays as you set it there; the tab then names that connection under the setting, and **Use the Shared
+  Setting** brings it back. A VPN that is up keeps its old settings until **Reconnect**, offered above the tabs.
 - **Formats** (from 0.6.1): each update asks the provider for share links, a sing-box configuration and a Mihomo
   (Clash) one, and takes the servers of all three, each server once: some providers give a protocol in one format only.
   A format the provider does not serve fails nothing. (0.6.0 asked for the one format chosen on its **Fetching** tab.)
@@ -348,7 +352,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   routing rules, scripts and file paths. A weaker TLS check (`insecure`), a changed Reality key or pinned certificate
   and fewer routes are held back and shown on the **Servers** tab until you check them with the provider.
 - **Why the provider's routing is not used**: it comes in each client's own format, often for other countries, and
-  would let the provider decide what bypasses the VPN. Choose the mode on the **New connections** tab instead.
+  would let the provider decide what bypasses the VPN. Choose the mode on the **Connection settings** tab instead.
 - **Latency**: **Measure Latency** times a short query through each server (a core started for it alone, with
   credentials of that query only), shown in the **Latency** column, which sorts by it; its tooltip says when and which
   way. While a connection of yours to a server other than AmneziaWG is up, in any mode, the measurement goes through
@@ -390,7 +394,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   parsed as the editors parse it, its secrets stored with it, so it comes up without a password prompt:
   `busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions
   ImportLink sss '<link>' '<name>' '<defaults>'`. An empty name takes the link's own, else “<protocol> <server>”; the
-  defaults are a JSON object with the keys of **New connections** (`routing`, `lists`, `kill-switch`, `allow-lan`,
+  defaults are a JSON object with the keys of **Connection settings** (`routing`, `lists`, `kill-switch`, `allow-lan`,
   `lan-discovery`, `private-direct`, `proxied-udp`, `ipv6`, `dns`), empty for a new profile's. It answers with one JSON
   line, `{"uuid", "name", "service", "exists", "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
   protocol is not made again: its own comes back with `"exists": true`. A protocol whose files are missing is
