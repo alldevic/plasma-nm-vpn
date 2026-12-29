@@ -110,9 +110,12 @@ def captured(cap):
 def names():
     made = []
     yield made
+    uuids = [u for name in made for u in sh(f"nmcli -g connection.uuid connection show {name}", check=False).split()]
     for name in made:
         sh(f"nmcli connection down {name}", check=False)
         sh(f"nmcli connection delete {name}", check=False)
+    # nmcli returns before the daemons are done, and the next case would find their tunnel.
+    wait_for(lambda: not any(scope_pids(u) for u in uuids))
     sh("plasma-nm-vpn-guard --clear", check=False)
 
 
