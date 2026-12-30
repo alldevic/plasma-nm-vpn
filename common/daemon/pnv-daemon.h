@@ -175,6 +175,7 @@ const char *pnv_app_watch_newly_direct(const PnvAppWatch *watch);
 const char *pnv_app_watch_status(const PnvAppWatch *watch);
 /* The one user of connection.permissions; FALSE for a connection for all users or several. */
 gboolean pnv_session_owner(PnvSession *session, uid_t *uid);
+gboolean pnv_connection_owner(NMConnection *connection, uid_t *uid);
 void pnv_session_forced_block_keep(PnvSession *session);
 /* Applications forced through the tunnel (11.9): proxied-apps checked at Connect, refused on a connection for all
  * users, a never-default one or a core without the forced path, and ignored in the full tunnel; then the forced
@@ -193,10 +194,12 @@ gboolean pnv_session_resolver_up(PnvSession *session);
 void pnv_session_resolver_held(PnvSession *session, const GArray *list4, const GArray *list6);
 void pnv_resolver_remove(const char *uuid, const char *run_dir);
 
-/* guard-status (status.c): reason is gave-up, daemon-gone or inherited. */
+/* guard-status (status.c): reason is gave-up, network-change (NM took the VPN down with its network), daemon-gone or
+ * inherited. */
 void pnv_status_block(const char *uuid, const char *reason);
 void pnv_status_clear(const char *uuid);
 GStrv pnv_status_list(void);
+char *pnv_status_reason(const char *uuid);
 
 /* The server IP (server.c) and the TUN subnet (pool.c). */
 char *pnv_pick_server_ip(GList *v4, GList *v6);

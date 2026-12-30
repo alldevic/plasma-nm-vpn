@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 /* /run/plasma-nm-vpn/guard-status (design.md, "Leak protection"): the blocks left in place, for the editor's
  * banner. World-readable, so it names profiles by UUID only. A GLib key file with one group per UUID:
- *   [<uuid>] version=1, state=blocked, reason=gave-up|daemon-gone|inherited, since=<unix time>, and forced=true when
- *   the applications it sent through the VPN are blocked with it (11.20; a reader that knows no such key skips it)
+ *   [<uuid>] version=1, state=blocked, reason=gave-up|network-change|daemon-gone|inherited, since=<unix time>, and
+ *   forced=true when the applications it sent through the VPN are blocked with it (11.20; a reader that knows no such key skips it)
  * Several writers (daemons, --daemon-gone, --clear) update it under a lock and replace it atomically; groups
  * of a newer version are kept as they are. */
 #include <errno.h>
@@ -86,6 +86,14 @@ GStrv pnv_status_list(void)
     if (!g_key_file_load_from_file(status, STATUS, G_KEY_FILE_NONE, NULL))
         return g_new0(char *, 1);
     return g_key_file_get_groups(status, NULL);
+}
+
+char *pnv_status_reason(const char *uuid)
+{
+    g_autoptr(GKeyFile) status = g_key_file_new();
+
+    g_key_file_load_from_file(status, STATUS, G_KEY_FILE_NONE, NULL);
+    return g_key_file_get_string(status, uuid, "reason", NULL);
 }
 
 static char *session_status_path(const char *uuid)

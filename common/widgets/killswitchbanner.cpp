@@ -75,6 +75,8 @@ QString PnvKillSwitchBanner::describe(const PnvGuardEntry &entry) const
         why = i18nc("@info why a block stayed", "the connection could not be restored");
     else if (entry.reason == QLatin1String("daemon-gone"))
         why = i18nc("@info why a block stayed", "the VPN service stopped unexpectedly");
+    else if (entry.reason == QLatin1String("network-change"))
+        why = i18nc("@info why a block stayed", "the network changed");
     else if (entry.reason == QLatin1String("inherited"))
         why = i18nc("@info why a block stayed", "the last connection attempt did not succeed");
     if (!why.isEmpty())

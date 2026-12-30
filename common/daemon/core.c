@@ -145,7 +145,9 @@ static void decide_kill_switch(PnvSession *s)
                     s->deactivation_reason, s->give_up ? ", gave up" : "");
         /* The session's forced chains went with it (direct.c): the owner's whole traffic stays off the tunnel. */
         pnv_session_forced_block_keep(s);
-        pnv_status_block(s->uuid, "gave-up");
+        pnv_status_block(s->uuid, !s->give_up && s->deactivation_reason == NM_ACTIVE_CONNECTION_STATE_REASON_DEVICE_DISCONNECTED
+                                      ? "network-change"
+                                      : "gave-up");
         return;
     }
     pnv_killswitch_remove(s->uuid);

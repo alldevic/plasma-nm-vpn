@@ -40,7 +40,7 @@ PnvImportWidget::PnvImportWidget(const QString &service, const QList<ListFile> &
     m_message->setCloseButtonVisible(true);
     m_message->setWordWrap(true);
     m_message->hide();
-    m_subscriptions = new QAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:button", "Open VPN Subscriptions"), this);
+    m_subscriptions = new QAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:button", "Open VPN Settings"), this);
     connect(m_subscriptions, &QAction::triggered, this, [this] {
         QProcess::startDetached(QStringLiteral("systemsettings"),
                                 {QStringLiteral("kcm_pnv_subscriptions"), QStringLiteral("--args"), m_paste->toPlainText().trimmed()});
@@ -121,7 +121,7 @@ bool PnvImportWidget::importText(const QString &text)
     const QString line = text.trimmed();
     if (line.startsWith(QLatin1String("https://"), Qt::CaseInsensitive) && !line.contains(QRegularExpression(QStringLiteral("\\s")))) {
         show(KMessageWidget::Information,
-             i18nc("@info", "This is the address of a subscription: add it in System Settings → VPN Subscriptions, which "
+             i18nc("@info", "This is the address of a subscription: add it in System Settings → VPN, which "
                             "makes connections of its servers and keeps them up to date."));
         m_message->addAction(m_subscriptions);
         return false;

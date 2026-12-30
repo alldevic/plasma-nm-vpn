@@ -31,6 +31,13 @@ Comment=A subscription's connection failed, and another of its servers is offere
 Comment[ru]=Подключение подписки не удалось, и предложен другой её сервер
 Action=Popup
 
+[Event/withoutVpn]
+Name=VPN disconnected in a network without it
+Name[ru]=VPN отключён в сети без него
+Comment=A VPN that had connected by itself is disconnected in a network marked “without the VPN”
+Comment[ru]=VPN, включившийся сам, отключается в сети с пометкой «без VPN»
+Action=Popup
+
 [Event/switched]
 Name=Connecting to another server
 Name[ru]=Подключение к другому серверу

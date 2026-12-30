@@ -21,6 +21,8 @@ PNV_WIDGETS_EXPORT void pnvAlignForms(QWidget *root);
 PNV_WIDGETS_EXPORT QBoxLayout *pnvColumn(QWidget *parent);
 // A section's heading, in place of a group's frame.
 PNV_WIDGETS_EXPORT QLabel *pnvHeading(const QString &title, QWidget *parent = nullptr);
+// A wrapped text the user can select, never rich: provider text goes through it (9.20).
+PNV_WIDGETS_EXPORT QLabel *pnvPlainLabel(const QString &name, QWidget *parent = nullptr);
 // A help button: its text in a tooltip, shown on a click, and its accessible description.
 PNV_WIDGETS_EXPORT QToolButton *pnvHelpButton(const QString &name, const QString &text, QWidget *parent = nullptr);
 // A help button's text, always plain: a tooltip and QWhatsThis would take markup in it, provider text included.

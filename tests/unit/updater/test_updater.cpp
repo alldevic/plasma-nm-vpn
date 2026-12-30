@@ -9,6 +9,7 @@
 
 #include "explain.h"
 #include "importlink.h"
+#include "messages.h"
 #include "pnv-banners.h"
 #include "pnv-profile.h"
 #include "parse.h"
@@ -170,6 +171,26 @@ private Q_SLOTS:
         NMVariantMapMap hotspot = base(wifi, {});
         hotspot.insert(QStringLiteral("802-11-wireless"), QVariantMap{{QStringLiteral("mode"), QStringLiteral("ap")}});
         QVERIFY(!pnvStartSecondaries(hotspot, old, {}));
+    }
+
+    // The networks without the VPN (0.9.0).
+    void leftWithoutVpn()
+    {
+        const QString vpn = QStringLiteral("vpn"), home = QStringLiteral("home"), office = QStringLiteral("office");
+        QVERIFY(!pnvLeftWithoutVpn({}, {office}, vpn));
+        QVERIFY(pnvLeftWithoutVpn({{office, {}, true}}, {office}, vpn));
+        QVERIFY(!pnvLeftWithoutVpn({{home, {vpn}, true}}, {office}, vpn));
+        // One of two with the VPN keeps it; one that leads nowhere counts for nothing.
+        QVERIFY(!pnvLeftWithoutVpn({{office, {}, true}, {home, {vpn}, true}}, {office}, vpn));
+        QVERIFY(pnvLeftWithoutVpn({{office, {}, true}, {home, {vpn}, false}}, {office}, vpn));
+        QVERIFY(!pnvLeftWithoutVpn({{office, {}, false}}, {office}, vpn));
+        // Set by the user in the network's own settings.
+        QVERIFY(!pnvLeftWithoutVpn({{office, {vpn}, true}}, {office}, vpn));
+
+        QVERIFY(!pnvNeedsLogin({{QStringLiteral("password-flags"), QStringLiteral("0")}, {QStringLiteral("server"), QStringLiteral("1")}}));
+        QVERIFY(pnvNeedsLogin({{QStringLiteral("password-flags"), QStringLiteral("1")}}));
+        QVERIFY(pnvNeedsLogin({{QStringLiteral("obfs-password-flags"), QStringLiteral("2")}}));
+        QVERIFY(!pnvNeedsLogin({{QStringLiteral("obfs-password-flags"), QStringLiteral("4")}}));
     }
 
     // ImportLink (0.6.2): the editors' import with the installed package's lists, the defaults, the name, the refusals.

@@ -16,7 +16,6 @@
 #include <QRegularExpression>
 #include <QTest>
 
-#include "explain.h"
 #include "messages.h"
 #include "pnv-banners.h"
 #include "pnv-profile.h"

@@ -328,11 +328,13 @@ EOF
   start dns-isp "${dns[@]}" --listen-address=192.0.2.1,2001:db8:1::1 \
     --auth-server=ns.isp.test,192.0.2.1 --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
     $(for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test; do printf -- '--host-record=%s,5.255.255.99 ' $n; done) \
+    --auth-zone=example.com --host-record=example.com,203.0.113.1 \
     --host-record=srv.stand.test,198.51.100.1,2001:db8:100::1 --host-record=srv6.stand.test,2001:db8:100::1 \
     --host-record=panel.stand.test,192.0.2.10 --host-record=other.panel.stand.test,192.0.2.11
   start dns-inet "${dns[@]}" --listen-address=203.0.113.1,1.1.1.1,2001:db8:113::1,2606:4700:4700::1111,2620:fe::fe \
     --auth-server=ns.stand.test,203.0.113.1 --auth-zone=. --auth-zone=stand.test --auth-zone=ru --auth-zone=xn--p1ai \
     $(for n in ya.ru mail.ru xn--d1acpjx3f.xn--p1ai direct.stand.test other.stand.test; do printf -- '--host-record=%s,5.255.255.77,2a02:6b8::77 ' $n; done) \
+    --auth-zone=example.com --host-record=example.com,203.0.113.1 \
     --host-record=blocked.stand.test,203.0.113.1,2001:db8:113::1 \
     --host-record=stand.test,203.0.113.1,2001:db8:113::1 --host-record=lists.stand.test,203.0.113.10 \
     --host-record=panel.stand.test,203.0.113.11 --host-record=other.panel.stand.test,203.0.113.12 \

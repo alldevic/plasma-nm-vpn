@@ -9,7 +9,7 @@
 
 struct PnvGuardEntry {
     QString uuid;
-    QString reason; // gave-up, daemon-gone, inherited, or what a newer daemon writes
+    QString reason; // gave-up, network-change, daemon-gone, inherited, or what a newer daemon writes
     qint64 since = 0;
     bool forced = false; // the applications sent through the VPN are blocked with it (11.20)
 };

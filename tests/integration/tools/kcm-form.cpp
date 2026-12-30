@@ -11,6 +11,9 @@
 //   ["import", body]           a saved response pasted
 //   ["remove", withConnections]
 //   ["auto"]                   "Choose the server automatically" turned on
+//   ["start", name]            the VPN that connects by itself, by its text
+//   ["network", name, on]      a network ticked or not
+//   ["line", name, text]       a text field, and Enter there
 //   ["state"]
 // With PNV_KCM_OLDER_UPDATER=1 the driver owns the updater's name itself first, as an updater of 0.3.0 still running
 // after an upgrade: no Version (10.1).
@@ -25,6 +28,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTreeWidget>
@@ -124,6 +128,17 @@ int main(int argc, char **argv)
             QMetaObject::invokeMethod(kcm, "importResponse", Q_ARG(QString, step[1].toString()));
         } else if (what == QLatin1String("auto")) {
             child((QCheckBox *)nullptr, "auto")->setChecked(true);
+        } else if (what == QLatin1String("start")) {
+            QComboBox *start = child((QComboBox *)nullptr, "start");
+            start->setCurrentIndex(start->findText(step[1].toString()));
+        } else if (what == QLatin1String("network")) {
+            for (QTreeWidgetItem *row : child((QTreeWidget *)nullptr, "networks")->findItems(step[1].toString(), Qt::MatchExactly))
+                row->setCheckState(0, step[2].toBool() ? Qt::Checked : Qt::Unchecked);
+        } else if (what == QLatin1String("line")) {
+            QLineEdit *line = child((QLineEdit *)nullptr, qPrintable(step[1].toString()));
+            line->setText(step[2].toString());
+            QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+            QCoreApplication::sendEvent(line, &enter);
         } else if (what == QLatin1String("remove")) {
             QMetaObject::invokeMethod(kcm, "removeSubscription", Q_ARG(bool, step[1].toBool()));
         } else if (what == QLatin1String("state")) {

@@ -11,3 +11,5 @@
 // The field is named by label if given, otherwise by its key. A code without an entry is shown as its name.
 PNV_WIDGETS_EXPORT QString pnvProblemMessage(const PnvProblem &problem, const QString &label = {});
 PNV_WIDGETS_EXPORT bool pnvHasMessage(PnvCode code);
+// A known degraded-state line of a session's banner (pnv-banners.h), translated; other lines as they are (9.4).
+PNV_WIDGETS_EXPORT QString pnvBannerText(const QString &line);

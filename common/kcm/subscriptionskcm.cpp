@@ -9,8 +9,6 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDBusConnection>
-#include <QDBusMessage>
 #include <QDateTime>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -37,48 +35,12 @@
 
 #include <algorithm>
 
+#include "checkpage.h"
 #include "formstyle.h"
-#include "pnv-profile.h"
+#include "networkspage.h"
+#include "protocolname.h"
 #include "routinglists.h"
-
-static const QString Service = QStringLiteral("io.github.alldevic.PlasmaNmVpn");
-
-// One call to the updater; its reply's first value, or the error text in *error.
-static QVariant call(const QString &method, const QVariantList &args = {}, QString *error = nullptr)
-{
-    QDBusMessage m = QDBusMessage::createMethodCall(Service, QStringLiteral("/Subscriptions"),
-                                                    QStringLiteral("io.github.alldevic.PlasmaNmVpn.Subscriptions"), method);
-    m.setArguments(args);
-    const QDBusMessage reply = QDBusConnection::sessionBus().call(m, QDBus::Block, 15000);
-    if (reply.type() == QDBusMessage::ErrorMessage) {
-        if (error)
-            *error = reply.errorMessage();
-        return {};
-    }
-    return reply.arguments().value(0);
-}
-
-// After an upgrade the session's updater may still be the previous release's, which lacks this one's methods, until
-// the user logs in again (10.1). Any other error is the updater's own, shown as such.
-static bool olderUpdater()
-{
-    const QDBusMessage m = QDBusMessage::createMethodCall(Service, QStringLiteral("/Subscriptions"),
-                                                          QStringLiteral("io.github.alldevic.PlasmaNmVpn.Subscriptions"), QStringLiteral("Version"));
-    const QDBusMessage reply = QDBusConnection::sessionBus().call(m, QDBus::Block, 15000);
-    if (reply.type() == QDBusMessage::ErrorMessage)
-        return reply.errorName() == QLatin1String("org.freedesktop.DBus.Error.UnknownMethod");
-    return reply.arguments().value(0).toString() != QLatin1String(PNV_VERSION);
-}
-
-static QLabel *plain(const QString &name, QWidget *parent)
-{
-    auto *label = new QLabel(parent);
-    label->setObjectName(name);
-    label->setTextFormat(Qt::PlainText); // provider text is never rich text (9.20)
-    label->setWordWrap(true);
-    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    return label;
-}
+#include "updaterclient.h"
 
 /* The servers' columns: the latency before the state, which may be long, so that it shows without scrolling. */
 enum ServerColumn { NameColumn, ProtocolColumn, LatencyColumn, StateColumn };
@@ -123,20 +85,6 @@ static void latency(QTreeWidgetItem *row, const QJsonObject &l)
         row->setText(LatencyColumn, i18nc("@item latency", "No answer"));
         row->setToolTip(LatencyColumn, l.value(QStringLiteral("error")).toString());
     }
-}
-
-static QString protocolName(const QString &service)
-{
-    static const QHash<QString, QString> names{{QStringLiteral(PNV_SERVICE_HYSTERIA2), QStringLiteral("Hysteria2")},
-                                               {QStringLiteral(PNV_SERVICE_VLESS), QStringLiteral("VLESS")},
-                                               {QStringLiteral(PNV_SERVICE_AMNEZIAWG), QStringLiteral("AmneziaWG")},
-                                               {QStringLiteral(PNV_SERVICE_TUIC), QStringLiteral("TUIC")},
-                                               {QStringLiteral(PNV_SERVICE_ANYTLS), QStringLiteral("AnyTLS")},
-                                               {QStringLiteral(PNV_SERVICE_SHADOWTLS), QStringLiteral("ShadowTLS")},
-                                               {QStringLiteral(PNV_SERVICE_TROJAN), QStringLiteral("Trojan")},
-                                               {QStringLiteral(PNV_SERVICE_SHADOWSOCKS), QStringLiteral("Shadowsocks")},
-                                               {QStringLiteral(PNV_SERVICE_VMESS), QStringLiteral("VMess")}};
-    return names.value(service, service);
 }
 
 static QString size(qint64 bytes)
@@ -185,8 +133,19 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     : KCModule(parent, data)
 {
     setButtons(KCModule::Apply);
-    QWidget *w = widget();
+    auto *sections = new QTabWidget(widget());
+    sections->setObjectName(QStringLiteral("sections"));
+    sections->setDocumentMode(true);
+    auto *outer = new QVBoxLayout(widget());
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->addWidget(sections);
+    auto *w = new QWidget(sections);
     auto *layout = new QHBoxLayout(w);
+    sections->addTab(w, i18nc("@title:tab", "Subscriptions"));
+    m_networks = new PnvNetworksPage(sections);
+    sections->addTab(m_networks, i18nc("@title:tab", "Networks"));
+    m_check = new PnvCheckPage(sections);
+    sections->addTab(m_check, i18nc("@title:tab", "Check"));
 
     // The subscriptions, and adding one.
     auto *left = new QVBoxLayout;
@@ -204,7 +163,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *removeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:button", "Remove…"), w);
     removeButton->setObjectName(QStringLiteral("remove"));
     m_controls = {m_list, m_url, addButton, removeButton};
-    m_problem = plain(QStringLiteral("problem"), w);
+    m_problem = pnvPlainLabel(QStringLiteral("problem"), w);
     left->addWidget(m_list);
     left->addWidget(m_url);
     left->addWidget(pnvRow({addButton, removeButton}, w));
@@ -235,7 +194,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     scroll->setWidget(m_details);
     m_pages->addWidget(scroll);
     QBoxLayout *details = pnvColumn(m_details);
-    m_status = plain(QStringLiteral("status"), m_details);
+    m_status = pnvPlainLabel(QStringLiteral("status"), m_details);
     m_result = banner(QStringLiteral("result"), KMessageWidget::Error, m_details);
     m_announce = banner(QStringLiteral("announce"), KMessageWidget::Information, m_details);
     m_applied = banner(QStringLiteral("applied"), KMessageWidget::Positive, m_details);
@@ -247,7 +206,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
         m_problem->setText(error);
     });
     m_outdated->addAction(reconnect);
-    m_routingNote = plain(QStringLiteral("routingNote"), m_details);
+    m_routingNote = pnvPlainLabel(QStringLiteral("routingNote"), m_details);
     m_update = new QToolButton(m_details);
     m_update->setObjectName(QStringLiteral("update"));
     m_update->setText(i18nc("@action:button", "Update Now"));
@@ -272,8 +231,8 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     auto *provider = new PnvSection(i18nc("@title:group", "Provider details"), m_details);
     provider->setObjectName(QStringLiteral("provider"));
     auto *providerLayout = new QVBoxLayout(provider->body());
-    m_links = plain(QStringLiteral("links"), provider->body());
-    m_other = plain(QStringLiteral("otherUrls"), provider->body());
+    m_links = pnvPlainLabel(QStringLiteral("links"), provider->body());
+    m_other = pnvPlainLabel(QStringLiteral("otherUrls"), provider->body());
     m_hwid = new QCheckBox(i18nc("@option:check", "Send a device ID (HWID)"), provider->body());
     m_hwid->setObjectName(QStringLiteral("hwid"));
     auto *resetHwid = new QPushButton(i18nc("@action:button", "Reset Device ID"), provider->body());
@@ -315,8 +274,8 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_servers->header()->setStretchLastSection(true);
     for (int c : {NameColumn, ProtocolColumn, LatencyColumn})
         m_servers->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
-    m_usable = plain(QStringLiteral("usable"), servers);
-    m_notices = plain(QStringLiteral("notices"), servers);
+    m_usable = pnvPlainLabel(QStringLiteral("usable"), servers);
+    m_notices = pnvPlainLabel(QStringLiteral("notices"), servers);
     auto *measure = new QPushButton(i18nc("@action:button", "Measure Latency"), servers);
     measure->setObjectName(QStringLiteral("measure"));
     auto *measureHelp = pnvHelpButton(QStringLiteral("measureNote"),
@@ -330,7 +289,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_auto = new QCheckBox(i18nc("@option:check", "Choose the server automatically"), servers);
     m_auto->setObjectName(QStringLiteral("auto"));
     m_autoHelp = pnvHelpButton(QStringLiteral("autoHelp"), QString(), servers);
-    m_autoNote = plain(QStringLiteral("autoNote"), servers);
+    m_autoNote = pnvPlainLabel(QStringLiteral("autoNote"), servers);
     connect(measure, &QPushButton::clicked, this, [this] {
         QString error;
         call(QStringLiteral("Measure"), {current()}, &error);
@@ -352,33 +311,12 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
                                                                    "switch keeps blocking meanwhile: where a server can be reached only after Clear, you are "
                                                                    "asked. Off: the next server is only offered."),
                                                              servers)}, servers));
-    // The VPN at system start (0.6.1): plasma-nm offers it only in each network's own settings.
-    m_start = new QComboBox(servers);
-    m_start->setObjectName(QStringLiteral("start"));
-    m_start->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    auto *startLabel = new QLabel(i18nc("@label:listbox", "At system start:"), servers);
-    startLabel->setBuddy(m_start);
-    auto *startForm = new QFormLayout;
-    startForm->addRow(startLabel,
-                      pnvRow({m_start, pnvHelpButton(QStringLiteral("startHelp"),
-                                                     i18nc("@info", "The server's connection comes up with every wired, Wi-Fi and "
-                                                                    "mobile network of this computer, before you log in too: "
-                                                                    "NetworkManager starts it as part of the network. If the "
-                                                                    "connection fails to start, the network goes down with it; "
-                                                                    "choose “Do not connect” to get it back. A network's own "
-                                                                    "“Automatically connect to VPN” in its General settings does "
-                                                                    "the same for that one network."),
-                                                     servers)},
-                             servers));
-    serversLayout->addLayout(startForm);
-    m_startNote = plain(QStringLiteral("startNote"), servers);
-    serversLayout->addWidget(m_startNote);
     tabs->addTab(servers, i18nc("@title:group", "Servers"));
 
     auto *defaults = new QWidget(tabs);
     QBoxLayout *defaultsColumn = pnvColumn(defaults);
     defaults->layout()->setContentsMargins(serversLayout->contentsMargins());
-    auto *sharedNote = plain(QStringLiteral("sharedNote"), defaults);
+    auto *sharedNote = pnvPlainLabel(QStringLiteral("sharedNote"), defaults);
     sharedNote->setText(i18nc("@info", "For every connection of this subscription, new ones too."));
     defaultsColumn->addWidget(sharedNote);
     auto *defaultsForm = new QFormLayout;
@@ -501,10 +439,6 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     connect(m_hwid, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_filling)
             call(QStringLiteral("SetHwid"), {current(), on});
-    });
-    connect(m_start, &QComboBox::currentIndexChanged, this, [this] {
-        if (!m_filling)
-            call(QStringLiteral("SetStart"), {current(), m_start->currentData().toString()});
     });
     connect(m_auto, &QCheckBox::toggled, this, [this](bool on) {
         if (m_filling)
@@ -677,7 +611,7 @@ void PnvSubscriptionsKcm::showApplied(const QString &answer, const QString &erro
 
 QWidget *PnvSubscriptionsKcm::overrideRow(const QString &key, QWidget *parent)
 {
-    auto *text = plain(QStringLiteral("override-") + key, parent);
+    auto *text = pnvPlainLabel(QStringLiteral("override-") + key, parent);
     auto *use = new QPushButton(i18nc("@action:button", "Use the Shared Setting"), parent);
     use->setObjectName(QStringLiteral("follow-") + key);
     connect(use, &QPushButton::clicked, this, [this, key] {
@@ -721,9 +655,11 @@ void PnvSubscriptionsKcm::refresh()
         showDetails();
         for (QWidget *c : std::as_const(m_controls))
             c->setEnabled(false);
+        m_networks->setEnabled(false);
         m_problem->setText(i18nc("@info", "plasma-nm-vpn has been upgraded. Log out and back in before you change subscriptions."));
         return;
     }
+    m_networks->refresh();
     const QJsonArray list = QJsonDocument::fromJson(call(QStringLiteral("List"), {}, &error).toString().toUtf8()).array();
     const QSignalBlocker block(m_list);
     m_list->clear();
@@ -868,7 +804,7 @@ void PnvSubscriptionsKcm::showDetails()
     for (const QJsonValue &v : usable) {
         const QJsonObject o = v.toObject();
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
-                                                  protocolName(o.value(QStringLiteral("service")).toString())});
+                                                  pnvProtocolName(o.value(QStringLiteral("service")).toString())});
         const bool chosenAuto = o.value(QStringLiteral("identity")) == choice.value(QStringLiteral("identity"))
             && choice.value(QStringLiteral("on")).toBool();
         row->setText(StateColumn, o.value(QStringLiteral("inUse")).toBool() ? i18nc("@item server state", "In use")
@@ -912,23 +848,6 @@ void PnvSubscriptionsKcm::showDetails()
         row->setFlags(Qt::NoItemFlags);
     }
     m_usable->setText(i18nc("@info", "%1 of %2 servers usable", usable.size(), usable.size() + skipped.size()));
-    m_start->clear();
-    m_start->addItem(i18nc("@item:inlistbox VPN at system start", "Do not connect"), QString());
-    if (choice.value(QStringLiteral("on")).toBool())
-        m_start->addItem(i18nc("@item:inlistbox VPN at system start", "The automatic choice"), QStringLiteral("auto"));
-    for (const QJsonValue &v : usable)
-        if (v[QStringLiteral("chosen")].toBool() && !v[QStringLiteral("uuid")].toString().isEmpty())
-            m_start->addItem(v[QStringLiteral("remark")].toString(), v[QStringLiteral("identity")].toString());
-    m_start->setCurrentIndex(qMax(0, m_start->findData(s.value(QStringLiteral("start")).toString())));
-    QStringList refused;
-    for (const QJsonValue &v : s.value(QStringLiteral("start-refused")).toArray())
-        refused << v.toString();
-    m_startNote->setText(refused.isEmpty() ? QString()
-                                           : i18nc("@info %1 networks' names", "Not set on these networks, which you may not "
-                                                                               "change: %1. An administrator can add you to the "
-                                                                               "netdev group.",
-                                                   refused.join(QStringLiteral(", "))));
-    m_startNote->setVisible(!refused.isEmpty());
     const QJsonArray notices = servers.value(QStringLiteral("notices")).toArray();
     m_notices->setText(notices.isEmpty() ? QString()
                                          : i18ncp("@info", "An update was held back for %1 connection: a relaxed TLS check, a changed key or fewer routes. Check the connection's settings with the provider.",
@@ -1036,6 +955,8 @@ QString PnvSubscriptionsKcm::state()
                                (row->flags() & Qt::ItemIsUserCheckable) && row->checkState(NameColumn) == Qt::Checked});
     }
     out.insert(QStringLiteral("servers"), rows);
+    out.insert(QStringLiteral("networks"), m_networks->state());
+    out.insert(QStringLiteral("check"), m_check->state());
     out.insert(QStringLiteral("subscriptions"), m_list->count());
     out.insert(QStringLiteral("auto"), m_auto->isChecked());
     out.insert(QStringLiteral("unsaved"), needsSave());

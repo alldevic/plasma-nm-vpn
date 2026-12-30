@@ -11,6 +11,7 @@
 
 #include <functional>
 
+#include "byitself.h"
 #include "fetchclient.h"
 #include "nmconnections.h"
 #include "store.h"
@@ -25,6 +26,7 @@ public:
     // A connection came up or failed (the notifier, 11.16): the server's last success, the offer of the next one.
     void connectionUp(const QString &uuid);
     void connectionDown(const QString &uuid);
+    void connectionLost(const QString &uuid);
     void connectionFailed(const QString &uuid, const QString &name, bool serverSide);
 
 public Q_SLOTS:
@@ -65,9 +67,16 @@ public Q_SLOTS:
     Q_SCRIPTABLE void SetAuto(const QString &id, bool on);
     // After a failure (0.8.0): on connects to the next chosen server without asking, off only offers it.
     Q_SCRIPTABLE void SetSwitch(const QString &id, bool on);
-    // The VPN at system start (0.6.1): server, a chosen server's identity or "auto", empty for none; one subscription
-    // at a time has it. List() gives "start" and the base connections NM refused to change, "start-refused".
+    // The VPN that comes up with a network, at system start too (0.6.1): server, a chosen server's identity or "auto";
+    // with an empty id a connection of the user's own by its UUID (0.9.0); empty for none. One connection has it.
+    // List() gives "start" and the base connections NM refused to change, "start-refused".
     Q_SCRIPTABLE void SetStart(const QString &id, const QString &server);
+    // The networks and the VPN (0.9.0): JSON {start: {id, server}, connections: [{id, server, uuid, name, login}],
+    // networks: [{uuid, name, type, active, without, refused}]}; login: its password is not there before the login,
+    // so the updater itself brings it up after it, as in a network NM refused to change.
+    Q_SCRIPTABLE QString Networks();
+    // A network where no VPN comes up by itself, or one where it does again.
+    Q_SCRIPTABLE void SetNetwork(const QString &uuid, bool without);
     // One link, a client config, an AmneziaWG .conf or a vpn:// key into a plain connection of the user's (0.6.2),
     // for a device without the editors: parsed as the editors parse it, named name (empty: the link's own), with the
     // defaults of SetDefaults (empty: as a new profile), its secrets stored with it. JSON {uuid, name, service,
@@ -92,7 +101,10 @@ private:
     // Those of the subscription still up.
     QList<NetworkManager::ActiveConnection::Ptr> outdated(const PnvSubscriptionState &s) const;
     // Once NM is done with the previous one.
-    void connectAgain(const QString &uuid, int tries);
+    void connectAgain(const QString &uuid, bool byItself, int tries);
+    // byItself: not the user's own doing (PnvByItself). False: there is no such connection.
+    bool activate(const QString &uuid, bool byItself, bool serverSide);
+    static QStringList connectionsOf(const PnvSubscriptionState &s);
     // The subscription and identity managing a connection to this server.
     bool managing(const QString &service, const QString &server, const QString &port, QString *id, QString *identity);
 
@@ -133,6 +145,22 @@ private:
     void switchServer(const QString &uuid, const QString &name);
     void probeDone(const Probe &p, const QJsonObject &out);
     QTimer m_startTimer; // after any change, the secondaries in step with the start choice
-    QStringList m_startRefused;
+    QMap<QString, QString> m_startRefused; // the networks NM did not let us change: UUID → name
     void placeAtStart();
+    PnvByItself m_byItself;
+    QSet<QString> m_newNetworks; // added since the updater began, and not up yet
+    QSet<QString> m_appeared; // came up, and not joined yet
+    // The connection chosen to come up with the networks.
+    QString startConnection();
+    // The VPN that came up by itself goes where every network is one without it, and so does the kill switch's block it
+    // left when NM took it down with the previous network.
+    void leaveNetworks();
+    // A secondary must go down with its network: NM refuses to start one that is up, and fails the network (0.9.0). False
+    // while it may not be one: its profile cannot be changed, or it is up as it was before.
+    bool madeSecondary(const NetworkManager::Connection::Ptr &c);
+    QString m_persistentUp; // its active connection, begun before its profile changed
+    // The VPN brought up where NetworkManager does not do it: its password waits for the login, the network is new and
+    // came up before the VPN was in its secondaries, or NM refused to change it. Or the user's own, gone with the previous
+    // network, again.
+    void joinNetworks(int tries = 15);
 };

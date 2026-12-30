@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// System Settings → VPN Subscriptions (9.20): the updater's subscriptions over the session bus (io.github.alldevic.
+// System Settings → VPN (9.20; until 0.9.0 VPN Subscriptions): the updater's subscriptions and networks over the session bus (io.github.alldevic.
 // PlasmaNmVpn, which D-Bus starts when needed). Provider text is shown as plain text only; links with their domain.
 #pragma once
 
@@ -8,6 +8,8 @@
 #include <QJsonObject>
 
 class KMessageWidget;
+class PnvCheckPage;
+class PnvNetworksPage;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -59,14 +61,15 @@ private:
     // A form's row for the connections with another value of the setting.
     QWidget *overrideRow(const QString &key, QWidget *parent);
 
+    PnvNetworksPage *m_networks;
+    PnvCheckPage *m_check;
     QListWidget *m_list;
     QLineEdit *m_url, *m_dns, *m_filter;
-    QLabel *m_problem, *m_status, *m_empty, *m_links, *m_other, *m_routingNote, *m_usable, *m_notices, *m_autoNote,
-        *m_startNote;
+    QLabel *m_problem, *m_status, *m_empty, *m_links, *m_other, *m_routingNote, *m_usable, *m_notices, *m_autoNote;
     KMessageWidget *m_result, *m_announce, *m_insecure, *m_applied, *m_outdated;
     QToolButton *m_update;
     QStackedWidget *m_pages;
-    QComboBox *m_routing, *m_start;
+    QComboBox *m_routing;
     QListWidget *m_lists;
     QCheckBox *m_killSwitch, *m_allowLan, *m_lanDiscovery, *m_privateDirect, *m_proxiedUdp, *m_runApps, *m_ipv6, *m_hwid, *m_auto,
         *m_switch;

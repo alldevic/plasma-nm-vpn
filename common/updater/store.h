@@ -50,6 +50,13 @@ struct PnvSubscriptionState {
     QString start, startUuid;
 };
 
+// The networks and the VPN (0.9.0): the VPN at start when it is a connection of the user's own, not a subscription's,
+// with the one placed for it, as start and startUuid above; and the networks where no VPN comes up by itself.
+struct PnvNetworkState {
+    QString start, startUuid;
+    QStringList without;
+};
+
 class PnvSubscriptionStore
 {
 public:
@@ -63,6 +70,7 @@ public:
     bool save(QString *error = nullptr) const;
 
     QList<PnvSubscriptionState> &all();
+    PnvNetworkState &networks();
     PnvSubscriptionState *find(const QString &id);
     PnvSubscriptionState &add(const QString &url);
     bool remove(const QString &id);
@@ -70,4 +78,5 @@ public:
 
 private:
     QList<PnvSubscriptionState> m_items;
+    PnvNetworkState m_networks;
 };

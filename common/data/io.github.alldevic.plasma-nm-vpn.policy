@@ -13,5 +13,18 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/plasma-nm-vpn-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--clear</annotate>
+  </action>
+  <!-- Only the caller's own profile, and only the block a change of network left: plasma-nm-vpn-guard checks both. -->
+  <action id="io.github.alldevic.plasma-nm-vpn.guard.release">
+    <description>Clear the kill switch block a change of network left on your own VPN connection</description>
+    <message>Authentication is required to remove a kill switch block that cuts this computer off the network</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/plasma-nm-vpn-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--release</annotate>
   </action>
 </policyconfig>

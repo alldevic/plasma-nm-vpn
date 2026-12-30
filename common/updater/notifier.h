@@ -18,6 +18,8 @@ Q_SIGNALS:
     void connectionUp(const QString &uuid);
     // It ended, by the user or not.
     void connectionDown(const QString &uuid);
+    // NM took it down with its network: a connection that does not outlive one (PnvUpdater::placeAtStart).
+    void connectionLost(const QString &uuid);
     // serverSide: another server may do better; not so when the network, the password or the connection itself went.
     void connectionFailed(const QString &uuid, const QString &name, bool serverSide);
 

@@ -2,10 +2,8 @@
 #include "explain.h"
 
 #include <KLocalizedString>
-#include <QRegularExpression>
 #include <QUrl>
 
-#include "pnv-banners.h"
 #include "store.h"
 
 QString pnvRefuseUrl(const QString &url)
@@ -51,59 +49,4 @@ QString pnvExplainFetch(const PnvFetchAnswer &a, const PnvSubscriptionState &s, 
     if (a.status != 200)
         return i18nc("@info", "The panel answered with HTTP status %1.", a.status);
     return {};
-}
-
-QString pnvBannerText(const QString &line)
-{
-    if (line == QLatin1String(PNV_BANNER_IPV6_OFF))
-        return i18nc("@info", "IPv6 is off for this connection: the VPN server does not reach IPv6.");
-    if (line == QLatin1String(PNV_BANNER_ROUTING_FULL))
-        return i18nc("@info", "Routing is off for now: the list is not ready, so all traffic goes through the VPN.");
-    if (line == QLatin1String(PNV_BANNER_RESOLVER_DOWN))
-        return i18nc("@info", "Domain rules are off for now: all traffic goes through the VPN, with the profile's DNS.");
-    if (line == QLatin1String(PNV_BANNER_NO_QUERIES))
-        return i18nc("@info", "Domain rules see no DNS queries: sites an application resolves by itself follow the "
-                              "address lists only.");
-    if (line == QLatin1String(PNV_BANNER_APPS_SHARED))
-        return i18nc("@info", "Applications in your lists are ignored: this connection is for all users.");
-    if (line == QLatin1String(PNV_BANNER_APPS_CAP))
-        return i18nc("@info", "Too many applications to follow: new ones follow the routing mode.");
-    if (line == QLatin1String(PNV_BANNER_FORCED_UNSURE))
-        return i18nc("@info", "For now it is not possible to tell applications apart: every application you started "
-                              "goes through the VPN, even to sites that normally go directly.");
-    if (line == QLatin1String(PNV_BANNER_FORCED_BLOCKED))
-        return i18nc("@info", "Applications you send through the VPN stay blocked until you connect again or press "
-                              "Clear.");
-    if (line.startsWith(QLatin1String(PNV_BANNER_STATUS))) {
-        QStringList out;
-        for (const QString &entry : line.mid(QLatin1String(PNV_BANNER_STATUS).size()).split(QStringLiteral("; "))) {
-            const qsizetype colon = entry.lastIndexOf(QStringLiteral(": "));
-            const QString id = entry.left(colon), state = entry.mid(colon + 2);
-            static const QRegularExpression followed(QStringLiteral("^followed \\((\\d+)\\)$"));
-            const QRegularExpressionMatch m = followed.match(state);
-            if (colon < 0)
-                out << entry;
-            else if (m.hasMatch())
-                out << i18ncp("@info %2 an application's id", "%2: followed (%1 unit)", "%2: followed (%1 units)",
-                              m.captured(1).toInt(), id);
-            else if (state == QLatin1String("not running"))
-                out << i18nc("@info %1 an application's id", "%1: not running", id);
-            else if (state == QLatin1String("cannot be followed"))
-                out << i18nc("@info %1 an application's id", "%1: cannot be followed", id);
-            else
-                out << entry;
-        }
-        return i18nc("@info %1 each application's status", "Applications: %1", out.join(QStringLiteral("; ")));
-    }
-    if (line.startsWith(QLatin1String(PNV_BANNER_UNFOLLOWED)))
-        return i18nc("@info %1 applications' ids", "Not followed, so they follow the routing mode: %1",
-                     line.mid(QLatin1String(PNV_BANNER_UNFOLLOWED).size()));
-    if (line.startsWith(QLatin1String(PNV_BANNER_NEWLY_DIRECT)))
-        return i18nc("@info %1 applications' ids", "Followed into a unit of another name, so they now go directly for "
-                                                   "every site: %1",
-                     line.mid(QLatin1String(PNV_BANNER_NEWLY_DIRECT).size()));
-    if (line == QLatin1String(PNV_BANNER_SET_FULL))
-        return i18nc("@info", "Too many addresses for the domain rules: all traffic goes through the VPN until you "
-                              "reconnect.");
-    return line;
 }

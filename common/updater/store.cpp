@@ -141,6 +141,7 @@ bool PnvSubscriptionStore::load(QString *error)
     QFile file(path());
 
     m_items.clear();
+    m_networks = {};
     if (!file.exists())
         return true;
     if (!file.open(QIODevice::ReadOnly)) {
@@ -156,6 +157,10 @@ bool PnvSubscriptionStore::load(QString *error)
     }
     for (const QJsonValue &v : doc.object().value(QStringLiteral("subscriptions")).toArray())
         m_items.append(fromJson(v.toObject()));
+    const QJsonObject networks = doc.object().value(QStringLiteral("networks")).toObject();
+    m_networks.start = networks.value(QStringLiteral("start")).toString();
+    m_networks.startUuid = networks.value(QStringLiteral("start-uuid")).toString();
+    m_networks.without = networks.value(QStringLiteral("without")).toVariant().toStringList();
     return true;
 }
 
@@ -164,10 +169,13 @@ bool PnvSubscriptionStore::save(QString *error) const
     QJsonArray array;
     for (const PnvSubscriptionState &s : m_items)
         array.append(toJson(s));
+    const QJsonObject networks{{QStringLiteral("start"), m_networks.start}, {QStringLiteral("start-uuid"), m_networks.startUuid},
+                               {QStringLiteral("without"), QJsonArray::fromStringList(m_networks.without)}};
     QDir().mkpath(QFileInfo(path()).path());
     QSaveFile file(path());
     if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
-        || file.write(QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("subscriptions"), array}})
+        || file.write(QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("subscriptions"), array},
+                                                {QStringLiteral("networks"), networks}})
                           .toJson(QJsonDocument::Compact))
             < 0
         || !file.commit()) {
@@ -181,6 +189,11 @@ bool PnvSubscriptionStore::save(QString *error) const
 QList<PnvSubscriptionState> &PnvSubscriptionStore::all()
 {
     return m_items;
+}
+
+PnvNetworkState &PnvSubscriptionStore::networks()
+{
+    return m_networks;
 }
 
 PnvSubscriptionState *PnvSubscriptionStore::find(const QString &id)

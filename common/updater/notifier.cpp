@@ -8,8 +8,8 @@
 #include <NetworkManagerQt/VpnSetting>
 #include <QTimer>
 
-#include "explain.h"
 #include "guardstatus.h"
+#include "messages.h"
 #include "pnv-banners.h"
 
 static const char ServicePrefix[] = "org.freedesktop.NetworkManager.pnv.";
@@ -42,12 +42,14 @@ void PnvNotifier::watch(const NetworkManager::ActiveConnection::Ptr &ac)
                     Q_EMIT connectionDown(uuid);
                 if (state == NetworkManager::VpnConnection::Activated)
                     Q_EMIT connectionUp(uuid);
+                else if (state > NetworkManager::VpnConnection::Activated
+                         && reason == NetworkManager::VpnConnection::DeviceDisconnectedReason)
+                    Q_EMIT connectionLost(uuid);
                 else if (state == NetworkManager::VpnConnection::Failed
                          || (state == NetworkManager::VpnConnection::Disconnected
                              && reason != NetworkManager::VpnConnection::UserDisconnectedReason)) {
                     Q_EMIT connectionFailed(uuid, name,
-                                            reason != NetworkManager::VpnConnection::DeviceDisconnectedReason
-                                                && reason != NetworkManager::VpnConnection::NoSecretsReason
+                                            reason != NetworkManager::VpnConnection::NoSecretsReason
                                                 && reason != NetworkManager::VpnConnection::ConnectionRemovedReason);
                     // The forced applications held with the kill switch's block (11.20): once the daemon has listed it.
                     QTimer::singleShot(3000, this, [uuid, name] {

@@ -229,7 +229,7 @@ check_create() {
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
 }
 
-# An https:// address pasted into a form's import field: no import, "Open VPN Subscriptions" opens System Settings on
+# An https:// address pasted into a form's import field: no import, "Open VPN Settings" opens System Settings on
 # the module with the address filled in; the module's Remove… asks, naming the subscription, with both choices.
 check_open_module() {
   local url=https://panel.stand.test/sub/dyn W="New Connection (vpn)" got q
@@ -241,7 +241,7 @@ check_open_module() {
   pick kcmshell6 "$CHOOSER" Trojan "list item" || { result "open module" "no Trojan in the chooser"; return; }
   sleep 1.5
   $vm "$E cd ~/plasma-nm-vpn/tests/desktop && python3 form.py kcmshell6 '$W' 'click:VPN (trojan)' 'click:Import…' wait:1 &&
-    python3 form.py kcmshell6 'Import a Link or Configuration' 'text:Link or configuration to import=$url' click:Import 'click:Open VPN Subscriptions'" >/dev/null 2>&1
+    python3 form.py kcmshell6 'Import a Link or Configuration' 'text:Link or configuration to import=$url' click:Import 'click:Open VPN Settings'" >/dev/null 2>&1
   got=$($vm "$E for _ in \$(seq 60); do t=\$(python3 ~/plasma-nm-vpn/tests/desktop/read.py systemsettings 'Address of a subscription to add' 2>/dev/null) && [ -n \"\$t\" ] && echo \"\$t\" && exit; sleep 0.25; done" 2>/dev/null)
   [ "$got" = "$url" ] && result "open module: the address filled in" ok || result "open module: the address filled in" "${got:-no module}"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
@@ -275,7 +275,7 @@ compare() {
 # Accessibility on the desktop: the order Tab takes through the Routing page and the subscriptions module, with
 # the names and labels a screen reader announces; the secret field named after its label.
 check_a11y() {
-  local W="New Connection (vpn)" M="VPN Subscriptions"
+  local W="New Connection (vpn)" M="VPN"
   connections_module || { result "a11y" "no Connections module"; return; }
   $vm "$E python3 ~/plasma-nm-vpn/tests/desktop/ui.py kcmshell6 'click:Add new connection'" >/dev/null 2>&1
   sleep 1; point 640 400
@@ -311,12 +311,11 @@ check box:Choose the server automatically
 button:More about this (One connection, “Стенд (auto)”, follows the best of your checked servers of its protocol: every three hours they are measured through a connection of yours, never directly, and its server is rewritten only while it is not in use. Your other connections are never changed.)
 check box:After a failure, connect to the next checked server
 button:More about this (Without asking, and a notification says so. Only to a server of the same protocol with the same settings and protection no weaker, each tried once in ten minutes. The kill switch keeps blocking meanwhile: where a server can be reached only after Clear, you are asked. Off: the next server is only offered.)
-combo box:Do not connect [At system start:]
-button:More about this (The server's connection comes up with every wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as part of the network. If the connection fails to start, the network goes down with it; choose “Do not connect” to get it back. A network's own “Automatically connect to VPN” in its General settings does the same for that one network.)
 button:OK
 button:Cancel
+
 list:Subscriptions
-text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 19)"
+text:Address of a subscription to add (https:// address of a subscription)" "$(tab_walk kcmshell6 "$M" "Address of a subscription to add" 18)"
   $vm "pkill -x kcmshell6" >/dev/null 2>&1
   no_subscriptions
 }
@@ -535,7 +534,7 @@ check_export() {
 # Latency (10.22): the module's button measures the bench panel's servers; the column reads milliseconds where they
 # show without scrolling (AT-SPI gives showing cells only), before the long state (10.24).
 check_latency() {
-  local W="VPN Subscriptions" t
+  local W="VPN" t
   no_subscriptions
   $vm "$G panel 2; pkill -x kcmshell6; sleep 1; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
@@ -850,7 +849,7 @@ check_auto_editor() {
 }
 
 check_choice() {
-  local W="VPN Subscriptions" d n
+  local W="VPN" d n
   no_subscriptions
   $vm "$G panel 2; pkill -x kcmshell6; sleep 1; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)
@@ -992,7 +991,7 @@ no_subscriptions() {
 # fixture's 8 usable ones), the first 10 made at once, the other two checked by the user; the applet lists all 12
 # and connects the last; removal with the connections takes them all.
 check_subscription() {
-  local W="VPN Subscriptions" n
+  local W="VPN" n
   no_subscriptions
   $vm "$G panel 12; pkill -x kcmshell6; sleep 1; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &)

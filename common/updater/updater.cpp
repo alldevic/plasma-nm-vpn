@@ -32,7 +32,6 @@
 #include "merge.h"
 #include "parse.h"
 #include "pnv-profile.h"
-#include "startvpn.h"
 
 // Retried after a failure within this, and notified once this many have failed in a row.
 static constexpr qint64 RetryAfter = 30 * 60;
@@ -69,11 +68,26 @@ PnvUpdater::PnvUpdater(QObject *parent)
     m_startTimer.setSingleShot(true);
     m_startTimer.setInterval(2000);
     connect(&m_startTimer, &QTimer::timeout, this, &PnvUpdater::placeAtStart);
-    connect(NetworkManager::settingsNotifier(), &NetworkManager::SettingsNotifier::connectionAdded, &m_startTimer,
-            qOverload<>(&QTimer::start));
+    connect(NetworkManager::settingsNotifier(), &NetworkManager::SettingsNotifier::connectionAdded, this, [this](const QString &path) {
+        if (const NetworkManager::Connection::Ptr c = NetworkManager::findConnection(path))
+            m_newNetworks.insert(c->uuid());
+        m_startTimer.start();
+    });
+    connect(NetworkManager::notifier(), &NetworkManager::Notifier::activeConnectionRemoved, this, [this](const QString &path) {
+        if (path == m_persistentUp) {
+            m_persistentUp.clear();
+            m_startTimer.start();
+        }
+    });
     connect(NetworkManager::settingsNotifier(), &NetworkManager::SettingsNotifier::connectionRemoved, &m_startTimer,
             qOverload<>(&QTimer::start));
     m_startTimer.start();
+    connect(&m_byItself, &PnvByItself::networksChanged, this, [this](const QStringList &appeared) {
+        leaveNetworks();
+        m_appeared.unite(QSet<QString>(appeared.begin(), appeared.end()));
+        joinNetworks();
+        Q_EMIT Changed(QString());
+    });
     // The first round after login waits for the connections that come up by themselves (9.18).
     const int delay = qEnvironmentVariableIsSet("PNV_UPDATER_DELAY") ? qEnvironmentVariableIntValue("PNV_UPDATER_DELAY") : 90;
     QTimer::singleShot(delay * 1000, this, [this] {
@@ -96,88 +110,6 @@ void PnvUpdater::save()
     if (!m_store.save(&error))
         qWarning("cannot save the subscriptions: %s", qPrintable(error));
     m_startTimer.start();
-}
-
-void PnvUpdater::SetStart(const QString &id, const QString &server)
-{
-    PnvSubscriptionState *s = subscription(id);
-    if (!s)
-        return;
-    for (PnvSubscriptionState &other : m_store.all())
-        if (&other != s && !other.start.isEmpty()) {
-            other.start.clear();
-            Q_EMIT Changed(other.id);
-        }
-    s->start = server;
-    save();
-    Q_EMIT Changed(id);
-}
-
-void PnvUpdater::placeAtStart()
-{
-    QSet<QString> ours;
-    QString target;
-    PnvSubscriptionState *holder = nullptr;
-    bool changed = false;
-    for (PnvSubscriptionState &s : m_store.all()) {
-        if (!s.startUuid.isEmpty())
-            ours << s.startUuid;
-        if (s.start.isEmpty() || holder)
-            continue;
-        const QString uuid = s.start == QLatin1String("auto")
-            ? (s.autoChoice ? s.autoUuid : QString())
-            : s.managed.value(s.start).toObject().value(QStringLiteral("uuid")).toString();
-        const std::optional<bool> exists = uuid.isEmpty() ? std::optional<bool>(false) : m_nm.exists(uuid);
-        if (!exists)
-            return;
-        if (!*exists) {
-            // Its server unchecked, its connection deleted: no VPN at start.
-            s.start.clear();
-            changed = true;
-            continue;
-        }
-        target = uuid;
-        holder = &s;
-    }
-    QStringList refused;
-    for (const NetworkManager::Connection::Ptr &c : target.isEmpty() && ours.isEmpty() ? NetworkManager::Connection::List() : NetworkManager::listConnections()) {
-        const QDBusMessage get = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.NetworkManager"), c->path(),
-                                                                QStringLiteral("org.freedesktop.NetworkManager.Settings.Connection"),
-                                                                QStringLiteral("GetSettings"));
-        const QDBusReply<NMVariantMapMap> reply = QDBusConnection::systemBus().call(get, QDBus::Block, 10000);
-        if (!reply.isValid())
-            continue;
-        NMVariantMapMap settings = reply.value();
-        const std::optional<QStringList> next = pnvStartSecondaries(settings, target, ours);
-        QVariantMap connection = settings.value(QStringLiteral("connection"));
-        if (!next || *next == connection.value(QStringLiteral("secondaries")).toStringList())
-            continue;
-        // Unchanged otherwise, secrets left out: NM keeps the stored ones.
-        connection.insert(QStringLiteral("secondaries"), *next);
-        settings.insert(QStringLiteral("connection"), connection);
-        QDBusPendingReply<> update = c->update(settings);
-        update.waitForFinished();
-        if (update.isError()) {
-            refused << connection.value(QStringLiteral("id")).toString();
-            qWarning("the VPN at start not set on %s: %s", qPrintable(c->uuid()), qPrintable(update.error().message()));
-        }
-    }
-    changed = changed || refused != m_startRefused;
-    m_startRefused = refused;
-    for (PnvSubscriptionState &s : m_store.all()) {
-        const QString placed = &s == holder ? target : QString();
-        if (s.startUuid != placed) {
-            s.startUuid = placed;
-            changed = true;
-        }
-    }
-    if (!changed)
-        return;
-    QString error;
-    if (!m_store.save(&error))
-        qWarning("cannot save the subscriptions: %s", qPrintable(error));
-    for (const PnvSubscriptionState &s : m_store.all())
-        Q_EMIT Changed(s.id);
 }
 
 QString PnvUpdater::Add(const QString &url, bool hwid)
@@ -374,7 +306,7 @@ QString PnvUpdater::List()
                                 {QStringLiteral("hwid"), s.hwid},
                                 {QStringLiteral("start"), s.start},
                                 {QStringLiteral("switch"), s.switchServer},
-                                {QStringLiteral("start-refused"), QJsonArray::fromStringList(s.start.isEmpty() ? QStringList() : m_startRefused)},
+                                {QStringLiteral("start-refused"), QJsonArray::fromStringList(s.start.isEmpty() ? QStringList() : m_startRefused.values())},
                                 {QStringLiteral("last-fetch"), s.lastFetch},
                                 {QStringLiteral("last-success"), s.lastSuccess},
                                 {QStringLiteral("last-error"), s.lastError},
@@ -701,7 +633,7 @@ static bool active(const QString &uuid)
     return false;
 }
 
-static QStringList connectionsOf(const PnvSubscriptionState &s)
+QStringList PnvUpdater::connectionsOf(const PnvSubscriptionState &s)
 {
     QStringList uuids;
     for (const QJsonValue &m : s.managed)
@@ -778,29 +710,39 @@ void PnvUpdater::Reconnect(const QString &id)
         QDBusPendingReply<> reply = NetworkManager::deactivateConnection(ac->path());
         reply.waitForFinished();
         if (!reply.isError())
-            connectAgain(ac->uuid(), 80);
+            connectAgain(ac->uuid(), m_byItself.cameUp(ac->uuid()), 80);
         else if (calledFromDBus())
             sendErrorReply(QStringLiteral("io.github.alldevic.PlasmaNmVpn.Error.Refused"), reply.error().message());
     }
 }
 
-void PnvUpdater::connectAgain(const QString &uuid, int tries)
+void PnvUpdater::connectAgain(const QString &uuid, bool byItself, int tries)
 {
-    QTimer::singleShot(250, this, [this, uuid, tries] {
-        if (active(uuid) && tries > 0) {
-            connectAgain(uuid, tries - 1);
-            return;
-        }
-        const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(uuid);
-        if (!c)
-            return;
-        auto *call = new QDBusPendingCallWatcher(NetworkManager::activateConnection(c->path(), QString(), QString()), this);
-        connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, uuid, name = c->name()] {
-            call->deleteLater();
-            if (call->isError())
-                connectionFailed(uuid, name, false);
-        });
+    QTimer::singleShot(250, this, [this, uuid, byItself, tries] {
+        if (active(uuid) && tries > 0)
+            connectAgain(uuid, byItself, tries - 1);
+        else
+            activate(uuid, byItself, false);
     });
+}
+
+bool PnvUpdater::activate(const QString &uuid, bool byItself, bool serverSide)
+{
+    const NetworkManager::Connection::Ptr c = NetworkManager::findConnectionByUuid(uuid);
+    if (!c)
+        return false;
+    if (byItself)
+        m_byItself.expect(uuid);
+    auto *call = new QDBusPendingCallWatcher(NetworkManager::activateConnection(c->path(), QString(), QString()), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, uuid, serverSide, name = c->name()] {
+        call->deleteLater();
+        // Refused before it became active: no state change will tell.
+        if (call->isError()) {
+            m_byItself.unexpect(uuid);
+            connectionFailed(uuid, name, serverSide);
+        }
+    });
+    return true;
 }
 
 bool PnvUpdater::managing(const QString &service, const QString &server, const QString &port, QString *id, QString *identity)
@@ -1087,6 +1029,11 @@ void PnvUpdater::connectionDown(const QString &uuid)
             Q_EMIT Changed(s->id);
 }
 
+void PnvUpdater::connectionLost(const QString &uuid)
+{
+    m_byItself.lost(uuid);
+}
+
 // The user's own keys a candidate must share with the connection that failed (11.4).
 static const char *const OwnKeys[] = {"routing", "routing-lists", "kill-switch", "allow-lan", "lan-discovery",
                                       "private-direct", "proxied-udp", "run-apps", "ipv6", "direct-apps", "proxied-apps"};
@@ -1218,8 +1165,7 @@ void PnvUpdater::switchServer(const QString &uuid, const QString &name)
     } else {
         next = nextConnection(*s, identity, uuid, true, &remark, &server);
     }
-    const NetworkManager::Connection::Ptr c = next.isEmpty() ? nullptr : NetworkManager::findConnectionByUuid(next);
-    if (!c) {
+    if (next.isEmpty() || !activate(next, m_byItself.cameUp(uuid), true)) {
         // Under the block the offer can still clear it; else the user learns that this was the last one.
         if (!blockedProfile(uuid) || !offerNext(uuid, name))
             KNotification::event(QStringLiteral("offer"), i18nc("@title", "Connection failed"),
@@ -1230,13 +1176,6 @@ void PnvUpdater::switchServer(const QString &uuid, const QString &name)
     KNotification::event(QStringLiteral("switched"), i18nc("@title", "Another server"),
                          i18nc("@info", "“%1” failed. Connecting to “%2”.", clean(name), clean(remark)),
                          QStringLiteral("network-vpn"));
-    auto *call = new QDBusPendingCallWatcher(NetworkManager::activateConnection(c->path(), QString(), QString()), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, next, id = c->name()] {
-        call->deleteLater();
-        // Refused before it became active: no state change will tell.
-        if (call->isError())
-            connectionFailed(next, id, true);
-    });
 }
 
 void PnvUpdater::offer(const QString &failed, const QString &name, const QString &candidate, const QString &remark,

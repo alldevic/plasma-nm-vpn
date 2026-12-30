@@ -84,6 +84,16 @@ QLabel *pnvHeading(const QString &title, QWidget *parent)
     return label;
 }
 
+QLabel *pnvPlainLabel(const QString &name, QWidget *parent)
+{
+    auto *label = new QLabel(parent);
+    label->setObjectName(name);
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    return label;
+}
+
 QToolButton *pnvHelpButton(const QString &name, const QString &text, QWidget *parent)
 {
     auto *button = new QToolButton(parent);

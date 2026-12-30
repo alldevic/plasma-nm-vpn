@@ -19,3 +19,24 @@ std::optional<QStringList> pnvStartSecondaries(const NMVariantMapMap &settings, 
         out << target;
     return out;
 }
+
+bool pnvLeftWithoutVpn(const QList<PnvBase> &up, const QStringList &without, const QString &vpn)
+{
+    bool any = false;
+    for (const PnvBase &b : up) {
+        if (!b.gateway)
+            continue;
+        if (!without.contains(b.uuid) || b.secondaries.contains(vpn))
+            return false;
+        any = true;
+    }
+    return any;
+}
+
+bool pnvNeedsLogin(const NMStringMap &data)
+{
+    for (auto it = data.cbegin(); it != data.cend(); ++it)
+        if (it.key().endsWith(QLatin1String("-flags")) && (it.value().toInt() & 3))
+            return true;
+    return false;
+}

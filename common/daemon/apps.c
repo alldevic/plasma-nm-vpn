@@ -746,9 +746,9 @@ static void apps_cleanup(PnvSession *s)
 }
 
 /* The one user of connection.permissions, or FALSE: no permissions (for all users) or several. */
-gboolean pnv_session_owner(PnvSession *s, uid_t *uid)
+gboolean pnv_connection_owner(NMConnection *connection, uid_t *uid)
 {
-    NMSettingConnection *c = nm_connection_get_setting_connection(s->connection);
+    NMSettingConnection *c = nm_connection_get_setting_connection(connection);
     const char *type = NULL, *item = NULL;
     struct passwd pw, *found = NULL;
     char buffer[4096];
@@ -759,6 +759,11 @@ gboolean pnv_session_owner(PnvSession *s, uid_t *uid)
         return FALSE;
     *uid = found->pw_uid;
     return TRUE;
+}
+
+gboolean pnv_session_owner(PnvSession *s, uid_t *uid)
+{
+    return pnv_connection_owner(s->connection, uid);
 }
 
 void pnv_session_apps_start(PnvSession *s)

@@ -7,7 +7,8 @@ import pytest
 
 from conftest import sh
 from editors import driver, form, user_driver
-from test_67_subscription_merge import URL, connections, link, merge_env, serve, session  # noqa: F401
+from test_67_start import USERS, all_bases, secondaries, system_rule  # noqa: F401
+from test_67_subscription_merge import SIGNATURES, URL, connections, link, merge_env, serve, session  # noqa: F401
 from test_69_notifications import control, state_of  # noqa: F401
 
 pytestmark = pytest.mark.apps
@@ -79,6 +80,31 @@ def test_shared_settings(kcm_env):
     assert all(c["data"].get("private-direct") == "yes" for c in connections().values())
 
 
+def test_networks(kcm_env, system_rule):
+    """0.9.0: the page's choice and ticks are the updater's at once; a connection of the user's own is offered too, one whose
+    password waits for the login is said to connect after it."""
+    serve([link(443, "S0")])
+    SIGNATURES["ImportLink"] = "sss"
+    r = session(kcm_env, [["Add", URL, "false"], ["wait", 4], ["ImportLink", link(4999, "Own", insecure=False), "Own", ""]])
+    own = json.loads(r[-1]["out"])
+    own = own["uuid"] if not own["exists"] else pytest.fail(str(own))
+    first, chosen = kcm(kcm_env, [["wait", 1], ["state"], ["start", "Own"], ["network", "stand", False], ["wait", 5], ["state"]])
+    assert set(first["networks"]["choices"][1:]) == {"Own", "Стенд – S0"} and len(first["networks"]["choices"]) == 3, first
+    rows = {row[0]: row for row in first["networks"]["networks"]}
+    assert rows["stand"][2] and rows["stand"][3], rows
+    rows = {row[0]: row for row in chosen["networks"]["networks"]}
+    assert chosen["networks"]["start"] == "Own" and not chosen["networks"]["login"] and not rows["stand"][3], chosen
+    others = {u: s for u, s in all_bases().items() if u != sh("nmcli -g connection.uuid connection show stand").strip()}
+    assert own not in secondaries("stand") and set(others.values()) == {own}, all_bases()
+    assert sh(f"nmcli -g vpn.persistent connection show {own}").strip() == "no"
+
+    sh(f"nmcli connection modify {own} +vpn.data password-flags=1")
+    (login,) = kcm(kcm_env, [["wait", 5], ["state"]])
+    assert login["networks"]["login"] and set(all_bases().values()) <= {"", USERS}, (login, all_bases())
+    (off,) = kcm(kcm_env, [["wait", 1], ["start", first["networks"]["choices"][0]], ["wait", 4], ["state"]])
+    assert not off["networks"]["login"] and sh(f"nmcli -g vpn.persistent connection show {own}").strip() == "yes", off
+
+
 def test_outdated_connection(merge_env, control):
     """0.8.1: a connection that is up is named after a change of its settings, until it is connected again."""
     serve([link(443, "S0"), link(4999, "S1")])
@@ -98,7 +124,7 @@ def test_outdated_connection(merge_env, control):
 
 def test_editor_points_to_the_module(kcm_env):
     r = form("org.freedesktop.NetworkManager.pnv.hysteria2", "new", "pnv-i-sub", f"importText={URL}", "click=importButton")
-    assert "VPN Subscriptions" in r.get("import", ""), r
+    assert "System Settings → VPN" in r.get("import", ""), r
     assert not r["valid"] and "pnv-i-sub" not in sh("nmcli -g NAME connection show"), r
 
 

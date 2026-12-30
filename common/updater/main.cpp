@@ -22,6 +22,7 @@ int main(int argc, char **argv)
     PnvNotifier notifier;
     QObject::connect(&notifier, &PnvNotifier::connectionUp, &updater, &PnvUpdater::connectionUp);
     QObject::connect(&notifier, &PnvNotifier::connectionDown, &updater, &PnvUpdater::connectionDown);
+    QObject::connect(&notifier, &PnvNotifier::connectionLost, &updater, &PnvUpdater::connectionLost);
     QObject::connect(&notifier, &PnvNotifier::connectionFailed, &updater, &PnvUpdater::connectionFailed);
     return app.exec();
 }

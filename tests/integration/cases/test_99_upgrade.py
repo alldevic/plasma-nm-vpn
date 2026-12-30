@@ -380,6 +380,7 @@ def test_upgrade_with_the_empty_packages(names):
     for unit in ("lists.timer", "fetch.socket", "probe-sb.socket", "probe-xray.socket"):
         assert ok(f"systemctl is-enabled plasma-nm-vpn-{unit} && systemctl is-active plasma-nm-vpn-{unit}"), unit
     assert ok("test -e /var/lib/plasma-nm-vpn/pnvtest-kept")
+    sh("nmcli connection down pnv-u-old")
     since = cursor()
     assert connect("pnv-u-old").returncode == 0 and succeeded(since, uuid) and working()
 

@@ -103,6 +103,7 @@ QString PnvNmConnections::create(const QString &service, const QString &name, co
     auto vpn = settings->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
     vpn->setServiceType(service);
     vpn->setData(data);
+    vpn->setPersistent(true);
     if (!userName.isEmpty())
         vpn->setUsername(userName);
     vpn->setInitialized(true);
@@ -147,6 +148,21 @@ bool PnvNmConnections::update(const QString &uuid, const QString &name, const NM
     reply.waitForFinished();
     if (reply.isError() && error)
         *error = reply.error().message();
+    return !reply.isError();
+}
+
+bool PnvNmConnections::setPersistent(const QString &uuid, bool on)
+{
+    const NetworkManager::Connection::Ptr c = connection(uuid);
+    const auto settings = c ? c->settings() : nullptr;
+    const auto vpn = !settings ? nullptr : settings->setting(NetworkManager::Setting::Vpn).staticCast<NetworkManager::VpnSetting>();
+    if (!vpn || vpn->persistent() == on)
+        return bool(vpn);
+    vpn->setPersistent(on);
+    QDBusPendingReply<> reply = c->update(withSecrets(settings, {}));
+    reply.waitForFinished();
+    if (reply.isError())
+        qWarning("cannot set vpn.persistent of %s: %s", qPrintable(uuid), qPrintable(reply.error().message()));
     return !reply.isError();
 }
 
