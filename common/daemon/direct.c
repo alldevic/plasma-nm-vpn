@@ -1115,13 +1115,15 @@ gboolean pnv_session_forced_check(PnvSession *s, GError **error)
 {
     const GPtrArray *apps = s->profile->proxied_apps;
     const char *why = NULL;
+    gboolean listed = apps && apps->len;
     uid_t uid;
 
-    if (!apps || !apps->len)
+    if (!listed && !s->profile->run_apps)
         return TRUE;
     if (!s->profile->routing) {
-        pnv_message(s, "applications through the VPN: all traffic goes through it in this mode, the list changes "
-                       "nothing");
+        if (listed)
+            pnv_message(s, "applications through the VPN: all traffic goes through it in this mode, the list changes "
+                           "nothing");
         return TRUE;
     }
     if (!s->protocol->forced)
@@ -1130,6 +1132,11 @@ gboolean pnv_session_forced_check(PnvSession *s, GError **error)
         why = "a connection that is used only for resources on it (never-default) has no mode to override";
     else if (!pnv_session_owner(s, &uid))
         why = "the connection is for all users, so its applications cannot be told apart";
+    /* nmvpn starts nothing where it cannot keep its word, so the connection need not be refused for it. */
+    if (why && !listed) {
+        pnv_message(s, "nmvpn sends nothing through the VPN: %s", why);
+        return TRUE;
+    }
     if (why) {
         g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED, "applications through the VPN refused: %s", why);
         return FALSE;
@@ -1198,7 +1205,8 @@ gboolean pnv_session_forced_start(PnvSession *s, GError **error)
     forced_drop(script, s, *s->forced_tun ? s->forced_tun : s->tun);
     if (!pnv_nft_run(script->str, error))
         return FALSE;
-    pnv_message(s, "applications through the VPN: %u, by %s at %s, slot %u", s->profile->proxied_apps->len,
+    pnv_message(s, "applications through the VPN: %u%s, by %s at %s, slot %u",
+                s->profile->proxied_apps ? s->profile->proxied_apps->len : 0, s->profile->run_apps ? " and nmvpn's" : "",
                 *s->forced_tun ? s->forced_tun : s->tun,
                 s->protocol->forced_source ? s->forced_source : *s->forced_tun ? s->forced_cidr : "its tunnel", slot);
     return TRUE;

@@ -11,7 +11,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 
-#include "pnv-daemon.h"
+#include "session.h"
 
 #define STATUS PNV_RUN_DIR "/guard-status"
 #define STATUS_VERSION 1
@@ -86,4 +86,55 @@ GStrv pnv_status_list(void)
     if (!g_key_file_load_from_file(status, STATUS, G_KEY_FILE_NONE, NULL))
         return g_new0(char *, 1);
     return g_key_file_get_groups(status, NULL);
+}
+
+static char *session_status_path(const char *uuid)
+{
+    return g_strdup_printf(PNV_RUN_DIR "/session-%s", uuid);
+}
+
+void pnv_session_status_write(PnvSession *s, gboolean direct)
+{
+    g_autofree char *path = session_status_path(s->uuid), *text = NULL;
+    g_autoptr(GKeyFile) file = g_key_file_new();
+    g_autoptr(GError) error = NULL;
+    gboolean all = pnv_session_default_route(s) && !s->profile->routing;
+    uid_t owner;
+
+    g_key_file_set_integer(file, "session", "version", STATUS_VERSION);
+    if (pnv_session_owner(s, &owner))
+        g_key_file_set_uint64(file, "session", "owner", owner);
+    g_key_file_set_boolean(file, "session", "all", all);
+    g_key_file_set_boolean(file, "session", "apps", s->profile->run_apps && s->forced);
+    g_key_file_set_boolean(file, "session", "direct",
+                           direct && s->profile->run_apps && s->apps && pnv_session_default_route(s));
+    text = g_key_file_to_data(file, NULL, NULL);
+    if (!g_file_set_contents_full(path, text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0644, &error))
+        pnv_warning(s, "nmvpn will start nothing: %s", error->message);
+}
+
+gboolean pnv_session_status_read(const char *uuid, PnvSessionStatus *status)
+{
+    g_autofree char *path = NULL;
+    g_autoptr(GKeyFile) file = g_key_file_new();
+
+    *status = (PnvSessionStatus){0};
+    if (!pnv_uuid_valid(uuid))
+        return FALSE;
+    path = session_status_path(uuid);
+    if (!g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL))
+        return FALSE;
+    status->owned = g_key_file_has_key(file, "session", "owner", NULL);
+    status->owner = (uid_t)g_key_file_get_uint64(file, "session", "owner", NULL);
+    status->all = g_key_file_get_boolean(file, "session", "all", NULL);
+    status->apps = g_key_file_get_boolean(file, "session", "apps", NULL);
+    status->direct = g_key_file_get_boolean(file, "session", "direct", NULL);
+    return TRUE;
+}
+
+void pnv_session_status_remove(const char *uuid)
+{
+    g_autofree char *path = session_status_path(uuid);
+
+    g_unlink(path);
 }

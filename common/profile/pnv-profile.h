@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-#define PNV_SCHEMA_VERSION 9
+#define PNV_SCHEMA_VERSION 10
 
 #define PNV_SERVICE_HYSTERIA2 "org.freedesktop.NetworkManager.pnv.hysteria2"
 #define PNV_SERVICE_AMNEZIAWG "org.freedesktop.NetworkManager.pnv.amneziawg"
@@ -338,6 +338,7 @@ typedef struct {
     gboolean allow_lan;
     gboolean lan_discovery; /* with allow_lan: names and devices found by multicast (schema 9) */
     gboolean private_direct; /* private networks behind the router past the tunnel (schema 9) */
+    gboolean run_apps; /* programs started by nmvpn, through the VPN or past it (schema 10) */
     gboolean proxied_udp; /* with routing=blocked: only TCP goes direct (schema 9) */
     guint mtu; /* 0: not set */
     JsonObject *extra; /* NULL: not set */

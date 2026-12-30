@@ -25,6 +25,7 @@
 static const QString Routing = QStringLiteral("routing");
 static const QString Lists = QStringLiteral("routing-lists");
 static const QString ProxiedUdp = QStringLiteral("proxied-udp");
+static const QString RunApps = QStringLiteral("run-apps");
 static const char Manifest[] = "/var/cache/plasma-nm-vpn/lists/manifest.json";
 
 static QLabel *buddy(const QString &text, QWidget *field)
@@ -90,6 +91,14 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
     form->addRow(buddy(i18nc("@label:listbox", "Your lists:"), m_lists), m_lists);
     form->addRow(QString(), pnvRow({m_edit, pnvHelpButton(QStringLiteral("routingListsHelp"), listsHelp, this)}, this));
     form->addRow(QString(), m_own);
+    // In every mode (0.9.0).
+    m_runApps = new QCheckBox(i18nc("@option:check", "Let nmvpn send programs through the VPN or past it"), this);
+    m_runApps->setObjectName(QStringLiteral("runApps"));
+    form->addRow(QString(), pnvRow({m_runApps, pnvHelpButton(QStringLiteral("runAppsHelp"),
+                                    i18nc("@info", "The command nmvpn then starts a program from a terminal through the VPN, and nmvpn --direct past it, whatever "
+                                          "the mode. It works on a connection for you alone. In the modes with lists, your programs that Plasma did not "
+                                          "start, such as those of a login over ssh, then go through the VPN too."),
+                                    this)}, this));
     // A warning, so shown (12.18).
     form->addRow(QString(), hint(this, QStringLiteral("routingShared"),
                                  i18nc("@info", "If this connection is available to all users, they can read the "
@@ -103,6 +112,7 @@ PnvRoutingBlock::PnvRoutingBlock(const QString &service, QWidget *parent)
         fieldChanged();
     });
     connect(m_proxiedUdp, &QCheckBox::toggled, this, &PnvRoutingBlock::fieldChanged);
+    connect(m_runApps, &QCheckBox::toggled, this, &PnvRoutingBlock::fieldChanged);
     connect(m_lists, &QListWidget::itemChanged, this, [this] {
         updateMode();
         fieldChanged();
@@ -224,6 +234,7 @@ void PnvRoutingBlock::load(const NMStringMap &data)
     }
     m_mode->setCurrentIndex(index);
     m_proxiedUdp->setChecked(data.value(ProxiedUdp) == QLatin1String("yes"));
+    m_runApps->setChecked(data.value(RunApps) == QLatin1String("yes"));
 
     const QStringList names = PnvRoutingLists::names(data);
     QStringList known;
@@ -270,6 +281,7 @@ void PnvRoutingBlock::write(NMStringMap &data) const
     // Left out when it does nothing: the profile then needs no schema 9.
     const bool udp = m_proxiedUdp->isChecked() && m_mode->currentData().toString() == QLatin1String("blocked");
     pnvSet(data, ProxiedUdp, udp ? QStringLiteral("yes") : QString());
+    pnvSet(data, RunApps, m_runApps->isChecked() ? QStringLiteral("yes") : QString());
     for (auto it = m_residual.cbegin(); it != m_residual.cend(); ++it) {
         QStringList all = PnvRoutingLists::split(entries.value(it.key()));
         for (const QString &e : PnvRoutingLists::split(it.value()))
@@ -288,7 +300,8 @@ QList<PnvBlock::Field> PnvRoutingBlock::fields() const
                         {QStringLiteral("direct-subnets"), i18nc("@label routing field", "Direct subnets of your lists")},
                         {QStringLiteral("proxied-subnets"), i18nc("@label routing field", "VPN subnets of your lists")},
                         {Lists, i18nc("@label routing field", "Your lists")},
-                        {ProxiedUdp, m_proxiedUdp->text()}};
+                        {ProxiedUdp, m_proxiedUdp->text()},
+                        {RunApps, m_runApps->text()}};
     fields << Field{QStringLiteral("direct-domains"), i18nc("@label routing field", "Direct domains of your lists")}
            << Field{QStringLiteral("proxied-domains"), i18nc("@label routing field", "VPN domains of your lists")}
            << Field{QStringLiteral("direct-apps"), i18nc("@label routing field", "Direct applications of your lists")}

@@ -42,6 +42,7 @@ def run_in(cgroup, url):
 
 def forced(name, mode="blocked", owner=True, protocol="hysteria2", proxied_apps="pnv-probe", **data):
     fields = {"schema": "5", "routing": mode, "proxied-apps": proxied_apps, **data}
+    fields = {k: v for k, v in fields.items() if v}
     if protocol == "amneziawg":
         uuid = awg_routed(name, mode, **{k.replace("-", "_"): v for k, v in fields.items() if k != "routing"})
     else:

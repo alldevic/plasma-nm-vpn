@@ -291,6 +291,7 @@ Common `vpn.data` keys:
 | `lan-discovery` | `yes`/`no`, default `no`, schema 9 (0.8.0): with `allow-lan`, multicast on the local link and broadcast pass the kill switch |
 | `private-direct` | `yes`/`no`, default `no`, schema 9 (0.8.0): private networks behind the router past the tunnel, both ways; with the kill switch only together with `allow-lan` |
 | `proxied-udp` | `yes`/`no`, default `no`, schema 9 (0.8.0): with `routing=blocked`, only TCP goes direct; the other modes ignore it |
+| `run-apps` | `yes`/`no`, default `no`, schema 10 (0.9.0): the programs `nmvpn` starts go through the tunnel, or past it with `--direct`, in every mode; only on a connection for one user |
 | `mtu` | optional |
 | `extra` | JSON, sing-box and xray only: merged only into the outbound object; keys are checked against an allowlist |
 | `routing` | schema 3 (0.3.0, 9.12): `except-ru` (all except Russian sites) or `blocked` (only blocked sites); absent means all through the VPN, which ignores the lists and the keys below. Applies to default-route tunnels only: with never-default it is ignored, with a line in the journal |
@@ -1335,6 +1336,40 @@ the owner's approval: packages 5, the source archives 4 beside them, the upgrade
 every package's attestation; in VMs, an upgrade from the published 0.6.1, and the README's installation in a clean
 system: Hysteria2, AmneziaWG, VLESS and the subscriptions' cases pass, and a kill switch set under “Connection
 settings” reaches both of the subscription's connections.
+
+## Decided for 0.9.0
+
+The owner, 2026-12-30: no 0.8.2; of the proposed features the connection check, the rules per network and a command that
+runs a program through the VPN or past it, with everything meant for 0.8.2. Not taken: a QR code, a panel widget of our
+own, lists by address and other countries, chains of two servers.
+
+- **sing-box 1.14.12**: BBR's poor throughput in the QUIC protocols and domain rules that missed a name with a trailing
+  dot are fixed upstream.
+- **The transitional packages are gone**, with the `preinst` that refused an upgrade from 0.6.x under a connection. Those
+  still installed stay at their last version until the user purges them. `Breaks` and `Replaces` on the versions
+  before 0.7 stay: without them dpkg would fail over the files of 0.6.x halfway.
+- **`nmvpn COMMAND`** (the owner's name) starts a program through the VPN, `nmvpn --direct COMMAND` past it.
+  - It moves itself into a scope of the user's `app.slice`, `app-nmvpn\x2dvpn-<pid>.scope` or
+    `app-nmvpn\x2ddirect-<pid>.scope`, and becomes the program. The daemon's watcher takes the two names as listed
+    applications, so the forced path, its reject and the direct path of 0.4.0–0.6.0 serve it without a change.
+  - **The setting** is “Let nmvpn send programs through the VPN or past it”, `run-apps`, schema 10, off by default, also
+    among a subscription's shared settings (the owner, 2026-12-30). Always on was the alternative: every split session
+    would then have the forced path and its reject, for a command most never use.
+  - **It never starts a program it cannot send where it was asked.** Each daemon writes what its session does into
+    `/run/plasma-nm-vpn/session-<uuid>` (world-readable: the owner's uid and three booleans, nothing of the profile).
+    `nmvpn` believes that file alone: the profile may have been edited since Connect. Through a full tunnel it needs no
+    setting, as everything goes there.
+  - A connection that cannot keep the promise (for all users, never-default) still connects, unlike one with
+    `proxied-apps`: nothing is lost, as `nmvpn` refuses there.
+  - **Limits**, in the README: a program run by it as another user (`sudo`) follows the mode, as the forced path is the
+    owner's sockets; after an explicit Disconnect the program goes directly, as a listed application does; from a
+    terminal sent through the VPN by a list, `--direct` stays in the VPN, as forced wins.
+- **One page “VPN” in System Settings** (the owner): the subscriptions' module renamed, with the sections Subscriptions,
+  Networks and Check, for every connection of ours.
+- **Networks** (the owner): in a network marked “without the VPN”, a VPN that came up by itself is disconnected, one the
+  user connected stays.
+- **Check** (the owner): the external address and country only by a button, through the VPN, the third party named beside
+  it.
 
 ## Work plan
 

@@ -79,6 +79,8 @@ static const Field common_fields[] = {
     {"direct-apps", T_APP_LIST, AT(direct_apps), FALSE, 0, 256, .since = 4},
     /* Applications forced through the tunnel in a split mode (11.9): never one that also goes directly. */
     {"proxied-apps", T_APP_LIST, AT(proxied_apps), FALSE, 0, 256, .since = 5},
+    /* The programs nmvpn starts, either way (0.9.0): only on a connection for one user, as the applications. */
+    {"run-apps", T_BOOL, AT(run_apps), .since = 10},
     {NULL},
 };
 

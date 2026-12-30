@@ -147,6 +147,17 @@ gboolean pnv_nft_exempt_direct(GError **error);
  * end, --daemon-gone and orphans. */
 gboolean pnv_session_resolver_start(PnvSession *session, const char *const *servers, GError **error);
 
+/* What a session does with the programs nmvpn starts (0.9.0): /run/plasma-nm-vpn/session-<uuid>, world-readable, so it
+ * holds nothing of the profile. all: all traffic goes through the tunnel; apps, direct: the owner's programs can be
+ * sent through it, or past it. */
+typedef struct {
+    gboolean owned, all, apps, direct;
+    uid_t owner;
+} PnvSessionStatus;
+void pnv_session_status_write(PnvSession *session, gboolean direct);
+gboolean pnv_session_status_read(const char *uuid, PnvSessionStatus *status);
+void pnv_session_status_remove(const char *uuid);
+
 /* Applications that go directly (apps.c, 10.19): the watcher of the owner's app.slice filling apps_<uuid>, started
  * once a core runs, only on a connection for one user; removal by UUID for --daemon-gone and orphans. */
 #define PNV_APPS_CAP 1024

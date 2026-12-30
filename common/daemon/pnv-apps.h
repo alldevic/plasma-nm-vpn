@@ -20,6 +20,10 @@ gboolean pnv_app_unit_matches(const char *unit, gsize length, const char *escape
  * a Flatpak application's scopes, its zypak sandboxes' too. */
 gboolean pnv_flatpak_unit_matches(const char *unit, gsize length, const char *app_id);
 
+/* The names of nmvpn's scopes (0.9.0, common/run): with run-apps, listed as applications of their kind. */
+#define PNV_RUN_VPN "nmvpn-vpn"
+#define PNV_RUN_DIRECT "nmvpn-direct"
+
 /* A new scope's origin (12.11, origin.c). manager: the owner's user@<uid>.service as /proc/<pid>/cgroup names it;
  * followed: the units of the owner's app.slice that have a kind. Found: unit, the one the scope's process came from;
  * main, the process is the one the manager started for it; inside, the process is in the scope already, else

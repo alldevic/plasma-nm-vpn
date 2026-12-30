@@ -68,7 +68,7 @@ private:
     QStackedWidget *m_pages;
     QComboBox *m_routing, *m_start;
     QListWidget *m_lists;
-    QCheckBox *m_killSwitch, *m_allowLan, *m_lanDiscovery, *m_privateDirect, *m_proxiedUdp, *m_ipv6, *m_hwid, *m_auto,
+    QCheckBox *m_killSwitch, *m_allowLan, *m_lanDiscovery, *m_privateDirect, *m_proxiedUdp, *m_runApps, *m_ipv6, *m_hwid, *m_auto,
         *m_switch;
     QTreeWidget *m_servers;
     QToolButton *m_autoHelp;

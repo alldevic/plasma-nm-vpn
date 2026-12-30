@@ -53,7 +53,7 @@ void pnvMerge(PnvSubscriptionState &s, PnvConnections &nm, bool first);
 bool pnvAutoWrite(PnvSubscriptionState &s, PnvConnections &nm, const QString &identity, const QJsonObject &server,
                   const QString &label, bool underBlock = false);
 // The shared settings (0.8.1), each named by its main key: "routing", "routing-lists", "kill-switch", "allow-lan",
-// "lan-discovery", "private-direct", "proxied-udp", "ipv6", "dns". A connection follows one while it has its value.
+// "lan-discovery", "private-direct", "proxied-udp", "run-apps", "ipv6", "dns". A connection follows one while it has its value.
 // Where the subscription's connections, "(auto)" included, have another value: [{key, connections: [name]}].
 QJsonArray pnvOverrides(const PnvSubscriptionState &s, PnvConnections &nm);
 // Every connection back to the shared value of one setting.

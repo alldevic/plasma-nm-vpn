@@ -46,7 +46,7 @@ public Q_SLOTS:
     // The servers that become connections (9.19), by identity (a JSON array); applied at once from the last fetch.
     Q_SCRIPTABLE void SetChosen(const QString &id, const QString &identities);
     // The settings the subscription's connections share, new ones too: {routing, lists, kill-switch, allow-lan,
-    // lan-discovery, private-direct, proxied-udp, ipv6, dns} as JSON. A connection keeps a value set in it alone.
+    // lan-discovery, private-direct, proxied-udp, run-apps, ipv6, dns} as JSON. A connection keeps a value set in it alone.
     // What was done: JSON {connections: how many there are, refused: [names NM did not let change]}.
     Q_SCRIPTABLE QString SetDefaults(const QString &id, const QString &defaults);
     // One of them, by the key Servers() names in "overrides", back to the shared value in every connection (0.8.1).

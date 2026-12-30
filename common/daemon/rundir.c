@@ -81,6 +81,7 @@ gboolean pnv_daemon_gone(const char *uuid)
         pnv_nft_run(script, NULL);
     }
 #endif
+    pnv_session_status_remove(uuid);
     pnv_run_dir_remove(run);
     return ok;
 }

@@ -402,6 +402,8 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     m_privateDirect->setObjectName(QStringLiteral("privateDirect"));
     m_proxiedUdp = new QCheckBox(i18nc("@option:check", "Send all UDP through the VPN (calls, games)"), defaults);
     m_proxiedUdp->setObjectName(QStringLiteral("proxiedUdp"));
+    m_runApps = new QCheckBox(i18nc("@option:check", "Let nmvpn send programs through the VPN or past it"), defaults);
+    m_runApps->setObjectName(QStringLiteral("runApps"));
     const auto lanUsable = [this] {
         m_allowLan->setEnabled(m_killSwitch->isChecked());
         m_lanDiscovery->setEnabled(m_killSwitch->isChecked() && m_allowLan->isChecked());
@@ -433,6 +435,12 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     udpUsable();
     defaultsForm->addRow(i18nc("@label:listbox", "Your lists:"), m_lists);
     overridden("routing-lists");
+    defaultsForm->addRow(QString(), pnvRow({m_runApps, pnvHelpButton(QStringLiteral("runAppsHelp"),
+                                    i18nc("@info", "The command nmvpn then starts a program from a terminal through the VPN, and nmvpn --direct past it, whatever "
+                                          "the mode. It works on a connection for you alone. In the modes with lists, your programs that Plasma did not "
+                                          "start, such as those of a login over ssh, then go through the VPN too."),
+                                    defaults)}, defaults));
+    overridden("run-apps");
     defaultsForm->addRow(QString(), m_killSwitch);
     overridden("kill-switch");
     defaultsForm->addRow(QString(), pnvIndented(m_allowLan));
@@ -523,7 +531,7 @@ PnvSubscriptionsKcm::PnvSubscriptionsKcm(QObject *parent, const KPluginMetaData 
     connect(resetHwid, &QPushButton::clicked, this, [this] {
         call(QStringLiteral("ResetHwid"), {current()});
     });
-    for (QCheckBox *box : {m_killSwitch, m_allowLan, m_lanDiscovery, m_privateDirect, m_proxiedUdp, m_ipv6})
+    for (QCheckBox *box : {m_killSwitch, m_allowLan, m_lanDiscovery, m_privateDirect, m_proxiedUdp, m_runApps, m_ipv6})
         connect(box, &QCheckBox::toggled, this, &PnvSubscriptionsKcm::editedChanged);
     connect(m_routing, &QComboBox::currentIndexChanged, this, &PnvSubscriptionsKcm::editedChanged);
     connect(m_dns, &QLineEdit::textChanged, this, &PnvSubscriptionsKcm::editedChanged);
@@ -607,6 +615,7 @@ QJsonObject PnvSubscriptionsKcm::shared() const
             {QStringLiteral("lan-discovery"), m_lanDiscovery->isChecked()},
             {QStringLiteral("private-direct"), m_privateDirect->isChecked()},
             {QStringLiteral("proxied-udp"), m_proxiedUdp->isChecked()},
+            {QStringLiteral("run-apps"), m_runApps->isChecked()},
             {QStringLiteral("ipv6"), m_ipv6->isChecked()},
             {QStringLiteral("dns"), m_dns->text().trimmed()}};
 }
@@ -756,6 +765,7 @@ void PnvSubscriptionsKcm::fill(const QJsonObject &d)
     m_lanDiscovery->setChecked(d.value(QStringLiteral("lan-discovery")).toBool());
     m_privateDirect->setChecked(d.value(QStringLiteral("private-direct")).toBool());
     m_proxiedUdp->setChecked(d.value(QStringLiteral("proxied-udp")).toBool());
+    m_runApps->setChecked(d.value(QStringLiteral("run-apps")).toBool());
     m_ipv6->setChecked(d.value(QStringLiteral("ipv6")).toBool());
     m_dns->setText(d.value(QStringLiteral("dns")).toString());
     m_shared = shared();

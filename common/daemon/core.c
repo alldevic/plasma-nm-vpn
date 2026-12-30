@@ -293,6 +293,11 @@ static gboolean cleanup_orphans(PnvSession *s, GError **error)
     return TRUE;
 }
 
+static void remove_status(PnvSession *s)
+{
+    pnv_session_status_remove(s->uuid);
+}
+
 /* Step 2: run directory, scope with the daemon in it, guard unit. */
 static gboolean start_guard(PnvSession *s, GError **error)
 {
@@ -310,6 +315,7 @@ static gboolean start_guard(PnvSession *s, GError **error)
     }
     pnv_session_add_cleanup(s, "guard unit", stop_guard);
     pnv_session_add_cleanup(s, "run directory", remove_run_dir);
+    pnv_session_add_cleanup(s, "session status", remove_status);
 
     g_variant_builder_init(&p, G_VARIANT_TYPE("a(sv)"));
     pnv_prop(&p, "Description", g_variant_new_string(description));
@@ -1301,6 +1307,7 @@ void pnv_session_configure(PnvSession *s)
     /* The proxy cores' applications path; AmneziaWG's comes with its marking at connect. */
     if (!pnv_session_direct_apps(s, &error))
         pnv_warning(s, "%s; applications follow the mode", error->message);
+    pnv_session_status_write(s, !error);
     g_clear_error(&error);
     if (!pnv_session_lan_answers(s, &error))
         pnv_warning(s, "%s; only this computer's own subnet reaches it", error->message);

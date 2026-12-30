@@ -770,13 +770,14 @@ void pnv_session_apps_start(PnvSession *s)
     PnvAppWatch *w;
     uid_t uid;
 
-    if (s->apps || ((!lists[FORCED] || !lists[FORCED]->len) && (!lists[DIRECT] || !lists[DIRECT]->len)))
+    if (s->apps || (!s->profile->run_apps && (!lists[FORCED] || !lists[FORCED]->len) && (!lists[DIRECT] || !lists[DIRECT]->len)))
         return;
     /* The forced applications' owner was checked at Connect (pnv_session_forced_check); the direct ones are only
      * ignored on a connection for all users, as in 0.4.0. */
     if (!pnv_session_owner(s, &uid)) {
         pnv_warning(s, "applications: ignored, the connection is not for one user alone");
-        s->apps_banner = PNV_BANNER_APPS_SHARED;
+        if (lists[DIRECT] && lists[DIRECT]->len)
+            s->apps_banner = PNV_BANNER_APPS_SHARED;
         return;
     }
     for (guint k = 0; k < KINDS; k++) {
@@ -836,6 +837,12 @@ void pnv_session_apps_start(PnvSession *s)
                 g_ptr_array_add(w->kinds[k].ids, g_strdup(id));
             }
         }
+    }
+    for (guint k = 0; s->profile->run_apps && k < KINDS; k++) {
+        if (k == FORCED && !s->forced_wanted)
+            continue;
+        g_ptr_array_add(w->kinds[k].escaped, pnv_app_escape(k == FORCED ? PNV_RUN_VPN : PNV_RUN_DIRECT));
+        g_ptr_array_add(w->kinds[k].ids, g_strdup("nmvpn"));
     }
     /* A profile or lists older than an alias may now name one application both ways: forced wins (12.11). */
     for (guint i = 0; lists[FORCED] && i < lists[FORCED]->len; i++)

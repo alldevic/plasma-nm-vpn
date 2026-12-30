@@ -1,5 +1,8 @@
 plasma-nm-vpn (0.9.0~dev) unstable; urgency=medium
 
+  * New command nmvpn: "nmvpn COMMAND" runs a program through the VPN,
+    "nmvpn --direct COMMAND" past it, whatever the connection's mode. It is
+    turned on in the connection's settings.
   * sing-box 1.14.12: faster Hysteria2 and TUIC with BBR, names with a
     trailing dot follow the rules by name.
   * The empty packages plasma-nm-vpn-common, -sb, -xray and -amneziawg are

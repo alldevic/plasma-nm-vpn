@@ -463,7 +463,7 @@ static void test_profile(void)
         {"unknown=1", NULL, PNV_E_UNKNOWN_KEY, "unknown"},
         {"port=443", NULL, PNV_E_UNKNOWN_KEY, "port"},
         {NULL, "token=x", PNV_E_UNKNOWN_SECRET, "token"},
-        {"schema=10", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
+        {"schema=11", NULL, PNV_E_SCHEMA_TOO_NEW, "schema"},
         {"schema=0", NULL, PNV_E_OUT_OF_RANGE, "schema"},
         {"ports=", NULL, PNV_E_MISSING, "ports"},
         {"server=", NULL, PNV_E_MISSING, "server"},
@@ -602,8 +602,8 @@ static void test_schema2(void)
         g_assert_true(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "dns", "2001:db8::1", NULL, NULL));
         g_assert_true(pnv_check_field(PNV_SERVICE_VLESS, "ipv6", "yes", NULL, NULL));
         g_assert_false(pnv_check_field(PNV_SERVICE_AMNEZIAWG, "ipv6", "yes", NULL, NULL));
-        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "9", NULL, NULL));
-        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "10", NULL, NULL));
+        g_assert_true(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "10", NULL, NULL));
+        g_assert_false(pnv_check_field(PNV_SERVICE_HYSTERIA2, "schema", "11", NULL, NULL));
     }
 }
 
@@ -625,6 +625,7 @@ static void test_schema_needed(void)
         {PNV_SERVICE_HYSTERIA2, {"server=198.51.100.1", "ports=443", "lan-discovery=yes"}, 9},
         {PNV_SERVICE_AMNEZIAWG, {"address=100.64.0.2/32", "allowed-ips=0.0.0.0/0", "private-direct=yes"}, 9},
         {PNV_SERVICE_VLESS, {"server=198.51.100.1", "routing=blocked", "proxied-udp=yes"}, 9},
+        {PNV_SERVICE_HYSTERIA2, {"server=198.51.100.1", "ports=443", "run-apps=yes"}, 10},
         {"org.example.other", {"server=x"}, PNV_SCHEMA_VERSION},
     };
     for (gsize i = 0; i < G_N_ELEMENTS(cases); i++) {

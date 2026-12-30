@@ -19,7 +19,7 @@ static const QStringList DefaultKeys{QStringLiteral("routing"),        QStringLi
                                      QStringLiteral("kill-switch"),    QStringLiteral("allow-lan"),
                                      QStringLiteral("ipv6"),           QStringLiteral("dns"),
                                      QStringLiteral("lan-discovery"),  QStringLiteral("private-direct"),
-                                     QStringLiteral("proxied-udp")};
+                                     QStringLiteral("proxied-udp"),    QStringLiteral("run-apps")};
 
 // The shared settings: the main key first, then those written with it.
 static const QList<QStringList> SharedSettings{
@@ -27,6 +27,7 @@ static const QList<QStringList> SharedSettings{
     {QStringLiteral("routing-lists"), QStringLiteral("direct-domains"), QStringLiteral("proxied-domains"),
      QStringLiteral("direct-subnets"), QStringLiteral("proxied-subnets")},
     {QStringLiteral("proxied-udp")},
+    {QStringLiteral("run-apps")},
     {QStringLiteral("kill-switch")},
     {QStringLiteral("allow-lan")},
     {QStringLiteral("lan-discovery")},
@@ -116,6 +117,8 @@ NMStringMap pnvDefaultsData(const QJsonObject &d, const QString &service)
         data.insert(QStringLiteral("private-direct"), QStringLiteral("yes"));
     if (d.value(QStringLiteral("proxied-udp")).toBool() && data.value(QStringLiteral("routing")) == QLatin1String("blocked"))
         data.insert(QStringLiteral("proxied-udp"), QStringLiteral("yes"));
+    if (d.value(QStringLiteral("run-apps")).toBool())
+        data.insert(QStringLiteral("run-apps"), QStringLiteral("yes"));
     if (d.value(QStringLiteral("ipv6")).toBool() && !awg)
         data.insert(QStringLiteral("ipv6"), QStringLiteral("yes"));
     set(QStringLiteral("dns"), d.value(QStringLiteral("dns")).toString());

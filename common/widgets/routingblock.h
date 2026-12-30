@@ -40,7 +40,7 @@ private:
     QComboBox *m_mode;
     QLabel *m_modeHint, *m_listState, *m_own;
     QListWidget *m_lists;
-    QCheckBox *m_proxiedUdp;
+    QCheckBox *m_proxiedUdp, *m_runApps;
     QWidget *m_udpRow;
     QPushButton *m_edit;
     QList<PnvRoutingList> m_user;

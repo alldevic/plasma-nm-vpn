@@ -400,7 +400,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   `busctl --user call io.github.alldevic.PlasmaNmVpn /Subscriptions io.github.alldevic.PlasmaNmVpn.Subscriptions
   ImportLink sss '<link>' '<name>' '<defaults>'`. An empty name takes the link's own, else “<protocol> <server>”; the
   defaults are a JSON object with the keys of **Connection settings** (`routing`, `lists`, `kill-switch`, `allow-lan`,
-  `lan-discovery`, `private-direct`, `proxied-udp`, `ipv6`, `dns`), empty for a new profile's. It answers with one JSON
+  `lan-discovery`, `private-direct`, `proxied-udp`, `run-apps`, `ipv6`, `dns`), empty for a new profile's. It answers with one JSON
   line, `{"uuid", "name", "service", "exists", "warnings"}` or `{"error", "detail"}`, never with a secret. A connection to the same server and port of the same
   protocol is not made again: its own comes back with `"exists": true`. A protocol whose files are missing is
   refused (`not-installed`).
@@ -438,6 +438,13 @@ by Plasma, from its menu entry. From 0.6.0 the list follows an application that 
 the connection's details give each listed application's status (“followed”, “not running”, “cannot be followed”).
 If one shows “not running” while it runs, `cat /proc/<pid>/cgroup` for its window's process shows its unit: tell us
 the name.
+
+**One program from a terminal through the VPN, or past it** (from 0.9.0). On a connection for you alone, check **Let
+nmvpn send programs through the VPN or past it** on its **Routing** page (for a subscription, under **Connection
+settings**) and reconnect. Then `nmvpn curl https://example.org` goes through the VPN and `nmvpn --direct ssh host` past
+it, whatever the mode. When the connection cannot do it, `nmvpn` says why and starts nothing; through a VPN that carries
+all traffic it works without the setting. A program it runs as another user (`sudo`) follows the mode. Once you
+disconnect, the program goes directly.
 
 **A separate Firefox for the VPN.** Firefox's profiles let one copy go through the VPN while your usual one follows
 the mode: create a menu entry (System Settings → Menu Editor, or a `.desktop` file in `~/.local/share/applications`)

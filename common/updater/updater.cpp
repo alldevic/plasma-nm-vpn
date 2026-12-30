@@ -1089,7 +1089,7 @@ void PnvUpdater::connectionDown(const QString &uuid)
 
 // The user's own keys a candidate must share with the connection that failed (11.4).
 static const char *const OwnKeys[] = {"routing", "routing-lists", "kill-switch", "allow-lan", "lan-discovery",
-                                      "private-direct", "proxied-udp", "ipv6", "direct-apps", "proxied-apps"};
+                                      "private-direct", "proxied-udp", "run-apps", "ipv6", "direct-apps", "proxied-apps"};
 
 static NMStringMap dataOf(const QString &uuid)
 {
