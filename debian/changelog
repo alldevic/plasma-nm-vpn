@@ -1,4 +1,4 @@
-plasma-nm-vpn (0.9.0~dev) unstable; urgency=medium
+plasma-nm-vpn (0.9.0) unstable; urgency=medium
 
   * New command nmvpn: "nmvpn COMMAND" runs a program through the VPN,
     "nmvpn --direct COMMAND" past it, whatever the connection's mode. It is
@@ -19,7 +19,7 @@ plasma-nm-vpn (0.9.0~dev) unstable; urgency=medium
     gone; those still installed can be removed.
   * No more "json_node_get_node_type" in the journal for an empty request.
 
- -- Nikolay Bely <belyynikolay@gmail.com>  Wed, 30 Dec 2026 15:41:48 +0700
+ -- Nikolay Bely <belyynikolay@gmail.com>  Wed, 30 Dec 2026 17:43:34 +0700
 
 plasma-nm-vpn (0.8.1) unstable; urgency=medium
 
