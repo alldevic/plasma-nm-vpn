@@ -254,10 +254,16 @@ void PnvCheckPage::connection(const NetworkManager::VpnConnection::Ptr &vpn)
     const QString server = data.value(QStringLiteral("dns")).section(QLatin1Char(','), 0, 0).trimmed(); // as the daemon's own check
     tunnel(vpn, server.isEmpty() ? QStringLiteral("1.1.1.1") : server);
     for (const QString &line : vpn->banner().split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        // Applications' names, and what a newer daemon may write, stay out of the report.
+        static const QStringList fixed{QStringLiteral(PNV_BANNER_IPV6_OFF), QStringLiteral(PNV_BANNER_ROUTING_FULL), QStringLiteral(PNV_BANNER_RESOLVER_DOWN),
+                                       QStringLiteral(PNV_BANNER_NO_QUERIES), QStringLiteral(PNV_BANNER_APPS_SHARED), QStringLiteral(PNV_BANNER_APPS_CAP),
+                                       QStringLiteral(PNV_BANNER_FORCED_UNSURE), QStringLiteral(PNV_BANNER_SET_FULL)};
         const bool status = line.startsWith(QLatin1String(PNV_BANNER_STATUS));
-        // Applications' names stay out of the report.
-        const bool names = status || line.startsWith(QLatin1String(PNV_BANNER_UNFOLLOWED)) || line.startsWith(QLatin1String(PNV_BANNER_NEWLY_DIRECT));
-        add(status ? Note : Bad, pnvBannerText(line), QStringLiteral("state: ") + (names ? line.section(QLatin1Char(':'), 0, 0) : line));
+        QString report = fixed.contains(line) ? line : QStringLiteral("another state");
+        for (const char *named : {PNV_BANNER_STATUS, PNV_BANNER_UNFOLLOWED, PNV_BANNER_NEWLY_DIRECT})
+            if (line.startsWith(QLatin1String(named)))
+                report = QLatin1String(named).trimmed();
+        add(status ? Note : Bad, pnvBannerText(line), QStringLiteral("state: ") + report);
     }
     if (const QString list = pnvListOf(data); leading && !list.isEmpty() && !rulesOff(vpn)) {
         QFile manifest(ListsStore + QStringLiteral("/manifest.json"));

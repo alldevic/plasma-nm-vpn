@@ -149,12 +149,12 @@ The 0.3.0 items are met by the automated tests each names; what only a Plasma se
 
 ## Subscriptions (0.3.0)
 
-- [x] System Settings lists “VPN Subscriptions” under “Network”, found by “subscription” and “подписка”. Automated: `systemsettings --list` in the VM (9.20 Results).
+- [x] System Settings lists “VPN” (“VPN Subscriptions” before 0.9.0) under “Network”, found by “subscription” and “подписка”. Automated: `systemsettings --list` in the VM (9.20 Results).
 - [x] An address added in the module becomes a subscription whose state shows its title, traffic, expiry, last update, announcement, links with their domain, and the provider's other address as not followed; its servers are listed, ten checked, the skipped one with its reason, “12 of 13 servers usable”. Checking servers and applying “Connection settings” changes the connections in `nmcli`; removing with the connections removes them. A `happ://` link is refused with its sentence. Automated: `test_68_subscriptions_kcm.py`.
-- [x] An `https://` address pasted into an editor's import field imports nothing and offers “Open VPN Subscriptions”. Automated: `test_68_subscriptions_kcm.py`.
+- [x] An `https://` address pasted into an editor's import field imports nothing and offers “Open VPN Settings”. Automated: `test_68_subscriptions_kcm.py`.
 - [x] The strings are translated (Russian). Checked with `msgfmt --statistics` (all translated).
 - [x] Accessibility, on the desktop: the subscription list, the address field, Add and Remove…, the state's buttons, the tabs and the server list are reached with Tab in order (0.6.0: no groups, a help button right after its control), with no stop of the scroll area between them; servers are checked with Space; the lists and fields have names or labels (“Subscriptions”, “Address of a subscription to add”, “Your lists for new connections”, “Filter the servers”, “Servers of the subscription”) and the controls of each group carry its title, as AT-SPI gives them to a screen reader. Automated: `tests/desktop/run a11y`, `subscription` (9.22).
-- [x] On the desktop: “Open VPN Subscriptions” in an editor opens System Settings on the module with the address filled in; the Remove… question names the subscription and offers both choices. Automated: `tests/desktop/run open_module` (9.22).
+- [x] On the desktop: “Open VPN Settings” in an editor opens System Settings on the module with the address filled in; the Remove… question names the subscription and offers both choices. Automated: `tests/desktop/run open_module` (9.22).
 - [x] On the desktop, as the user: an address added in the module makes ten connections at once and shows “12 of 12 servers usable”; two more checked make twelve, and the applet connects the last of them through the bench (more than the largest panel fixture's eight usable servers); removal with the connections takes them all. Automated: `tests/desktop/run subscription` (9.22).
 
 ## The forms' layout (0.6.0)
@@ -189,6 +189,12 @@ Scripted in the VM's Plasma session by `tests/desktop/run` (9.22; design.md, “
 - [x] The applet's entries: every profile the checks make is found in the applet by its name (its search field) and connected from its row.
 - [x] A browser against the bench, in both modes (`browser`): Chromium 156's QUIC Initial (post-quantum, three 1250-byte packets) is sniffed, so ya.ru goes through the VPN by the user's list where its Russian address alone would send it directly; Chromium's own DoH (1.1.1.1, by policy) goes through the VPN; ECH (the bench's HTTPS record) is routed by its outer name, ech-public.ru: directly in “All except Russian sites”, by the blocked address through the VPN in “Only blocked sites”; the inner name never appears in the clear.
 - [x] The block banner on the desktop: with a block left by a killed daemon, a form opened from System Settings shows “Kill switch block active” naming the blocked profile. plasma-nm's applet itself shows no banner of ours. `banner`.
+
+
+## Networks and Check (0.9.0)
+
+- [x] Networks: “Connects by itself” offers every connection of ours; a network without the VPN is unticked and stays so; a VPN that came up by itself goes there with a notification, one connected by hand stays; the block of a change of network is released. Automated: `test_67_networks.py`, `test_68_subscriptions_kcm.py`.
+- [x] Check: the results for a connection that works, one whose server does not answer and none; the report without names and addresses; “Which way an address goes” against the real way with sing-box, Xray and AmneziaWG in both modes; Cloudflare asked only through the VPN. Automated: `test_66_check.py`; seen in the VM's Plasma session at 1280×800 on 2026-12-30.
 
 ## Desktop checks (0.4.0)
 

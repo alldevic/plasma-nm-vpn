@@ -110,6 +110,12 @@ def test_the_kill_switch_in_a_network_without_the_vpn(office):
     with open(status, "a") as f:
         f.write(f"[{own}]\nversion=1\nstate=blocked\nreason=gave-up\nsince=1\n")
     assert subprocess.run(["plasma-nm-vpn-guard", "--release", own]).returncode == 1
+    # polkit decides by the first argument: nothing else gets in with it.
+    for more in (["--clear"], [f"--clear={own}"], ["--daemon-gone", own], ["--release", own]):
+        r = subprocess.run(["sudo", "-u", "pnv", "sh", "-c", 'pkexec "$@"; exit $?', "sh", "/usr/bin/plasma-nm-vpn-guard", "--release", own, *more],
+                           capture_output=True, text=True)
+        assert r.returncode == 2 and "nothing else" in r.stderr, (more, r)
+        assert own in open(status).read(), more
     sh(f"sed -i s/gave-up/network-change/ {status}; nmcli connection modify {own} connection.permissions user:root")
     assert subprocess.run(["env", "PKEXEC_UID=1000", "plasma-nm-vpn-guard", "--release", own]).returncode == 1
     sh(f"plasma-nm-vpn-guard --clear {own}")

@@ -2,8 +2,8 @@
 Type=Application
 Name=plasma-nm-vpn updater
 Name[ru]=Обновление подписок plasma-nm-vpn
-Comment=VPN subscriptions and the notices of VPN connections
-Comment[ru]=VPN-подписки и уведомления VPN-подключений
+Comment=VPN subscriptions, the networks with the VPN and the notices of VPN connections
+Comment[ru]=VPN-подписки, сети с VPN и уведомления VPN-подключений
 Exec=/usr/lib/plasma-nm-vpn/plasma-nm-vpn-updater
 OnlyShowIn=KDE;
 NoDisplay=true

@@ -56,7 +56,11 @@ So we treat these as vulnerabilities:
 - Telegram's networks (from 0.6.0) getting past their bounds into your list, or their update writing outside the
   lists' store; the fetch service reaching anything under `/run` but the sessions' state, the probe sockets and the
   system's resolver, or signalling another process;
-- a provider's text in the editors, the lists dialog or VPN Subscriptions (their help buttons included) doing more than
+- `plasma-nm-vpn-guard --release` (from 0.9.0), which needs no password from the owner of a connection in an active
+  session, removing anything but the block a change of network left for that connection: another user's, one left by a
+  failure or by the daemon's death, or the protection of a connection that is up;
+- **Check** (from 0.9.0) asking anything of Cloudflare past the VPN, or its report holding a name, an address or a secret;
+- a provider's text in the editors, the lists dialog or System Settings → VPN (their help buttons included) doing more than
   showing as text.
 
 Bugs in the cores themselves (sing-box, Xray, amneziawg-go, awg) belong to their projects; tell us too if our

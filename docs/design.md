@@ -463,7 +463,7 @@ Our own nftables table `inet plasma_nm_vpn`; NM does not touch it. Each connecti
 
 **How the user learns about a block.** NM's failure signal carries only a reason code, so hint text cannot be passed through NM. The daemon (or `--daemon-gone` after a crash) writes active blocks to `/run/plasma-nm-vpn/guard-status` (world-readable) and to the journal. The profile editor shows a “Kill switch block active” banner with a “Clear” button (it calls `plasma-nm-vpn-guard`, which elevates via `pkexec`). `VpnUiPlugin::widget()` does not receive the UUID of the profile being edited, so the banner lists all active blocks with their profile names. The `guard-status` format (5.3):
 - A GLib key file, 0644, with one group per profile UUID and no profile names. The banner gets names via NetworkManagerQt.
-- Keys: `version=1`; `state=blocked`; `reason=gave-up|daemon-gone|inherited`; `since=<unix time>`, the moment of the first block, kept when the reason changes.
+- Keys: `version=1`; `state=blocked`; `reason=gave-up|network-change|daemon-gone|inherited` (`network-change` from 0.9.0); `since=<unix time>`, the moment of the first block, kept when the reason changes.
 - Writers (daemons, `--daemon-gone`, `--clear`) take `/run/plasma-nm-vpn/guard-status.lock` (`flock`) and replace the file atomically. They touch only their own group, so a group of a newer version stays as it is.
 - An entry is written only if the profile's `ks-out-<uuid>` chain exists. The README has a section “No internet after a VPN failure”.
 - The banner (6.2, `PnvKillSwitchBanner` in the widget library) reads the file when the form opens and after each clear, and does not watch it. It lists the `blocked` groups of version 1 by profile name (NetworkManagerQt; the UUID if the profile is gone) with their reason and time, marks those NM reports as connecting or connected, and offers Clear for each and Clear All for several. A line it cannot read, a group that is not a UUID, another version or another state is skipped. The tool runs through `QProcess` without a shell, and a non-zero exit leaves the banner as it was with a short message.
@@ -1367,9 +1367,32 @@ own, lists by address and other countries, chains of two servers.
 - **One page “VPN” in System Settings** (the owner): the subscriptions' module renamed, with the sections Subscriptions,
   Networks and Check, for every connection of ours.
 - **Networks** (the owner): in a network marked “without the VPN”, a VPN that came up by itself is disconnected, one the
-  user connected stays.
+  user connected stays. The choice of the VPN that connects by itself moved there from a subscription's **At system start**
+  and offers any connection of ours. As built (`common/updater/networks.cpp`, `byitself.cpp`):
+  - The networks without the VPN are kept by UUID in the updater's own file; the others get the VPN as a secondary, as in
+    0.6.1. “By itself” is a VPN NetworkManager started as a secondary of a network that was coming up, or one the updater
+    activated; the session's runtime directory remembers which, so a restart of the updater forgets nothing.
+  - **Persistence** (found on the bench, NetworkManager 1.58.1): a VPN that is up with `vpn.persistent=yes` and is a
+    secondary of the network coming up fails that network (“Connection is already active”); without it NetworkManager
+    takes the VPN down with the old network and starts it with the new one (3–4 s). So the VPN placed as a secondary is not
+    persistent and every other connection of the updater's is. Until 0.9.0 a subscription's connections were not, so such a
+    VPN went down at each change of network. No packet went past the kill switch in either case.
+  - A connection whose secret is the user's (`*-flags` 1 or 2) cannot start before login and would fail the network: it is
+    never a secondary, the updater connects it once kded6's agent is there.
+  - **The kill switch's block** after a change of network is reason `network-change`. `plasma-nm-vpn-guard --release <uuid>`
+    removes only such a block, only for the connection's one owner in an active session, without a password (the owner,
+    2026-12-30): otherwise the network marked “without the VPN” would have no traffic until an administrator came. A
+    block after a failure still needs the administrator.
 - **Check** (the owner): the external address and country only by a button, through the VPN, the third party named beside
-  it.
+  it. As built (`common/kcm/checkpage.cpp`, `way.cpp`), all as the user, changing nothing:
+  - The tunnel is asked as the daemon asks it (“.” SOA to the profile's first DNS server, bound to the TUN).
+  - **Which way an address goes** is computed, not tried: the kernel's route for this user says whether the session gets
+    the address at all; then the session's rules in the daemons' order, with sing-box's own matcher over the lists the
+    session uses. sing-box and Xray decide by name and address alike; AmneziaWG by addresses and by the answers its resolver
+    saw, so there `.ru` alone sends nothing directly and a blocked name goes through the tunnel in both modes. The bench
+    compares the answers with the real way for each core and mode (`test_66_check.py`).
+  - The report is a whitelist: versions, the protocol, switches and results. Lines that name applications are cut to their
+    fixed text.
 
 ## Work plan
 

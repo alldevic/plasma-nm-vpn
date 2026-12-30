@@ -315,16 +315,17 @@ sites” both show your own address unless the site is in the blocked list or in
 
 ## Subscriptions
 
-**System Settings → VPN Subscriptions** takes a provider's subscription address (`https://` only) and makes
-connections of its servers, for you alone: the first ten at the first add, then those you check. It fetches the
-subscription again as the provider asks (daily without that), through a VPN of this computer whenever one is up,
-directly only when none is. The provider's changes reach the connections; yours (name, DNS, mode, kill switch and the
-rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently. The module shows a
-line of state (traffic, expiry, last update) with **Update Now**, the provider's announcement and **Provider details**
-(its links and notes, and the device ID), then two tabs: **Servers**, with each skipped server and the reason; **Connection
-settings**, the ones all its connections share. A response saved by hand goes in from **Update Now**'s menu. The
-**?** buttons explain what is not obvious. A subscription link pasted into an editor's import field leads there. Happ's own `happ://` links and encrypted
-subscriptions are refused, since only Happ can read them; ask the provider for the `https://` address.
+**System Settings → VPN**, tab **Subscriptions** (“VPN Subscriptions” before 0.9.0), takes a provider's subscription
+address (`https://` only) and makes connections of its servers, for you alone: the first ten at the first add, then
+those you check. It fetches the subscription again as the provider asks (daily without that), through a VPN of this
+computer whenever one is up, directly only when none is. The provider's changes reach the connections; yours (name, DNS,
+mode, kill switch and the rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently.
+The module shows a line of state (traffic, expiry, last update) with **Update Now**, the provider's announcement and
+**Provider details** (its links and notes, and the device ID), then two tabs: **Servers**, with each skipped server and
+the reason; **Connection settings**, the ones all its connections share. A response saved by hand goes in from **Update
+Now**'s menu. The **?** buttons explain what is not obvious. A subscription link pasted into an editor's import field
+leads there. Happ's own `happ://` links and encrypted subscriptions are refused, since only Happ can read them; ask the
+provider for the `https://` address.
 
 - **Choosing servers**: check the servers you want and press **Apply**; the filter finds them by name
   or protocol. Servers the provider adds later are marked new and are not made into connections by themselves. A
@@ -338,14 +339,7 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
 - **Formats** (from 0.6.1): each update asks the provider for share links, a sing-box configuration and a Mihomo
   (Clash) one, and takes the servers of all three, each server once: some providers give a protocol in one format only.
   A format the provider does not serve fails nothing. (0.6.0 asked for the one format chosen on its **Fetching** tab.)
-- **At system start** (from 0.6.1): on the **Servers** tab, **At system start** picks one of your subscription's
-  connections, or the automatic choice, to come up with every wired, Wi-Fi and mobile network of this computer, before
-  you log in too. It is NetworkManager's own “Automatically connect to VPN” of each network (its **General** tab), which
-  the module sets on every network you may change and on new ones as they appear; a VPN's own “Connect automatically”
-  stays greyed out, as NetworkManager does not start a VPN by itself. If that VPN fails to start (its profile refused,
-  its core not starting), NetworkManager takes the network down with it: choose **Do not connect** to get it back. A
-  server that does not answer stops nothing: the connection comes up and its traffic waits for the server. Only one VPN at a time; the networks you may not change
-  (made for all users, when you are not in the `sudo` or `netdev` group) are listed.
+- **At system start** (0.6.1 to 0.8.1) is now **Connects by itself** on the **Networks** tab (see Networks).
 - **Updates** run in your Plasma session, so only while you are logged in, and through a VPN of this computer whenever
   one is up. Each connection a subscription made shows “Managed by the subscription …” in its editor. A setting you
   change there stays as you set it across updates, except a password kept with the connection; **Detach** makes it an
@@ -406,6 +400,41 @@ subscriptions are refused, since only Happ can read them; ask the provider for t
   refused (`not-installed`).
 - The subscription's address works like a password. It is kept in `~/.local/state/plasma-nm-vpn/subscriptions.json`,
   readable by you only, and never written to a log or to the connections.
+
+## Networks
+
+**System Settings → VPN → Networks** (from 0.9.0) says which VPN comes up without you, and where.
+
+- **Connects by itself** picks one connection, a subscription's or your own, or a subscription's automatic choice. It comes
+  up with every ticked wired, Wi-Fi and mobile network of this computer, before you log in too: NetworkManager starts it as
+  part of the network. A connection whose password is in your wallet or asked for connects once you have logged in.
+- **A network without the VPN** (your office, your home behind a router with a VPN): clear its box. No VPN comes up there
+  by itself, and one that had come up by itself is disconnected when you arrive, with a notification. A VPN you connect
+  yourself stays. New networks are ticked.
+- **With the kill switch**, the block that a change of network leaves is removed in a network without the VPN, without a
+  password and only for the connection's owner. A block left by a VPN that failed still asks for the administrator password.
+- If the VPN fails to start (its profile refused, its core not starting), NetworkManager takes the network down with it:
+  choose **Do not connect** to get it back. A server that does not answer stops nothing: the connection comes up and its
+  traffic waits for the server.
+- Networks you may not change (made for all users, when you are not in the `sudo` or `netdev` group) are listed; there
+  the VPN connects once you have logged in.
+- This is NetworkManager's own “Automatically connect to VPN” of each network (its **General** tab), set for you. Do not
+  set it there by hand for another VPN: when that VPN is still up as you change networks, NetworkManager fails the new
+  network.
+
+## Checking a connection
+
+**System Settings → VPN → Check** (from 0.9.0):
+
+- **Check the Connection** says whether the server answers through the tunnel and how fast, whether names are found, how old
+  the routing list is, whether IPv6 and the kill switch are on, and what is off for now.
+- **Copy Report** copies the results for an issue: no names of connections, servers, sites or applications, no addresses
+  and no passwords.
+- **Which way an address goes**: type a site, a link or an IP address. The answer names the way (through the VPN, past it,
+  nowhere) and the rule: your list, the mode's list, a public DNS server. It holds for ordinary programs; the applications
+  in your lists and the programs `nmvpn` starts go their own way.
+- **The address others see**: **Ask Cloudflare** shows the address and country a site sees. It asks through the VPN only,
+  and nothing is asked when none is up.
 
 ## How to
 
@@ -523,6 +552,8 @@ first, then connect, so that the new address is looked up.
 
 ## Diagnostics
 
+Start with **System Settings → VPN → Check** (see Checking a connection). The journals:
+
 - The daemon: `journalctl -t plasma-nm-vpn-service-sb` (or `-service-xray`, `-service-awg`);
 - the core of a connection: `journalctl -u plasma-nm-vpn-core-<uuid>.service`;
 - AmneziaWG's resolver of a connection: `journalctl -u 'plasma-nm-vpn-resolver-<uuid>.*'`;
@@ -546,12 +577,16 @@ Every request the packages make, and its path:
   that is up, never directly.
 - AmneziaWG with a routing mode or domains in your lists: the system's DNS queries, answered by the connection's own
   resolver, which asks the profile's DNS servers through the tunnel. It asks nothing by itself.
-- **Measure Latency** in VPN Subscriptions, only when you press it: a connection to each server and a DNS query
+- **Measure Latency** for a subscription, only when you press it: a connection to each server and a DNS query
   through it, through a VPN connection of yours when one is up, directly when none is; refused while only a connection
   you cannot measure through routes by a mode.
-- **The automatic server choice** in VPN Subscriptions, only when you turn it on: every three hours the same
+- **The automatic server choice** of a subscription, only when you turn it on: every three hours the same
   measurement of the servers of its protocol, only through a VPN connection of yours, never directly; it waits while
   none is up.
+- **Check the Connection**, only when you press it: one DNS query through the tunnel, as the check above, and the name
+  `example.com` asked of the system's DNS. **Which way an address goes** asks the system's DNS for the name you typed.
+- **Ask Cloudflare**, only when you press it: `https://1.1.1.1/cdn-cgi/trace`, through a VPN connection of yours, never
+  directly.
 - Subscriptions: the provider's address, through a VPN connection whenever one is up, directly only when none is;
   with the User-Agent you chose and, if you turned it on, the device ID. A redirect to another site gets neither.
 

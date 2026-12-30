@@ -147,6 +147,11 @@ int main(int argc, char **argv)
         g_printerr("%s\n", error->message);
         return 2;
     }
+    /* polkit let --release in by the first argument alone: nothing may come with it. */
+    if (release && (original_argc != 3 || !g_str_equal(original[1], "--release"))) {
+        g_printerr("--release takes one UUID and nothing else\n");
+        return 2;
+    }
     if (clear) {
         if (clear_uuid && !pnv_uuid_valid(clear_uuid)) {
             g_printerr("not a profile UUID: %s\n", clear_uuid);

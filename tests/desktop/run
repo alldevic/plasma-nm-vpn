@@ -291,7 +291,9 @@ button:More about this (The mode applies only while this connection carries all 
 list:Your lists used by this connection [Your lists:]
 button:Edit Lists…
 button:More about this (Applications in your lists work only on a connection for you alone: on the General tab, uncheck “All users may connect”. A connection for all users ignores the direct ones and refuses those that go through the VPN, as does one used only for resources on it.)
-text:DNS servers: [DNS servers:] (1.1.1.1, 9.9.9.9 when all traffic goes through the VPN)" "$(tab_walk kcmshell6 "$W" "All traffic through the VPN" 5 "combo box")"
+check box:Let nmvpn send programs through the VPN or past it
+button:More about this (The command nmvpn then starts a program from a terminal through the VPN, and nmvpn --direct past it, whatever the mode. It works on a connection for you alone. In the modes with lists, your programs that Plasma did not start, such as those of a login over ssh, then go through the VPN too.)
+text:DNS servers: [DNS servers:] (1.1.1.1, 9.9.9.9 when all traffic goes through the VPN)" "$(tab_walk kcmshell6 "$W" "All traffic through the VPN" 7 "combo box")"
   no_subscriptions
   $vm "pkill -x kcmshell6; $G panel 2; $E $K
     (setsid kcmshell6 kcm_pnv_subscriptions >/dev/null 2>&1 &); sleep 4

@@ -3,6 +3,16 @@ plasma-nm-vpn (0.9.0~dev) unstable; urgency=medium
   * New command nmvpn: "nmvpn COMMAND" runs a program through the VPN,
     "nmvpn --direct COMMAND" past it, whatever the connection's mode. It is
     turned on in the connection's settings.
+  * System Settings: "VPN Subscriptions" is now "VPN", with the tabs
+    Subscriptions, Networks and Check.
+  * Networks: one VPN, a subscription's or your own, connects by itself with
+    the networks you tick; in the others a VPN that came up by itself is
+    disconnected, and the kill switch's block from the change of network goes
+    without a password.
+  * Check: whether the tunnel works, which way a site or an address goes and by
+    which rule, the address others see (asked through the VPN, on a button),
+    and a report for an issue without names and addresses.
+  * A subscription's VPN stays connected when the computer changes networks.
   * sing-box 1.14.12: faster Hysteria2 and TUIC with BBR, names with a
     trailing dot follow the rules by name.
   * The empty packages plasma-nm-vpn-common, -sb, -xray and -amneziawg are
