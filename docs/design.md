@@ -1394,6 +1394,14 @@ own, lists by address and other countries, chains of two servers.
   - The report is a whitelist: versions, the protocol, switches and results. Lines that name applications are cut to their
     fixed text.
 
+**Published** 2026-12-30: `34bfc2e` on master, tag `v0.9.0`. On the test repository before, on the release commit itself:
+the build, the full integration suite, the upgrades from 0.8.1 and 0.7.0; the desktop checks that open the page in the VM
+(19 of 19), and a VPN with its password in KWallet connecting by itself after a change of network and after a login. The
+release run 52739008751 took 34 minutes: packages 5, the source archives 3 beside them, the upgrades up to 27. Checked
+from the public repository: the index's signature, every package's SHA-256 against it, both packages' attestation; in a
+clean VM, the README's installation, `apt upgrade` from 0.8.1 with a profile kept as it was, the purge of the empty
+packages, and the cases of `nmvpn`, the networks and the VPN at system start (13).
+
 ## Work plan
 
 The first backend to be built is the one that exercises all the hard parts of the shared library (TUN addressing, DNS, route to the server, interface binding): Hysteria2 on sing-box. The UI is built once the tunnels come up reliably via nmcli.
