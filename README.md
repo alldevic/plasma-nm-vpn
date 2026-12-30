@@ -54,7 +54,7 @@ System Settings and Plasma's secret agent (kded6) keep the editors they loaded. 
 missing from the settings and the password prompt may not appear. Connections that are up keep running through an
 update, except one from a release before 0.7.0.
 
-**Which upgrades are supported:** before 1.0, from the two previous minor versions (to 0.7.x from 0.6.x and 0.5.x). An older
+**Which upgrades are supported:** before 1.0, from the two previous minor versions (to 0.9.x from 0.8.x and 0.7.x). An older
 version upgrades by the same command, but that is not tested. From 1.0.0 on, every later 1.x will take an upgrade.
 
 **To 0.7.0**, disconnect every plasma-nm-vpn connection first, then run the same command. While one
@@ -62,6 +62,11 @@ is up, the upgrade stops with “Disconnect it, then upgrade again” and change
 stay as they are. The kill switch does not block while you are disconnected. 0.7.0 is one package: `plasma-nm-vpn-common`,
 `-sb`, `-xray` and `-amneziawg` are empty now, and `sudo apt autoremove` removes those that came with `plasma-nm-vpn`. To go
 back to 0.6.x, first run `sudo apt remove 'plasma-nm-vpn*'`, then install the packages from that release's page.
+
+**To 0.9.0** from 0.8.x or 0.7.x, connections may stay up; log out and back in afterwards. The empty packages
+`plasma-nm-vpn-common`, `-sb`, `-xray` and `-amneziawg` are not published any more: `sudo apt purge` them if you still
+have them. From 0.6.x or older, disconnect every plasma-nm-vpn connection first and use `sudo apt full-upgrade`, as the
+old packages have to go.
 
 The notes below are for older releases.
 
@@ -582,7 +587,7 @@ The package ships these cores unchanged:
 
 | Core | License | Sources |
 |------|---------|---------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` in each release's assets: with the Go dependencies, without cronet-go's prebuilt libraries, which the binary does not contain |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.12 | GPL-3.0-or-later, with the additional term: “In addition, no derivative work may use the name or imply association with this application without prior consent” | `sing-box-*-source.tar.xz` in each release's assets: with the Go dependencies, without cronet-go's prebuilt libraries, which the binary does not contain |
 | [Xray](https://github.com/XTLS/Xray-core) 26.12.22 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.12.22) |
 | [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261221 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg from [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` in each release's assets |

@@ -36,7 +36,10 @@ def socket_unit():
 
 
 def ask(url, headers=(), user="pnv"):
-    request = json.dumps({"url": url, "headers": [list(h) for h in headers]})
+    return send(json.dumps({"url": url, "headers": [list(h) for h in headers]}), user)
+
+
+def send(request, user="pnv"):
     # On stdin: sudo logs its command line, and the URL is a secret.
     r = subprocess.run(["sudo", "-u", user, "python3", "-I", "-c", CLIENT, SOCKET], input=request, capture_output=True,
                        text=True, timeout=60)
@@ -107,6 +110,13 @@ def test_headers_stay_with_their_origin():
 def test_refused(url, headers, reason):
     a = ask(url, headers)
     assert a.get("reason") == reason, a
+
+
+@pytest.mark.parametrize("request_line", ["", "[]", "{"])
+def test_not_a_request(request_line):
+    since = cursor()
+    assert send(request_line).get("reason") == "request"
+    assert "CRITICAL" not in journal(since) and "json_node" not in journal(since)
 
 
 def test_blocked_without_a_tunnel(names):

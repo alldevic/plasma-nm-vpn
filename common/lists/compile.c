@@ -426,7 +426,7 @@ PnvManifest *pnv_manifest_parse(const char *text, gsize length, GError **error)
     JsonNode *node, *fnode;
 
     if (length > (1u << 20) || !json_parser_load_from_data(parser, text, length, NULL) ||
-        !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
+        !json_parser_get_root(parser) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
         return fail(error, "the manifest is not a JSON object"), NULL;
     root = json_node_get_object(json_parser_get_root(parser));
     if (json_object_get_int_member_with_default(root, "version", 0) != PNV_LISTS_MANIFEST_VERSION)

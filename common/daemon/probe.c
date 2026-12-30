@@ -217,7 +217,8 @@ int pnv_daemon_probe(const PnvProtocol *const *table)
     gint64 start;
 
     if (g_io_channel_read_to_end(in, &text, &length, &error) != G_IO_STATUS_NORMAL || length > 64 * 1024 ||
-        !json_parser_load_from_data(parser, text, length, NULL) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
+        !json_parser_load_from_data(parser, text, length, NULL) || !json_parser_get_root(parser) ||
+        !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
         return failed("no profile on stdin");
     root = json_node_get_object(json_parser_get_root(parser));
     service = json_object_get_string_member_with_default(root, "service", "");

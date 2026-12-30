@@ -216,7 +216,8 @@ int main(void)
         return refuse("internal", "no peer credentials");
     if (!dir)
         return refuse("internal", "no temporary directory");
-    if (!json_parser_load_from_data(parser, request, -1, NULL) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
+    if (!json_parser_load_from_data(parser, request, -1, NULL) || !json_parser_get_root(parser) ||
+        !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
         return refuse("request", "the request is not a JSON object");
     req = json_node_get_object(json_parser_get_root(parser));
     if (json_object_has_member(req, "probe")) {

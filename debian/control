@@ -48,38 +48,6 @@ Description: modern VPN protocols for NetworkManager and KDE Plasma
  subscriptions. sing-box and Xray are shipped unchanged from their upstream
  releases. Each core runs as its own dynamic user.
 
-Package: plasma-nm-vpn-common
-Section: oldlibs
-Architecture: all
-Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
-Description: transitional package for plasma-nm-vpn (shared files)
- From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
- and can be removed.
-
-Package: plasma-nm-vpn-sb
-Section: oldlibs
-Architecture: all
-Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
-Description: transitional package for plasma-nm-vpn (sing-box protocols)
- From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
- and can be removed.
-
-Package: plasma-nm-vpn-xray
-Section: oldlibs
-Architecture: all
-Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
-Description: transitional package for plasma-nm-vpn (VLESS)
- From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
- and can be removed.
-
-Package: plasma-nm-vpn-amneziawg
-Section: oldlibs
-Architecture: all
-Depends: plasma-nm-vpn (>= ${source:Version}), ${misc:Depends}
-Description: transitional package for plasma-nm-vpn (AmneziaWG)
- From 0.7.0 everything is in the package plasma-nm-vpn. This package is empty
- and can be removed.
-
 Package: plasma-nm-vpn-archive-keyring
 Architecture: all
 Depends: ${misc:Depends}

@@ -3,7 +3,7 @@ Upstream-Name: plasma-nm-vpn
 Source: https://github.com/alldevic/plasma-nm-vpn
 Comment: The package plasma-nm-vpn also ships third-party core binaries, separate
  programs which are not part of this source package:
-  - /usr/lib/plasma-nm-vpn/bin/sing-box, sing-box 1.14.11 from
+  - /usr/lib/plasma-nm-vpn/bin/sing-box, sing-box 1.14.12 from
     https://github.com/SagerNet/sing-box, unchanged release binary;
     license GPL-3+ with the additional term below (License: GPL-3+-sing-box).
   - /usr/lib/plasma-nm-vpn/bin/xray, Xray-core 26.12.22 from

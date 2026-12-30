@@ -308,7 +308,7 @@ gboolean pnv_lists_parse_release(const char *text, gsize length, const char *ass
     const char *date;
 
     if (length > (1u << 20) || !json_parser_load_from_data(parser, text, length, NULL) ||
-        !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
+        !json_parser_get_root(parser) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
         return fail(error, "the release is not a JSON object");
     root = json_node_get_object(json_parser_get_root(parser));
     date = json_object_get_string_member_with_default(root, "published_at", NULL);

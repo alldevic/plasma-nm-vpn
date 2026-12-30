@@ -122,7 +122,7 @@ GPtrArray *pnv_user_lists_parse(const char *text, gsize length, PnvUserListsVerd
         return refuse(verdict, PNV_USER_LISTS_TOO_DEEP, 0);
     if (!g_utf8_validate_len(text, length, NULL) || !json_parser_load_from_data(parser, text, length, NULL))
         return refuse(verdict, PNV_USER_LISTS_NOT_JSON, 0);
-    if (!JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
+    if (!json_parser_get_root(parser) || !JSON_NODE_HOLDS_OBJECT(json_parser_get_root(parser)))
         return refuse(verdict, PNV_USER_LISTS_NOT_LISTS, 0);
     root = json_node_get_object(json_parser_get_root(parser));
     version = json_object_get_member(root, "version");

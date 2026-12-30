@@ -54,7 +54,7 @@ sudo rm /var/lib/apt/lists/partial/*plasma-nm-vpn*
 перезапущены, тип VPN может пропасть из настроек, а запрос пароля — не появиться. Активные подключения при
 обновлении продолжают работать, кроме обновления с выпуска до 0.7.0.
 
-**Какие обновления поддерживаются:** до 1.0 — с двух предыдущих минорных версий (на 0.7.x с 0.6.x и 0.5.x). Более старая
+**Какие обновления поддерживаются:** до 1.0 — с двух предыдущих минорных версий (на 0.9.x с 0.8.x и 0.7.x). Более старая
 версия обновляется той же командой, но это не проверяется. Начиная с 1.0.0 обновиться можно будет на любую следующую 1.x.
 
 **На 0.7.0**: сначала отключите все подключения plasma-nm-vpn, затем запустите ту же команду.
@@ -63,6 +63,11 @@ sudo rm /var/lib/apt/lists/partial/*plasma-nm-vpn*
 `plasma-nm-vpn-common`, `-sb`, `-xray` и `-amneziawg` теперь пустые, и `sudo apt autoremove` удалит те, что пришли вместе с
 `plasma-nm-vpn`. Чтобы вернуться на 0.6.x, сначала выполните `sudo apt remove 'plasma-nm-vpn*'`, затем поставьте пакеты со
 страницы того релиза.
+
+**На 0.9.0** с 0.8.x или 0.7.x подключения можно не отключать; после обновления выйдите из сеанса и войдите снова.
+Пустые пакеты `plasma-nm-vpn-common`, `-sb`, `-xray` и `-amneziawg` больше не публикуются: если они ещё стоят, удалите их
+через `sudo apt purge`. С 0.6.x и старше сначала отключите все подключения plasma-nm-vpn и выполните
+`sudo apt full-upgrade`: старые пакеты нужно убрать.
 
 Ниже — о прежних выпусках.
 
@@ -599,7 +604,7 @@ plasma-nm под GPL, поэтому собранный редактор вме�
 
 | Ядро | Лицензия | Исходники |
 |------|----------|-----------|
-| [sing-box](https://github.com/SagerNet/sing-box) 1.14.11 | GPL-3.0-or-later с дополнительным условием: «In addition, no derivative work may use the name or imply association with this application without prior consent» | `sing-box-*-source.tar.xz` в файлах каждого релиза: с зависимостями Go, без готовых библиотек cronet-go, которых нет и в бинарнике |
+| [sing-box](https://github.com/SagerNet/sing-box) 1.14.12 | GPL-3.0-or-later с дополнительным условием: «In addition, no derivative work may use the name or imply association with this application without prior consent» | `sing-box-*-source.tar.xz` в файлах каждого релиза: с зависимостями Go, без готовых библиотек cronet-go, которых нет и в бинарнике |
 | [Xray](https://github.com/XTLS/Xray-core) 26.12.22 | MPL-2.0 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core/tree/v26.12.22) |
 | [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) 3.1.20261221 | MIT | [amnezia-vpn/amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) |
 | awg из [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools) 3.1.20260812 | GPL-2.0 | `amneziawg-tools-*-source.tar.xz` в файлах каждого релиза |
