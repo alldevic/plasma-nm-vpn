@@ -36,7 +36,6 @@
 // Retried after a failure within this, and notified once this many have failed in a row.
 static constexpr qint64 RetryAfter = 30 * 60;
 static constexpr int FailingAfter = 3;
-static constexpr qint64 ExpiringWithin = 3 * 86400;
 // The automatic choice (11.17): a round of probes this often; a result older than FreshS is not applied; a success
 // within RecentS ranks a server first.
 static constexpr qint64 AutoEveryS = 3 * 3600;
@@ -211,6 +210,7 @@ void PnvUpdater::fetched(const QString &id, bool first, const QList<PnvFetchAnsw
         s->failures = 0;
         s->lastError.clear();
         merge(*s, first);
+        warn(*s);
     } else {
         // Never wiped on a failed fetch: the servers stay as they were (9.19).
         s->lastError = error;
@@ -224,6 +224,26 @@ void PnvUpdater::fetched(const QString &id, bool first, const QList<PnvFetchAnsw
     Q_EMIT Changed(id);
 }
 
+bool PnvUpdater::warn(PnvSubscriptionState &s)
+{
+    const auto told = [&s] {
+        return std::pair(s.expiryNotified, s.trafficNotified);
+    };
+    const auto before = told();
+    const QString name = clean(s.title.isEmpty() ? QUrl(s.url).host() : s.title);
+    if (pnvExpiryDue(s, now()))
+        KNotification::event(QStringLiteral("subscriptionExpiring"), i18nc("@title", "Subscription expiring"),
+                             i18nc("@info", "%1 expires on %2.", name,
+                                   QLocale().toString(QDateTime::fromSecsSinceEpoch(s.expire), QLocale::ShortFormat)),
+                             QStringLiteral("network-vpn"));
+    if (pnvTrafficDue(s))
+        KNotification::event(QStringLiteral("subscriptionTraffic"), i18nc("@title", "Subscription's traffic is running out"),
+                             i18nc("@info %1 a subscription, %2 and %3 amounts of data", "%1: %2 of %3 used.", name,
+                                   QLocale().formattedDataSize(s.upload + s.download), QLocale().formattedDataSize(s.total)),
+                             QStringLiteral("network-vpn"));
+    return told() != before;
+}
+
 void PnvUpdater::tick()
 {
     bool changed = false;
@@ -231,14 +251,7 @@ void PnvUpdater::tick()
         const qint64 interval = s.failures ? RetryAfter : qint64(s.updateHours > 0 ? s.updateHours : 24) * 3600;
         if (now() - s.lastFetch >= interval)
             fetch(s.id);
-        if (s.expire > 0 && s.expire - now() < ExpiringWithin && !s.expiryNotified) {
-            KNotification::event(QStringLiteral("subscriptionExpiring"), i18nc("@title", "Subscription expiring"),
-                                 i18nc("@info", "%1 expires on %2.", clean(s.title.isEmpty() ? QUrl(s.url).host() : s.title),
-                                       QLocale().toString(QDateTime::fromSecsSinceEpoch(s.expire), QLocale::ShortFormat)),
-                                 QStringLiteral("network-vpn"));
-            s.expiryNotified = true;
-            changed = true;
-        }
+        changed |= warn(s);
         if (s.autoChoice && m_nm.exists(s.autoUuid) == false) {
             // The user deleted the "(auto)" connection: the choice is off.
             s.autoChoice = false;

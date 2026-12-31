@@ -47,6 +47,37 @@ private Q_SLOTS:
         QVERIFY(PnvSubscriptionStore::newHwid() != hwid);
     }
 
+    void toldOnce()
+    {
+        constexpr qint64 now = 1800000000, day = 86400;
+        PnvSubscriptionState s;
+        QVERIFY(!pnvExpiryDue(s, now) && !pnvTrafficDue(s));
+        s.expire = now + 4 * day;
+        QVERIFY(!pnvExpiryDue(s, now));
+        QVERIFY(pnvExpiryDue(s, now + 2 * day));
+        QVERIFY(!pnvExpiryDue(s, now + 3 * day));
+        s.expire += 30 * day;
+        QVERIFY(!pnvExpiryDue(s, now + 3 * day));
+        QVERIFY(pnvExpiryDue(s, now + 32 * day));
+
+        s.total = 100;
+        s.download = 79;
+        QCOMPARE(pnvTrafficDue(s), 0);
+        s.upload = 1;
+        QCOMPARE(pnvTrafficDue(s), 80);
+        QCOMPARE(pnvTrafficDue(s), 0);
+        s.total = 0; // an answer without the header
+        QCOMPARE(pnvTrafficDue(s), 0);
+        s.total = 100;
+        QCOMPARE(pnvTrafficDue(s), 0);
+        s.download = 200;
+        QCOMPARE(pnvTrafficDue(s), 95);
+        s.download = 1; // a new period
+        QCOMPARE(pnvTrafficDue(s), 0);
+        s.download = 99;
+        QCOMPARE(pnvTrafficDue(s), 95);
+    }
+
     void refusedUrls()
     {
         QVERIFY(pnvRefuseUrl(QStringLiteral("https://panel.example/sub/x")).isEmpty());

@@ -24,6 +24,13 @@ Comment=A subscription ends within three days
 Comment[ru]=Подписка закончится в ближайшие три дня
 Action=Popup
 
+[Event/subscriptionTraffic]
+Name=Subscription's traffic is running out
+Name[ru]=Трафик подписки заканчивается
+Comment=80% and then 95% of a subscription's traffic is used
+Comment[ru]=Израсходовано 80%, а затем 95% трафика подписки
+Action=Popup
+
 [Event/offer]
 Name=Another server offered
 Name[ru]=Предложен другой сервер

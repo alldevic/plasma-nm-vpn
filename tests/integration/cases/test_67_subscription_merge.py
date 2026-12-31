@@ -31,25 +31,27 @@ time.sleep(0.5 if sink else 0)
 updater = subprocess.Popen([sys.argv[1]])
 time.sleep(1.5)
 out = []
-for step in json.loads(sys.stdin.read()):
-    if step[0] == "wait":
-        time.sleep(step[1])
-    elif step[0] == "sh":
-        r = subprocess.run(step[1], shell=True, capture_output=True, text=True)
-        out.append({"out": r.stdout, "err": r.stderr})
-    else:
-        method, sig, *args = step
-        # "@N": what step N returned.
-        args = [out[int(a[1:])]["out"] if a.startswith("@") and a[1:].isdigit() else a for a in args]
-        r = subprocess.run(["busctl", "--user", "--json=short", "call", "io.github.alldevic.PlasmaNmVpn", "/Subscriptions",
-                            "io.github.alldevic.PlasmaNmVpn.Subscriptions", method, *([sig, *args] if sig else [])],
-                           capture_output=True, text=True)
-        data = json.loads(r.stdout)["data"] if r.stdout.strip() else []
-        out.append({"out": data[0] if data else None, "err": r.stderr.strip()})
-for p in (updater, sink):
-    if p:
-        p.terminate()
-        p.wait()
+try:
+    for step in json.loads(sys.stdin.read()):
+        if step[0] == "wait":
+            time.sleep(step[1])
+        elif step[0] == "sh":
+            r = subprocess.run(step[1], shell=True, capture_output=True, text=True)
+            out.append({"out": r.stdout, "err": r.stderr})
+        else:
+            method, sig, *args = step
+            # "@N": what step N returned.
+            args = [out[int(a[1:])]["out"] if a.startswith("@") and a[1:].isdigit() else a for a in args]
+            r = subprocess.run(["busctl", "--user", "--json=short", "call", "io.github.alldevic.PlasmaNmVpn", "/Subscriptions",
+                                "io.github.alldevic.PlasmaNmVpn.Subscriptions", method, *([sig, *args] if sig else [])],
+                               capture_output=True, text=True)
+            data = json.loads(r.stdout)["data"] if r.stdout.strip() else []
+            out.append({"out": data[0] if data else None, "err": r.stderr.strip()})
+finally:
+    for p in (updater, sink):
+        if p:
+            p.terminate()
+            p.wait()
 print(json.dumps(out))
 """
 
@@ -60,15 +62,15 @@ def link(port, remark, insecure=True):
             f"&sni=srv.stand.test{'&insecure=1' if insecure else ''}#{remark}")
 
 
-def serve(links, expire=None):
+def serve(links, expire=None, used=0, total=0):
     with open(DYN, "w") as f:
         f.write("\n".join(links) + "\n")
-    if expire is None:
-        if os.path.exists(DYN + "-expire"):
-            os.remove(DYN + "-expire")
+    if expire is None and not total:
+        if os.path.exists(DYN + "-usage"):
+            os.remove(DYN + "-usage")
     else:
-        with open(DYN + "-expire", "w") as f:
-            f.write(str(expire))
+        with open(DYN + "-usage", "w") as f:
+            f.write(f"upload=0; download={used}; total={total}; expire={expire or 0}")
 
 
 @pytest.fixture
@@ -86,7 +88,7 @@ def merge_env():
         sh(f"nmcli connection delete {uuid}", check=False)
     os.remove(RULE)
     shutil.rmtree(state, ignore_errors=True)
-    for f in (DYN, DYN + "-expire"):
+    for f in (DYN, DYN + "-usage"):
         if os.path.exists(f):
             os.remove(f)
 

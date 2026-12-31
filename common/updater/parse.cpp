@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QSet>
 
+#include <utility>
+
 #include "pnv-profile.h"
 #include "store.h"
 
@@ -59,6 +61,23 @@ const PnvList *listsFor(const char *service, gpointer data)
 }
 
 } // namespace
+
+bool pnvExpiryDue(PnvSubscriptionState &s, qint64 now)
+{
+    if (s.expire <= 0)
+        return false;
+    const bool soon = s.expire - now < 3 * 86400, told = std::exchange(s.expiryNotified, soon);
+    return soon && !told;
+}
+
+int pnvTrafficDue(PnvSubscriptionState &s)
+{
+    if (s.total <= 0)
+        return 0;
+    const double used = (double(s.upload) + double(s.download)) / double(s.total);
+    const int level = used >= 0.95 ? 95 : used >= 0.8 ? 80 : 0;
+    return level > std::exchange(s.trafficNotified, level) ? level : 0;
+}
 
 PnvList *pnvServiceLists(const char *service, const QString &shareDir)
 {

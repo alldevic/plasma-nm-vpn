@@ -92,6 +92,7 @@ private:
     // answers: one per format, in agents()' order.
     void fetched(const QString &id, bool first, const QList<PnvFetchAnswer> &answers);
     void tick();
+    bool warn(PnvSubscriptionState &s);
     void save();
 
     void merge(PnvSubscriptionState &s, bool first);

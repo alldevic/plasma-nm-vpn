@@ -82,10 +82,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, b"a" * (6 * 1024 * 1024))
         if path == "/sub/dyn":
             servers = open(os.path.join(run, "panel-dyn"), "rb").read()
-            expire = os.path.join(run, "panel-dyn-expire")
+            usage = os.path.join(run, "panel-dyn-usage")
             headers = [(k, v) for k, v in HEADERS if k != "subscription-userinfo"]
-            if os.path.exists(expire):
-                headers.append(("subscription-userinfo", f"upload=0; download=0; total=0; expire={open(expire).read().strip()}"))
+            if os.path.exists(usage):
+                headers.append(("subscription-userinfo", open(usage).read()))
             return self.send(200, base64.b64encode(servers), headers)
         if path.startswith("/sub/"):
             token = path[5:]

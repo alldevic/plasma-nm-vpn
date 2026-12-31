@@ -60,6 +60,34 @@ def test_failing_subscription(notes):
     assert len(failing) == 1 and failing[0]["body"].startswith("panel.stand.test: "), notes_
 
 
+def test_traffic_and_expiry(notes):
+    """0.10.0: 80% and 95% of the traffic, once each, and again in a new period; a renewed subscription's next end too."""
+    from test_67_subscription_merge import URL, link, serve
+    state, sink, path = notes
+    gb, soon, later = 2 ** 30, int(time.time()) + 86400, int(time.time()) + 90 * 86400
+
+    def told(used, expire=later):
+        serve([link(443, "one")], expire=expire, used=used * gb, total=100 * gb)
+        before = len(shown(path))
+        session(state, [["Update", sid], ["wait", 3]], sink=sink)
+        return [(n["summary"], n["body"]) for n in shown(path)[before:]]
+    traffic, expiry = "Subscription's traffic is running out", "Subscription expiring"
+    serve([link(443, "one")], used=79 * gb, total=100 * gb)
+    sid = session(state, [["Add", URL, "false"], ["wait", 3]], sink=sink)[0]["out"]
+    assert not shown(path), shown(path)
+    (title, text), = told(81)
+    assert title == traffic and text.startswith("Стенд: 81") and " of 100" in text, text
+    assert told(90) == []
+    assert [t for t, _ in told(96)] == [traffic]
+    assert told(97) == []
+    assert told(1) == []
+    assert [t for t, _ in told(85)] == [traffic]
+    assert [t for t, _ in told(85, soon)] == [expiry]
+    assert told(85, soon) == []
+    assert told(85) == []
+    assert [t for t, _ in told(85, soon)] == [expiry]
+
+
 @pytest.mark.test_build
 def test_a_failed_server_brings_the_offer(notes):
     """11.16: a subscription's connection that fails brings, once, the offer of its next chosen server, named in

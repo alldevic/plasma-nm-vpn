@@ -48,6 +48,7 @@ static QJsonObject toJson(const PnvSubscriptionState &s)
             {QStringLiteral("last-error"), s.lastError},
             {QStringLiteral("failures"), s.failures},
             {QStringLiteral("expiry-notified"), s.expiryNotified},
+            {QStringLiteral("traffic-notified"), s.trafficNotified},
             {QStringLiteral("title"), s.title},
             {QStringLiteral("announce"), s.announce},
             {QStringLiteral("support"), s.support},
@@ -91,6 +92,7 @@ static PnvSubscriptionState fromJson(const QJsonObject &o)
     s.lastError = o.value(QStringLiteral("last-error")).toString();
     s.failures = o.value(QStringLiteral("failures")).toInt();
     s.expiryNotified = o.value(QStringLiteral("expiry-notified")).toBool();
+    s.trafficNotified = o.value(QStringLiteral("traffic-notified")).toInt();
     s.title = o.value(QStringLiteral("title")).toString();
     s.announce = o.value(QStringLiteral("announce")).toString();
     s.support = o.value(QStringLiteral("support")).toString();

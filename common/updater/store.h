@@ -18,7 +18,9 @@ struct PnvSubscriptionState {
     qint64 lastFetch = 0, lastSuccess = 0;
     QString lastError;
     int failures = 0;
+    // Told already: that it expires soon, and the level its traffic reached (0.10.0).
     bool expiryNotified = false;
+    int trafficNotified = 0;
     // From the provider's headers, cleaned by the parser.
     QString title, announce, support, webPage;
     QStringList otherUrls; // URL-changing headers: shown, never followed
