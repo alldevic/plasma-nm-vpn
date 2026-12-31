@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['', v0.7.0]
+        from: ['', v0.8.1]
     uses: ./.github/workflows/upgrade.yml
     with:
       debs-artifact: build

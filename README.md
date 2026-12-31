@@ -40,7 +40,7 @@ Log out and back in (or reboot) after installing. Plasma's settings and its secr
 start.
 
 The apt repository lives in the release assets. For about two minutes after a new release, `apt update` may fail once
-with “Hash Sum mismatch” (GitHub caches its redirects); run it again. If `apt update` keeps reporting a signature
+with “Hash Sum mismatch” (GitHub caches its redirects); run it again. If `apt update` keeps reporting this or a signature
 error for this repository, remove the stale partial file and retry:
 
 ```
@@ -54,7 +54,7 @@ System Settings and Plasma's secret agent (kded6) keep the editors they loaded. 
 missing from the settings and the password prompt may not appear. Connections that are up keep running through an
 update, except one from a release before 0.7.0.
 
-**Which upgrades are supported:** before 1.0, from the two previous minor versions (to 0.9.x from 0.8.x and 0.7.x). An older
+**Which upgrades are supported:** before 1.0, from the two previous minor versions (to 0.10.x from 0.9.x and 0.8.x). An older
 version upgrades by the same command, but that is not tested. From 1.0.0 on, every later 1.x will take an upgrade.
 
 **To 0.7.0**, disconnect every plasma-nm-vpn connection first, then run the same command. While one
