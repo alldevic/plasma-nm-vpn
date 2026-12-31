@@ -9,10 +9,7 @@
 
 #include <functional>
 
-#include "way.h"
-
 class PnvKillSwitchBanner;
-class QHostAddress;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -42,14 +39,8 @@ private:
     void connection(const NetworkManager::VpnConnection::Ptr &vpn);
     void tunnel(const NetworkManager::VpnConnection::Ptr &vpn, const QString &server);
     void names();
-    // Where the kernel sends it: the interface's name, empty without a route.
-    void route(const QHostAddress &address, const std::function<void(const QString &)> &done);
-    struct Match {
-        QString list, value;
-        bool PnvListed::*what;
-    };
-    void match(QList<Match> left, PnvListed listed, const std::function<void(const PnvListed &)> &done);
-    void answer(const QString &name, const QHostAddress &address, const QString &interface);
+    // nmvpn --check's answer for a host; empty with the reason when there is none.
+    void ask(const QString &host, const std::function<void(const QJsonObject &, const QString &)> &done);
 
     PnvKillSwitchBanner *m_block;
     QListWidget *m_lines;
@@ -57,5 +48,5 @@ private:
     QLabel *m_way, *m_external;
     QPushButton *m_copy;
     QStringList m_report;
-    int m_round = 0; // answers of an earlier check are dropped
+    int m_round = 0, m_asked = 0; // answers of an earlier check are dropped
 };

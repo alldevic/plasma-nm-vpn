@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* nmvpn [--direct] COMMAND...: a program of the user's through the VPN, or past it (0.9.0, design.md, "Decided for
+/* nmvpn --status, nmvpn --check SITE: check.c. nmvpn [--direct] COMMAND...: a program of the user's through the VPN, or past it (0.9.0, design.md, "Decided for
  * 0.9.0"). It moves itself into a scope of the user's app.slice whose name the daemon's watcher takes as an
  * application's (apps.c), then becomes the program. Through the VPN it starts nothing unless a session says that it
  * takes the program there, whatever its mode: the daemon's word in /run/plasma-nm-vpn/session-<uuid>, never the
@@ -9,9 +9,8 @@
 
 #include "pnv-apps.h"
 #include "pnv-daemon.h"
+#include "run.h"
 
-/* As env and nohup: 125 for its own failures, 126 and 127 for the program's. */
-#define FAILED 125
 #define SCOPE_TRIES 500
 /* The watcher sees the scope through inotify; until then the first packets follow the mode. */
 #define DIRECT_SETTLE_US 150000
@@ -85,7 +84,7 @@ static gboolean enter_scope(const char *id, const char *program, GError **error)
     return FALSE;
 }
 
-static int refuse(const char *format, const char *name)
+int refuse(const char *format, const char *name)
 {
     g_autofree char *text = g_strdup_printf(format, name);
 
@@ -95,9 +94,15 @@ static int refuse(const char *format, const char *name)
 
 int main(int argc, char **argv)
 {
-    gboolean direct = FALSE;
+    gboolean direct = FALSE, show_status = FALSE, json = FALSE;
+    g_autofree char *site = NULL;
     GOptionEntry options[] = {
         {"direct", 'd', 0, G_OPTION_ARG_NONE, &direct, "Past the VPN instead of through it", NULL},
+        {"status", 's', 0, G_OPTION_ARG_NONE, &show_status, "Which VPN is up; exit status 0: one is, 1: none, 2: none, and a "
+                                                            "kill switch blocks the traffic", NULL},
+        {"check", 'c', 0, G_OPTION_ARG_STRING, &site, "Which way a site, a link or an address goes; exit status 0: through "
+                                                      "the VPN, 1: past it, 2: nowhere", "SITE"},
+        {"json", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &json, NULL, NULL}, /* the settings' page */
         {NULL},
     };
     g_autoptr(GOptionContext) context = g_option_context_new("COMMAND [ARGUMENT…]");
@@ -117,6 +122,14 @@ int main(int argc, char **argv)
     command = argv + 1;
     if (*command && g_str_equal(*command, "--"))
         command++;
+    if ((show_status || site) && (*command || direct || (show_status && site)))
+        return refuse("%s", "--status and --check take no command and no other option");
+    if (json && !site)
+        return refuse("%s", "--json goes with --check");
+    if (show_status)
+        return status();
+    if (site)
+        return check(site, json);
     if (!*command)
         return refuse("%s", "no command given; see nmvpn --help");
     if (geteuid() == 0)

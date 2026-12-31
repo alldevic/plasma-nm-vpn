@@ -1,0 +1,9 @@
+#!/bin/bash
+# po: the strings extracted in pnv-forky (gettext is not needed here) and both catalogs copied back; prints what is
+# untranslated or fuzzy. Run again after filling the catalog in: it is then normalised as msgmerge writes it.
+here=$(dirname "$(readlink -f "$0")")
+ssh="ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+rsync -a --delete --exclude=.git --exclude=/tests --exclude=/cores-staging --exclude='/obj-*' -e "$ssh" "$here/../../" pnv@127.0.0.1:bt/ex/ &&
+  "$here/ssh" "cd ~/bt/ex && git init -q . 2>/dev/null; git add -A >/dev/null && scripts/extract-messages >/tmp/po.log 2>&1 || { cat /tmp/po.log; exit 1; }
+    msgfmt --check --statistics -o /dev/null po/ru/plasma-nm-vpn.po; msgattrib --untranslated po/ru/plasma-nm-vpn.po | tail -n +20; msgattrib --only-fuzzy po/ru/plasma-nm-vpn.po | tail -n +20" &&
+  rsync -a -e "$ssh" pnv@127.0.0.1:bt/ex/po/ "$here/../../po/"

@@ -363,6 +363,8 @@ typedef struct {
     gboolean optional;
 } PnvSecret;
 
+/* The protocol's name, "VLESS"; the service itself when unknown. */
+const char *pnv_service_name(const char *service);
 const PnvSecret *pnv_service_secrets(const char *service); /* NULL-terminated; NULL for unknown types */
 /* The fixed data and secret keys of a service type (not AmneziaWG's allowlisted parameters); NULL for unknown types.
  * Free with g_strfreev. */

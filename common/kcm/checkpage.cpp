@@ -10,7 +10,6 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
-#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QHostInfo>
@@ -40,11 +39,11 @@
 #include "killswitchbanner.h"
 #include "messages.h"
 #include "pnv-banners.h"
-#include "protocolname.h"
-#include "way.h"
+#include "pnv-way.h"
+#include "trace.h"
 
 static const QString ListsStore = QStringLiteral("/var/cache/plasma-nm-vpn/lists");
-static const QString Matcher = QStringLiteral("/usr/lib/plasma-nm-vpn/bin/sing-box");
+static const QString Nmvpn = QStringLiteral("/usr/bin/nmvpn");
 
 static QString tunOf(const QString &uuid)
 {
@@ -97,34 +96,63 @@ static QString modeName(const QString &routing)
                                                  : i18nc("@item:inlistbox routing mode", "All traffic through the VPN");
 }
 
-static QStringList arguments(const QString &file, const QString &value)
+static QString reason(const QString &rule, const QString &entry)
 {
-    return {QStringLiteral("rule-set"), QStringLiteral("match"), QStringLiteral("-f"), QStringLiteral("binary"), ListsStore + QLatin1Char('/') + file, value};
+    if (rule == QLatin1String("all"))
+        return i18nc("@info why an address goes this way", "all traffic goes there.");
+    if (rule == QLatin1String("public-dns"))
+        return i18nc("@info why an address goes this way", "public DNS servers always go through the VPN.");
+    if (rule == QLatin1String("no-ipv6"))
+        return i18nc("@info why an address goes this way", "the VPN carries no IPv6, and past it IPv6 is blocked.");
+    if (rule == QLatin1String("your-list"))
+        return i18nc("@info why an address goes this way, %1 an entry", "“%1” is in your lists.", entry);
+    if (rule == QLatin1String("russian-name"))
+        return i18nc("@info why an address goes this way", "names in .ru, .su and .рф go directly in this mode.");
+    if (rule == QLatin1String("russian"))
+        return i18nc("@info why an address goes this way", "it is in the list of Russian addresses.");
+    if (rule == QLatin1String("not-russian"))
+        return i18nc("@info why an address goes this way", "it is not in the list of Russian addresses.");
+    if (rule == QLatin1String("blocked"))
+        return i18nc("@info why an address goes this way", "it is in the list of blocked sites.");
+    if (rule == QLatin1String("not-blocked"))
+        return i18nc("@info why an address goes this way", "it is not in the list of blocked sites.");
+    return {};
 }
 
-static QString reason(const PnvWay &way)
+// nmvpn --check --json's members (common/run/check.c).
+static QString sentence(const QJsonObject &answer)
 {
-    switch (way.rule) {
-    case PnvWay::All:
-        return i18nc("@info why an address goes this way", "all traffic goes there.");
-    case PnvWay::PublicDns:
-        return i18nc("@info why an address goes this way", "public DNS servers always go through the VPN.");
-    case PnvWay::NoIpv6:
-        return i18nc("@info why an address goes this way", "the VPN carries no IPv6, and past it IPv6 is blocked.");
-    case PnvWay::Yours:
-        return i18nc("@info why an address goes this way, %1 an entry", "“%1” is in your lists.", way.entry);
-    case PnvWay::RussianName:
-        return i18nc("@info why an address goes this way", "names in .ru, .su and .рф go directly in this mode.");
-    case PnvWay::Russian:
-        return i18nc("@info why an address goes this way", "it is in the list of Russian addresses.");
-    case PnvWay::NotRussian:
-        return i18nc("@info why an address goes this way", "it is not in the list of Russian addresses.");
-    case PnvWay::Blocked:
-        return i18nc("@info why an address goes this way", "it is in the list of blocked sites.");
-    case PnvWay::NotBlocked:
-        return i18nc("@info why an address goes this way", "it is not in the list of blocked sites.");
-    }
-    return {};
+    const auto of = [&answer](const char *member) {
+        return answer.value(QLatin1String(member)).toString();
+    };
+    const QString site = of("site"), address = of("address"), rule = of("rule"), way = of("way"), connection = of("connection");
+    const QString what = site.isEmpty() ? address : address.isEmpty() ? site : i18nc("@info a site's name, its address", "%1 (%2)", site, address);
+
+    if (rule == QLatin1String("not-an-address"))
+        return i18nc("@info", "This is not a site or an address.");
+    if (rule == QLatin1String("not-found"))
+        return i18nc("@info %1 a site's name", "%1 is not found (DNS).", what);
+    if (rule == QLatin1String("not-shown"))
+        return i18nc("@info %1 an address, %2 a connection's name", "%1 goes to “%2”, another user's connection, whose rules are not shown to you.", what,
+                     connection);
+    if (rule == QLatin1String("no-route"))
+        return i18nc("@info %1 an address", "%1 cannot be reached: there is no route to it.", what);
+    if (rule == QLatin1String("kill-switch"))
+        return i18nc("@info %1 an address", "%1 goes nowhere: the kill switch of a connection that is down blocks it.", what);
+    if (rule == QLatin1String("no-vpn"))
+        return i18nc("@info %1 an address", "%1 goes directly: no VPN connection of plasma-nm-vpn is up.", what);
+    if (rule == QLatin1String("own-route"))
+        return i18nc("@info %1 an address, %2 a network interface",
+                     "%1 goes past the VPN, through %2: this computer has a route of its own there, to a local or private network or to the VPN "
+                     "server itself.",
+                     what, of("interface"));
+    if (rule == QLatin1String("own-subnets"))
+        return i18nc("@info %1 an address, %2 a connection's name", "%1 goes through the VPN “%2”: it is in the connection's own subnets.", what, connection);
+    const QString why = reason(rule, of("entry"));
+    return way == QLatin1String("nowhere") ? i18nc("@info %1 an address, %2 why", "%1 goes nowhere: %2", what, why)
+        : way == QLatin1String("past")
+        ? i18nc("@info %1 an address, %2 a connection's name, %3 why", "%1 goes past the VPN “%2”, directly: %3", what, connection, why)
+        : i18nc("@info %1 an address, %2 a connection's name, %3 why", "%1 goes through the VPN “%2”: %3", what, connection, why);
 }
 
 PnvCheckPage::PnvCheckPage(QWidget *parent)
@@ -239,7 +267,7 @@ void PnvCheckPage::run()
 void PnvCheckPage::connection(const NetworkManager::VpnConnection::Ptr &vpn)
 {
     const NMStringMap data = vpnOf(vpn)->data();
-    const QString protocol = pnvProtocolName(vpnOf(vpn)->serviceType()), routing = data.value(QStringLiteral("routing"));
+    const QString protocol = QString::fromUtf8(pnv_service_name(qUtf8Printable(vpnOf(vpn)->serviceType()))), routing = data.value(QStringLiteral("routing"));
     const bool leading = leads(vpn);
     // Switches and choices only: nothing here names a server, a site or an application.
     QStringList settings;
@@ -265,7 +293,7 @@ void PnvCheckPage::connection(const NetworkManager::VpnConnection::Ptr &vpn)
                 report = QLatin1String(named).trimmed();
         add(status ? Note : Bad, pnvBannerText(line), QStringLiteral("state: ") + report);
     }
-    if (const QString list = pnvListOf(data); leading && !list.isEmpty() && !rulesOff(vpn)) {
+    if (const QString list = QString::fromUtf8(pnv_way_list(qUtf8Printable(routing))); leading && !list.isEmpty() && !rulesOff(vpn)) {
         QFile manifest(ListsStore + QStringLiteral("/manifest.json"));
         const QJsonObject lists = manifest.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(manifest.readAll()).object().value(QStringLiteral("lists")).toObject()
                                                                      : QJsonObject();
@@ -351,149 +379,45 @@ void PnvCheckPage::names()
     });
 }
 
-void PnvCheckPage::route(const QHostAddress &address, const std::function<void(const QString &)> &done)
+void PnvCheckPage::ask(const QString &host, const std::function<void(const QJsonObject &, const QString &)> &done)
 {
-    auto *ip = new QProcess(this);
-    connect(ip, &QProcess::finished, this, [ip, done] {
-        ip->deleteLater();
-        done(QJsonDocument::fromJson(ip->readAllStandardOutput()).array().at(0).toObject().value(QStringLiteral("dev")).toString());
+    auto *nmvpn = new QProcess(this);
+    connect(nmvpn, &QProcess::finished, this, [nmvpn, done] {
+        nmvpn->deleteLater();
+        done(QJsonDocument::fromJson(nmvpn->readAllStandardOutput()).object(), QString::fromUtf8(nmvpn->readAllStandardError()).trimmed());
     });
-    connect(ip, &QProcess::errorOccurred, this, [ip, done](QProcess::ProcessError e) {
+    connect(nmvpn, &QProcess::errorOccurred, this, [nmvpn, done](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart)
             return;
-        ip->deleteLater();
-        done({});
+        nmvpn->deleteLater();
+        done({}, nmvpn->errorString());
     });
-    ip->start(QStringLiteral("/usr/sbin/ip"), {QStringLiteral("-j"), QStringLiteral("route"), QStringLiteral("get"), address.toString(), QStringLiteral("uid"),
-                                               QString::number(getuid())});
+    nmvpn->start(Nmvpn, {QStringLiteral("--json"), QStringLiteral("--check=") + host});
 }
 
 void PnvCheckPage::which()
 {
-    const QString host = pnvHostOf(m_typed->text());
-    if (host.isEmpty()) {
+    // The host alone: a link may hold what other users must not see in the list of processes.
+    g_autofree char *host = pnv_way_host(qUtf8Printable(m_typed->text()));
+    const int round = ++m_asked;
+    if (!host) {
         m_way->setText(i18nc("@info", "This is not a site or an address."));
         return;
     }
     m_way->setText(i18nc("@info", "Looking…"));
-    if (const QHostAddress address(host); !address.isNull()) {
-        route(address, [this, address](const QString &interface) {
-            answer({}, address, interface);
-        });
-        return;
-    }
-    QHostInfo::lookupHost(host, this, [this, host](const QHostInfo &info) {
-        QHostAddress address;
-        for (const QHostAddress &a : info.addresses())
-            if (address.isNull() || (address.protocol() == QAbstractSocket::IPv6Protocol && a.protocol() == QAbstractSocket::IPv4Protocol))
-                address = a;
-        if (address.isNull()) {
-            m_way->setText(i18nc("@info %1 a site's name", "%1 is not found (DNS).", host));
+    ask(QString::fromUtf8(host), [this, round](const QJsonObject &answer, const QString &error) {
+        if (round != m_asked)
             return;
-        }
-        route(address, [this, host, address](const QString &interface) {
-            answer(host, address, interface);
-        });
-    });
-}
-
-void PnvCheckPage::answer(const QString &name, const QHostAddress &address, const QString &interface)
-{
-    const QString what = name.isEmpty() ? address.toString() : i18nc("@info a site's name, its address", "%1 (%2)", name, address.toString());
-    const QList<NetworkManager::VpnConnection::Ptr> up = connections();
-    const bool ipv6 = address.protocol() == QAbstractSocket::IPv6Protocol;
-    NetworkManager::VpnConnection::Ptr vpn, leading;
-    for (const NetworkManager::VpnConnection::Ptr &c : up) {
-        if (tunOf(c->uuid()) == interface)
-            vpn = c;
-        if (leads(c))
-            leading = c;
-    }
-    // Without IPv6 in the VPN the kernel's route is still the network's, and the daemon's guard drops it there.
-    if (!vpn && leading && ipv6 && !carriesIpv6(leading) && !address.isLinkLocal() && !address.isUniqueLocalUnicast())
-        vpn = leading;
-    if (!vpn) {
         m_block->reload();
-        m_way->setText(interface.isEmpty() ? i18nc("@info %1 an address", "%1 cannot be reached: there is no route to it.", what)
-                       : up.isEmpty() && !m_block->entries().isEmpty()
-                           ? i18nc("@info %1 an address", "%1 goes nowhere: the kill switch of a connection that is down blocks it.", what)
-                       : up.isEmpty() ? i18nc("@info %1 an address", "%1 goes directly: no VPN connection of plasma-nm-vpn is up.", what)
-                                      : i18nc("@info %1 an address, %2 a network interface",
-                                              "%1 goes past the VPN, through %2: this computer has a route of its own there, to a local or private network or to the VPN "
-                                              "server itself.",
-                                              what, interface));
-        return;
-    }
-    if (!leads(vpn)) {
-        m_way->setText(i18nc("@info %1 an address, %2 a connection's name", "%1 goes through the VPN “%2”: it is in the connection's own subnets.", what, vpn->id()));
-        return;
-    }
-    NMStringMap data = vpnOf(vpn)->data();
-    if (rulesOff(vpn))
-        data.remove(QStringLiteral("routing"));
-    const bool amneziaWg = vpnOf(vpn)->serviceType().endsWith(QLatin1String(".amneziawg"));
-    const QString seen = amneziaWg && vpn->banner().split(QLatin1Char('\n')).contains(QLatin1String(PNV_BANNER_NO_QUERIES)) ? QString() : name;
-    const QString list = pnvListOf(data);
-    QList<Match> matches;
-    if (!list.isEmpty()) {
-        matches = {{list, address.toString(), &PnvListed::address}};
-        if (!seen.isEmpty())
-            matches.append({amneziaWg ? QStringLiteral("blocked") : list, seen, amneziaWg ? &PnvListed::blockedName : &PnvListed::name});
-    }
-    match(matches, {}, [this, what, id = vpn->id(), data, amneziaWg, seen, address, carries = carriesIpv6(vpn)](const PnvListed &listed) {
-        const PnvWay way = pnvWay(data, amneziaWg, seen, address, carries, listed);
-        const QString why = reason(way);
-        m_way->setText(way.direction == PnvWay::Refused ? i18nc("@info %1 an address, %2 why", "%1 goes nowhere: %2", what, why)
-                       : way.direction == PnvWay::Past
-                           ? i18nc("@info %1 an address, %2 a connection's name, %3 why", "%1 goes past the VPN “%2”, directly: %3", what, id, why)
-                           : i18nc("@info %1 an address, %2 a connection's name, %3 why", "%1 goes through the VPN “%2”: %3", what, id, why));
+        m_way->setText(answer.isEmpty() ? i18nc("@info", "No answer: %1", error) : sentence(answer));
     });
-}
-
-// sing-box reads the very files the daemons route by; it says nothing where none matches.
-void PnvCheckPage::match(QList<Match> left, PnvListed listed, const std::function<void(const PnvListed &)> &done)
-{
-    if (left.isEmpty()) {
-        done(listed);
-        return;
-    }
-    const Match m = left.takeFirst();
-    QStringList files = QDir(ListsStore).entryList({m.list + QStringLiteral(".*.srs")});
-    auto *process = new QProcess(this);
-    process->setProcessChannelMode(QProcess::MergedChannels);
-    const auto next = [this, process, m, left, done](PnvListed so) {
-        process->deleteLater();
-        match(left, so, done);
-    };
-    connect(process, &QProcess::finished, this, [process, m, files, listed, next]() mutable {
-        if (process->readAll().contains("match rules")) {
-            listed.*m.what = true;
-            next(listed);
-        } else if (!files.isEmpty()) {
-            process->start(Matcher, arguments(files.takeFirst(), m.value));
-        } else {
-            next(listed);
-        }
-    });
-    connect(process, &QProcess::errorOccurred, this, [listed, next](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart)
-            next(listed);
-    });
-    if (files.isEmpty())
-        next(listed);
-    else
-        process->start(Matcher, arguments(files.takeFirst(), m.value));
 }
 
 void PnvCheckPage::external()
 {
-    const QHostAddress address(QStringLiteral("1.1.1.1"));
     m_external->setText(i18nc("@info", "Asking…"));
-    route(address, [this](const QString &interface) {
-        bool through = false;
-        for (const NetworkManager::VpnConnection::Ptr &c : connections())
-            through = through || tunOf(c->uuid()) == interface;
-        if (!through) {
+    ask(QStringLiteral("1.1.1.1"), [this](const QJsonObject &answer, const QString &) {
+        if (answer.value(QLatin1String("way")).toString() != QLatin1String("through")) {
             m_external->setText(i18nc("@info", "Not asked: no VPN connection of plasma-nm-vpn leads there, so your own address would be shown to Cloudflare."));
             return;
         }

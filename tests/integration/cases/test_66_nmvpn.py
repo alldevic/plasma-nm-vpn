@@ -8,7 +8,8 @@ import pytest
 
 from conftest import sh
 from helpers import lists_mirror, no_traces, ok, wait_for
-from test_60_killswitch import SERVERS, connect, daemon_of, names  # noqa: F401
+from test_32_network import hy2
+from test_60_killswitch import SERVERS, connect, daemon_of, kill_switch, names  # noqa: F401
 from test_61_routing import Uplink, routing_up
 from test_66_apps import NEUTRAL, USER, app_slice
 from test_66_forced import CORES, DIRECT_ANY, forced
@@ -103,6 +104,43 @@ def test_the_program_itself(names):
     assert nmvpn("--direct", "pnv-no-such-program").returncode == 127
     r = subprocess.run(["nmvpn", "--direct", "true"], capture_output=True, text=True)
     assert r.returncode == 125 and "not as root" in r.stderr, r
+
+
+def test_status_and_check(names):
+    """0.10.0: what is up, by its name and mode, and where an address goes, with the exit status for scripts; neither
+    starts a program."""
+    r = nmvpn("--status")
+    assert r.returncode == 1 and r.stdout == "No VPN connection of plasma-nm-vpn is up.\n", r
+    r = nmvpn("--check", "https://203.0.113.1/page")
+    assert r.returncode == 1 and r.stdout.startswith("203.0.113.1 goes directly: no VPN"), r
+    for site, why in (("two words", "not a site or an address"), ("none.stand.test", "not found (DNS)")):
+        r = nmvpn("--check", site)
+        assert r.returncode == 125 and why in r.stderr and not r.stdout, r
+    r = nmvpn("--status", "echo", "ran")
+    assert r.returncode == 125 and not r.stdout, r
+
+    names.append("pnv-n-up")
+    uuid = hy2("pnv-n-up", data={"kill-switch": "yes"})
+    assert connect("pnv-n-up").returncode == 0
+    r = nmvpn("--status")
+    assert r.returncode == 0 and r.stdout == "“pnv-n-up” is up: Hysteria2, all traffic through the VPN; the kill switch is on.\n", r
+    r = nmvpn("--check", "stand.test")
+    assert r.returncode == 0 and r.stdout.endswith(") goes through the VPN “pnv-n-up”: all traffic goes there.\n"), r
+    r = nmvpn("--check", "192.168.77.1")
+    assert r.returncode == 1 and " goes past the VPN, through stand-cli: " in r.stdout, r
+    r = nmvpn("--check", "2001:db8:113::1")
+    assert r.returncode == 2 and " goes nowhere: the VPN carries no IPv6" in r.stdout, r
+
+    sh(f"kill -9 {daemon_of(uuid)}")
+    try:
+        assert wait_for(lambda: nmvpn("--status").returncode == 2, timeout=30) and kill_switch(uuid)
+        out = nmvpn("--status").stdout
+        assert "The kill switch of “pnv-n-up”, which is not up, blocks the traffic: " in out, out
+        r = nmvpn("--check", "203.0.113.1")
+        assert r.returncode == 2 and "203.0.113.1 goes nowhere: the kill switch" in r.stdout, r
+    finally:
+        sh("plasma-nm-vpn-guard --clear", check=False)
+    assert nmvpn("--status").returncode == 1
 
 
 def test_the_status_goes_with_a_killed_daemon(names):

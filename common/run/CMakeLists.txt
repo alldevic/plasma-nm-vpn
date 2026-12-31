@@ -1,3 +1,6 @@
-add_executable(nmvpn main.c)
+add_executable(nmvpn main.c check.c)
 target_link_libraries(nmvpn PRIVATE pnv-daemon)
 install(TARGETS nmvpn DESTINATION bin)
+install(FILES nmvpn.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
+install(FILES nmvpn.bash DESTINATION share/bash-completion/completions RENAME nmvpn)
+install(FILES nmvpn.zsh DESTINATION share/zsh/vendor-completions RENAME _nmvpn)

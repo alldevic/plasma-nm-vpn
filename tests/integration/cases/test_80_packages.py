@@ -2,6 +2,9 @@
 # (9.21) no unit, no updater in a user's session, and after purge no rule lists. One package from 0.7.0. It is installed
 # again afterwards.
 import glob
+import gzip
+import os
+import re
 import subprocess
 
 import pytest
@@ -33,6 +36,19 @@ def reinstall():
 def services(core):
     """The service types a core's daemon declares (its data file services, 8.12)."""
     return [l for l in open(f"{data_dir()}/{core}/services").read().splitlines() if l and not l.startswith("#")]
+
+
+def test_nmvpn_is_documented():
+    """0.10.0: the manual page and the completions are in the package and name every option of --help."""
+    files = sh("dpkg -L plasma-nm-vpn").split()
+    options = set(re.findall(r"--[a-z]+", sh("nmvpn --help"))) - {"--help"}
+    assert options == {"--direct", "--status", "--check"}
+    for path in ("/usr/share/man/man1/nmvpn.1.gz", "/usr/share/bash-completion/completions/nmvpn",
+                 "/usr/share/zsh/vendor-completions/_nmvpn"):
+        assert path in files, path
+        if os.path.exists(path):  # an image may leave the manual pages out
+            text = (gzip.open if path.endswith(".gz") else open)(path, "rt").read().replace("\\-", "-")
+            assert not [o for o in options if o not in text], path
 
 
 def test_remove(reinstall):

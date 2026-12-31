@@ -1,0 +1,83 @@
+.\" SPDX-License-Identifier: MIT
+.TH NMVPN 1 "" "plasma-nm-vpn" "User Commands"
+.SH NAME
+nmvpn \- run a program through the VPN or past it, and see which way an address goes
+.SH SYNOPSIS
+.B nmvpn
+.RB [ \-d ]
+.I COMMAND
+.RI [ ARGUMENT .\|.\|.]
+.br
+.B nmvpn \-s
+.br
+.B nmvpn \-c
+.I SITE
+.SH DESCRIPTION
+.B nmvpn
+works with the VPN connections of plasma-nm-vpn in NetworkManager.
+Given a command, it runs the program through the VPN, or past it with
+.BR \-\-direct ,
+whatever the connection's mode.
+When the connection cannot do that, it says why and starts nothing.
+.PP
+The connection needs \(lqLet nmvpn send programs through the VPN or past it\(rq on the Routing page of its settings, and a
+reconnect after the change; a VPN that carries all traffic takes programs without it.
+Only the connection's owner can use it, and programs run as another user, with
+.BR sudo (8)
+too, follow the connection's mode.
+.SH OPTIONS
+.TP
+.BR \-d ", " \-\-direct
+Run the command past the VPN instead of through it.
+.TP
+.BR \-s ", " \-\-status
+Say which VPN is up, with its protocol, its mode and its kill switch, and whether the kill switch of a connection that is
+down blocks the traffic.
+.TP
+.BR \-c ", " \-\-check " " \fISITE\fR
+Say which way a site, a link or an IP address goes, and by which rule.
+The site is not contacted; its name is looked up.
+Applications in the connection's lists and programs started by
+.B nmvpn
+go their own way, whatever the address.
+.TP
+.BR \-h ", " \-\-help
+Show the options.
+.SH EXIT STATUS
+.TP
+With a command
+The program's own; 126 if it cannot be run, 127 if it is not found, 125 if
+.B nmvpn
+itself refused or failed.
+.TP
+.B \-\-status
+0 if a VPN is up, 1 if none is, 2 if none is and a kill switch blocks the traffic, 125 if it cannot tell.
+.TP
+.B \-\-check
+0 if the address goes through the VPN, 1 if past it, 2 if nowhere, 125 if it cannot tell: no such name, or not an address.
+.SH EXAMPLES
+.TP
+.B nmvpn curl https://example.org
+Fetch a page through the VPN, even if the site normally goes directly.
+.TP
+.B nmvpn \-\-direct ssh host
+Connect past the VPN.
+.TP
+.B nmvpn \-\-status >/dev/null || echo \(dqno VPN\(dq
+Act on the state in a script.
+.TP
+.B nmvpn \-\-check example.org
+See where the site goes.
+.SH FILES
+.TP
+.I /run/plasma-nm-vpn/session-UUID
+What the connection that is up does with the programs of its owner.
+.TP
+.I /run/plasma-nm-vpn/guard-status
+The kill switches that block the traffic.
+.SH SEE ALSO
+.BR nmcli (1),
+.BR plasma-nm-vpn-guard ;
+System Settings, VPN, Check.
+.br
+https://github.com/alldevic/plasma-nm-vpn

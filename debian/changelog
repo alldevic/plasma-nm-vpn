@@ -1,3 +1,15 @@
+plasma-nm-vpn (0.10.0~dev) unstable; urgency=medium
+
+  * nmvpn --status: which VPN is up, in which mode, and whether a kill switch
+    blocks the traffic; the exit status is for scripts.
+  * nmvpn --check SITE: which way a site or an address goes and by which rule,
+    as the "Check" tab says.
+  * nmvpn has a manual page and completion for bash and zsh.
+  * A notification when 80% and then 95% of a subscription's traffic is used.
+  * A renewed subscription is told of again before its next end.
+
+ -- Nikolay Bely <belyynikolay@gmail.com>  Thu, 31 Dec 2026 11:30:00 +0700
+
 plasma-nm-vpn (0.9.0) unstable; urgency=medium
 
   * New command nmvpn: "nmvpn COMMAND" runs a program through the VPN,

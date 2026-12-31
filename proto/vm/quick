@@ -1,0 +1,10 @@
+#!/bin/bash
+# quick [PYTEST-ARGS...]: `unit`, its build installed over the installed package in pnv-forky, then the integration cases
+# as on the packages. Faster than building packages; `debs` puts real ones back.
+here=$(dirname "$(readlink -f "$0")")
+"$here/unit" | grep -E 'rror|tests passed|Failed|\*\*\*|Not Run' ; "$here/sync"
+"$here/ssh" "sudo rm -rf /tmp/q && sudo DESTDIR=/tmp/q cmake --install ~/bt/utb >/dev/null && sudo cp -a --remove-destination /tmp/q/. / &&
+  sudo ldconfig && sudo systemctl daemon-reload && sudo systemctl reload dbus polkit 2>/dev/null; pkill -x plasma-nm-vpn-u; true" || exit 1
+[ $# -gt 0 ] || exit 0
+args=$(printf ' %q' "$@")
+exec "$here/ssh" "cd ~/plasma-nm-vpn/tests/integration && sudo PYTHONDONTWRITEBYTECODE=1 PNV_PACKAGES=1 timeout 1500 python3 -m pytest -q -p no:cacheprovider$args 2>&1 | tail -${TAIL:-50}"

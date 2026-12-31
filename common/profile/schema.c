@@ -498,6 +498,20 @@ static const Protocol *find_protocol(const char *service)
     return NULL;
 }
 
+const char *pnv_service_name(const char *service)
+{
+    static const char *const names[][2] = {
+        {PNV_SERVICE_HYSTERIA2, "Hysteria2"}, {PNV_SERVICE_AMNEZIAWG, "AmneziaWG"}, {PNV_SERVICE_VLESS, "VLESS"},
+        {PNV_SERVICE_TUIC, "TUIC"}, {PNV_SERVICE_ANYTLS, "AnyTLS"}, {PNV_SERVICE_SHADOWTLS, "ShadowTLS"},
+        {PNV_SERVICE_TROJAN, "Trojan"}, {PNV_SERVICE_VMESS, "VMess"}, {PNV_SERVICE_SHADOWSOCKS, "Shadowsocks"},
+    };
+
+    for (gsize i = 0; i < G_N_ELEMENTS(names); i++)
+        if (g_strcmp0(names[i][0], service) == 0)
+            return names[i][1];
+    return service;
+}
+
 const PnvSecret *pnv_service_secrets(const char *service)
 {
     const Protocol *protocol = find_protocol(service);

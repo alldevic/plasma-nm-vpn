@@ -11,6 +11,7 @@ from test_60_killswitch import kill_switch, names  # noqa: F401
 from test_61_routing import DIRECT, Uplink, routed, routing_up, up
 from test_62_routing_xray import routed as routed_xray
 from test_63_routing_awg import routed as routed_awg
+from test_66_nmvpn import nmvpn
 from test_67_subscription_merge import merge_env  # noqa: F401
 from test_68_subscriptions_kcm import kcm
 
@@ -52,6 +53,9 @@ def test_the_way_it_says_is_the_way_it_goes(merge_env, names, core, mode):
         real[site] = "past" if DIRECT in page else "through"
     said = {site: s["way"] for site, s in zip(SITES, check(merge_env, [["line", "address", f"http://{site}/"] for site in SITES]))}
     wrong = {site: (real[site], said[site]) for site in SITES if f" goes {real[site]} the VPN “{name}”" not in said[site]}
+    assert not wrong, wrong
+    console = {site: nmvpn("--check", site) for site in SITES}
+    wrong = {site: (real[site], str(r)) for site, r in console.items() if r.returncode != {"through": 0, "past": 1}[real[site]]}
     assert not wrong, wrong
     assert "past" in real.values() and "through" in real.values(), real
 

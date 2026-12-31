@@ -320,6 +320,7 @@ address (`https://` only) and makes connections of its servers, for you alone: t
 those you check. It fetches the subscription again as the provider asks (daily without that), through a VPN of this
 computer whenever one is up, directly only when none is. The provider's changes reach the connections; yours (name, DNS,
 mode, kill switch and the rest) stay, and a weaker TLS check, a changed key or fewer routes are never taken silently.
+A notification comes three days before the subscription ends, and (from 0.10.0) when 80% and then 95% of its traffic is used.
 The module shows a line of state (traffic, expiry, last update) with **Update Now**, the provider's announcement and
 **Provider details** (its links and notes, and the device ID), then two tabs: **Servers**, with each skipped server and
 the reason; **Connection settings**, the ones all its connections share. A response saved by hand goes in from **Update
@@ -435,6 +436,11 @@ provider for the `https://` address.
   in your lists and the programs `nmvpn` starts go their own way.
 - **The address others see**: **Ask Cloudflare** shows the address and country a site sees. It asks through the VPN only,
   and nothing is asked when none is up.
+
+In a terminal (from 0.10.0) `nmvpn --status` says which VPN is up, in which mode, and whether a kill switch blocks the
+traffic, and `nmvpn --check example.org` which way a site or an address goes, as the page does. Their exit status is for
+scripts: `nmvpn --status` gives 0 with a VPN up, 1 without one, 2 when a kill switch blocks the traffic then; `--check`
+gives 0 through the VPN, 1 past it, 2 nowhere; 125 is “cannot tell” for both. `man nmvpn` has the rest.
 
 ## How to
 

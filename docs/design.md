@@ -1384,7 +1384,7 @@ own, lists by address and other countries, chains of two servers.
     2026-12-30): otherwise the network marked “without the VPN” would have no traffic until an administrator came. A
     block after a failure still needs the administrator.
 - **Check** (the owner): the external address and country only by a button, through the VPN, the third party named beside
-  it. As built (`common/kcm/checkpage.cpp`, `way.cpp`), all as the user, changing nothing:
+  it. As built (`common/kcm/checkpage.cpp`, `way.cpp`; since 0.10.0 `common/profile/way.c`, `common/run/check.c`), all as the user, changing nothing:
   - The tunnel is asked as the daemon asks it (“.” SOA to the profile's first DNS server, bound to the TUN).
   - **Which way an address goes** is computed, not tried: the kernel's route for this user says whether the session gets
     the address at all; then the session's rules in the daemons' order, with sing-box's own matcher over the lists the
@@ -1401,6 +1401,25 @@ release run 52739008751 took 34 minutes: packages 5, the source archives 3 besid
 from the public repository: the index's signature, every package's SHA-256 against it, both packages' attestation; in a
 clean VM, the README's installation, `apt upgrade` from 0.8.1 with a profile kept as it was, the purge of the empty
 packages, and the cases of `nmvpn`, the networks and the VPN at system start (13).
+
+## Decided for 0.10.0
+
+The owner, 2026-12-31: a notice of a subscription's traffic, `nmvpn --status`, `nmvpn --check`, a manual page and
+completion. Not taken: buttons that add the checked site to a list, a global shortcut, “disconnect for 15 minutes”, a QR
+code at export. No new schema: 0.9.0 reads every profile of 0.10.0.
+
+- **One computation of the way.** The rules moved from the page (`common/kcm/way.cpp`) into `common/profile/way.c`, and the
+  route, the lists and the session's state into `common/run/check.c`. The Check page runs `nmvpn --json --check=HOST` and
+  only words the answer in the user's language, so the window and the terminal cannot disagree. `--json` is between the two
+  of one version and is not documented. The page passes the host alone, never the whole link, which may hold a token that
+  other users would see in the list of processes.
+- **`nmvpn --status`** gives one line per VPN of ours that is up and one per block of a kill switch whose connection is not.
+  Exit status 0: one is up, 1: none, 2: none, and the traffic is blocked. **`--check`**: 0 through the VPN, 1 past it, 2
+  nowhere. 125, as for `nmvpn`'s other failures: it cannot tell. Messages are in English, as in the rest of `nmvpn`.
+- Another user's connection, whose settings NetworkManager does not show, is named by both, without its rules.
+- **The traffic notice** comes at 80% and 95% of the provider's `total`, once each until the usage drops below (a new
+  period); an answer without the header changes nothing, a subscription without a limit has no notice.
+- **Fixed on the way**: the notice of a subscription's end came once in its life; a renewal now makes it due again.
 
 ## Work plan
 

@@ -38,7 +38,7 @@
 #include "checkpage.h"
 #include "formstyle.h"
 #include "networkspage.h"
-#include "protocolname.h"
+#include "pnv-profile.h"
 #include "routinglists.h"
 #include "updaterclient.h"
 
@@ -804,7 +804,7 @@ void PnvSubscriptionsKcm::showDetails()
     for (const QJsonValue &v : usable) {
         const QJsonObject o = v.toObject();
         auto *row = new PnvServerItem(m_servers, {o.value(QStringLiteral("remark")).toString(),
-                                                  pnvProtocolName(o.value(QStringLiteral("service")).toString())});
+                                                  QString::fromUtf8(pnv_service_name(qUtf8Printable(o.value(QStringLiteral("service")).toString())))});
         const bool chosenAuto = o.value(QStringLiteral("identity")) == choice.value(QStringLiteral("identity"))
             && choice.value(QStringLiteral("on")).toBool();
         row->setText(StateColumn, o.value(QStringLiteral("inUse")).toBool() ? i18nc("@item server state", "In use")

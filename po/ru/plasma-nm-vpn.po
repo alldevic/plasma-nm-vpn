@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-nm-vpn\n"
 "Report-Msgid-Bugs-To: https://github.com/alldevic/plasma-nm-vpn/issues\n"
-"POT-Creation-Date: 2026-12-30 10:04+0000\n"
+"POT-Creation-Date: 2026-12-31 04:16+0000\n"
 "PO-Revision-Date: 2026-11-28 15:00+0000\n"
 "Last-Translator: plasma-nm-vpn\n"
 "Language-Team: Russian\n"
@@ -580,7 +580,7 @@ msgid "Vision, UDP 443 too (xtls-rprx-vision-udp443)"
 msgstr "Vision, и UDP 443 тоже (xtls-rprx-vision-udp443)"
 
 #: backends/xray/editor/vlesswidget.cpp:218
-#: backends/xray/editor/vlesswidget.cpp:320 common/widgets/-.ui:28
+#: backends/xray/editor/vlesswidget.cpp:320 common/widgets/*.ui:28
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "The server address"
@@ -707,94 +707,172 @@ msgstr ""
 "знает %2). При сохранении здесь пропали бы настройки, которых эта версия не "
 "знает, поэтому сохранить его здесь нельзя."
 
-#: common/kcm/checkpage.cpp:95 common/kcm/subscriptionskcm.cpp:326
+#: common/kcm/checkpage.cpp:94 common/kcm/subscriptionskcm.cpp:326
 #: common/widgets/routingblock.cpp:59
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All except Russian sites"
 msgstr "Всё, кроме российских сайтов"
 
-#: common/kcm/checkpage.cpp:96 common/kcm/subscriptionskcm.cpp:327
+#: common/kcm/checkpage.cpp:95 common/kcm/subscriptionskcm.cpp:327
 #: common/widgets/routingblock.cpp:60
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "Only blocked sites"
 msgstr "Только заблокированное"
 
-#: common/kcm/checkpage.cpp:97 common/kcm/subscriptionskcm.cpp:325
+#: common/kcm/checkpage.cpp:96 common/kcm/subscriptionskcm.cpp:325
 #: common/widgets/routingblock.cpp:58
 #, kde-format
 msgctxt "@item:inlistbox routing mode"
 msgid "All traffic through the VPN"
 msgstr "Весь трафик через VPN"
 
-#: common/kcm/checkpage.cpp:109
+#: common/kcm/checkpage.cpp:102
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "all traffic goes there."
 msgstr "туда идёт весь трафик."
 
-#: common/kcm/checkpage.cpp:111
+#: common/kcm/checkpage.cpp:104
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "public DNS servers always go through the VPN."
 msgstr "публичные DNS-серверы всегда идут через VPN."
 
-#: common/kcm/checkpage.cpp:113
+#: common/kcm/checkpage.cpp:106
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "the VPN carries no IPv6, and past it IPv6 is blocked."
 msgstr "VPN не пропускает IPv6, а мимо него IPv6 заблокирован."
 
-#: common/kcm/checkpage.cpp:115
+#: common/kcm/checkpage.cpp:108
 #, kde-format
 msgctxt "@info why an address goes this way, %1 an entry"
 msgid "“%1” is in your lists."
 msgstr "«%1» есть в ваших списках."
 
-#: common/kcm/checkpage.cpp:117
+#: common/kcm/checkpage.cpp:110
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "names in .ru, .su and .рф go directly in this mode."
 msgstr "в этом режиме имена в .ru, .su и .рф идут напрямую."
 
-#: common/kcm/checkpage.cpp:119
+#: common/kcm/checkpage.cpp:112
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "it is in the list of Russian addresses."
 msgstr "адрес есть в списке российских."
 
-#: common/kcm/checkpage.cpp:121
+#: common/kcm/checkpage.cpp:114
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "it is not in the list of Russian addresses."
 msgstr "адреса нет в списке российских."
 
-#: common/kcm/checkpage.cpp:123
+#: common/kcm/checkpage.cpp:116
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "it is in the list of blocked sites."
 msgstr "сайт есть в списке заблокированных."
 
-#: common/kcm/checkpage.cpp:125
+#: common/kcm/checkpage.cpp:118
 #, kde-format
 msgctxt "@info why an address goes this way"
 msgid "it is not in the list of blocked sites."
 msgstr "сайта нет в списке заблокированных."
 
-#: common/kcm/checkpage.cpp:138
+#: common/kcm/checkpage.cpp:129
+#, kde-format
+msgctxt "@info a site's name, its address"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+#: common/kcm/checkpage.cpp:132 common/kcm/checkpage.cpp:404
+#, kde-format
+msgctxt "@info"
+msgid "This is not a site or an address."
+msgstr "Это не сайт и не адрес."
+
+#: common/kcm/checkpage.cpp:134
+#, kde-format
+msgctxt "@info %1 a site's name"
+msgid "%1 is not found (DNS)."
+msgstr "%1 не находится (DNS)."
+
+#: common/kcm/checkpage.cpp:136
+#, kde-format
+msgctxt "@info %1 an address, %2 a connection's name"
+msgid ""
+"%1 goes to “%2”, another user's connection, whose rules are not shown to you."
+msgstr "%1 идёт в «%2», подключение другого пользователя: его правила вам не показываются."
+
+#: common/kcm/checkpage.cpp:139
+#, kde-format
+msgctxt "@info %1 an address"
+msgid "%1 cannot be reached: there is no route to it."
+msgstr "До %1 не добраться: туда нет маршрута."
+
+#: common/kcm/checkpage.cpp:141
+#, kde-format
+msgctxt "@info %1 an address"
+msgid ""
+"%1 goes nowhere: the kill switch of a connection that is down blocks it."
+msgstr "%1 никуда не идёт: его блокирует kill switch отключённого подключения."
+
+#: common/kcm/checkpage.cpp:143
+#, kde-format
+msgctxt "@info %1 an address"
+msgid "%1 goes directly: no VPN connection of plasma-nm-vpn is up."
+msgstr "%1 идёт напрямую: ни одно VPN-подключение plasma-nm-vpn не работает."
+
+#: common/kcm/checkpage.cpp:146
+#, kde-format
+msgctxt "@info %1 an address, %2 a network interface"
+msgid ""
+"%1 goes past the VPN, through %2: this computer has a route of its own "
+"there, to a local or private network or to the VPN server itself."
+msgstr ""
+"%1 идёт мимо VPN, через %2: у компьютера есть туда свой маршрут, в локальную "
+"или частную сеть или к самому VPN-серверу."
+
+#: common/kcm/checkpage.cpp:150
+#, kde-format
+msgctxt "@info %1 an address, %2 a connection's name"
+msgid "%1 goes through the VPN “%2”: it is in the connection's own subnets."
+msgstr "%1 идёт через VPN «%2»: адрес входит в подсети этого подключения."
+
+#: common/kcm/checkpage.cpp:152
+#, kde-format
+msgctxt "@info %1 an address, %2 why"
+msgid "%1 goes nowhere: %2"
+msgstr "%1 никуда не идёт: %2"
+
+#: common/kcm/checkpage.cpp:154
+#, kde-format
+msgctxt "@info %1 an address, %2 a connection's name, %3 why"
+msgid "%1 goes past the VPN “%2”, directly: %3"
+msgstr "%1 идёт мимо VPN «%2», напрямую: %3"
+
+#: common/kcm/checkpage.cpp:155
+#, kde-format
+msgctxt "@info %1 an address, %2 a connection's name, %3 why"
+msgid "%1 goes through the VPN “%2”: %3"
+msgstr "%1 идёт через VPN «%2»: %3"
+
+#: common/kcm/checkpage.cpp:166
 #, kde-format
 msgctxt "@action:button"
 msgid "Check the Connection"
 msgstr "Проверить подключение"
 
-#: common/kcm/checkpage.cpp:140
+#: common/kcm/checkpage.cpp:168
 #, kde-format
 msgctxt "@action:button"
 msgid "Copy Report"
 msgstr "Скопировать отчёт"
 
-#: common/kcm/checkpage.cpp:145
+#: common/kcm/checkpage.cpp:173
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -806,37 +884,37 @@ msgstr ""
 "результаты, на английском. В нём нет имён подключений, серверов, сайтов и "
 "приложений, нет адресов и паролей."
 
-#: common/kcm/checkpage.cpp:151
+#: common/kcm/checkpage.cpp:179
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Results of the check"
 msgstr "Результаты проверки"
 
-#: common/kcm/checkpage.cpp:156
+#: common/kcm/checkpage.cpp:184
 #, kde-format
 msgctxt "@title:group"
 msgid "Which way an address goes"
 msgstr "Каким путём идёт адрес"
 
-#: common/kcm/checkpage.cpp:159
+#: common/kcm/checkpage.cpp:187
 #, kde-format
 msgctxt "@info:placeholder"
 msgid "A site, a link or an IP address"
 msgstr "Сайт, ссылка или IP-адрес"
 
-#: common/kcm/checkpage.cpp:160
+#: common/kcm/checkpage.cpp:188
 #, kde-format
 msgctxt "@info accessible name"
 msgid "Site or address to look up"
 msgstr "Сайт или адрес для проверки"
 
-#: common/kcm/checkpage.cpp:162
+#: common/kcm/checkpage.cpp:190
 #, kde-format
 msgctxt "@action:button"
 msgid "Show"
 msgstr "Показать"
 
-#: common/kcm/checkpage.cpp:168
+#: common/kcm/checkpage.cpp:196
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -848,19 +926,19 @@ msgstr ""
 "программы, запущенные через nmvpn, идут своим путём, каким бы ни был адрес. "
 "К самому сайту обращения нет, запрашивается только его имя в DNS."
 
-#: common/kcm/checkpage.cpp:175
+#: common/kcm/checkpage.cpp:203
 #, kde-format
 msgctxt "@title:group"
 msgid "The address others see"
 msgstr "Адрес, который видят другие"
 
-#: common/kcm/checkpage.cpp:176
+#: common/kcm/checkpage.cpp:204
 #, kde-format
 msgctxt "@action:button"
 msgid "Ask Cloudflare"
 msgstr "Спросить у Cloudflare"
 
-#: common/kcm/checkpage.cpp:179
+#: common/kcm/checkpage.cpp:207
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -870,13 +948,13 @@ msgstr ""
 "Запрос уходит в Cloudflare (1.1.1.1) через VPN и только по нажатию кнопки. "
 "Cloudflare при этом видит адрес вашего VPN-сервера."
 
-#: common/kcm/checkpage.cpp:229
+#: common/kcm/checkpage.cpp:257
 #, kde-format
 msgctxt "@info"
 msgid "The kill switch of a connection that is down blocks the traffic."
 msgstr "Kill switch отключённого подключения блокирует трафик."
 
-#: common/kcm/checkpage.cpp:233
+#: common/kcm/checkpage.cpp:261
 #, kde-format
 msgctxt "@info"
 msgid "No VPN connection of plasma-nm-vpn is up: connect one to check it."
@@ -884,67 +962,67 @@ msgstr ""
 "Ни одно VPN-подключение plasma-nm-vpn не работает: подключитесь, чтобы "
 "проверить."
 
-#: common/kcm/checkpage.cpp:250
+#: common/kcm/checkpage.cpp:278
 #, kde-format
 msgctxt "@info %1 a connection's name, %2 its protocol, %3 its mode"
 msgid "“%1” is up: %2, %3."
 msgstr "«%1» подключено: %2, %3."
 
-#: common/kcm/checkpage.cpp:251
+#: common/kcm/checkpage.cpp:279
 #, kde-format
 msgctxt "@info %1 a connection's name, %2 its protocol"
 msgid "“%1” is up: %2, for its own subnets only."
 msgstr "«%1» подключено: %2, только для своих подсетей."
 
-#: common/kcm/checkpage.cpp:269
+#: common/kcm/checkpage.cpp:303
 #, kde-format
 msgctxt "@info %1 a date"
 msgid "The list for this mode is of %1."
 msgstr "Список для этого режима от %1."
 
-#: common/kcm/checkpage.cpp:276
+#: common/kcm/checkpage.cpp:310
 #, kde-format
 msgctxt "@info"
 msgid "IPv6 goes through the VPN."
 msgstr "IPv6 идёт через VPN."
 
-#: common/kcm/checkpage.cpp:276
+#: common/kcm/checkpage.cpp:310
 #, kde-format
 msgctxt "@info"
 msgid "The VPN carries no IPv6, so IPv6 is blocked and does not go past it."
 msgstr "VPN не пропускает IPv6, поэтому IPv6 заблокирован и мимо VPN не идёт."
 
-#: common/kcm/checkpage.cpp:280
+#: common/kcm/checkpage.cpp:314
 #, kde-format
 msgctxt "@info"
 msgid "The kill switch is on: if the VPN fails, nothing goes past it."
 msgstr "Kill switch включён: если VPN откажет, мимо него ничего не пойдёт."
 
-#: common/kcm/checkpage.cpp:281
+#: common/kcm/checkpage.cpp:315
 #, kde-format
 msgctxt "@info"
 msgid "The kill switch is off: if the VPN fails, traffic goes past it."
 msgstr "Kill switch выключен: если VPN откажет, трафик пойдёт мимо него."
 
-#: common/kcm/checkpage.cpp:290
+#: common/kcm/checkpage.cpp:324
 #, kde-format
 msgctxt "@info"
 msgid "Asking through the tunnel…"
 msgstr "Запрос через туннель…"
 
-#: common/kcm/checkpage.cpp:300
+#: common/kcm/checkpage.cpp:334
 #, kde-format
 msgctxt "@info"
 msgid "The tunnel's interface cannot be used."
 msgstr "Интерфейс туннеля недоступен."
 
-#: common/kcm/checkpage.cpp:323
+#: common/kcm/checkpage.cpp:357
 #, kde-format
 msgctxt "@info"
 msgid "The server answers through the tunnel: %1 ms."
 msgstr "Сервер отвечает через туннель: %1 мс."
 
-#: common/kcm/checkpage.cpp:326
+#: common/kcm/checkpage.cpp:360
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -954,108 +1032,43 @@ msgstr ""
 "Через туннель никто не отвечает. Возможно, сервер не работает или "
 "заблокирован в этой сети: попробуйте другой."
 
-#: common/kcm/checkpage.cpp:335
+#: common/kcm/checkpage.cpp:369
 #, kde-format
 msgctxt "@info"
 msgid "Looking a name up…"
 msgstr "Поиск имени…"
 
-#: common/kcm/checkpage.cpp:343
+#: common/kcm/checkpage.cpp:377
 #, kde-format
 msgctxt "@info"
 msgid "Names are found (DNS): %1 ms."
 msgstr "Имена находятся (DNS): %1 мс."
 
-#: common/kcm/checkpage.cpp:343
+#: common/kcm/checkpage.cpp:377
 #, kde-format
 msgctxt "@info"
 msgid "Names are not found (DNS): %1"
 msgstr "Имена не находятся (DNS): %1"
 
-#: common/kcm/checkpage.cpp:369
-#, kde-format
-msgctxt "@info"
-msgid "This is not a site or an address."
-msgstr "Это не сайт и не адрес."
-
-#: common/kcm/checkpage.cpp:372
+#: common/kcm/checkpage.cpp:407
 #, kde-format
 msgctxt "@info"
 msgid "Looking…"
 msgstr "Поиск…"
 
-#: common/kcm/checkpage.cpp:385
+#: common/kcm/checkpage.cpp:412 common/kcm/checkpage.cpp:432
 #, kde-format
-msgctxt "@info %1 a site's name"
-msgid "%1 is not found (DNS)."
-msgstr "%1 не находится (DNS)."
+msgctxt "@info"
+msgid "No answer: %1"
+msgstr "Нет ответа: %1"
 
-#: common/kcm/checkpage.cpp:396
-#, kde-format
-msgctxt "@info a site's name, its address"
-msgid "%1 (%2)"
-msgstr "%1 (%2)"
-
-#: common/kcm/checkpage.cpp:411
-#, kde-format
-msgctxt "@info %1 an address"
-msgid "%1 cannot be reached: there is no route to it."
-msgstr "До %1 не добраться: туда нет маршрута."
-
-#: common/kcm/checkpage.cpp:413
-#, kde-format
-msgctxt "@info %1 an address"
-msgid ""
-"%1 goes nowhere: the kill switch of a connection that is down blocks it."
-msgstr "%1 никуда не идёт: его блокирует kill switch отключённого подключения."
-
-#: common/kcm/checkpage.cpp:414
-#, kde-format
-msgctxt "@info %1 an address"
-msgid "%1 goes directly: no VPN connection of plasma-nm-vpn is up."
-msgstr "%1 идёт напрямую: ни одно VPN-подключение plasma-nm-vpn не работает."
-
-#: common/kcm/checkpage.cpp:416
-#, kde-format
-msgctxt "@info %1 an address, %2 a network interface"
-msgid ""
-"%1 goes past the VPN, through %2: this computer has a route of its own "
-"there, to a local or private network or to the VPN server itself."
-msgstr ""
-"%1 идёт мимо VPN, через %2: у компьютера есть туда свой маршрут, в локальную "
-"или частную сеть или к самому VPN-серверу."
-
-#: common/kcm/checkpage.cpp:422
-#, kde-format
-msgctxt "@info %1 an address, %2 a connection's name"
-msgid "%1 goes through the VPN “%2”: it is in the connection's own subnets."
-msgstr "%1 идёт через VPN «%2»: адрес входит в подсети этого подключения."
-
-#: common/kcm/checkpage.cpp:440
-#, kde-format
-msgctxt "@info %1 an address, %2 why"
-msgid "%1 goes nowhere: %2"
-msgstr "%1 никуда не идёт: %2"
-
-#: common/kcm/checkpage.cpp:442
-#, kde-format
-msgctxt "@info %1 an address, %2 a connection's name, %3 why"
-msgid "%1 goes past the VPN “%2”, directly: %3"
-msgstr "%1 идёт мимо VPN «%2», напрямую: %3"
-
-#: common/kcm/checkpage.cpp:443
-#, kde-format
-msgctxt "@info %1 an address, %2 a connection's name, %3 why"
-msgid "%1 goes through the VPN “%2”: %3"
-msgstr "%1 идёт через VPN «%2»: %3"
-
-#: common/kcm/checkpage.cpp:485
+#: common/kcm/checkpage.cpp:418
 #, kde-format
 msgctxt "@info"
 msgid "Asking…"
 msgstr "Запрос…"
 
-#: common/kcm/checkpage.cpp:491
+#: common/kcm/checkpage.cpp:421
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -1065,13 +1078,7 @@ msgstr ""
 "Запрос не отправлен: ни одно VPN-подключение plasma-nm-vpn туда не ведёт, и "
 "Cloudflare увидел бы ваш собственный адрес."
 
-#: common/kcm/checkpage.cpp:502
-#, kde-format
-msgctxt "@info"
-msgid "No answer: %1"
-msgstr "Нет ответа: %1"
-
-#: common/kcm/checkpage.cpp:505
+#: common/kcm/checkpage.cpp:435
 #, kde-format
 msgctxt "@info an address, its country, the country's code"
 msgid "%1, %2 (%3)"
@@ -2050,7 +2057,7 @@ msgstr ""
 "«%2» — сеть без VPN, но kill switch подключения «%1» всё ещё блокирует "
 "трафик. Снимите блокировку в настройках подключения."
 
-#: common/updater/updater.cpp:201
+#: common/updater/updater.cpp:200
 #, kde-format
 msgctxt "@info"
 msgid "The panel's answer is not a subscription: %1"
@@ -2080,7 +2087,19 @@ msgctxt "@info"
 msgid "%1 expires on %2."
 msgstr "%1 заканчивается %2."
 
-#: common/updater/updater.cpp:425
+#: common/updater/updater.cpp:240
+#, kde-format
+msgctxt "@title"
+msgid "Subscription's traffic is running out"
+msgstr "Трафик подписки заканчивается"
+
+#: common/updater/updater.cpp:241
+#, kde-format
+msgctxt "@info %1 a subscription, %2 and %3 amounts of data"
+msgid "%1: %2 of %3 used."
+msgstr "%1: использовано %2 из %3."
+
+#: common/updater/updater.cpp:438
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2091,31 +2110,31 @@ msgstr ""
 "VPN. Чтобы измерить, выберите для него «Весь трафик через VPN» или отключите "
 "его."
 
-#: common/updater/updater.cpp:896
+#: common/updater/updater.cpp:909
 #, kde-format
 msgctxt "@item a connection's name"
 msgid "%1 (auto)"
 msgstr "%1 (авто)"
 
-#: common/updater/updater.cpp:899
+#: common/updater/updater.cpp:912
 #, kde-format
 msgctxt "@info"
 msgid "Check at least one server of the subscription first."
 msgstr "Сначала отметьте хотя бы один сервер подписки."
 
-#: common/updater/updater.cpp:900
+#: common/updater/updater.cpp:913
 #, kde-format
 msgctxt "@info"
 msgid "The automatic connection could not be made."
 msgstr "Не удалось создать автоматическое подключение."
 
-#: common/updater/updater.cpp:1171 common/updater/updater.cpp:1186
+#: common/updater/updater.cpp:1184 common/updater/updater.cpp:1199
 #, kde-format
 msgctxt "@title"
 msgid "Connection failed"
 msgstr "Подключение не удалось"
 
-#: common/updater/updater.cpp:1172
+#: common/updater/updater.cpp:1185
 #, kde-format
 msgctxt "@info"
 msgid "“%1” failed, and there is no other checked server to try now."
@@ -2123,19 +2142,19 @@ msgstr ""
 "«%1» не подключается, и других отмеченных серверов, которые можно "
 "попробовать сейчас, нет."
 
-#: common/updater/updater.cpp:1176
+#: common/updater/updater.cpp:1189
 #, kde-format
 msgctxt "@title"
 msgid "Another server"
 msgstr "Другой сервер"
 
-#: common/updater/updater.cpp:1177
+#: common/updater/updater.cpp:1190
 #, kde-format
 msgctxt "@info"
 msgid "“%1” failed. Connecting to “%2”."
 msgstr "«%1» не подключается. Подключаемся к «%2»."
 
-#: common/updater/updater.cpp:1187
+#: common/updater/updater.cpp:1200
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -2145,19 +2164,19 @@ msgstr ""
 "«%1» не подключается. Подключиться к «%2»? «Снять» освобождает и приложения, "
 "которые идут через VPN: до подключения они пойдут напрямую."
 
-#: common/updater/updater.cpp:1190
+#: common/updater/updater.cpp:1203
 #, kde-format
 msgctxt "@info"
 msgid "“%1” failed. Connect to “%2” instead?"
 msgstr "«%1» не подключается. Подключиться к «%2»?"
 
-#: common/updater/updater.cpp:1192
+#: common/updater/updater.cpp:1205
 #, kde-format
 msgctxt "@action:button"
 msgid "Clear and Connect"
 msgstr "Снять и подключиться"
 
-#: common/updater/updater.cpp:1193
+#: common/updater/updater.cpp:1206
 #, kde-format
 msgctxt "@action:button"
 msgid "Connect"
